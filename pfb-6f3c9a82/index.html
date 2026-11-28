@@ -528,14 +528,14 @@ function table2_boso(speed, ofDef, outs, leftToThird, tagUp, adjustedBalance = t
 // ============================================================
 // TABLE 3/6/7/8/9/10/13/14: 内野ゴロ
 // ============================================================
-function resolveGrounder(pos, defR, bases, batter, speed, outs, isForward, isEndRun=false) {
+function resolveGrounder(pos, defR, bases, batter, speed, outs, isForward, isEndRun=false, fieldingRoll) {
     const r1=bases[0], r2=bases[1], r3=bases[2];
     const hr1=!!r1, hr2=!!r2, hr3=!!r3;
     // §7.3(3) エンドラン時: 通常→一番上(≤5相当)、前進守備→振って安打以外は2番目
     let roll;
     if (isEndRun && !isForward) roll = 1;
     else {
-        roll = d10() + defR;
+        roll = (fieldingRoll ?? d10()) + defR;
         if (isEndRun && isForward && (roll > 6 || pos === 'P' || pos === 'C')) roll = 7;
     }
     const g12 = ['P','C'].includes(pos);
@@ -826,8 +826,7 @@ function fcTable(defense, runner, forward = false, tag = false) {
         (forward ? 2 : 0) - (tag ? 2 : 0) <= 8;
 }
 
-function resolveBunt(batter, isSqueeze, strength) {
-    const roll = d100();
+function resolveBunt(batter, isSqueeze, strength, roll = d100()) {
     const buntHit = roll <= 4 || (roll <= 6 && batter['走'] === 'F');
     if (buntHit) return [roll, 'バントヒット', 'HIT'];
     if (roll <= strength * 10 + (isSqueeze ? 20 : 30)) return [roll, 'バント成功', 'SAC'];
@@ -1038,8 +1037,8 @@ function defaultRoster(rows, team) {
         if (index >= 0) lineup.push(players.splice(index,1)[0]);
     }
     lineup.push(...players.splice(0,9-lineup.length));
-    const starter = pitchers.find(p => playerName(p) === preset?.starter) ||
-        pitchers.find(p => Number(extractPitcherStats(p).S) >= 4) || pitchers[0];
+    const starter = pitchers.find(p => playerName(p) === preset?.starter && PFBSeason.starterStamina(p)) ||
+        pitchers.find(PFBSeason.starterStamina);
     const bullpen = pitchers.filter(p => p !== starter);
     const selected = [...lineup,...players.slice(0,7),starter].filter(Boolean);
     selected.push(...bullpen.splice(0,25-selected.length));
@@ -1199,6 +1198,7 @@ class Game {
         this.plateOutcome='OUT';
         this.plateComplete=false;
         this.offenseLocked=false;
+        this.managerWalkChecked=false;
         this.waitingForCpuDefense=false;
     }
     replacePitcher(pitcher) {
@@ -1289,6 +1289,11 @@ class Game {
         const scored = this.scores[this.batSide] - previousScore;
         if (scored > 0) this.logAdd(` → ${scored}点入った！`,'l-score');
     }
+    intentionallyWalkBatter() {
+        this.logAdd(`【敬遠】${playerName(this.batter)}`,'l-info',this.defSide);
+        this.applyHitResult('BB',this.batter,'');
+        this.nextBatter();
+    }
     choose(title,choices,defaultIndex=0,side=this.batSide) {
         if (this.isAuto || this.gameOver) choices[defaultIndex][1]();
         else this.pending={title,choices,defaultIndex,side};
@@ -1311,6 +1316,8 @@ class Game {
                 extraAdvanceModifier(...this.extraAdvanceCheck(move,direction,tagUp)),this.adjustedBalance));
             const label=moves.map(([from,to],index)=>
                 `${from+1}塁走者→${to===3?'本塁':to+1+'塁'}（${odds[index]}）`).join('\n');
+            const advanceDetails = {destinations:moves.map(([,to])=>to),
+                success:Math.min(...odds.map(oddsText=>Number(oddsText.match(/セーフ (\d+)%/)[1])))};
             choices.push([label, () => {
                 const targets = moves.map(([,to],index) => [
                     `${to === 3 ? '本塁' : to+1+'塁'}へ送球（${odds[index]}）`,
@@ -1318,7 +1325,12 @@ class Game {
                 ]);
                 targets.push(['送球しない', () => this.finishExtraBases(moves,-1,direction,tagUp,isEndRun)]);
                 this.choose('守備側は送球先を選択',targets,moves.length-1,this.defSide);
-            }]);
+            }, advanceDetails]);
+        }
+        if (this.isAuto && this.trainingAdvance && choices.length > 1) {
+            const index = this.trainingAdvance(choices.map(choice=>choice[2]));
+            choices[index][1]();
+            return;
         }
         if (choices.length === 1) { this.nextBatter(); return; }
         this.choose(`${tagUp?'タッチアップ':'追加進塁'}（送球された場合の確率）`,choices);
@@ -2423,7 +2435,7 @@ function cpuRoster(team) {
     const positions=assignFieldPositions(bats);
     const fielders=Object.values(positions);
     const lineup=[...fielders,...bats.filter(row=>!fielders.includes(row))].slice(0,9);
-    const starter=pitchers.find(p=>Number(extractPitcherStats(p).S)>=4) || pitchers[0];
+    const starter=PFBSeason.rankStarters(pitchers)[0];
     const bench=[...lineup,...bats.filter(row=>!lineup.includes(row))].slice(0,16);
     const arms=[starter,...pitchers.filter(row=>row!==starter)].filter(Boolean).slice(0,25-bench.length);
     return {selected:[...bench,...arms],lineup,starter};
@@ -2502,7 +2514,7 @@ function openRosterSetup(side=setup.humanSide,seasonRoster=null,onConfirm=null,o
         const stats=pitcher ? extractPitcherStats(row) : null;
         const defense=pitcher ? null : rosterDefense(row);
         const saves=pitcher ? Number(cardPitchingRecord(row).saves) : 0;
-        const role=Number(stats?.S)>=4 ? 'starter' : saves>=5 ? 'closer' : 'reliever';
+        const role=Number(stats?.S)>=5 ? 'starter' : saves>=5 ? 'closer' : 'reliever';
         const group=pitcher ? role : defense.group;
         const label = document.createElement('div');
         const check = document.createElement('input');
@@ -2786,7 +2798,7 @@ function openRosterSetup(side=setup.humanSide,seasonRoster=null,onConfirm=null,o
             const errors=[];
             if (checked.length>25) errors.push(`登録は25人までです（現在${checked.length}人）。`);
             if (checked.filter(row=>!isPitcher(row)).length<9) errors.push('野手を9人以上選んでください。');
-            if (!checked.some(row=>starterCandidates.has(row))) errors.push('登板可能でスタミナ4以上の投手をベンチ入りさせてください。');
+            if (!checked.some(row=>starterCandidates.has(row))) errors.push('登板可能でスタミナ5以上の投手をベンチ入りさせてください。');
             if (errors.length) {message.textContent=errors.join('\n');return;}
             const eligible=new Set(checked);
             if (selected.some(row=>!eligible.has(row))) history.length=0;
@@ -3292,9 +3304,7 @@ function doAction(action) {
         announceDefense(g);
         showOffenseMenu();
     } else if (action === 'def_ibb') {
-        g.logAdd(`【敬遠】${playerName(g.batter)}`,'l-info');
-        g.applyHitResult('BB',g.batter,'');
-        g.nextBatter();
+        g.intentionallyWalkBatter();
         finishPlay();
     } else if (action === 'def_pitcher') {
         if (!g.canReplacePitcher()) return;
@@ -3521,8 +3531,11 @@ document.getElementById('file-input').addEventListener('change', function(e) {
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="pfb-results.js?v=report-png"></script>
 <script src="pfb-match.js?v=fielding-review"></script>
-<script src="pfb-season.js?v=roster-csv-26"></script>
-<script src="pfb-season-ui.js?v=bench-registration"></script>
+<script src="pfb-actual-usage.js"></script>
+<script src="pfb-manager-model.js?v=5976"></script>
+<script src="pfb-manager.js?v=5976"></script>
+<script src="pfb-season.js?v=manager-5976"></script>
+<script src="pfb-season-ui.js?v=manager-5976"></script>
 <script src="pfb-online-config.js"></script>
 <script src="pfb-room.js"></script>
 <script src="pfb-online-core.js?v=balance-v2"></script>

@@ -88,7 +88,7 @@ const PFBSeasonUI=(()=>{
     }
     function statRoster(teams){
         return [...data.filter(row=>teams.includes(row['チーム'])).map(row=>[rowId(row),{
-            name:displayName(row),team:row['チーム'],limit:Number(row['試合数'])||0,pitcher:isPitcher(row)
+            name:displayName(row),team:row['チーム'],limit:PFBSeason.usageLimit(row),pitcher:isPitcher(row)
         }]),...Object.entries(season.playerInfo).filter(([,p])=>teams.includes(p.team)&&p.anonymous)
             .map(([id,p])=>[id,{...p,pitcher:id.includes('/P/')}])];
     }
@@ -193,8 +193,8 @@ const PFBSeasonUI=(()=>{
         return `<div class="season-filters"><select id="season-stat-team" aria-label="成績の球団"><option value=""${statTeam?'':' selected'}>リーグ全体</option>${teams.map(team=>`<option value="${esc(team)}"${team===statTeam?' selected':''}>${teamLabel(team)}</option>`).join('')}</select>
         <select id="season-stat-type" aria-label="成績の種類">${[['hitting','公式戦 打撃'],['pitching','公式戦 投手'],['post-hitting','ポストシーズン 打撃'],['post-pitching','ポストシーズン 投手']].map(([value,name])=>`<option value="${value}"${value===statType?' selected':''}>${name}</option>`).join('')}</select></div>
         ${selected.length?'':'<p>表示できる成績はまだありません。</p>'}
-        <div class="table-scroll"><table><thead><tr><th>選手</th><th>球団</th><th>上限</th>${headers}</tr></thead><tbody>${selected.map(({player:p,line})=>{
-            return `<tr${p.team===season.team?' class="my-club"':''}><th scope="row">${esc(p.name)}</th><td>${teamLabel(p.team)}</td><td>${p.limit??'—'}</td>${cols.map(([key])=>{
+        <div class="table-scroll"><table><thead><tr><th>選手</th><th>球団</th><th>${arm?'実投球回':'実打数'}</th>${headers}</tr></thead><tbody>${selected.map(({player:p,line})=>{
+            return `<tr${p.team===season.team?' class="my-club"':''}><th scope="row">${esc(p.name)}</th><td>${teamLabel(p.team)}</td><td>${p.anonymous||p.limit==null?'—':arm?PFBResults.formatIP(p.limit):p.limit}</td>${cols.map(([key])=>{
                 if(key==='AVG')return `<td>${line.AB?PFBSeason.rateText(line.H/line.AB):'—'}</td>`;
                 return `<td>${key==='IP'?PFBResults.formatIP(line.IP):line[key]}</td>`;
             }).join('')}</tr>`;
@@ -276,7 +276,8 @@ const PFBSeasonUI=(()=>{
                 const f=PFBSeason.fixture(season);
                 if(!f || simDay&&f.day!==day)break;
                 if(!simDay&&[f.away,f.home].includes(season.team)){beginMatch(f);break}
-                recordGame(f,PFBSeason.simulate(PFBSeason.newGame(season,data,f)));
+                const game=PFBSeason.newGame(season,data,f,undefined,PFBManager.choose);
+                recordGame(f,PFBSeason.simulate(game,PFBManager.choose));
                 if(!simDay&&f.day!==day)break;
                 if(count%4===3)await new Promise(resolve=>setTimeout(resolve,0));
             }
