@@ -1,9 +1,6 @@
 (() => {
   const storageKey = 'upfront-custom-scenario-j';
   const scenarioFileFormat = 'upfront-scenario';
-  const editorUnlockKey = 'upfront-scenario-editor-unlocked';
-  const passwordSalt = '0f7cc864426bf9357c72520c5bec80d6';
-  const passwordDigest = '910c44e8133981963af2577052a53f9b89ca16fd05d3f9797125e542118c98af';
   const aiPolicies = ['advance', 'hold', 'retreat'];
   const panzerfaustKind = 'panzerfaustHolders';
   const maxPanzerfaust = 2;
@@ -880,79 +877,18 @@
     updateReserveTiming();
     message.textContent = '';
   }
-  const passwordDialog = document.createElement('dialog');
-  passwordDialog.style.cssText = 'background:#292929;color:#eee;border:1px solid #888;border-radius:8px;max-width:calc(100% - 2rem)';
-  passwordDialog.setAttribute('aria-labelledby', 'uf-editor-password-title');
-  passwordDialog.innerHTML = `
-    <form>
-      <h2 id="uf-editor-password-title">シナリオエディタ</h2>
-      <p><label>パスワード <input type="password" required autofocus autocomplete="off"></label></p>
-      <p data-password-message role="status" hidden></p>
-      <button type="button" data-password-cancel>キャンセル</button>
-      <button type="submit">開く</button>
-    </form>`;
-  document.body.append(passwordDialog);
-  const passwordForm = passwordDialog.querySelector('form');
-  const passwordInput = passwordForm.querySelector('input');
-  const passwordMessage = passwordForm.querySelector('[data-password-message]');
-  const passwordSubmit = passwordForm.querySelector('[type="submit"]');
-  let editorUnlocked = false;
-  function isEditorUnlocked() {
-    if (editorUnlocked) return true;
-    try { return localStorage.getItem(editorUnlockKey) === passwordDigest; }
-    catch { return false; }
-  }
-  function openEditor() {
+  function openEditor(tab = 'victory') {
+    if (dialog.open) return;
     window.AFV?.registerCards();
     registerOrdnanceCards();
     load();
     challengeFormation.draw(challengeFormation.selected(), [], challengeFormation.selectedEquipment());
     refreshLibrary();
     if (usingDefaultName) form.elements.scenarioName.value = LANG === 'ja' ? '自由シナリオ' : langTranslate('自由シナリオ');
-    showTab('victory');
+    showTab(tab);
     dialog.showModal();
   }
-  document.getElementById('open-scenario-editor').addEventListener('click', () => {
-    if (dialog.open || passwordDialog.open || passwordSubmit.disabled) return;
-    if (isEditorUnlocked()) {
-      openEditor();
-      return;
-    }
-    passwordForm.reset();
-    passwordMessage.hidden = true;
-    passwordDialog.showModal();
-  });
-  passwordForm.querySelector('[data-password-cancel]').addEventListener('click', () => passwordDialog.close());
-  passwordDialog.addEventListener('close', () => passwordForm.reset());
-  passwordForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (!passwordDialog.open || passwordSubmit.disabled) return;
-    passwordSubmit.disabled = true;
-    let digest;
-    try {
-      const bytes = new TextEncoder().encode(passwordSalt + passwordInput.value);
-      const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      digest = Array.from(sum, byte => byte.toString(16).padStart(2, '0')).join('');
-    } catch {
-      passwordMessage.textContent = 'このブラウザではパスワードを確認できません。';
-      passwordMessage.hidden = false;
-      return;
-    } finally {
-      passwordSubmit.disabled = false;
-    }
-    if (!passwordDialog.open) return;
-    if (digest !== passwordDigest) {
-      passwordMessage.textContent = 'パスワードが違います。';
-      passwordMessage.hidden = false;
-      passwordInput.select();
-      return;
-    }
-    editorUnlocked = true;
-    try { localStorage.setItem(editorUnlockKey, passwordDigest); } catch { /* このページが開いている間は解除を維持する */ }
-    passwordForm.reset();
-    passwordDialog.close();
-    openEditor();
-  });
+  window.UF_SCENARIO_EDITOR = { open: openEditor };
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.querySelector('[data-load]').addEventListener('click', () => {
     const saved = library().find(entry => entry.name === form.elements.saved.value);

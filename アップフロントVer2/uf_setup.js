@@ -181,11 +181,6 @@ if (_embedTerrain) {
     .catch(err => console.warn('地形CSV読込失敗:', err));
 }
 
-// ===== 初期化 =====
-document.querySelectorAll('.faction-btn').forEach(btn => {
-  btn.addEventListener('click', () => { setupState.fromCampaign = false; openSetupScreen(btn.dataset.faction); });
-});
-
 // ===== セットアップ画面 =====
 const setupState = {
   faction: null,            // 'ger'|'us'|'rus'
@@ -969,8 +964,7 @@ document.getElementById('setup-back').addEventListener('click', () => {
   document.getElementById('setup-screen').classList.remove('active');
   document.getElementById('faction-select').style.display = '';
   if (setupState.returnToEditor) {
-    document.getElementById('open-scenario-editor').click();
-    if (setupState.scenario?.challenge) document.querySelector('[data-tab="challenge"]').click();
+    window.UF_SCENARIO_EDITOR.open(setupState.scenario?.challenge ? 'challenge' : 'victory');
   }
 });
 document.getElementById('setup-reset').addEventListener('click', () => {
@@ -1181,11 +1175,15 @@ function getRecord(fac, id) {
   return campaignRecords[fac][id];
 }
 
-document.getElementById('open-campaign').addEventListener('click', () => {
+function openCampaignScreen(faction) {
+  if (campState.faction !== faction) {
+    campState.faction = faction;
+    campState.selected.clear();
+  }
   document.getElementById('faction-select').style.display = 'none';
   document.getElementById('campaign-screen').classList.add('active');
   renderCampaign();
-});
+}
 
 document.getElementById('camp-back').addEventListener('click', () => {
   document.getElementById('campaign-screen').classList.remove('active');

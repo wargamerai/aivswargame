@@ -7,6 +7,17 @@
 // 文全体が一致したときの訳（語句の置き換えより先に使う）
 const LANG_EXACT = {
   // 陣営選択
+  'ゲームモード': 'Game mode',
+  '国別対戦表': 'National matchups',
+  '自軍 ↓': 'Your side ↓',
+  '相手 →': 'Opponent →',
+  'シナリオ': 'Scenario',
+  'エディタ': 'Editor',
+  'チャレンジ': 'Challenge',
+  'キャンペーン': 'Campaign',
+  'スタート': 'Start',
+  '部隊編成、特別ルール、勝利条件を設定してシナリオを作成できます。': 'Create scenarios by setting the forces, special rules, and victory conditions.',
+  '自軍を編成します。相手国と敵の編成は対戦開始時に決まります。': 'Build your force. The opposing nation and its force are decided when the game starts.',
   'シナリオ:': 'Scenario:',
   'A: パトロール（遭遇戦）': 'A: Patrol (meeting engagement)',
   'B: 市街戦': 'B: Street Fighting',

@@ -18,35 +18,6 @@
   body.uf-zoomed { zoom: var(--uf-zoom); height: calc(100vh / var(--uf-zoom)); }
   body.uf-zoomed #game { height: calc(100vh / var(--uf-zoom)); }
 
-  /* ===== 陣営選択画面 ===== */
-  #faction-select {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.85);
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    z-index: 1000;
-  }
-  #faction-select h1 { margin: 0 0 30px; font-size: 36px; letter-spacing: 4px; }
-  #faction-select .factions { display: flex; gap: 30px; }
-  .faction-btn {
-    width: 180px; height: 240px;
-    background: #444; border: 3px solid #888;
-    border-radius: 8px; cursor: pointer;
-    display: flex; flex-direction: column;
-    align-items: center; justify-content: center;
-    font-size: 24px; transition: all 0.2s;
-  }
-  .faction-btn:hover { background: #666; border-color: #fff; transform: translateY(-4px); }
-  .faction-btn .flag { font-size: 80px; margin-bottom: 10px; }
-  .mode-row { margin-top: 30px; display: flex; gap: 16px; }
-  .mode-btn {
-    background: #555; color: #fff;
-    border: 2px solid #888; border-radius: 6px;
-    padding: 12px 24px; font-size: 16px;
-    cursor: pointer;
-  }
-  .mode-btn:hover { background: #777; }
-
   /* ===== キャンペーン編成画面 ===== */
   #campaign-screen {
     position: fixed; inset: 0;
@@ -828,7 +799,7 @@
   #card-overlay .group-view .grid.discard-row img:hover { transform: scale(1.05); z-index: 10; }
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
-<style>#faction-select { justify-content:safe center; overflow-y:auto; padding-block:8px; }</style>
+<link rel="stylesheet" href="uf_lobby.css?v=matchups">
 <script defer src="../peasant/banner.js" data-peasant-before="#faction-select &gt; h1"></script>
 </head>
 <body>
@@ -837,14 +808,26 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <!-- 言語の切り替え（lang.js）。各画面に置き、どれを押しても切り替わる -->
-  <div style="display:flex; align-items:center;">
-  <button class="lang-btn" onclick="toggleLang()" style="margin-bottom:20px; background:#2a4d7a; color:#fff; border:2px solid #6fa8e8; border-radius:6px; padding:10px 28px; font-size:18px; font-weight:bold; cursor:pointer;">🌐 English</button>
-  <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px; margin:0 0 20px 12px;"><button onclick="ufZoom(-10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:6px 14px; font-size:18px; font-weight:bold; cursor:pointer;">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:16px;">100%</span><button onclick="ufZoom(10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:6px 14px; font-size:18px; font-weight:bold; cursor:pointer;">＋</button></span>
-  </div>
-  <div class="scenario-row" style="margin-bottom:24px; display:flex; align-items:center; gap:12px;">
-    <label style="font-size:16px;">シナリオ:</label>
-    <select id="scenario-pick" style="background:#444; color:#eee; border:1px solid #888; padding:8px 14px; font-size:15px; border-radius:4px;">
+  <main class="uf-lobby">
+    <div class="uf-lobby-toolbar">
+      <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
+      <button onclick="ufPickLoad('lobby')" type="button" title="対局セーブを再開、またはシナリオファイルを開く">Load</button>
+    </div>
+    <div class="uf-lobby-tabs" role="tablist" aria-label="ゲームモード">
+      <button id="uf-lobby-tab-scenario" role="tab" type="button" aria-selected="true" aria-controls="uf-lobby-panel-scenario">シナリオ</button>
+      <button id="uf-lobby-tab-editor" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-editor" tabindex="-1">エディタ</button>
+      <button id="uf-lobby-tab-challenge" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-challenge" tabindex="-1">チャレンジ</button>
+      <button id="uf-lobby-tab-campaign" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-campaign" tabindex="-1">キャンペーン</button>
+    </div>
+    <section id="uf-lobby-panel-scenario" role="tabpanel" aria-labelledby="uf-lobby-tab-scenario">
+      <div class="uf-lobby-scenario">
+        <table class="uf-lobby-matchups" aria-label="国別対戦表">
+          <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>自軍 ↓</span><span>相手 →</span></th></tr></thead>
+          <tbody id="uf-lobby-country-rows"></tbody>
+        </table>
+        <div class="uf-lobby-settings">
+          <label for="scenario-pick">シナリオ</label>
+          <select id="scenario-pick">
       <option value="A">A: パトロール（遭遇戦）</option>
       <option value="B">B: 市街戦</option>
       <option value="C">C: 要塞強襲（非対称）</option>
@@ -865,54 +848,39 @@
       <option value="U">U: ARMOR US vs GE</option>
       <option value="V">V: AMBUSH US vs GE</option>
       <option value="W">W: SURPRISE ATTACK US vs GE</option>
-      <optgroup label="確認中 / Under review" disabled>
-        <option disabled>I</option>
-        <option disabled>J</option>
-      </optgroup>
-    </select>
-    <span id="scenario-info" style="font-size:12px; color:#aaa;"></span>
-    <button id="open-scenario-editor" type="button">シナリオエディタ</button>
-    <button onclick="ufPickLoad('lobby')" title="対局セーブを再開、またはシナリオファイルを開く" style="background:#365; color:#fff; border:1px solid #6a9; padding:8px 14px; font-size:15px; border-radius:4px; cursor:pointer;">Load</button>
-    <span id="first-player-row" style="display:none; margin-left:12px; font-size:15px;">
-      先攻:
-      <select id="first-player-pick" style="background:#444; color:#eee; border:1px solid #888; padding:6px 10px; font-size:14px; border-radius:4px;">
-        <option value="player">プレイヤー（攻撃側）</option>
-        <option value="ai">AI（防御側）</option>
-      </select>
-    </span>
-    <span style="margin-left:12px; font-size:15px;">
-      時間帯:
-      <select id="time-of-day-pick" style="background:#444; color:#eee; border:1px solid #888; padding:6px 10px; font-size:14px; border-radius:4px;">
-        <option value="day">昼</option>
-        <option value="night">夜</option>
-      </select>
-    </span>
-  </div>
-  <div class="factions">
-    <div class="faction-btn" data-faction="ger">
-      <div class="flag">🇩🇪</div>
-      <div>ドイツ</div>
-    </div>
-    <div class="faction-btn" data-faction="rus">
-      <div class="flag">🇷🇺</div>
-      <div>ソ連</div>
-    </div>
-    <div class="faction-btn" data-faction="us">
-      <div class="flag">🇺🇸</div>
-      <div>アメリカ</div>
-    </div>
-    <div class="faction-btn" data-faction="jpn">
-      <div class="flag">🇯🇵</div>
-      <div>日本</div>
-    </div>
-    <div class="faction-btn" data-faction="uk">
-      <div class="flag">🇬🇧</div>
-      <div>イギリス</div>
-    </div>
-  </div>
-  <div class="mode-row">
-    <button class="mode-btn" id="open-campaign">キャンペーン編成</button>
-  </div>
+          </select>
+          <label id="first-player-row" for="first-player-pick">
+            <span>先攻:</span>
+            <select id="first-player-pick">
+              <option value="player">プレイヤー（攻撃側）</option>
+              <option value="ai">AI（防御側）</option>
+            </select>
+          </label>
+          <label for="time-of-day-pick">
+            <span>時間帯:</span>
+            <select id="time-of-day-pick">
+              <option value="day">昼</option>
+              <option value="night">夜</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section id="uf-lobby-panel-editor" role="tabpanel" aria-labelledby="uf-lobby-tab-editor" hidden>
+      <p>部隊編成、特別ルール、勝利条件を設定してシナリオを作成できます。</p>
+    </section>
+    <section id="uf-lobby-panel-challenge" role="tabpanel" aria-labelledby="uf-lobby-tab-challenge" hidden>
+      <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
+    </section>
+    <section id="uf-lobby-panel-campaign" role="tabpanel" aria-labelledby="uf-lobby-tab-campaign" hidden>
+      <label for="uf-lobby-campaign-faction">自軍
+        <select id="uf-lobby-campaign-faction"></select>
+      </label>
+    </section>
+    <footer class="uf-lobby-footer">
+      <button id="uf-lobby-start" type="button">スタート</button>
+    </footer>
+  </main>
 </div>
 
 <!-- キャンペーン編成画面 -->
@@ -1183,8 +1151,8 @@
 <script src="cc.js"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
-<script src="uf_i18n.js?v=challenge-formation"></script>
-<script src="lang.js"></script>
+<script src="uf_i18n.js?v=matchup-lobby"></script>
+<script src="lang.js?v=matchup-lobby"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1203,7 +1171,7 @@ ufApplyZoom();
 <script src="uf_data.js"></script>
 <script src="uf_flank.js"></script>
 <script src="uf_desert_data.js"></script>
-<script src="uf_setup.js?v=contributed-nov30"></script>
+<script src="uf_setup.js?v=matchup-lobby"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="uf_report_save.js?v=jp-jpeg"></script>
 <script src="uf_field.js?v=action-log"></script>
@@ -1222,6 +1190,7 @@ ufApplyZoom();
 <script src="uf_partisans.js"></script>
 <script src="uf_ai3.js?v=three-group-ai"></script>
 <script src="uf_challenge.js?v=challenge-formation"></script>
-<script src="uf_scenario_editor.js?v=contributed-nov30"></script>
+<script src="uf_scenario_editor.js?v=matchup-lobby"></script>
+<script src="uf_lobby.js?v=matchups"></script>
 </body>
 </html>

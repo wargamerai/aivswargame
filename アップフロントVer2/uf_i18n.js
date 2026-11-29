@@ -263,3 +263,19 @@ window.UF_I18N.scenarioUI = [
   ["防御側・後攻", "Defender, second turn", "Difensore, secondo turno"],
   ["{0#}名", "{0} soldiers", "{0} soldati"],
 ];
+
+Object.assign(window.UF_I18N.it, {
+  'Game mode': 'Modalità di gioco',
+  'National matchups': 'Abbinamenti tra nazioni',
+  'Your side ↓': 'La tua fazione ↓',
+  'Opponent →': 'Avversario →',
+  'Scenario': 'Scenario',
+  'Editor': 'Editor',
+  'Challenge': 'Sfida',
+  'Campaign': 'Campagna',
+  'Start': 'Inizia',
+  'Create scenarios by setting the forces, special rules, and victory conditions.':
+    'Crea scenari impostando le forze, le regole speciali e le condizioni di vittoria.',
+  'Build your force. The opposing nation and its force are decided when the game starts.':
+    'Componi le tue forze. La nazione e le forze avversarie vengono stabilite all’inizio della partita.',
+});
