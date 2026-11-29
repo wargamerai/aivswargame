@@ -218,7 +218,8 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
   if (!scenario) { alert('シナリオ未読込'); return; }
   if (scenario.onlyFactions && !scenario.onlyFactions.includes(factionKey)) {
     if (scenario.fixedAttackerFaction) {
-      alert(radioText('このシナリオはアメリカ軍とドイツ軍の対局です。', 'This scenario is played by the US and Germany.'));
+      const sides = scenario.onlyFactions.map(faction => FACTIONS[faction].flag).join(' / ');
+      alert(radioText('このシナリオで選べる陣営', 'Playable sides in this scenario') + ' ' + sides);
     } else if (scenario.defenderInitialBuildings) {
       alert(radioText('「奇襲」は日本軍とイギリス軍の対局です。', 'Surprise Attack is played by Japan and Britain.'));
     } else {
