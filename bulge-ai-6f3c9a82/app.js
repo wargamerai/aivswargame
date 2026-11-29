@@ -2127,7 +2127,6 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
           render();
           tray.scrollLeft = scroll;
           tray.querySelector(`[data-reinforcement="${unit.id}"]`)?.focus({preventScroll: true});
-          if (selected) center([...legalHexes][0]);
         }, selected === unit.id);
         const label = `${unit.group} ${unit.name}${places.length ? '' : '（配置先なし）'}`;
         tile.title = label;
