@@ -1679,24 +1679,39 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     const humanDie = revealed.artillerySide === playerSide;
     const die = humanDie ? chosenBattleDie : AI.battleDie(state, {...info, ...revealed});
     if (humanDie) {
-      overview.append(element('p', 'ドイツ軍の砲兵支援：使う出目を選んでください。'));
-      const faces = element('div', null, 'controls');
-      faces.setAttribute('role', 'group');
-      faces.setAttribute('aria-label', '砲兵支援の出目');
-      for (let face = 1; face <= 6; face++) {
-        const id = `battle-die-${face}`;
-        faces.append(button(String(face), () => {
-          chosenBattleDie = face;
-          renderBattleOverview();
-          byId(id).focus();
-        }, {pressed: die === face, id}));
-      }
-      overview.append(faces);
+      const profile = {...info, ...revealed};
+      const outcomes = Array.from({length: 6}, (_, index) => {
+        const face = index + 1;
+        const adjusted = Math.min(6, face + revealed.dieAdd);
+        const result = D.crt[adjusted - 1][revealed.col];
+        return {face, adjusted, ...R.combatDamage(profile, result)};
+      });
+      const choices = [['', '出目を選択'], ...outcomes.map(({face, attackDamage, defendDamage}) =>
+        [face, `${face}　攻撃側 ${attackDamage}ずつ ／ 防御側 ${defendDamage}`])];
+      const damage = element('p', '', 'compact');
+      damage.setAttribute('role', 'status');
+      const updateDamage = face => {
+        const prediction = outcomes[face - 1];
+        if (!prediction) {
+          damage.textContent = '各出目の横に支援効果込みの損害を表示しています。';
+          return;
+        }
+        const {adjusted, attackDamage, defendDamage} = prediction;
+        const shownDie = adjusted === face ? String(face) : `${face} → ${adjusted}`;
+        damage.textContent = `出目 ${shownDie} の予想損害　攻撃側 ${R.sideName(info.attackers[0].side)} ${attackDamage}点ずつ ／ 防御側 ${R.sideName(info.defenders[0].side)} ${defendDamage}点`;
+      };
+      const assignment = selectBox('ドイツ軍の砲兵支援の出目', choices, die ?? '', value => {
+        chosenBattleDie = value ? Number(value) : null;
+        updateDamage(chosenBattleDie);
+        byId('roll-battle').disabled = !chosenBattleDie;
+      });
+      updateDamage(die);
+      overview.append(assignment, damage);
     } else if (revealed.artillerySide) {
       overview.append(element('p', `${R.sideName(revealed.artillerySide)}の砲兵支援：AIが出目 ${die} を選択`));
     }
     content.append(overview);
-    controls.append(button(revealed.artillerySide ? '指定した出目で判定' : 'ダイスを振る', () => rollFromOverview(die),
+    controls.append(button(revealed.artillerySide ? '指定した出目で判定' : 'ダイスを振る', () => rollFromOverview(humanDie ? chosenBattleDie : die),
       {primary: true, id: 'roll-battle', disabled: Boolean(revealed.artillerySide && !die)}));
   }
 
