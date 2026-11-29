@@ -70,11 +70,37 @@
 .uf-lobby [role="tabpanel"] p { margin: 0; line-height: 1.6; }
 .uf-lobby [role="tabpanel"] > label { display: grid; gap: 8px; max-width: 290px; }
 
+.uf-lobby-scenarios {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 3px 3px 9px;
+  margin-bottom: 10px;
+}
+
+.uf-lobby-scenarios button {
+  flex: 0 0 auto;
+  max-width: min(280px, 90%);
+  text-align: start;
+}
+
+.uf-lobby-scenarios button[aria-selected="true"] {
+  background: #435640;
+  border-color: #879873;
+}
+
 .uf-lobby-scenario {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
+}
+
+.uf-lobby [role="tabpanel"].uf-lobby-scenario {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 
 .uf-lobby-matchups {
@@ -112,6 +138,8 @@
   background: #465c3e;
   border-color: #a9b88e;
 }
+
+.uf-lobby-matchups label[hidden] { display: none; }
 
 .uf-lobby-matchups input {
   appearance: none;

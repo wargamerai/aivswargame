@@ -270,6 +270,7 @@ Object.assign(window.UF_I18N.it, {
   'Your side ↓': 'La tua fazione ↓',
   'Opponent →': 'Avversario →',
   'Scenario': 'Scenario',
+  'Choose a scenario': 'Scegli uno scenario',
   'Editor': 'Editor',
   'Challenge': 'Sfida',
   'Campaign': 'Campagna',

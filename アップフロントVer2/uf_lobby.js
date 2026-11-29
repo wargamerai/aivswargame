@@ -4,66 +4,94 @@
   const startButton = document.getElementById('uf-lobby-start');
   const countryColumns = document.getElementById('uf-lobby-country-columns');
   const countryRows = document.getElementById('uf-lobby-country-rows');
+  const scenarioTabList = document.getElementById('uf-lobby-scenarios');
+  const matchupPanel = document.getElementById('uf-lobby-matchup-panel');
   const scenarioPicker = document.getElementById('scenario-pick');
   const campaignFaction = document.getElementById('uf-lobby-campaign-faction');
-  const scenarios = [...scenarioPicker.options];
-  const countries = Object.entries(FACTIONS).filter(([, country]) => !country.editorOnly);
+  const countries = Object.entries(FACTIONS);
+  const pairs = [];
   let activeTab = tabs[0];
   let matchup;
-  let scenarioId = scenarioPicker.value;
 
-  function allowsMatchup(option, player, opponent) {
-    const scenario = window.SCENARIOS[option.value];
-    if (!scenario) return false;
-    return !scenario.onlyFactions || scenario.onlyFactions.includes(player) && scenario.onlyFactions.includes(opponent);
+  function allowsMatchup(scenario, player, opponent) {
+    return [player, opponent].every(faction =>
+      (!scenario.onlyFactions || scenario.onlyFactions.includes(faction)) &&
+      (!FACTIONS[faction].editorOnly || scenario.factions?.[faction]));
   }
 
-  function showScenarios() {
-    for (const option of scenarios) {
-      const available = matchup && allowsMatchup(option, matchup.player, matchup.opponent);
-      option.hidden = option.disabled = !available;
+  function updateStart() {
+    startButton.disabled = activeTab === tabs[0] && !matchup;
+  }
+
+  function markSelected(group, tab) {
+    for (const entry of group) {
+      const selected = entry === tab;
+      entry.setAttribute('aria-selected', String(selected));
+      entry.tabIndex = selected ? 0 : -1;
     }
-    if (!scenarios.some(option => !option.disabled && option.value === scenarioId)) {
-      scenarioId = scenarios.find(option => !option.disabled)?.value ?? '';
+  }
+
+  function bindTabs(group, select) {
+    for (const [index, tab] of group.entries()) {
+      tab.addEventListener('click', () => select(tab));
+      tab.addEventListener('keydown', event => {
+        const target = {
+          ArrowLeft: (index + group.length - 1) % group.length,
+          ArrowRight: (index + 1) % group.length,
+          Home: 0,
+          End: group.length - 1,
+        }[event.key];
+        if (target == null) return;
+        event.preventDefault();
+        select(group[target]);
+        group[target].focus();
+      });
     }
-    scenarioPicker.value = scenarioId;
-    scenarioPicker.disabled = !scenarioId;
+  }
+
+  const scenarioTabs = [...scenarioPicker.options].map(option => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.id = 'uf-lobby-scenario-' + option.value;
+    tab.dataset.scenarioId = option.value;
+    tab.textContent = option.textContent.trim();
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', matchupPanel.id);
+    scenarioTabList.append(tab);
+    return tab;
+  });
+  let activeScenarioTab = scenarioTabs[0];
+
+  function selectScenario(tab) {
+    activeScenarioTab = tab;
+    markSelected(scenarioTabs, tab);
+    matchupPanel.setAttribute('aria-labelledby', tab.id);
+    scenarioPicker.value = tab.dataset.scenarioId;
     scenarioPicker.dispatchEvent(new Event('change'));
+    const scenario = window.SCENARIOS[scenarioPicker.value];
+    for (const pair of pairs) {
+      const allowed = allowsMatchup(scenario, pair.player, pair.opponent);
+      pair.check.disabled = pair.label.hidden = !allowed;
+      pair.empty.hidden = allowed;
+    }
+    if (matchup?.check.disabled) {
+      matchup.check.checked = false;
+      matchup = null;
+    }
+    updateStart();
   }
 
   function selectTab(tab) {
     activeTab = tab;
+    markSelected(tabs, tab);
     for (const entry of tabs) {
-      const selected = entry === activeTab;
-      entry.setAttribute('aria-selected', String(selected));
-      entry.tabIndex = selected ? 0 : -1;
-      document.getElementById(entry.getAttribute('aria-controls')).hidden = !selected;
+      document.getElementById(entry.getAttribute('aria-controls')).hidden = entry !== tab;
     }
-    if (tab === tabs[0]) showScenarios();
-    startButton.disabled = tab === tabs[0] && !scenarioId;
+    if (tab === tabs[0]) selectScenario(activeScenarioTab);
+    updateStart();
   }
-
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => selectTab(tab));
-    tab.addEventListener('keydown', event => {
-      const index = tabs.indexOf(tab);
-      const target = {
-        ArrowLeft: (index + tabs.length - 1) % tabs.length,
-        ArrowRight: (index + 1) % tabs.length,
-        Home: 0,
-        End: tabs.length - 1,
-      }[event.key];
-      if (target == null) return;
-      event.preventDefault();
-      selectTab(tabs[target]);
-      tabs[target].focus();
-    });
-  }
-  scenarioPicker.addEventListener('change', () => {
-    if (activeTab !== tabs[0]) return;
-    scenarioId = scenarioPicker.value;
-    startButton.disabled = !scenarioId;
-  });
+  bindTabs(tabs, selectTab);
+  bindTabs(scenarioTabs, selectScenario);
 
   function countryHeading(id, scope, name) {
     const heading = document.createElement('th');
@@ -74,7 +102,7 @@
   }
   for (const [key, country] of countries) {
     countryColumns.append(countryHeading('uf-lobby-opponent-' + key, 'col', country.name));
-    campaignFaction.append(new Option(country.name, key));
+    if (!country.editorOnly) campaignFaction.append(new Option(country.name, key));
   }
   campaignFaction.value = campState.faction;
   document.getElementById('camp-back').addEventListener('click', () => {
@@ -87,8 +115,7 @@
     row.append(rowHeading);
     for (const [opponent] of countries) {
       const cell = row.insertCell();
-      const count = player === opponent ? 0 : scenarios.filter(option => allowsMatchup(option, player, opponent)).length;
-      if (!count) {
+      if (player === opponent) {
         cell.textContent = '—';
         continue;
       }
@@ -98,14 +125,16 @@
       check.name = 'uf-lobby-matchup';
       check.value = player + '-' + opponent;
       check.setAttribute('aria-labelledby', rowHeading.id + ' uf-lobby-opponent-' + opponent);
-      const number = document.createElement('span');
-      number.textContent = count;
-      label.append(check, number);
-      cell.append(label);
+      const empty = document.createElement('span');
+      empty.textContent = '0';
+      label.append(check);
+      cell.append(label, empty);
+      const pair = { player, opponent, check, label, empty };
+      pairs.push(pair);
       check.addEventListener('change', () => {
         if (!check.checked) return;
-        matchup = { player, opponent };
-        showScenarios();
+        matchup = pair;
+        updateStart();
       });
     }
   }
@@ -121,13 +150,14 @@
         openCampaignScreen(campaignFaction.value);
         break;
       default:
-        if (!matchup || !scenarioId) return;
+        if (!matchup) return;
+        scenarioPicker.value = activeScenarioTab.dataset.scenarioId;
         setupState.fromCampaign = false;
         setupState.aiFactionOverride = matchup.opponent;
         openSetupScreen(matchup.player);
     }
   });
 
-  countryRows.querySelector('input[value="us-ger"]')?.click();
   selectTab(tabs[0]);
+  countryRows.querySelector('input[value="us-ger"]')?.click();
 })();

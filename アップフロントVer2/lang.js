@@ -12,6 +12,7 @@ const LANG_EXACT = {
   '自軍 ↓': 'Your side ↓',
   '相手 →': 'Opponent →',
   'シナリオ': 'Scenario',
+  'シナリオを選ぶ': 'Choose a scenario',
   'エディタ': 'Editor',
   'チャレンジ': 'Challenge',
   'キャンペーン': 'Campaign',
