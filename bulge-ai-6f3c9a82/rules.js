@@ -42,6 +42,7 @@ const BulgeRules = (() => {
   const river = hex => !city(hex) && riverTerrain(hex);
   const ridge = hex => Boolean(terrain[hex]?.includes('尾根'));
   const forest = hex => Boolean(terrain[hex]?.includes('森林'));
+  const permitsRiverCombatSupport = card => card.move==='river' || card.move==='terrain';
   const fort = hex => D.siegfried.includes(hex);
   const isRoad = (state, from, to) => !state.bridges[from] && !state.bridges[to] &&
     roads.has(from < to ? from+'-'+to : to+'-'+from);
@@ -436,6 +437,8 @@ const BulgeRules = (() => {
     if (returns != null && (!Array.isArray(returns) || returns.length!==suggested.length ||
         new Set(returns).size!==returns.length || returns.some(id=>!returnableSupport(unit,support).includes(id)))) return out;
     if (repairBridge && excess.includes(support)) return out;
+    const retainsRiverSupport = unit.support.some(id=>!excess.includes(id) &&
+      (id!==support || !chit(id).discard) && permitsRiverCombatSupport(chit(id)));
     const start = { hex:unit.hex, path:[], cost:0, lost:false };
     const queue = [start], best = new Set([unit.hex+'|false']);
     for (const current of queue) {
@@ -452,6 +455,7 @@ const BulgeRules = (() => {
           (!terrainIgnored && (ridge(hex) || (river(hex) && effect!=='river')));
         const lost = current.lost || loseSupport;
         const route = { hex, path:[...current.path,hex], cost:current.cost+1, lost, stopped:inZone||stopTerrain,
+          entryLosesSupport:loseSupport, supportRestricted:river(hex) && (lost || !retainsRiverSupport),
           mode,support,excess,repairBridge };
         if (!stopOccupied.has(hex) && (!repairBridge || (state.bridges[hex] && !lost))) {
           const old = out.get(hex);
@@ -964,7 +968,7 @@ const BulgeRules = (() => {
   function attackSupportRestricted(unit, target, cards, fortifiedDefense) {
     const support=cards.map(chit);
     const ignoresTerrain=support.some(card=>card.move==='terrain');
-    const crossesRiver=ignoresTerrain || support.some(card=>card.move==='river');
+    const crossesRiver=support.some(permitsRiverCombatSupport);
     const breachesFort=support.some(card=>card.breakFort);
     const protectedFort=(unit.side==='allied' && fort(target)) || (fortifiedDefense && !breachesFort);
     return (river(unit.hex) && !crossesRiver) ||

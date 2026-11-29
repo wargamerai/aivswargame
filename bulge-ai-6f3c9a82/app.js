@@ -816,21 +816,6 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     return destinations;
   }
 
-  function destinationsRequiringSupport(board, id, routes) {
-    const assisted = [...routes.values()].filter(route => route.support && !route.repairBridge);
-    if (!assisted.length) return new Set();
-    let ordinaryBoard = board;
-    if (board.infiltration?.[id] || board.trojanMovement?.[id]) {
-      // Compare with the same position before declaring this unit's support.
-      ordinaryBoard = {...board, infiltration: {...board.infiltration}, trojanMovement: {...board.trojanMovement}};
-      delete ordinaryBoard.infiltration[id];
-      delete ordinaryBoard.trojanMovement[id];
-    }
-    const normal = R.movementOptions(ordinaryBoard, id, {mode: 'normal'});
-    const mechanized = R.movementOptions(ordinaryBoard, id, {mode: 'mechanized'});
-    return new Set(assisted.map(route => route.hex).filter(hex => !normal.has(hex) && !mechanized.has(hex)));
-  }
-
   function moveSelectedTo(hex) {
     if (!range.has(hex)) return note('このヘクスへは移動できません。', true);
     if (peiperDraft) return step({type: 'start-peiper', unit: selected, to: hex, moves: movePlan});
@@ -1216,7 +1201,9 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     for (const [hex, polygon] of polygons) {
       const styles = ['hex'];
       const option = range.get(hex);
-      if (option || legalHexes.has(hex)) styles.push(option?.stopped ? 'stop' : 'legal');
+      const warning = option?.entryLosesSupport ? ['support-loss', '支援チットを失う']
+        : option?.supportRestricted ? ['support-restricted', '戦車・砲兵支援を使えない'] : null;
+      if (option || legalHexes.has(hex)) styles.push(warning?.[0] ?? 'legal');
       if (assistedHexes.has(hex)) styles.push('support-movement');
       if (supportPlacements.has(hex)) styles.push('support-placement');
       if (targets.has(hex)) styles.push('target');
@@ -1233,8 +1220,8 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
           (state.phase === 'reentry' && R.city(hex))) {
         polygon.setAttribute('tabindex', '0');
         polygon.setAttribute('role', 'button');
-        polygon.setAttribute('aria-label', assistedHexes.has(hex)
-          ? `${location(hex)} · 移動支援が必要` : location(hex));
+        polygon.setAttribute('aria-label', [location(hex), warning?.[1],
+          assistedHexes.has(hex) && '移動支援を使用', option?.stopped && '進入で停止'].filter(Boolean).join(' · '));
       } else {
         polygon.removeAttribute('tabindex');
         polygon.removeAttribute('role');
@@ -2222,7 +2209,8 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     }
     const moveBase = moveBaseForSelection();
     range = movementRange(moveBase);
-    const assistedHexes = destinationsRequiringSupport(moveBase, selected, range);
+    const assistedHexes = new Set([...range.values()]
+      .filter(route => route.support && !route.entryLosesSupport && !route.supportRestricted).map(route => route.hex));
     byId('movement-support-legend').hidden = !assistedHexes.size;
     legalHexes = new Set();
     if (moving() && state.peiper?.stage === 'attack')

@@ -5,12 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>激突！バルジ突破作戦</title>
-  <link rel="stylesheet" href="style.css?v=1.7&amp;rev=3">
+  <link rel="stylesheet" href="style.css?v=1.7&amp;rev=4">
   <script defer src="map-data.js?v=1.7"></script>
   <script defer src="data.js?v=1.7"></script>
-  <script defer src="rules.js?v=1.7&amp;rev=11"></script>
+  <script defer src="rules.js?v=1.7&amp;rev=12"></script>
   <script defer src="ai.js?v=1.7&amp;rev=15"></script>
-  <script defer src="app.js?v=1.7&amp;rev=16"></script>
+  <script defer src="app.js?v=1.7&amp;rev=17"></script>
   <script defer src="../game-analytics.js"></script>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
 <script defer src="../peasant/banner.js" data-peasant-before="header.masthead"></script>
@@ -66,7 +66,7 @@
       </div>
       <button id="toggle-command" class="command-toggle" type="button" aria-controls="command-panel"
         aria-expanded="true" aria-label="右パネルを隠す" title="右パネルを隠す">▶</button>
-      <div class="map-legend"><strong id="german-city-count"></strong><span class="key legal">移動・配置可能</span><span class="key stop">進入で停止</span><span id="movement-support-legend" class="key support-movement" hidden>移動支援が必要</span><span class="key planned">移動案</span><span class="key target">攻撃・戦闘地点</span><span id="victory-city-legend" hidden>赤：20都市の集計対象　濃赤：即時勝利　橙：最終ターンの勝利条件</span><span id="coordinates">ヘクスを指すと座標を表示</span></div>
+      <div class="map-legend"><strong id="german-city-count"></strong><span class="key legal">移動・配置可能</span><span class="key support-restricted">戦車・砲兵支援を使えない</span><span class="key support-loss">進入で支援チットを失う</span><span id="movement-support-legend" class="key support-movement" hidden>移動支援を使用</span><span class="key planned">移動案</span><span class="key target">攻撃・戦闘地点</span><span id="victory-city-legend" hidden>赤：20都市の集計対象　濃赤：即時勝利　橙：最終ターンの勝利条件</span><span id="coordinates">ヘクスを指すと座標を表示</span></div>
     </section>
     <aside id="command-panel" class="command" aria-label="対局操作">
       <div class="phase-guidance">
