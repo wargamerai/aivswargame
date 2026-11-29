@@ -490,7 +490,7 @@
         <div class="alert turn-alert" id="alert" hidden></div>
       </section>
       <section class="panel log-panel" aria-labelledby="log-title">
-        <div class="panel-head"><h2 id="log-title">Game log</h2><span class="note" id="deck-status"></span></div>
+        <div class="panel-head"><h2 id="log-title">Game log</h2><span class="note" id="deck-status"></span><button type="button" id="download-timeline" disabled>Download timeline</button></div>
         <p class="note history-empty" id="log-empty">Dice rolls and results appear here once the game begins.</p>
         <ol class="log" id="log"></ol>
       </section>
@@ -514,7 +514,7 @@
   <details class="panel manual" id="how-to-play">
     <summary>How to play</summary>
     <div class="manual-content">
-      <p><b>Setup and objective</b>Choose Egypt, Syria, Iraq, Iran, or Saudi Arabia. The other four countries are controlled by the AI. Pick one of two leader cards. A sole royal candidate takes priority. Your leader provides starting prestige. Each country starts with zero military strength and five action cards. Any event in the opening deal is drawn again. The first country to reach 16 prestige wins.</p>
+      <p><b>Setup and objective</b>Choose Egypt, Syria, Iraq, Iran, or Saudi Arabia. The other four countries are controlled by the AI. Pick one of two leader cards. A sole royal candidate takes priority. Your leader provides starting prestige. Each country starts with zero military strength and five action cards. Any event in the opening deal is drawn again. The first country to reach 16 prestige wins. The discards are reshuffled once. The game ends after resolving the final card of the second pass. The highest prestige wins, with a draw if tied for first.</p>
       <p><b>Taking a turn</b>Use up to two different actions or card types. Select an action or card beneath the map, then select its target if applicable. You can pass at any time. When you confirm a discard, you spend one action and play moves to the next country. At the start of your own turn, refill your hand to five cards without spending an action. The progress button on the right advances AI actions, responses, and the turn order. Shift-click a card to enlarge it.</p>
       <p><b>Income and events</b>At the start of your turn, collect $1 per oil field you control. A leader with dollar symbols rolls one die for an additional $1. With one symbol, you need a 6. With two, you need 5–6. With three, you need 4–6. After the opening deal, events resolve immediately. Oil Prices Rise pays every country by its controlled oil fields. Leader Dies affects the country that drew it.</p>
       <p><b>Actions and alignment</b>Buy one regular weapon for $2, or spend $1 on aid to the PLO. The aid succeeds on 1–4 for +1 prestige. Choose a neutral, pro-US, or pro-Soviet alignment. Staying neutral throughout the turn earns +1 prestige. The US and Soviet cards import one unit for a matching alignment. France can also import one unit while neutral. At the start of a battle, a matching US or Soviet card can provide three or two reinforcements respectively.</p>
@@ -656,8 +656,7 @@ const Gulf = (() => {
     return sum+((t.occupier===id||t.annexed===id)?m.oil:0);
   },0);
   function log(s,msg){
-    s.log.unshift({round:round(s),text:msg});
-    s.log.length=Math.min(s.log.length,160);
+    s.log.unshift({round:round(s),turn:s.turn,actor:current(s),text:msg});
   }
   function protectedPrestige(s,id){
     const nuclear=s.states[id].facility?.type==='nuke'?nuclearPrestige:0;
@@ -710,7 +709,12 @@ const Gulf = (() => {
   function refill(s,id,size){
     const c=s.states[id];
     while(c.hand.length<size){
-      if(!s.deck.length)s.deck=shuffle(s,s.discard.splice(0));
+      if(!s.deck.length){
+        if(s.deckPass===2||!s.discard.length)break;
+        s.deck=shuffle(s,s.discard.splice(0));
+        s.deckPass=2;
+        log(s,"The discards were shuffled to start the second draw-pile pass.");
+      }
       const card=s.deck.pop();
       if(!card)break;
       if(!cards[card].event){c.hand.push(card);continue}
@@ -729,12 +733,21 @@ const Gulf = (() => {
       }
     }
   }
+  function finishDeck(s){
+    if(s.winner||s.succession||s.deckPass<2||s.deck.length)return;
+    const best=Math.max(...ids.map(id=>s.states[id].score));
+    s.deckLeaders=ids.filter(id=>s.states[id].score===best);
+    s.winner=s.deckLeaders[0];
+    const leaders=s.deckLeaders.map(name).join(", ");
+    log(s,"The second draw-pile pass ended the game. "+leaders+" ("+best+" prestige) "+(s.deckLeaders.length>1?"tied for first.":"wins."));
+  }
   function refillHands(s){
     while(s.refills.length&&!s.succession){
       const {id,size}=s.refills[0];
       refill(s,id,size);
       if(!s.succession)s.refills.shift();
     }
+    finishDeck(s);
   }
   function refillToFive(s,id){
     if(s.states[id].hand.length>=5)return;
@@ -783,7 +796,7 @@ const Gulf = (() => {
       player, rng:(seed>>>0)||73939133, order:[...ids.slice(index),...ids.slice(0,index)],
       index:0, turn:0, left:2, used:[], phase:'setup', winner:null, pending:null,
       succession:null, closingTurn:false, reviewTurns, skipTurnReview:false, turnReport:null, refills:[], lastCard:null, log:[],
-      states:{}, territory:{}, deck:[], discard:[], leaderDeck:[], leaderDiscard:[],
+      states:{}, territory:{}, deck:[], discard:[], deckPass:1, deckLeaders:[], leaderDeck:[], leaderDiscard:[],
     };
     s.leaderDeck=shuffle(s,leaders.map(l=>l.id));
     s.deck=shuffle(s,Object.entries(cards).flatMap(([id,c])=>Array(c.count).fill(id)));
@@ -1838,8 +1851,8 @@ const GulfMap = (() => {
     if(!s||(!s.winner&&!s.pending&&!s.succession)){alert.hidden=true;return}
     alert.hidden=false;
     if(s.winner){
-      alert.append(make('strong',null,s.winner===s.player?"You win":G.board[s.winner].name+" wins"),
-        make('p','note',"Final prestige: "+s.states[s.winner].score+"."),button('primary',"Play again",newGame));
+      alert.append(make('strong',null,s.deckLeaders.length>1?"Draw":s.winner===s.player?"You win":G.board[s.winner].name+" wins"),
+        make('p','note',(s.deckLeaders.length?"Two draw-pile passes. "+s.deckLeaders.map(id=>G.board[id].name).join(", ")+". ":'')+"Final prestige: "+s.states[s.winner].score+"."),button('primary',"Play again",newGame));
       return;
     }
     if(s.succession){
@@ -1959,12 +1972,37 @@ const GulfMap = (() => {
     }
     detail.append(choices);
   }
+  function downloadTimeline(){
+    if(!s?.log.length)return;
+    const lines=["Gulf Wars — Match Timeline"];
+    let previousTurn=null;
+    for(const entry of [...s.log].reverse()){
+      if(entry.turn!==previousTurn){
+        lines.push('', "Round "+entry.round+" | "+G.board[entry.actor].name+" | Turn "+(entry.turn+1));
+        previousTurn=entry.turn;
+      }
+      lines.push('・'+entry.text);
+    }
+    lines.push('', s.winner?"Final prestige":"Current prestige");
+    for(const [id,nation] of Object.entries(G.board)){
+      if(s.states[id])lines.push(nation.name+' '+s.states[id].score);
+    }
+    const file=new Blob(['\ufeff',lines.join('\r\n'),'\r\n'],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(file);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download="gulf-war-timeline.txt";
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   function renderLog(){
     const log=byId('log');
     log.replaceChildren();
     byId('log-empty').hidden=Boolean(s?.log.length);
     byId('deck-status').textContent=s?"Draw pile: "+s.deck.length+" · Discards: "+s.discard.length+"":'';
-    for(const entry of s?.log??[]){
+    byId('download-timeline').disabled=!s?.log.length;
+    if(s)byId('deck-status').textContent+= " · Draw-pile pass "+s.deckPass+"/2";
+    for(const entry of s?.log.slice(0,160)??[]){
       const li=make('li');
       li.classList.toggle('event',entry.text.startsWith("Event:"));
       li.append(make('span',null,'#'+entry.round),make('span',null,entry.text));
@@ -2020,7 +2058,7 @@ const GulfMap = (() => {
   function render(){
     const turn=byId('turn-name'), detail=byId('turn-detail');
     turn.textContent=!s||s.phase==='setup'?"Setup":
-      s.winner?G.board[s.winner].name+" wins":
+      s.winner?s.deckLeaders.length>1?"Draw":G.board[s.winner].name+" wins":
       s.succession?"Choose a successor":
       s.turnReport?.complete?G.board[G.current(s)].name+"'s turn is over":
       s.pending?G.board[s.pending.queue[0]].name+"'s response":
@@ -2079,6 +2117,7 @@ const GulfMap = (() => {
     lastAiStep=null;
     render();
   }
+  byId('download-timeline').addEventListener('click',downloadTimeline);
   byId('back').addEventListener('click',newGame);
   byId('pass').addEventListener('click',()=>play({group:'pass'}));
   byId('turn-progress').addEventListener('click',()=>{
