@@ -816,6 +816,21 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     return destinations;
   }
 
+  function destinationsRequiringSupport(board, id, routes) {
+    const assisted = [...routes.values()].filter(route => route.support && !route.repairBridge);
+    if (!assisted.length) return new Set();
+    let ordinaryBoard = board;
+    if (board.infiltration?.[id] || board.trojanMovement?.[id]) {
+      // Compare with the same position before declaring this unit's support.
+      ordinaryBoard = {...board, infiltration: {...board.infiltration}, trojanMovement: {...board.trojanMovement}};
+      delete ordinaryBoard.infiltration[id];
+      delete ordinaryBoard.trojanMovement[id];
+    }
+    const normal = R.movementOptions(ordinaryBoard, id, {mode: 'normal'});
+    const mechanized = R.movementOptions(ordinaryBoard, id, {mode: 'mechanized'});
+    return new Set(assisted.map(route => route.hex).filter(hex => !normal.has(hex) && !mechanized.has(hex)));
+  }
+
   function moveSelectedTo(hex) {
     if (!range.has(hex)) return note('このヘクスへは移動できません。', true);
     if (peiperDraft) return step({type: 'start-peiper', unit: selected, to: hex, moves: movePlan});
@@ -1219,7 +1234,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
         polygon.setAttribute('tabindex', '0');
         polygon.setAttribute('role', 'button');
         polygon.setAttribute('aria-label', assistedHexes.has(hex)
-          ? `${location(hex)} · 移動支援を使用` : location(hex));
+          ? `${location(hex)} · 移動支援が必要` : location(hex));
       } else {
         polygon.removeAttribute('tabindex');
         polygon.removeAttribute('role');
@@ -2207,9 +2222,8 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     }
     const moveBase = moveBaseForSelection();
     range = movementRange(moveBase);
-    const assistedHexes = new Set([...range.values()].filter(route => route.support).map(route => route.hex));
+    const assistedHexes = destinationsRequiringSupport(moveBase, selected, range);
     byId('movement-support-legend').hidden = !assistedHexes.size;
-    byId('movement-support-legend').textContent = germanTurn() ? '選択した移動支援を使用' : 'AIが移動支援を使用';
     legalHexes = new Set();
     if (moving() && state.peiper?.stage === 'attack')
       legalHexes = new Set(R.peiperTargets(state, state.peiper.unit));
