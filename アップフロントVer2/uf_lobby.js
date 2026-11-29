@@ -6,6 +6,7 @@
   const countryRows = document.getElementById('uf-lobby-country-rows');
   const scenarioTabList = document.getElementById('uf-lobby-scenarios');
   const matchupPanel = document.getElementById('uf-lobby-matchup-panel');
+  const scenarioTitle = document.getElementById('uf-lobby-scenario-title');
   const scenarioPicker = document.getElementById('scenario-pick');
   const playerSide = document.getElementById('uf-lobby-player-side');
   const firstPlayer = document.getElementById('first-player-pick');
@@ -52,13 +53,19 @@
     }
   }
 
+  const scenarioTitles = new Map();
   const scenarioTabs = [...scenarioPicker.options].map(option => {
+    const code = option.value;
+    const label = option.textContent.trim();
+    const prefix = code + ':';
+    scenarioTitles.set(code, label.startsWith(prefix) ? label.slice(prefix.length).trim() : label);
     const tab = document.createElement('button');
     tab.type = 'button';
-    tab.id = 'uf-lobby-scenario-' + option.value;
-    tab.dataset.scenarioId = option.value;
-    tab.textContent = option.textContent.trim();
+    tab.id = 'uf-lobby-scenario-' + code;
+    tab.dataset.scenarioId = code;
+    tab.textContent = code;
     tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-label', label);
     tab.setAttribute('aria-controls', matchupPanel.id);
     scenarioTabList.append(tab);
     return tab;
@@ -70,6 +77,7 @@
     markSelected(scenarioTabs, tab);
     matchupPanel.setAttribute('aria-labelledby', tab.id);
     scenarioPicker.value = tab.dataset.scenarioId;
+    scenarioTitle.textContent = scenarioTitles.get(scenarioPicker.value);
     const scenario = window.SCENARIOS[scenarioPicker.value];
     for (const pair of pairs) {
       const allowed = allowsMatchup(scenario, pair.attacker, pair.defender);

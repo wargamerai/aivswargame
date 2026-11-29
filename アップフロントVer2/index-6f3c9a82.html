@@ -799,7 +799,7 @@
   #card-overlay .group-view .grid.discard-row img:hover { transform: scale(1.05); z-index: 10; }
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
-<link rel="stylesheet" href="uf_lobby.css?v=scenario-tabs">
+<link rel="stylesheet" href="uf_lobby.css?v=scenario-codes">
 <script defer src="../peasant/banner.js" data-peasant-before="#faction-select &gt; h1"></script>
 </head>
 <body>
@@ -844,6 +844,7 @@
       <option value="W">W: SURPRISE ATTACK US vs GE</option>
       </select>
       <div id="uf-lobby-matchup-panel" class="uf-lobby-scenario" role="tabpanel">
+        <h2 id="uf-lobby-scenario-title"></h2>
         <table class="uf-lobby-matchups" aria-label="国別対戦表">
           <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>攻撃 ↓</span><span>防御 →</span></th></tr></thead>
           <tbody id="uf-lobby-country-rows"></tbody>
@@ -1155,8 +1156,8 @@
 <script src="cc.js"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
-<script src="uf_i18n.js?v=matchup-roles"></script>
-<script src="lang.js?v=matchup-roles"></script>
+<script src="uf_i18n.js?v=scenario-codes"></script>
+<script src="lang.js?v=scenario-codes"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1195,6 +1196,6 @@ ufApplyZoom();
 <script src="uf_ai3.js?v=three-group-ai"></script>
 <script src="uf_challenge.js?v=challenge-formation"></script>
 <script src="uf_scenario_editor.js?v=matchup-lobby"></script>
-<script src="uf_lobby.js?v=matchup-roles"></script>
+<script src="uf_lobby.js?v=scenario-codes"></script>
 </body>
 </html>

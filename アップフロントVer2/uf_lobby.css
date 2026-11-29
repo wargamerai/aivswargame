@@ -72,16 +72,18 @@
 
 .uf-lobby-scenarios {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  overflow-x: auto;
-  padding: 3px 3px 9px;
-  margin-bottom: 10px;
+  padding: 3px;
+  margin-bottom: 14px;
 }
 
 .uf-lobby-scenarios button {
   flex: 0 0 auto;
-  max-width: min(280px, 90%);
-  text-align: start;
+  min-inline-size: 2.2rem;
+  max-inline-size: 100%;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
 }
 
 .uf-lobby-scenarios button[aria-selected="true"] {
@@ -101,6 +103,14 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+#uf-lobby-scenario-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .uf-lobby-matchups {
