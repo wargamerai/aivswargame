@@ -133,6 +133,28 @@ const secDiff = k => (SH().diff[k] || 0) + (SH().perm[k] || 0);
 const engineDamaged = () => !!SH().dmg.engine;
 function hasSection(k) { return ['radar', 'hh', 'hfdf'].indexOf(k) < 0 || SH().equipped[k]; }
 
+async function chooseShipName(prompt, names, allowLots = false, usedNames = []) {
+  const custom = Symbol('custom ship name');
+  const choices = [{ label: L('好きな艦名を入力', 'Enter a custom ship name'), value: custom }];
+  if (allowLots) choices.push({ label: L('くじで決める', 'Draw lots'), value: '' });
+  choices.push(...names.map(name => ({ label: name, value: name })));
+  for (;;) {
+    const selected = await UI.choose(prompt, choices);
+    if (selected !== custom) return selected || pick(names);
+    const input = await UI.ask(
+      L('艦名を入力してください。空欄で艦名選択に戻ります。', 'Enter a ship name, or leave it blank to go back.'),
+      'HMCS Sackville'
+    );
+    const name = input.replace(/[<>&"]/g, '').trim().slice(0, 24);
+    if (!name) continue;
+    if (usedNames.some(used => used.toLowerCase() === name.toLowerCase())) {
+      UI.bad(L('その艦名はすでに使われています。', 'That ship name has already been used.'));
+      continue;
+    }
+    return name;
+  }
+}
+
 // ===================== 判定（A/P）=====================
 // 成功で true。opt.sec: 練度向上の記録に使う区画。opt.mine: プレイヤー側の判定（失敗したら振り直しを聞く）。opt.theirs: 敵側の判定（成功したら振り直しを聞く）
 // オプション「ダイスを自分で振る」: 判定の前に「ダイスを振る」ボタンを出し、押したら振る
@@ -769,7 +791,10 @@ async function corvetteLost() {
     { label: L('ここで終える', 'End here'), value: 0 }]);
   if (!v) throw new GameOver('sunk');
   const names = SHIP_NAMES.filter(n => n !== SH().name && !S.camp.shipsLost.some(x => x.name === n));
-  const name = await UI.choose(L('新しい乗艦の艦名を選んでください', 'Choose the name of your new ship'), shuffle(names.slice()).slice(0, 6).map(n => ({ label: n, value: n })));
+  const name = await chooseShipName(
+    L('新しい乗艦の艦名を選んでください', 'Choose the name of your new ship'),
+    shuffle(names.slice()).slice(0, 6), false, S.camp.shipsLost.map(ship => ship.name)
+  );
   const eq = Object.assign({}, SH().equipped);
   S.ship = newShip(name, eq);
   if (!eq.hh) SH().hhLeft = 0;
@@ -1511,8 +1536,9 @@ async function newGame() {
   }
   const cap = await UI.ask(L('あなた（艦長）の名前を入力してください。部下はこの名前で呼びかけてきます（空のままなら「艦長」）', 'Enter your name, Captain. Your officers will address you by it (leave it blank for just "Captain")'), L('例: ハミルトン', 'e.g. Hamilton'));
   S.captain = cap.replace(/[<>&"]/g, '');
-  const nm = await UI.choose(L('乗艦の艦名を選んでください（15.0）', 'Choose the name of your ship (15.0)'), [{ label: L('くじで決める', 'Draw lots'), value: '' }].concat(SHIP_NAMES.map(n => ({ label: n, value: n }))));
-  const name = nm || pick(SHIP_NAMES);
+  const name = await chooseShipName(
+    L('乗艦の艦名を選んでください（15.0）', 'Choose the name of your ship (15.0)'), SHIP_NAMES, true
+  );
   const port = await UI.choose(L('最初の任務の出発港を選んでください（3.5）', 'Choose the port for the first mission (3.5)'), [{ label: L('カナダ（ハリファックスかセント・ジョンズ）', 'Canada (Halifax or St. John\'s)'), value: 'C' }, { label: L('リバプール', 'Liverpool'), value: 'ON' }]);
   S.camp = { missionNo: 0, port: port === 'ON' ? 'ON' : null, convoyPool: [], yearVP: {}, missions: [], kills: [], medals: [], shipsLost: [], equipDelayed: {}, equipShift: 0, airRaid: false };
   S.ship = newShip(name);

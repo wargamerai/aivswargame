@@ -96,6 +96,7 @@ const EQUIP_DATE = { radar: 1941 * 12 + 9, hh: 1942 * 12 + 10, hfdf: 1942 * 12 +
 
 // 艦名（15.0）
 const SHIP_NAMES = [
+  L('HMCS〈サックビル〉', 'HMCS Sackville'),
   L('HMCS〈アルバーニ〉', 'HMCS Alberni'), L('HMS〈ブルーベル〉', 'HMS Bluebell'), L('HMS〈コンパス・ローズ〉', 'HMS Compass Rose'), L('HMS〈ダイアンサス〉', 'HMS Dianthus'), L('HMCS〈アイブライト〉', 'HMCS Eyebright'), L('HMCS〈フェンネル〉', 'HMCS Fennel'),
   L('HMS〈グラジオラス〉', 'HMS Gladiolus'), L('HMS〈ハニーサックル〉', 'HMS Honeysuckle'), L('HMCS〈レヴィ〉', 'HMCS Lévis'), L('HMS〈マロウ〉', 'HMS Mallow'), L('HMS〈マリーゴールド〉', 'HMS Marigold'), L('HMS〈オルキス〉', 'HMS Orchis'),
   L('HMS〈ペチュニア〉', 'HMS Petunia'), L('HMCS〈サスカトゥーン〉', 'HMCS Saskatoon'), L('HMCS〈シャウィニガン〉', 'HMCS Shawinigan'), L('HMS〈サンフラワー〉', 'HMS Sunflower'), L('HMS〈ヴェッチ〉', 'HMS Vetch'), L('HMS〈ジニア〉', 'HMS Zinnia'),
