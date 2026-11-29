@@ -845,17 +845,21 @@
       </select>
       <div id="uf-lobby-matchup-panel" class="uf-lobby-scenario" role="tabpanel">
         <table class="uf-lobby-matchups" aria-label="国別対戦表">
-          <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>自軍 ↓</span><span>相手 →</span></th></tr></thead>
+          <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>攻撃 ↓</span><span>防御 →</span></th></tr></thead>
           <tbody id="uf-lobby-country-rows"></tbody>
         </table>
         <div class="uf-lobby-settings">
-          <label id="first-player-row" for="first-player-pick">
-            <span>先攻:</span>
-            <select id="first-player-pick">
-              <option value="player">プレイヤー（攻撃側）</option>
-              <option value="ai">AI（防御側）</option>
+          <label for="uf-lobby-player-side">
+            <span>操作する側</span>
+            <select id="uf-lobby-player-side">
+              <option value="attacker">攻撃側</option>
+              <option value="defender">防御側</option>
             </select>
           </label>
+          <select id="first-player-pick" hidden>
+            <option value="player">player</option>
+            <option value="ai">ai</option>
+          </select>
           <label for="time-of-day-pick">
             <span>時間帯:</span>
             <select id="time-of-day-pick">
@@ -1151,8 +1155,8 @@
 <script src="cc.js"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
-<script src="uf_i18n.js?v=scenario-tabs"></script>
-<script src="lang.js?v=scenario-tabs"></script>
+<script src="uf_i18n.js?v=matchup-roles"></script>
+<script src="lang.js?v=matchup-roles"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1180,7 +1184,7 @@ ufApplyZoom();
 <script src="uf_fire_status.js"></script>
 <script src="uf_campaign.js?v=jp-jpeg"></script>
 <script src="uf_phases_ui.js"></script>
-<script src="uf_ai.js?v=three-group-ai"></script>
+<script src="uf_ai.js?v=matchup-roles"></script>
 <script src="uf_cardscore.js"></script>
 <script src="uf_vehicle_data.js"></script>
 <script src="uf_afv.js?v=challenge-formation"></script>
@@ -1191,6 +1195,6 @@ ufApplyZoom();
 <script src="uf_ai3.js?v=three-group-ai"></script>
 <script src="uf_challenge.js?v=challenge-formation"></script>
 <script src="uf_scenario_editor.js?v=matchup-lobby"></script>
-<script src="uf_lobby.js?v=scenario-tabs"></script>
+<script src="uf_lobby.js?v=matchup-roles"></script>
 </body>
 </html>

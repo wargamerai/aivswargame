@@ -3276,19 +3276,6 @@ document.getElementById('phase-skip').addEventListener('click', () => {
   tryAdvanceTerrainPhase();
 });
 
-// 非対称シナリオ選択時に先攻選択UIを表示（C/D共通）
-(function () {
-  const sp = document.getElementById('scenario-pick');
-  const row = document.getElementById('first-player-row');
-  if (!sp || !row) return;
-  const update = () => {
-    const sc = window.SCENARIOS && window.SCENARIOS[sp.value];
-    row.style.display = (sc && sc.asymmetric) ? '' : 'none';
-  };
-  sp.addEventListener('change', update);
-  update();
-})();
-
 // ===== コマンドチャートどおりの AI（ユーザーのチャート 2026-11-07）。行ごとに何回使われたかを数える =====
 // 本番の設定（2026-11-08 ユーザーの指示で全部の国をチャートに入れ替え）。sim/run.js は自分で上書きする
 if (window.__chartAI === undefined) Object.assign(window, { __chartAI: true, __chartNat: 'all', __fire1: true, __gerExtra: true, __nightMove: true, __pillboxFixed3: true, __splitA: { ger: 4, us: 4, rus: 4, jpn: 5, uk: 5 }, __defAdv: 'D', __cDefAdv: true });

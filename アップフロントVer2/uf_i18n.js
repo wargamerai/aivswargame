@@ -267,8 +267,9 @@ window.UF_I18N.scenarioUI = [
 Object.assign(window.UF_I18N.it, {
   'Game mode': 'Modalità di gioco',
   'National matchups': 'Abbinamenti tra nazioni',
-  'Your side ↓': 'La tua fazione ↓',
-  'Opponent →': 'Avversario →',
+  'Attack ↓': 'Attacco ↓',
+  'Defense →': 'Difesa →',
+  'Choose your side': 'Scegli la tua fazione',
   'Scenario': 'Scenario',
   'Choose a scenario': 'Scegli uno scenario',
   'Editor': 'Editor',

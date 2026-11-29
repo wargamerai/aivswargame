@@ -7,14 +7,17 @@
   const scenarioTabList = document.getElementById('uf-lobby-scenarios');
   const matchupPanel = document.getElementById('uf-lobby-matchup-panel');
   const scenarioPicker = document.getElementById('scenario-pick');
+  const playerSide = document.getElementById('uf-lobby-player-side');
+  const firstPlayer = document.getElementById('first-player-pick');
   const campaignFaction = document.getElementById('uf-lobby-campaign-faction');
   const countries = Object.entries(FACTIONS);
   const pairs = [];
   let activeTab = tabs[0];
   let matchup;
 
-  function allowsMatchup(scenario, player, opponent) {
-    return [player, opponent].every(faction =>
+  function allowsMatchup(scenario, attacker, defender) {
+    if (scenario.fixedAttackerFaction && attacker !== scenario.fixedAttackerFaction) return false;
+    return [attacker, defender].every(faction =>
       (!scenario.onlyFactions || scenario.onlyFactions.includes(faction)) &&
       (!FACTIONS[faction].editorOnly || scenario.factions?.[faction]));
   }
@@ -67,10 +70,9 @@
     markSelected(scenarioTabs, tab);
     matchupPanel.setAttribute('aria-labelledby', tab.id);
     scenarioPicker.value = tab.dataset.scenarioId;
-    scenarioPicker.dispatchEvent(new Event('change'));
     const scenario = window.SCENARIOS[scenarioPicker.value];
     for (const pair of pairs) {
-      const allowed = allowsMatchup(scenario, pair.player, pair.opponent);
+      const allowed = allowsMatchup(scenario, pair.attacker, pair.defender);
       pair.check.disabled = pair.label.hidden = !allowed;
       pair.empty.hidden = allowed;
     }
@@ -101,7 +103,7 @@
     return heading;
   }
   for (const [key, country] of countries) {
-    countryColumns.append(countryHeading('uf-lobby-opponent-' + key, 'col', country.name));
+    countryColumns.append(countryHeading('uf-lobby-defender-' + key, 'col', country.name));
     if (!country.editorOnly) campaignFaction.append(new Option(country.name, key));
   }
   campaignFaction.value = campState.faction;
@@ -109,13 +111,13 @@
     campaignFaction.value = campState.faction;
   });
 
-  for (const [player, country] of countries) {
+  for (const [attacker, country] of countries) {
     const row = countryRows.insertRow();
-    const rowHeading = countryHeading('uf-lobby-player-' + player, 'row', country.name);
+    const rowHeading = countryHeading('uf-lobby-attacker-' + attacker, 'row', country.name);
     row.append(rowHeading);
-    for (const [opponent] of countries) {
+    for (const [defender] of countries) {
       const cell = row.insertCell();
-      if (player === opponent) {
+      if (attacker === defender) {
         cell.textContent = '—';
         continue;
       }
@@ -123,13 +125,13 @@
       const check = document.createElement('input');
       check.type = 'radio';
       check.name = 'uf-lobby-matchup';
-      check.value = player + '-' + opponent;
-      check.setAttribute('aria-labelledby', rowHeading.id + ' uf-lobby-opponent-' + opponent);
+      check.value = attacker + '-' + defender;
+      check.setAttribute('aria-labelledby', rowHeading.id + ' uf-lobby-defender-' + defender);
       const empty = document.createElement('span');
       empty.textContent = '0';
       label.append(check);
       cell.append(label, empty);
-      const pair = { player, opponent, check, label, empty };
+      const pair = { attacker, defender, check, label, empty };
       pairs.push(pair);
       check.addEventListener('change', () => {
         if (!check.checked) return;
@@ -152,9 +154,11 @@
       default:
         if (!matchup) return;
         scenarioPicker.value = activeScenarioTab.dataset.scenarioId;
+        const attacking = playerSide.value === 'attacker';
+        firstPlayer.value = attacking ? 'player' : 'ai';
         setupState.fromCampaign = false;
-        setupState.aiFactionOverride = matchup.opponent;
-        openSetupScreen(matchup.player);
+        setupState.aiFactionOverride = attacking ? matchup.defender : matchup.attacker;
+        openSetupScreen(attacking ? matchup.attacker : matchup.defender);
     }
   });
 

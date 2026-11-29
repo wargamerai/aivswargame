@@ -9,8 +9,9 @@ const LANG_EXACT = {
   // 陣営選択
   'ゲームモード': 'Game mode',
   '国別対戦表': 'National matchups',
-  '自軍 ↓': 'Your side ↓',
-  '相手 →': 'Opponent →',
+  '攻撃 ↓': 'Attack ↓',
+  '防御 →': 'Defense →',
+  '操作する側': 'Choose your side',
   'シナリオ': 'Scenario',
   'シナリオを選ぶ': 'Choose a scenario',
   'エディタ': 'Editor',
