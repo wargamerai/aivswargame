@@ -377,8 +377,14 @@ const BulgeRules = (() => {
     const support=unit.support.find(chip=>chip.startsWith('g-peiper:'));
     return movementRoutes(state,unit,{support,returns},1);
   }
+  function fixedFortifications(unit) {
+    // Reconnaissance exposes chits through usedSupport, including in older saves.
+    return unit.support.filter(id=>chit(id).kind==='fort' &&
+      (id===unit.fortified || unit.usedSupport.includes(id)));
+  }
   function transportableSupport(unit) {
-    return unit.support.filter(id => id !== unit.fortified);
+    const fixed = fixedFortifications(unit);
+    return unit.support.filter(id => !fixed.includes(id));
   }
   function returnableSupport(unit, support) {
     return transportableSupport(unit).filter(id=>id!==support || unit.transport===0);
@@ -479,7 +485,7 @@ const BulgeRules = (() => {
         if (observed.has(opponent.hex)) opponent.usedSupport=[...new Set([...opponent.usedSupport,...opponent.support])];
       }
     }
-    if (unit.fortified) drop(state,unit,unit.fortified);
+    for (const id of fixedFortifications(unit)) drop(state,unit,id);
     for (const id of route.excess) drop(state,unit,id);
     if (route.lost) dropAll(state,unit);
     else if (route.support && chit(route.support).discard) drop(state,unit,route.support);
@@ -1591,6 +1597,7 @@ const BulgeRules = (() => {
       case 'advance': {
         if (phase!=='advance' || (action.unit && (!state.combat.advance.ids.includes(action.unit) || !advanceCandidates(state).includes(action.unit)))) return false;
         if (action.unit) {
+          for (const id of fixedFortifications(unit)) drop(state,unit,id);
           unit.hex=state.combat.advance.hex; moveControl(state,side,unit.hex);
           log(state,`${unit.name} が ${unit.hex} へ戦闘後前進。`);
           if (checkGermanSuddenDeath(state)) return true;
