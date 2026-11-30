@@ -656,6 +656,9 @@ const BulgeRules = (() => {
       else if (destination) destination.support.push(id);
       else state.hand.push(id);
     }
+    if (side==='allied' && drawn.length) {
+      state.alliedDraw={chits:drawn,unit:destination?.id ?? null,hex:destination?.hex ?? null};
+    }
     return drawn;
   }
   function placements(state, id) {
@@ -864,6 +867,7 @@ const BulgeRules = (() => {
     delete state.peiper;
     delete state.recoveryUndo;
     delete state.supportDraw;
+    delete state.alliedDraw;
     delete state.supportUndo;
     delete state.supportConfirmed;
     if (['move','reaction','highbeam'].includes(phase)) state.trails=[];

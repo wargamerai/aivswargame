@@ -27,6 +27,7 @@
   const eventChitType = 'application/x-bulge-event-chit';
   const reinforcementType = 'application/x-bulge-reinforcement';
   const unitCounterSize = 43;
+  const alliedSupportBack = {src: 'assets/allied-support-back.jpg', label: '裏向きの支援チット'};
   const chitsByImage = new Map(Object.entries(D.chits).map(([id, chit]) => [`assets/marker-${chit.image}.jpg`, id]));
   const moving = () => ['move', 'reaction', 'highbeam'].includes(state.phase);
   const planning = () => ['attack', 'counter'].includes(state.phase);
@@ -49,6 +50,7 @@
     return `${x},${y}`;
   };
 
+  let previousPhase = null;
   let state = adminPractice ? practiceAdministration() : battlePractice ? practiceBattle() : load();
   let practiceEvent = 'all';
   let practiceEventSide = 'german';
@@ -82,10 +84,15 @@
   const polygons = new Map();
 
   function useHumanControl(board) {
+    // Older saves could mark the current draw as revealed before any of its support was used.
+    const drawn = new Set(Array.isArray(board.alliedDraw?.chits) ? board.alliedDraw.chits : []);
     const units = board.units.map(unit => {
-      if (!unit.movementOrder) return unit;
+      const revealedSupport = unit.side === 'allied' && unit.revealedSupport && drawn.size
+        ? unit.revealedSupport.filter(id => !drawn.has(id) || unit.usedSupport?.includes(id)) : unit.revealedSupport;
+      if (!unit.movementOrder && revealedSupport === unit.revealedSupport) return unit;
       const revised = {...unit};
       delete revised.movementOrder;
+      if (revealedSupport) revised.revealedSupport = revealedSupport;
       return revised;
     });
     const control = {...board.control};
@@ -96,8 +103,12 @@
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
-      if (saved?.version === 1 && Array.isArray(saved.units) && Object.hasOwn(R.phaseNames, saved.phase))
-        return useHumanControl(saved);
+      if (saved?.version === 1 && Array.isArray(saved.units) && Object.hasOwn(R.phaseNames, saved.phase)) {
+        const {previousPhase: checkpoint, ...board} = saved;
+        const current = useHumanControl(board);
+        previousPhase = readPhaseCheckpoint(checkpoint, current);
+        return current;
+      }
     } catch { /* A fresh game also works when browser storage is disabled. */ }
     return null;
   }
@@ -217,12 +228,63 @@
 
   function save() {
     if (practice) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+    try { localStorage.setItem(storageKey, JSON.stringify(previousPhase ? {...state, previousPhase} : state)); }
     catch { /* Play can continue in memory. */ }
+  }
+
+  function phaseChanged(before, after) {
+    return before.phase !== after.phase || before.turnSide !== after.turnSide || before.turn !== after.turn;
+  }
+
+  function readPhaseCheckpoint(checkpoint, current) {
+    const board = checkpoint?.state;
+    if (board?.version !== 1 || !Array.isArray(board.units) || !Array.isArray(board.log) ||
+        !Object.hasOwn(R.phaseNames, board.phase) || board.phase === 'over' ||
+        !['german', 'allied'].includes(board.turnSide) || !Number.isInteger(board.turn) ||
+        !Number.isInteger(board.revision) || !Number.isInteger(current.revision) ||
+        board.revision >= current.revision || !phaseChanged(board, current) ||
+        !Array.isArray(checkpoint.movePlan) || !Array.isArray(checkpoint.attackPlan) || !Array.isArray(checkpoint.recoveryOrders)) return null;
+    try {
+      const restored = useHumanControl(board);
+      if (['move', 'reaction', 'highbeam'].includes(restored.phase) && R.previewMoves(restored, checkpoint.movePlan).rejected.length) return null;
+      if (['attack', 'counter'].includes(restored.phase) && !R.validateAttacks(restored, checkpoint.attackPlan)) return null;
+      if (restored.phase === 'resolve' && !R.battleInfo(restored)) return null;
+      if (restored.phase === 'advance' && !restored.combat?.advance) return null;
+      return {...checkpoint, state: restored};
+    } catch { return null; }
+  }
+
+  function rememberPreviousPhase() {
+    previousPhase = JSON.parse(JSON.stringify({state, movePlan, attackPlan, recoveryOrders,
+      preferDefenderLoss, supportChoices, chosenBattleDie}));
+  }
+
+  function returnToPreviousPhase() {
+    if (!previousPhase || diceAnimating) return;
+    const checkpoint = previousPhase;
+    previousPhase = null;
+    state = {...checkpoint.state, revision: state.revision + 1};
+    announcedPhase = null;
+    if (byId('battle-overview').open) byId('battle-overview').close();
+    closeChitDetail();
+    hideStack();
+    prepare(false);
+    movePlan = checkpoint.movePlan;
+    attackPlan = checkpoint.attackPlan;
+    recoveryOrders = checkpoint.recoveryOrders;
+    preferDefenderLoss = checkpoint.preferDefenderLoss === true;
+    if (state.phase === 'resolve') {
+      supportChoices = checkpoint.supportChoices ?? supportChoices;
+      chosenBattleDie = checkpoint.chosenBattleDie ?? null;
+    }
+    save();
+    note(`${R.phaseNames[state.phase]}フェイズに戻りました。`);
+    focusMap();
   }
 
   function saveGameFile() {
     const data = {format: 'bulge-ai-save', version: 1, state, movePlan, attackPlan, recoveryOrders, preferDefenderLoss};
+    if (previousPhase) data.previousPhase = previousPhase;
     const url = URL.createObjectURL(new Blob([JSON.stringify(data)], {type: 'application/json'}));
     const link = element('a');
     link.href = url;
@@ -268,6 +330,7 @@
       return;
     }
     state = saved.state;
+    previousPhase = readPhaseCheckpoint(saved.previousPhase, state);
     announcedPhase = null;
     if (byId('start-dialog').open) byId('start-dialog').close();
     document.querySelector('.game').hidden = false;
@@ -322,7 +385,7 @@
   }
 
   function addChitTooltip(node, src) {
-    if (src === 'assets/allied-support-back.jpg') {
+    if (src === alliedSupportBack.src) {
       setChitTooltip(node, '未公開の支援チット。公開後に能力を確認できます。');
       return;
     }
@@ -587,7 +650,10 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
 
   function completeStep(command, nextState) {
     const before = state;
+    if (phaseChanged(before, nextState)) rememberPreviousPhase();
     state = nextState;
+    if (state.phase === 'reinforce' && !before.events.length && state.events.length)
+      byId('support-chits').scrollLeft = 0;
     save();
     if (state.phase === 'resolve' && ['reveal-battle', 'choose-at', 'roll', 'apply-battle-losses'].includes(command.type)
         && (state.combat.revealed || state.combat.openSupport)) {
@@ -629,7 +695,6 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
         : command.type === 'recover-batch' ? `${command.units.length}個の部隊の回復を確定しました。`
         : command.type === 'undo-recovery' ? '直前の回復を取り消しました。' : null;
       message = resultMessage ? {text: resultMessage, error: false} : null;
-      if (command.type === 'event') proposeEvent();
       render();
       return;
     }
@@ -655,7 +720,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     attackEdit = null; message = null;
     peiperDraft = false;
     const beforeAdmin = state;
-    if (!practice && state.turn === 1 && ['setup', 'move'].includes(state.phase)) {
+    if (automate && !practice && state.turn === 1 && ['setup', 'move'].includes(state.phase)) {
       const corrected = R.apply(state, {type: 'correct-initial-bridge', side: R.actor(state)});
       if (corrected.ok) state = corrected.state;
     }
@@ -945,7 +1010,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
       return step({type: 'peiper-attack', target: hex});
     if (moving() && range.has(hex)) return moveSelectedTo(hex);
     if (manualAttackPlanning() && R.battleCandidates(state, hex).length) return chooseTarget(hex);
-    if (manualEvent() && hasPendingEvent() && legalHexes.has(hex))
+    if (hasPendingEvent() && legalHexes.has(hex))
       return step({type: 'event', chit: card, hex, effect: eventEffect});
     if (state.phase === 'reentry' && (selected || R.city(hex))) return chooseReentryHex(hex);
     if (state.phase === 'reinforce' && selected && !hasPendingEvent())
@@ -1028,7 +1093,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
 
   function supportPiece(unit, id, showAll = false) {
     return showAll || supportIsPublic(unit, id) ? {src: R.chitImage(id), label: R.chit(id).label}
-      : {src: 'assets/allied-support-back.jpg', label: '裏向きの支援チット'};
+      : alliedSupportBack;
   }
 
   function supportPieces(unit) {
@@ -1835,6 +1900,13 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
       panel.append(options);
       return;
     }
+    const waiting = state.phase === 'reinforce' ? waitingReinforcements(state) : [];
+    if (waiting.length) {
+      const groups = new Map();
+      for (const unit of waiting) groups.set(unit.group, (groups.get(unit.group) ?? 0) + 1);
+      const counts = [...groups].map(([group, count]) => `${group} ${count}部隊`).join('、');
+      panel.append(element('p', `未配置の増援 ${waiting.length}部隊（${counts}）`, 'compact'));
+    }
     if (hasPendingEvent()) {
       if (!card) {
         panel.append(element('p', state.phase === 'reinforce'
@@ -1865,7 +1937,8 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
       }
       if (!manualEvent()) {
         if (eventDraft) panel.append(element('p', `AIが選んだ対象：${location(eventDraft)}`, 'hint'));
-        actions.append(button('イベントを確定', () => step({type: 'event', chit: card, hex: eventDraft, effect: eventEffect}),
+        const label = definition.event === 'bridge' && eventDraft ? '橋梁爆破を配置' : 'イベントを確定';
+        actions.append(button(label, () => step({type: 'event', chit: card, hex: eventDraft, effect: eventEffect}),
           {primary: true, id: 'resolve-event'}));
       }
       else if (legalHexes.size) panel.append(element('p', '色が付いたヘクスをクリックするか、チットをそこへドラッグします。', 'hint'));
@@ -1874,7 +1947,6 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     }
     let blocked = false;
     if (state.phase === 'reinforce') {
-      const waiting = waitingReinforcements(state);
       blocked = waiting.some(unit => R.placements(state, unit.id).length);
       if (waiting.length && !blocked)
         panel.append(element('p', '連絡線の通じる空き都市・補給源など、配置条件を満たすヘクスがありません。', 'hint'));
@@ -2116,13 +2188,14 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     const scroll = tray.scrollLeft;
     tray.replaceChildren();
     const events = hasPendingEvent();
-    const reinforcements = state.phase === 'reinforce' && !events;
+    const reinforcements = state.phase === 'reinforce';
     tray.hidden = !assigningSupport() && (reviewingSupport() || (state.phase !== 'support' && !events && !reinforcements));
     if (tray.hidden) return;
     if (reinforcements) {
-      tray.setAttribute('aria-label', '未配置の増援');
+      tray.setAttribute('aria-label', events ? '未処理イベントと未配置の増援' : '未配置の増援');
+      if (events) renderEventChits(tray);
       for (const unit of waitingReinforcements(projection.state)) {
-        const places = reinforcementPlaces(unit.id);
+        const places = events ? [] : reinforcementPlaces(unit.id);
         const tile = tileButton('', picture(unit), () => {
           selected = selected === unit.id ? null : unit.id;
           message = null;
@@ -2130,7 +2203,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
           tray.scrollLeft = scroll;
           tray.querySelector(`[data-reinforcement="${unit.id}"]`)?.focus({preventScroll: true});
         }, selected === unit.id);
-        const label = `${unit.group} ${unit.name}${places.length ? '' : '（配置先なし）'}`;
+        const label = `${unit.group} ${unit.name}${events ? '（イベント処理待ち）' : places.length ? '' : '（配置先なし）'}`;
         tile.title = label;
         tile.setAttribute('aria-label', label);
         tile.dataset.reinforcement = unit.id;
@@ -2151,10 +2224,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
       : state.phase === 'setup' ? '未配置の初期支援チット'
         : showDummies ? '引いたチットと手元のダミー' : '引いたチット');
     if (events) {
-      for (const id of state.events) {
-        if (manualEvent()) appendAssignableChit(tray, id, R.eventOptions(state, id).length ? eventChitType : null);
-        else tray.append(stackFigure({src: R.chitImage(id), label: R.chit(id).label}));
-      }
+      renderEventChits(tray);
       tray.scrollLeft = scroll;
       return;
     }
@@ -2183,6 +2253,43 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     tray.scrollLeft = scroll;
   }
 
+  function renderEventChits(tray) {
+    for (const id of state.events) {
+      if (manualEvent()) appendAssignableChit(tray, id, R.eventOptions(state, id).length ? eventChitType : null);
+      else {
+        const figure = stackFigure({src: R.chitImage(id), label: R.chit(id).label});
+        figure.classList.add('tile');
+        figure.dataset.chit = id;
+        tray.append(figure);
+      }
+    }
+  }
+
+  function renderAlliedDraw() {
+    const panel = byId('allied-draw');
+    const draw = state.alliedDraw ?? (reviewingSupport() ? {chits: state.supportDraw} : null);
+    panel.replaceChildren();
+    panel.hidden = !Array.isArray(draw?.chits) || !draw.chits.length;
+    if (panel.hidden) return;
+    panel.append(element('strong', '連合軍が引いたチット'));
+    if (draw.hex) {
+      const spot = element('p');
+      spot.append(button(`${nameOf(draw.unit)} · ${location(draw.hex)}`, () => {
+        if (R.unitById(state, draw.unit)?.hex === draw.hex) overviewUnit = draw.unit;
+        render();
+        center(draw.hex);
+      }));
+      panel.append(spot);
+    }
+    const chits = element('div', null, 'stack-pieces');
+    for (const id of draw.chits) {
+      const definition = R.chit(id);
+      if (definition) chits.append(stackFigure(definition.kind === 'event'
+        ? {src: R.chitImage(id), label: definition.label} : alliedSupportBack));
+    }
+    panel.append(chits);
+  }
+
   function announcePhase(turnLabel, phaseLabel, side) {
     const key = [state.turn, state.turnSide, state.phase, side, phaseLabel].join('/');
     if (key === announcedPhase) return;
@@ -2202,6 +2309,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
   }
 
   function render() {
+    if (hasPendingEvent() && !manualEvent() && card !== state.events[0]) proposeEvent();
     projection = moving() ? R.previewMoves(state, movePlan) : {state};
     if (state.phase === 'recovery' && recoveryOrders.length) {
       projection.state = {...state, units: state.units.map(unit =>
@@ -2301,6 +2409,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     status.hidden = !message;
     status.textContent = message?.text ?? '';
     status.classList.toggle('error', Boolean(message?.error));
+    renderAlliedDraw();
     const panel = byId('panel'), actions = byId('actions');
     panel.replaceChildren();
     actions.replaceChildren();
@@ -2313,6 +2422,8 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     else if (phase === 'advance') renderAdvance(panel, actions);
     else if (phase === 'over') panel.append(element('p', state.log.at(-1).text));
     else if (phase !== 'setup') renderAdmin(panel, actions);
+    actions.append(button('前のフェイズに戻る', returnToPreviousPhase,
+      {disabled: !previousPhase || diceAnimating, id: 'previous-phase'}));
     renderResult();
     if (phase === 'resolve' && byId('battle-overview').open) renderBattleOverview();
     renderInspection();
@@ -2462,6 +2573,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
   });
   byId('start-local').addEventListener('click', () => {
     state = fresh('local');
+    previousPhase = null;
     announcedPhase = null;
     byId('start-dialog').close();
     document.querySelector('.game').hidden = false;
@@ -2477,6 +2589,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     practiceEvent = event;
     practiceEventSide = side;
     state = adminPractice ? practiceAdministration(side, event) : practiceBattle();
+    previousPhase = null;
     announcedPhase = null;
     prepare(!adminPractice);
     render();
