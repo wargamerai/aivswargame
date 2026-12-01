@@ -293,8 +293,19 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
   sortSetupPool();
 
   document.getElementById('faction-select').style.display = 'none';
-  document.getElementById('setup-screen').classList.add('active');
+  const setupScreen = document.getElementById('setup-screen');
+  const isCampaign = secondSegment ? state.isCampaign : setupState.fromCampaign;
+  setupScreen.classList.add('active');
+  setupScreen.classList.toggle('campaign-setup', Boolean(isCampaign));
   const fac = FACTIONS[factionKey];
+  const campaignMatch = document.getElementById('setup-campaign-match');
+  campaignMatch.hidden = !isCampaign;
+  if (isCampaign) {
+    const opponent = FACTIONS[secondSegment ? getFactionKey(state.ai) : setupState.aiFactionOverride];
+    const time = setupIsNight(scenario) ? '夜戦' : '昼戦';
+    campaignMatch.textContent = `対戦相手 ${opponent.flag} ${opponent.name} ／ ${time}`;
+    if (scenario.campaignYear) campaignMatch.textContent += ` ／ ${scenario.campaignYear}年`;
+  }
   const roleLabel = (scenario.fixedAttackerFaction || scenario.id === 'C' || scenario.defenderInitialBuildings) ? (playerRole === 'attacker' ? '攻撃側・先攻' : '防御側・後攻') : '';
   document.getElementById('setup-title').textContent =
     `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge ? scenario.name : `シナリオ${scenario.id}「${scenario.name}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
@@ -962,6 +973,10 @@ function countLeadersInGroup(gi) {
 
 document.getElementById('setup-back').addEventListener('click', () => {
   document.getElementById('setup-screen').classList.remove('active');
+  if (setupState.fromCampaign) {
+    openCampaignScreen(setupState.faction);
+    return;
+  }
   document.getElementById('faction-select').style.display = '';
   if (setupState.returnToEditor) {
     window.UF_SCENARIO_EDITOR.open(setupState.scenario?.challenge ? 'challenge' : 'victory');
@@ -1183,6 +1198,7 @@ function openCampaignScreen(faction) {
   document.getElementById('faction-select').style.display = 'none';
   document.getElementById('campaign-screen').classList.add('active');
   renderCampaign();
+  refreshCampaignEditorStatus();
 }
 
 document.getElementById('camp-back').addEventListener('click', () => {
@@ -1195,44 +1211,8 @@ document.querySelectorAll('#camp-fac-pick button').forEach(btn => {
     campState.faction = btn.dataset.faction;
     campState.selected.clear();
     renderCampaign();
+    refreshCampaignEditorStatus();
   });
-});
-
-// シナリオ開始: シナリオ・AI陣営・役割をランダム決定し、setup-screen へ
-document.getElementById('camp-start-scenario').addEventListener('click', () => {
-  const ids = ['A', 'B', 'C', 'D', ...Object.values(window.SCENARIOS)
-    .filter(scenario => scenario.matchupKeys
-      ? scenario.matchupKeys.some(key => key.split('-').includes(campState.faction))
-      : scenario.fixedAttackerFaction && scenario.onlyFactions.includes(campState.faction))
-    .map(scenario => scenario.id)];
-  const scenarioId = ids[Math.floor(Math.random() * ids.length)];
-  const sp = document.getElementById('scenario-pick');
-  if (sp) sp.value = scenarioId;
-  const scenario = (window.SCENARIOS || {})[scenarioId];
-  if (scenario && scenario.asymmetric) {
-    const roles = ['player', 'ai'];
-    const role = roles[Math.floor(Math.random() * roles.length)];
-    const fp = document.getElementById('first-player-pick');
-    if (fp) fp.value = role;
-  }
-  const others = (scenario?.onlyFactions || ['ger', 'rus', 'us', 'jpn', 'uk'])
-    .filter(f => f !== campState.faction);
-  let aiFaction = others[Math.floor(Math.random() * others.length)];
-  // 国別の組み合わせがあるシナリオは、自分の国が入った組み合わせからランダムに選ぶ
-  let pairScenario = null;
-  if (scenario?.matchupKeys) {
-    const keys = scenario.matchupKeys.filter(key => key.split('-').includes(campState.faction));
-    const [attacker, defender] = keys[Math.floor(Math.random() * keys.length)].split('-');
-    aiFaction = attacker === campState.faction ? defender : attacker;
-    pairScenario = window.UF_SHEET_MATCHUP?.(scenarioId, attacker, defender) || null;
-  }
-  setupState.aiFactionOverride = aiFaction;
-  setupState.fromCampaign = true;
-  // キャンペーンでは 1/3 の確率で夜間モード
-  const _tod = document.getElementById('time-of-day-pick');
-  if (_tod) _tod.value = (Math.random() < 1/3) ? 'night' : 'day';
-  document.getElementById('campaign-screen').classList.remove('active');
-  openSetupScreen(campState.faction, pairScenario);
 });
 
 const STATUS_LABEL = { active: '', wounded: '負傷', killed: '戦死', retired: '離脱' };
