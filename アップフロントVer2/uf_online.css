@@ -81,3 +81,11 @@
   cursor: default;
 }
 .uf-online-formation-locked #setup-start { pointer-events: none; }
+
+.uf-online-guide-link {
+  display: inline-block;
+  margin-block: .35rem;
+  color: #ffdca2;
+  text-underline-offset: .2em;
+}
+.uf-online-guide-link:focus-visible { outline: 2px solid #ffc46e; outline-offset: 3px; }

@@ -358,11 +358,21 @@ const UF_ONLINE_LOBBY = (() => {
     }
   }
 
+  function guideLink() {
+    const link = element('a', tr('接続ガイドを開く', 'Open the connection guide'));
+    link.href = 'online-guide.html?lang=' + (LANG === 'ja' ? 'ja' : 'en');
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.className = 'uf-online-guide-link';
+    return link;
+  }
+
   function mount() {
     if (modal) return;
     const panel = document.getElementById('uf-lobby-panel-online');
-    if (panel) panel.textContent = tr('招待を送るか、参加リンクを受け取って、二人で対戦できます。',
-      'Invite a player or join an invitation to play head to head.');
+    if (panel) panel.replaceChildren(element('p',
+      tr('招待を送るか、参加リンクを受け取って、二人で対戦できます。',
+        'Invite a player or join an invitation to play head to head.')), guideLink());
 
     modal = element('dialog');
     modal.id = 'uf-online-lobby';
@@ -484,7 +494,7 @@ const UF_ONLINE_LOBBY = (() => {
     });
     guestResult.append(setupLabel(tr('相手へ送る返答コード', 'Answer code to send back'), answer), copyButton(answer));
     guest.append(setupLabel(receivedInviteLabel, invite), join, guestResult);
-    modal.replaceChildren(header, ...(localJoin ? [localJoin] : []), host, guest, status);
+    modal.replaceChildren(header, guideLink(), ...(localJoin ? [localJoin] : []), host, guest, status);
     controls = { status, invite };
     updateMatchups();
   }
