@@ -229,7 +229,7 @@ function hasPillbox(group) {
 
 // 地雷原配置時のランダム1名攻撃
 /** §24.31/§24.32 地雷原の攻撃を兵士1人に解決する。rncMode: 'abs'＝RNC の数字を色に関係なく足す（24.31）、'signed'＝赤は－・黒は＋（24.4） */
-function _minefieldAttackSoldier(group, card, side, target, rncMode) {
+function _minefieldAttackSoldier(group, card, side, target, rncMode, remoteReactions = false) {
   const R = window.INFANTRY_RULES;
   const atkMatch = (card.terrain.modifier || '').match(/Atk:(\d+)/);
   const atk = atkMatch ? parseInt(atkMatch[1], 10) : 4;
@@ -254,19 +254,22 @@ function _minefieldAttackSoldier(group, card, side, target, rncMode) {
   const panicMod = moraleMod - Number(Boolean(group.encircled && wasPinned));
   const r = R.resolveFireOnSoldier(atk + wireMod, rnc, def, wasPinned, rpc0r, moraleMod, panicMod, 0, R.rpc7wOf(rc));
   r.result = berserkFireResult(r, group, target, def, side, rpc0r);
-  if (r.result === 'WOUND') r.result = applyWound(target); // §33.1
-  if (r.result === 'KIA' || r.result === 'PANIC_KIA') R.killSoldier(target);
-  else if (r.result === 'PANIC_ROUT') R.routSoldier(target);
-  else if (r.result === 'PIN') r.result = applyPersonnelPin(target);
-  return `${def.name}: 攻撃力${atk}${wireMod ? '+鉄条網1' : ''} ${rnc >= 0 ? '+' : ''}${rnc}（RNC ${red ? '赤' : '黒'}${abs}）→ ${r.result}`;
+  const finish = remoteHeroApproved => {
+    if (r.result === 'WOUND') r.result = applyWound(target, remoteHeroApproved); // §33.1
+    if (r.result === 'KIA' || r.result === 'PANIC_KIA') R.killSoldier(target);
+    else if (r.result === 'PANIC_ROUT') R.routSoldier(target);
+    else if (r.result === 'PIN') r.result = applyPersonnelPin(target, remoteHeroApproved);
+    return `${def.name}: 攻撃力${atk}${wireMod ? '+鉄条網1' : ''} ${rnc >= 0 ? '+' : ''}${rnc}（RNC ${red ? '赤' : '黒'}${abs}）→ ${r.result}`;
+  };
+  return remoteReactions ? Promise.resolve(requestInfantryHero(target, r.result)).then(finish) : finish(false);
 }
 
 /** §24.31 地雷原攻撃: RPC で1つの位置を決め、RNC の数字（色に関係なく）を攻撃力に足す */
-function triggerMinefieldAttack(group, card, side) {
-  return withDeckAttack(() => triggerMinefieldAttackInProgress(group, card, side));
+function triggerMinefieldAttack(group, card, side, remoteReactions = false) {
+  return withDeckAttack(() => triggerMinefieldAttackInProgress(group, card, side, remoteReactions));
 }
 
-function triggerMinefieldAttackInProgress(group, card, side) {
+function triggerMinefieldAttackInProgress(group, card, side, remoteReactions) {
   const R = window.INFANTRY_RULES;
   if (!R) return;
   const rpcCard = drawTerrainCard();
@@ -276,9 +279,12 @@ function triggerMinefieldAttackInProgress(group, card, side) {
   const target = pickByRPC(rpcCard, targets);
   if (!target) return;
   const pos = targets.cards.filter(R.isAlive).indexOf(target) + 1;
-  const line = _minefieldAttackSoldier(group, card, side, target, 'abs');
-  if (line) alert(`§24.31 地雷原攻撃（GROUP ${group.name} の位置 ${pos}）\n${line}`);
-  renderField(side);
+  const line = _minefieldAttackSoldier(group, card, side, target, 'abs', remoteReactions);
+  const finish = result => {
+    if (result) alert(`§24.31 地雷原攻撃（GROUP ${group.name} の位置 ${pos}）\n${result}`);
+    renderField(side);
+  };
+  return remoteReactions ? Promise.resolve(line).then(finish) : finish(line);
 }
 
 /** §24.4 地雷原の上の移動カード1枚の上に自分で地形カードを置いて出る: 全員がそれぞれの RNC で攻撃を受ける（赤は－、黒は＋） */

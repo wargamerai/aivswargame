@@ -2,6 +2,7 @@
 // （index.html から切り出したもの。読み込む順番が大事: index.html の <script src> の順で読み込む）
 // ===== アクションメニュー =====
 function playerCanStartAction() {
+  if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return false;
   return state.phase === 'play' && state.currentTurn === 'player' &&
     !state.radioResolving && !state.resolvingPlayerDiscards && !deckAttackInProgress() && !settleDeckTimeLimit();
 }
@@ -45,6 +46,9 @@ document.getElementById('btn-discard').addEventListener('click', () => {
 
 document.getElementById('btn-end-turn').addEventListener('click', async () => {
   if (!playerCanStartAction()) return;
+  const online = window.UF_ONLINE?.active;
+  if (online) UF_ONLINE.actionStart();
+  try {
   // §4.6 相手が直前のターンに何もしていなければ、アクションか捨て札をしなければならない
   const _playerDid = (window.DISCARD_RULES && window.DISCARD_RULES.didAnything())
     || (state.actedGroups && state.actedGroups.size > 0);
@@ -67,6 +71,9 @@ document.getElementById('btn-end-turn').addEventListener('click', async () => {
   endPlayerTurn(draw);
   updateConfirmBtn();
   updateDecideBtn();
+  } finally {
+    if (online) UF_ONLINE.actionEnd();
+  }
 });
 
 // §4.3・§14.5 複数の捨て札攻撃は、結果を見る前に札と目標を確定する。
@@ -115,7 +122,7 @@ async function resolvePlayerDiscardAttacks() {
       if (entry.kind === 'snipe') {
         await withDeckAttack(() => resolvePlayerSniper(entry.card, group));
       } else {
-        resolvePlayerEnemyTerrain(entry.card, group, index);
+        await resolvePlayerEnemyTerrain(entry.card, group, index);
       }
     }
   } finally {
@@ -126,11 +133,14 @@ async function resolvePlayerDiscardAttacks() {
 async function resolvePlayerSniper(card, group) {
   const soldier = drawSniperTarget(group);
   if (!soldier) { pushTerrainToDiscard(card); return; }
+  if (window.UF_ONLINE?.active) {
+    await window.UF_ONLINE_REACTIONS.heroRally(group, [soldier], radioText('狙撃', 'Sniper attack'));
+  }
   const judge = ccDrawCard('player');
   if (!judge) { pushTerrainToDiscard(card); return; }
   noteSurpriseAttack('player', 'ai');
   showJudgeCard(judge);
-  const shot = resolveSniperShot(card, soldier, group, 'ai', judge);
+  const shot = await resolveSniperShot(card, soldier, group, 'ai', judge);
   state.playerSnipeRncThisTurn = shot.rnc;
   noteSniperCheck(group, shot.rnc);
   pushTerrainToDiscard(card);
@@ -139,7 +149,7 @@ async function resolvePlayerSniper(card, group) {
   renderField('player'); renderField('ai'); renderHands();
 }
 
-function resolvePlayerEnemyTerrain(card, grp, index) {
+async function resolvePlayerEnemyTerrain(card, grp, index) {
   recordEnemyTerrainDiscard(grp, card.terrain.type);
   const isStream = card.terrain && card.terrain.type === 'STREAM';
   const isWire = card.terrain && card.terrain.type === 'WIRE';
@@ -150,15 +160,24 @@ function resolvePlayerEnemyTerrain(card, grp, index) {
   // §8.5 河川/煙幕/鉄条網/地雷原は拒否不可。他は移動カードがあれば50%の確率で拒否
   if (terrainEntryForbidden(grp, card.terrain.type, 'ai')) {
     refuseTerrainCard(grp, card, 'ai');
-    alert(`AI は GROUP ${grp.name} が入れない地形を拒否しました。`);
-  } else if (partisanTrap('player',grp,card)) {
+    if (window.UF_ONLINE?.active) {
+      ufReportLog('ai', radioText(`GROUP ${grp.name} が入れない地形を拒否しました。`,
+        `Group ${grp.name} cannot enter the terrain and refused it.`), 'ai');
+    } else {
+      alert(`AI は GROUP ${grp.name} が入れない地形を拒否しました。`);
+    }
+  } else if (await partisanTrap('player', grp, card, window.UF_ONLINE?.active)) {
     // §37.6 判定後に取り除き、地形は変えない。
   } else if (!isStream && !isWire && !isMinefield && !isSmoke && !forcedMarsh &&
       (grp.forming || (lastMove && (lastMove.mode === 'lateral' || !transferLocksRange('ai', index)))) &&
-      Math.random() < 0.5) {
+      (window.UF_ONLINE?.active ? await window.UF_ONLINE_REACTIONS.refuseTerrain(grp, card) : Math.random() < 0.5)) {
     const forming = grp.forming;
     refuseTerrainCard(grp, card, 'ai');
-    alert(forming ? 'AI: 地形を拒否したため、移送兵は元のグループに戻りました。' : 'AI: 地形カードを拒否しました。');
+    if (window.UF_ONLINE?.active) {
+      ufReportLog('ai', radioText('相手が地形カードを拒否しました。', 'Your opponent refused the terrain card.'), 'ai');
+    } else {
+      alert(forming ? 'AI: 地形を拒否したため、移送兵は元のグループに戻りました。' : 'AI: 地形カードを拒否しました。');
+    }
   } else {
     // §7.34 受け入れ: 下のカードを全て捨て札（煙幕/鉄条網は重ねるだけ）
     const tType1 = card.terrain && card.terrain.type;
@@ -172,7 +191,7 @@ function resolvePlayerEnemyTerrain(card, grp, index) {
     pushTerrainWithFaction(grp, card);
     // 地雷原配置時の即座攻撃
     if (tType1 === 'MINEFIELD') {
-      triggerMinefieldAttack(grp, card, 'ai');
+      await triggerMinefieldAttack(grp, card, 'ai', window.UF_ONLINE?.active);
     }
     // §7.3 捨て札扱いなのでアクションにはしない
   }
@@ -275,7 +294,7 @@ function pickByRPC(rpcCard, group, eligible = window.INFANTRY_RULES.isAlive) {
 }
 
 /** §14.3 / §33.1: 狙撃の最小KIA値または敗走で、7wが印刷士気と等しい場合だけ負傷する。 */
-function resolveSniperShot(card, soldier, group, side, judge) {
+async function resolveSniperShot(card, soldier, group, side, judge) {
   italianSurrenderAttacked(group);
   const R = window.INFANTRY_RULES;
   const readRange = label => {
@@ -290,7 +309,7 @@ function resolveSniperShot(card, soldier, group, side, judge) {
   const def = R.lookupSoldier(soldier, faction);
   const wasPinned = R.isPinned(soldier);
   if (result !== 'MISS' && window.AFV.isAfvCard(soldier)) {
-    result = window.AFV.applySniperHit(soldier, result === 'KIA');
+    result = await window.AFV.resolveSniperHit(soldier, result === 'KIA');
   } else if (result !== 'MISS' && infantryGunProfile(soldier, side)) {
     if (result === 'KIA' && loseInfantryGunCrew(soldier, side)) {
       R.pinSoldier(soldier);
@@ -306,10 +325,12 @@ function resolveSniperShot(card, soldier, group, side, judge) {
       result = berserkFireResult({ result }, group, soldier, def, side, rpc);
     }
     const canWound = result === 'PANIC_ROUT' || (result === 'KIA' && rnc === kia[0]);
-    if (canWound && R.rpc7wOf(judge) === Number(def?.printedMorale ?? def?.morale)) result = applyWound(soldier);
+    if (canWound && R.rpc7wOf(judge) === Number(def?.printedMorale ?? def?.morale)) {
+      result = applyWound(soldier, await requestInfantryHero(soldier, 'WOUND'));
+    }
     if (result === 'KIA' || result === 'PANIC_KIA') R.killSoldier(soldier);
     else if (result === 'PANIC_ROUT') R.routSoldier(soldier);
-    else if (result === 'PIN' && applyPersonnelPin(soldier) !== 'PIN') result = 'MISS';
+    else if (result === 'PIN' && applyPersonnelPin(soldier, await requestInfantryHero(soldier, 'PIN')) !== 'PIN') result = 'MISS';
   }
   if (result !== 'MISS' && result !== 'WOUND' && soldier.infiltrating) window.CC_ACTION.clearSoldierInfiltration(soldier);
   const flag = state[side].flag;
@@ -551,13 +572,14 @@ window.updateConfirmBtn = updateConfirmBtn;
 
 document.getElementById('btn-confirm').addEventListener('click', () => {
   if (!playerCanStartAction()) return;
-  if (['mine-remove', 'repair'].includes(state.selectedAction)) return withDeckAttack(confirmPlayerAction);
-  return confirmPlayerAction();
+  const act = () => ['mine-remove', 'repair'].includes(state.selectedAction)
+    ? withDeckAttack(confirmPlayerAction) : confirmPlayerAction();
+  return window.UF_ONLINE?.active ? UF_ONLINE.runAction(act) : act();
 });
 
 document.getElementById('btn-place-open-ground').addEventListener('click', event => {
   if (event.currentTarget.hidden || !playerCanStartAction()) return;
-  return confirmPlayerAction(true);
+  return window.UF_ONLINE?.active ? UF_ONLINE.runAction(() => confirmPlayerAction(true)) : confirmPlayerAction(true);
 });
 
 async function confirmPlayerAction(asOpenGround = false) {
@@ -1741,10 +1763,13 @@ function updateDecideBtn() {
   slot.disabled = !ok;
 }
 
-document.getElementById('judge-slot').addEventListener('click', () => {
+document.getElementById('judge-slot').addEventListener('click', async () => {
   const slot = document.getElementById('judge-slot');
   if (!slot.classList.contains('armed')) return;
   if (!playerCanStartAction()) return;
+  const online = window.UF_ONLINE?.active;
+  if (online) UF_ONLINE.actionStart();
+  try {
   const act = state.selectedAction;
   // §4.3/§14.1 捨て札をしたターンは、国籍によってはアクション（射撃）できない
   if ((act === 'fire' || act === 'mortar') && window.DISCARD_RULES && window.DISCARD_RULES.canStillAct && !window.DISCARD_RULES.canStillAct()) {
@@ -1752,9 +1777,9 @@ document.getElementById('judge-slot').addEventListener('click', () => {
     return;
   }
   if (act === 'fire') {
-    resolveFireAction();
+    await resolveFireAction();
   } else if (act === 'mortar') {
-    resolveMortarAction();
+    await resolveMortarAction();
   } else {
     // 他のアクションは判定カードのみ表示 (中身は順次実装)
     const indices = [...state.selectedHand].sort((a,b) => b-a);
@@ -1776,6 +1801,9 @@ document.getElementById('judge-slot').addEventListener('click', () => {
   renderField('player'); renderField('ai');
   renderHands();
   updateDecideBtn();
+  } finally {
+    if (online) UF_ONLINE.actionEnd();
+  }
 });
 
 function showJudgeCard(card) {

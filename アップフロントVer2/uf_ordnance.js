@@ -375,12 +375,15 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
   if (side === 'ai') {
     await showAIAction(title, fireCard, source);
     await askPlayerHeroRally(target, ordnanceTargets(target, plan.own));
+  } else if (window.UF_ONLINE?.active) {
+    await window.UF_ONLINE_REACTIONS.heroRally(target, ordnanceTargets(target, plan.own), title);
   }
   if (weapon.kind === 'afvFlame' || weapon.kind === 'flame') {
     markFiredAt(plan.own, target);
     const R = window.INFANTRY_RULES;
     const conceal = canUseConcealment(target) ?
-      (side === 'ai' ? await askPlayerConcealment() : aiUseConcealment()) : [];
+      (side === 'ai' ? await askPlayerConcealment() : (window.UF_ONLINE?.active
+        ? await window.UF_ONLINE_REACTIONS.concealment(target, { title }) : aiUseConcealment())) : [];
     const raw = Number(fireCard.terrain.type.match(/\d+$/)?.[0]) || 0;
     const cardsStrength = halvedFireStrength(raw, false, state.isNight && !isGroupFlared(target));
     const pillboxStrength = pillboxRelation(side, source, targetIndex) === 'half' ?
@@ -396,12 +399,12 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
       if (extra) {
         const roll = ordnanceRNC(extra);
         const rnc = roll.red ? -roll.number : roll.number;
-        const hit = window.AFV.applyOrdnanceHit(target, plan.own, finalFP + rnc, side,
+        const hit = await window.AFV.applyOrdnanceHit(target, plan.own, finalFP + rnc, side,
           source, targetIndex, { ignoreTerrain: true, ignoreCrossFire: true });
         results.push({ ...hit, rnc, sum: finalFP + rnc, rncColor: roll.red ? '赤' : '黒', finalFP });
       }
     } else {
-      results.push(...resolveSupportHits(target, enemySide, strength, false, false, true, plan.own, null, false, concealMod));
+      results.push(...await resolveSupportHits(target, enemySide, strength, false, false, true, plan.own, null, false, concealMod));
     }
     if (results.some(result => result.rncColor === '赤' && result.rnc <= -5)) {
       if (weapon.kind === 'afvFlame') plan.card._mainGunMalfunctioned = true;
@@ -412,7 +415,8 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
     return true;
   }
   const conceal = canUseConcealment(target, true) ?
-    (side === 'ai' ? await askPlayerConcealment() : aiUseConcealment()) : [];
+    (side === 'ai' ? await askPlayerConcealment() : (window.UF_ONLINE?.active
+      ? await window.UF_ONLINE_REACTIONS.concealment(target, { title, forOrdnance: true }) : aiUseConcealment())) : [];
   const concealment = Math.abs(getConcealMod(conceal, enemySide));
   const hero = ['rocket','atr','piat','faust'].includes(weapon.kind) &&
     _useHeroFromHand(side, radioText('ヒーローカードでこの対戦車兵器の命中頻度を1上げますか？',
@@ -463,9 +467,9 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
         const roll = ordnanceRNC(extra);
         const signed = roll.red ? -roll.number : roll.number;
         const outcome = mortar ?
-          mortarVehicleOutcome(target, strength + signed, roll, rnc,
+          await mortarVehicleOutcome(target, strength + signed, roll, rnc,
             window.AFV.isHullDown(target, plan.own, isFlankFire(side, source, targetIndex))) :
-          window.AFV.applyOrdnanceHit(target, plan.own, strength + signed, side, source, targetIndex,
+          await window.AFV.applyOrdnanceHit(target, plan.own, strength + signed, side, source, targetIndex,
             { againstCrew: plan.againstCrew });
         const finalFP = strength + outcome.terrainModifier;
         results.push({ name:outcome.name, rnc:signed, sum:finalFP+signed,
@@ -473,7 +477,7 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
       }
     } else {
       const strengths = new Map(hits.map(([card, hitProfile]) => [card, baseEffect(hitProfile) + elevation]));
-      results.push(...resolveSupportHits(target, enemySide, strength, false, true, false, plan.own, strengths, mortar, 0, redZero));
+      results.push(...await resolveSupportHits(target, enemySide, strength, false, true, false, plan.own, strengths, mortar, 0, redZero));
     }
   }
   const status = malfunction ? radioText('故障','Malfunction') : accepted ? radioText('命中','Hit') : radioText('外れ','Miss');
@@ -490,11 +494,12 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
   return true;
 }
 
-function mortarVehicleOutcome(target, strength, damageDraw, hitDraw, hullDown = false) {
+async function mortarVehicleOutcome(target, strength, damageDraw, hitDraw, hullDown = false) {
   const afv = window.AFV;
   const card = afv.afvCard(target);
   const critical = !hitDraw.red && afv.radioCritical(target, card, damageDraw.red, damageDraw.number, hullDown);
-  return { name: afv.defOf(card).name, result: critical || afv.applyExposedCrewHit(card, strength), terrainModifier: 0 };
+  const result = critical || await afv.applyExposedCrewHit(card, strength, window.UF_ONLINE?.active);
+  return { name: afv.defOf(card).name, result, terrainModifier: 0 };
 }
 
 async function aiUseOrdnance(acceptPlan = () => true, comparePlans) {

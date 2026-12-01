@@ -58,10 +58,13 @@ function partisanCanAmbush(side, source, target) {
     [source,target].every(g => !g.cards.some(c => rules.isAlive(c) && rules.isPinned(c)));
 }
 
-function partisanTrap(side, target, card) {
+function partisanTrap(side, target, card, remoteReactions = false) {
   if (!partisanSide(side) || card.terrain?.type !== 'MINEFIELD' || !isMovingIgnoringOverlays(target)) return false;
-  triggerMinefieldAttack(target, card, _enemySide(side));
-  card._minefieldPlaced = true;
-  updateDeckCounts();
-  return true;
+  const attack = triggerMinefieldAttack(target, card, _enemySide(side), remoteReactions);
+  const finish = () => {
+    card._minefieldPlaced = true;
+    updateDeckCounts();
+    return true;
+  };
+  return remoteReactions ? Promise.resolve(attack).then(finish) : finish();
 }

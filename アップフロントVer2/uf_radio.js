@@ -74,7 +74,7 @@ function ordnanceTargets(target, source) {
     card.infiltratedGroupSide !== origin.side || card.infiltratedGroupIdx !== origin.idx);
 }
 
-function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=false, flame=false, source=null, hitStrengths=null, mortar=false, concealMod=0, redZero=false) {
+async function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=false, flame=false, source=null, hitStrengths=null, mortar=false, concealMod=0, redZero=false) {
   const R = window.INFANTRY_RULES;
   const faction = getFactionKey(state[targetSide]);
   const terrain = target.terrain.filter(card => {
@@ -99,10 +99,12 @@ function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=fa
   const trench = breakdown.find(item => item.type === 'TRENCH');
   // §44.6 赤い0の砲の最大打撃数は0。鉄条網と移動による＋の修正だけは加える
   const wirePlus = breakdown.filter(item => item.type === 'WIRE' && item.mod > 0).reduce((sum, item) => sum + item.mod, 0);
-  return ordnanceTargets(target, source).filter(card => R.isAlive(card) && (!hitStrengths || hitStrengths.has(card))).flatMap(card => {
+  const results = [];
+  const targets = ordnanceTargets(target, source).filter(card => R.isAlive(card) && (!hitStrengths || hitStrengths.has(card)));
+  for (const card of targets) {
     const draw = ccDrawCard(state.currentTurn);
     const def = R.lookupSoldier(card, faction);
-    if (!draw || !def) return [];
+    if (!draw || !def) continue;
     const red = draw.terrain.rncColor === '赤';
     const value = Number(draw.terrain.range) || 0;
     const rnc = red ? -value : value;
@@ -118,24 +120,26 @@ function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=fa
     const adjusted = def.afv ? hit : hit - infantrySupport + (hullDown ? jungleFireMod() : terrainMod);
     let finalFP = adjusted + personnelDefenseAdjustment(card, targetSide, hullDown || def.afv ? 0 : trench?.mod, concealMod);
     if (redZero && !def.afv) finalFP = Math.min(finalFP, wirePlus + (card.transfer ? 2 : 0));
-    if (!result && def.afv) result = window.AFV.applyExposedCrewHit(card, finalFP + rnc);
+    if (!result && def.afv) result = await window.AFV.applyExposedCrewHit(card, finalFP + rnc, window.UF_ONLINE?.active);
     if (!result) {
       const rpc = Number(draw.terrain.dice?.['0r']) || 0;
       const resolution = R.resolveFireOnSoldier(finalFP, rnc, def, pinned,
         rpc, moraleMod, panicMod, 0, R.rpc7wOf(draw), ordnance || radio);
       result = berserkFireResult(resolution, target, card, def, targetSide, rpc);
-      if (result === 'WOUND') result = applyWound(card);
+      const remoteHeroApproved = await requestInfantryHero(card, result);
+      if (result === 'WOUND') result = applyWound(card, remoteHeroApproved);
       if (result === 'KIA' || result === 'PANIC_KIA') R.killSoldier(card);
       else if (result === 'PANIC_ROUT') R.routSoldier(card);
-      else if (result === 'PIN') result = applyPersonnelPin(card);
+      else if (result === 'PIN') result = applyPersonnelPin(card, remoteHeroApproved);
       if (result !== 'NONE' && def.leader === '分隊長') applySLDamagePenalty(targetSide);
     }
     const defense = def.afv ? {} : R.fireDefenseValues(def, pinned, pinned ? panicMod : moraleMod, 0, ordnance || radio);
-    return [{
+    results.push({
       name: def.name || card.id, rnc, rncColor: red ? '赤' : '黒', result, finalFP,
       sum: finalFP + rnc, ...defense, wasPinned: pinned
-    }];
-  });
+    });
+  }
+  return results;
 }
 
 async function resolveRadioMission(side, source, targetIndex, card) {
@@ -158,9 +162,12 @@ async function resolveRadioMissionInProgress(side, source, targetIndex, card) {
     if (defender === 'player') {
       await showAIAction(title, card, source);
       await askPlayerHeroRally(target);
+    } else if (window.UF_ONLINE?.active) {
+      await window.UF_ONLINE_REACTIONS.heroRally(target, attackTargetsOf(target), title);
     }
     const conceal = canUseConcealment(target)
-      ? (defender === 'player' ? await askPlayerConcealment() : aiUseConcealment()) : [];
+      ? (defender === 'player' ? await askPlayerConcealment() : (window.UF_ONLINE?.active
+        ? await window.UF_ONLINE_REACTIONS.concealment(target, { title }) : aiUseConcealment())) : [];
     const penalty = Math.max(0, -getConcealMod(conceal, defender));
     const draw = ccDrawCard(state.currentTurn);
     const red = draw?.terrain.rncColor === '赤';
@@ -173,7 +180,7 @@ async function resolveRadioMissionInProgress(side, source, targetIndex, card) {
         success ? radioText('砲撃成立', 'Fire mission accepted') : radioText('砲撃不成立', 'Fire mission denied'));
     if (success) italianSurrenderAttacked(target);
     const strength = state.scenario?.radioStrength?.[getFactionKey(state[side])] ?? 5;
-    const results = success ? resolveSupportHits(target, defender, strength, true) : [];
+    const results = success ? await resolveSupportHits(target, defender, strength, true) : [];
     ufReportLog(side, title + ' · ' + status, side);
     await showFireResultOverlay(title + ' · ' + status, results, [card, ...conceal, draw].filter(Boolean));
     cleanupEliminatedGroups();

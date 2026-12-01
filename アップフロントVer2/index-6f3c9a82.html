@@ -6,6 +6,7 @@
 <meta charset="UTF-8">
 <title>Up Front</title>
 <link rel="stylesheet" href="uf_bid_dyo.css">
+<link rel="stylesheet" href="uf_online.css?v=online-20261202">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -328,6 +329,8 @@
     display: flex; flex-direction: column;
   }
   .ap-controls > * { flex-shrink: 0; }
+  #uf-save-controls { gap: 4px; margin-top: 4px; }
+  #uf-save-controls:not([hidden]) { display: flex; }
   .ap-action-log {
     flex: 0 0 clamp(88px, 19vh, 155px); min-height: 0; margin-top: 6px;
     display: flex; flex-direction: column; background: #222; border: 1px solid #555; border-radius: 4px;
@@ -853,6 +856,7 @@
       <button id="uf-lobby-tab-scenario" role="tab" type="button" aria-selected="true" aria-controls="uf-lobby-panel-scenario">シナリオ</button>
       <button id="uf-lobby-tab-dyo" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-dyo" tabindex="-1">入札型DYO</button>
       <button id="uf-lobby-tab-challenge" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-challenge" tabindex="-1">チャレンジ</button>
+      <button id="uf-lobby-tab-online" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-online" tabindex="-1">オンライン対戦</button>
       <button id="uf-lobby-tab-campaign" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-campaign" tabindex="-1">キャンペーン</button>
     </div>
     <section id="uf-lobby-panel-scenario" role="tabpanel" aria-labelledby="uf-lobby-tab-scenario">
@@ -915,6 +919,7 @@
     <section id="uf-lobby-panel-challenge" role="tabpanel" aria-labelledby="uf-lobby-tab-challenge" hidden>
       <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
     </section>
+    <section id="uf-lobby-panel-online" role="tabpanel" aria-labelledby="uf-lobby-tab-online" hidden></section>
     <section id="uf-lobby-panel-campaign" role="tabpanel" aria-labelledby="uf-lobby-tab-campaign" hidden>
       <label for="uf-lobby-campaign-faction">自軍
         <select id="uf-lobby-campaign-faction"></select>
@@ -1099,7 +1104,7 @@
         <button type="button" class="action-btn" id="btn-place-open-ground" hidden>平地として置く</button>
         <button class="action-btn end ap-big" id="btn-end-turn">終了</button>
         <!-- セーブ・ロード（ゲームの途中の状態をファイルに保存・読み込み） -->
-        <div style="display:flex;gap:4px;margin-top:4px;">
+        <div id="uf-save-controls">
           <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufSaveGame()" title="ここまでの状態をファイルに保存する">Save</button>
           <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufPickLoad()" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
         </div>
@@ -1164,7 +1169,7 @@
         <div class="judge-result" id="judge-result"></div>
       <!-- 投了: 間違えて押さないように、一番下に離して置く -->
     <div style="margin-top:14px;padding-top:8px;border-top:1px solid #555;text-align:right;">
-      <button class="action-btn" style="width:auto;padding:2px 12px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+      <button id="uf-resign" class="action-btn" style="width:auto;padding:2px 12px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
     </div>
     </div>
     </div><!-- /.ap-controls -->
@@ -1214,6 +1219,7 @@
 </div>
 
 <!-- フェーズバナー (地形配置等) -->
+<div id="uf-online-game-status" class="uf-online-game-status" role="status" hidden></div>
 <div id="phase-banner">
   <span id="phase-msg"></span>
   <button id="phase-skip">配置を終える</button>
@@ -1239,11 +1245,11 @@
 <script src="scenarios.js?v=bid-dyo"></script>
 <script src="discard.js"></script>
 <script src="embedded_csv.js"></script>
-<script src="cc.js"></script>
+<script src="cc.js?v=online-20261202"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
 <script src="uf_i18n.js?v=campaign-year-range"></script>
-<script src="lang.js?v=bid-dyo"></script>
+<script src="lang.js?v=online-20261202"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1259,27 +1265,27 @@ function ufZoom(delta){
 }
 ufApplyZoom();
 </script>
-<script src="uf_data.js"></script>
+<script src="uf_data.js?v=online-20261202"></script>
 <script src="uf_flank.js"></script>
 <script src="uf_desert_data.js"></script>
 <script src="uf_finland_data.js"></script>
-<script src="uf_setup.js?v=bid-dyo"></script>
+<script src="uf_setup.js?v=online-20261202"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
-<script src="uf_report_save.js?v=bid-dyo"></script>
-<script src="uf_field.js?v=bid-dyo"></script>
+<script src="uf_report_save.js?v=online-20261202"></script>
+<script src="uf_field.js?v=online-20261202"></script>
 <script src="uf_national_rules.js"></script>
-<script src="uf_actions.js?v=action-log"></script>
-<script src="uf_fire_status.js?v=bid-dyo"></script>
-<script src="uf_campaign.js?v=jp-jpeg"></script>
-<script src="uf_phases_ui.js"></script>
-<script src="uf_ai.js?v=bid-dyo"></script>
+<script src="uf_actions.js?v=online-20261202"></script>
+<script src="uf_fire_status.js?v=online-20261202"></script>
+<script src="uf_campaign.js?v=online-20261202"></script>
+<script src="uf_phases_ui.js?v=online-20261202"></script>
+<script src="uf_ai.js?v=online-20261202"></script>
 <script src="uf_cardscore.js"></script>
 <script src="uf_vehicle_data.js"></script>
-<script src="uf_afv.js?v=challenge-formation"></script>
+<script src="uf_afv.js?v=online-20261202"></script>
 <script src="uf_reinforcements.js?v=bid-dyo"></script>
-<script src="uf_radio.js"></script>
-<script src="uf_ordnance.js"></script>
-<script src="uf_partisans.js"></script>
+<script src="uf_radio.js?v=online-20261202"></script>
+<script src="uf_ordnance.js?v=online-20261202"></script>
+<script src="uf_partisans.js?v=online-20261202"></script>
 <script src="uf_ai3.js?v=three-group-ai"></script>
 <script src="uf_challenge.js?v=challenge-formation"></script>
 <script src="uf_scenario_book.js"></script>
@@ -1287,6 +1293,10 @@ ufApplyZoom();
 <script src="uf_campaign_editor.js?v=campaign-year-range"></script>
 <script src="uf_bid_dyo.js?v=bid-dyo"></script>
 <script src="uf_bid_dyo_ui.js?v=bid-dyo"></script>
-<script src="uf_lobby.js?v=bid-dyo"></script>
+<script src="uf_online_transport.js?v=online-20261202"></script>
+<script src="uf_online_reactions.js?v=online-20261202"></script>
+<script src="uf_online_lobby.js?v=online-20261202"></script>
+<script src="uf_online.js?v=online-20261202"></script>
+<script src="uf_lobby.js?v=online-20261202"></script>
 </body>
 </html>

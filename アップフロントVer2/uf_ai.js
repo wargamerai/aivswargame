@@ -195,6 +195,7 @@ async function aiTryInfiltrate(opts) {
 }
 
 async function aiTurn() {
+  if (window.UF_ONLINE?.active) return;
   if (state.phase !== 'play' || state.currentTurn !== 'ai' || settleDeckTimeLimit()) return;
   const R = window.INFANTRY_RULES;
   if (!R) return endAITurn();
@@ -2853,7 +2854,7 @@ async function aiTrySnipeInProgress(declaration) {
     const judge = ccDrawCard('ai');
     if (!judge) break;
     showJudgeCard(judge);
-    const resolution = resolveSniperShot(card, soldier, grp, 'player', judge);
+    const resolution = await resolveSniperShot(card, soldier, grp, 'player', judge);
     lowestRnc = Math.min(lowestRnc, resolution.rnc);
     snipeResults.push(resolution);
   }
@@ -3160,7 +3161,8 @@ function tryAdvanceTerrainPhase() {
   state.terrainSelected = null;
   updatePhaseBanner();
   renderHands();
-  if (state.terrainTurn === 'ai') setTimeout(aiPlaceTerrain, 600);
+  if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced();
+  else if (state.terrainTurn === 'ai') setTimeout(aiPlaceTerrain, 600);
 }
 
 function placeTerrainOnGroup(side, groupIdx, card, fromHand /* 'player'|'ai' */) {
@@ -3224,6 +3226,7 @@ function placeTerrainOnGroup(side, groupIdx, card, fromHand /* 'player'|'ai' */)
 }
 
 function aiPlaceTerrain() {
+  if (window.UF_ONLINE?.active) return;
   if (state.phase !== 'terrainPlacement' || state.terrainTurn !== 'ai') return;
   // 相手に不利な地形 → 相手に配置
   const badForEnemy = ['STREAM','MARSH'];
@@ -3271,16 +3274,18 @@ function highlightTerrainTargets(on) {
 }
 
 function onGroupClickTerrainPhase(side, groupIdx) {
+  if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return;
   if (state.phase !== 'terrainPlacement' || state.terrainTurn !== 'player') return;
   if (state.terrainSelected == null) return;
   const card = state.playerHand[state.terrainSelected];
   if (!isInitialTerrainCard(card)) return;
-  placeTerrainOnGroup(side, groupIdx, card, 'player');
+  if (!placeTerrainOnGroup(side, groupIdx, card, 'player')) return;
   highlightTerrainTargets(false);
   tryAdvanceTerrainPhase();
 }
 
 document.getElementById('phase-skip').addEventListener('click', () => {
+  if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return;
   if (state.phase !== 'terrainPlacement') return;
   if (state.terrainTurn === 'player') {
     state.terrainDone.player = true;

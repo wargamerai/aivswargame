@@ -17,6 +17,7 @@ const LANG_EXACT = {
   'エディタ': 'Editor',
   '入札型DYO': 'Bid DYO',
   '守備隊を決め、AIと攻撃側を入札で争います。': 'Agree on the defense and bid against the AI for the right to attack.',
+  'オンライン対戦': 'Online Versus',
   'チャレンジ': 'Challenge',
   'キャンペーン': 'Campaign',
   'スタート': 'Start',

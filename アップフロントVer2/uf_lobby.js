@@ -158,6 +158,9 @@
       case 'uf-lobby-tab-challenge':
         window.UF_SCENARIO_EDITOR.open('challenge');
         break;
+      case 'uf-lobby-tab-online':
+        UF_ONLINE_LOBBY.open();
+        break;
       case 'uf-lobby-tab-campaign':
         openCampaignScreen(campaignFaction.value);
         break;
@@ -174,5 +177,6 @@
   });
 
   selectTab(tabs[0]);
+  UF_ONLINE.mount();
   countryRows.querySelector('input[value="us-ger"]')?.click();
 })();

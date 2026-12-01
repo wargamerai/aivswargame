@@ -223,11 +223,15 @@
   }
   function toButton(c, silent) { setHatch(c, true, silent); }
 
-  function applySniperHit(card, commanderKilled, useHero = true) {
+  function vehicleHeroEligible(card, commanderKilled, side) {
+    return !commanderKilled && !R().isPinned(card) && side &&
+      (side === 'player' || global.UF_ONLINE?.active || defOf(card).ot);
+  }
+
+  function applySniperHit(card, commanderKilled, useHero = true, remoteHeroApproved = false) {
     const side = _sideOfCard(card);
-    if (useHero && !commanderKilled && !R().isPinned(card) && side &&
-        (side === 'player' || defOf(card).ot) &&
-        _useHeroFromHand(side, `ヒーローカードで ${defOf(card).name} のピン・閉鎖を防ぎますか？`)) return 'NONE';
+    if (useHero && vehicleHeroEligible(card, commanderKilled, side) &&
+        _useHeroFromHand(side, `ヒーローカードで ${defOf(card).name} のピン・閉鎖を防ぎますか？`, remoteHeroApproved)) return 'NONE';
     if (commanderKilled) {
       card._ck = ckMod(card) + 1;
       stats.ck++;
@@ -246,11 +250,18 @@
     card.pinned = true;
     return commanderKilled ? 'COMMANDER_KILLED' : 'PIN';
   }
+  async function resolveSniperHit(card, commanderKilled) {
+    const remoteHeroApproved = global.UF_ONLINE?.active && _sideOfCard(card) === 'ai' &&
+      vehicleHeroEligible(card, commanderKilled, 'ai') &&
+      await global.UF_ONLINE_REACTIONS.defendVehicle(card);
+    return applySniperHit(card, commanderKilled, true, remoteHeroApproved);
+  }
+
   // §44.7 ワスプ(#33)とブレン・キャリア(#34)は、ピン状態の時に歩兵と同じくパニックで除去される（潰走でもゲームから除く）
   function panicsLikeInfantry(card) {
     return factionOfCard(card) === 'uk' && [33, 34].includes(defOf(card)?.number);
   }
-  function applyExposedCrewHit(card, strength) {
+  function applyExposedCrewHit(card, strength, remoteReactions = false) {
     const face = sideOf(card);
     if (panicsLikeInfantry(card) && R().isPinned(card) && R().isAlive(card) &&
         Number.isFinite(face.morale) && strength >= face.morale) {
@@ -261,7 +272,8 @@
     }
     if (isButtoned(card) || R().isPinned(card) || !R().isAlive(card) ||
         !Number.isFinite(face.morale) || strength < face.morale) return 'NONE';
-    return applySniperHit(card, strength >= face.ceVal);
+    const commanderKilled = strength >= face.ceVal;
+    return remoteReactions ? resolveSniperHit(card, commanderKilled) : applySniperHit(card, commanderKilled);
   }
 
   // 装甲への攻撃（§28.4）。final=最終の攻撃の強さ
@@ -387,11 +399,18 @@
       carriesScenarioSecondary(card, faction, 'antiTankMines');
   }
 
-  function tryMagneticMineAgainstOverrun(man, defendingSide, vehicleGroup, vehicle, attackRoll) {
+  async function tryMagneticMineAgainstOverrun(man, defendingSide, vehicleGroup, vehicle, attackRoll) {
     const rules = R();
     if (!attackRoll.red || !rules.isAlive(man) || !hasMagneticMine(man, defendingSide)) return null;
     const name = rules.lookupSoldier(man, getFactionKey(state[defendingSide]))?.name || man.id;
-    if (rules.isPinned(man)) {
+    if (defendingSide === 'ai' && global.UF_ONLINE?.active) {
+      const pinned = rules.isPinned(man);
+      if (!await global.UF_ONLINE_REACTIONS.overrunAtmm(man, pinned)) return null;
+      if (pinned) {
+        rules.unpinSoldier(man);
+        man.heroRecovery = true;
+      }
+    } else if (rules.isPinned(man)) {
       if (!_useHeroFromHand(defendingSide, radioText(
         `${name} をヒーローで回復させ、対戦車磁気地雷で反撃しますか？`,
         `Use a Hero to rally ${name} and counterattack with an ATMM?`))) return null;
@@ -448,8 +467,10 @@
     if (!j) return { results: [], final: 0 };
     const rn = rncOf(j);
     const strength = overrunStrength(c) + rn.abs;
-    const conceal = canUseConcealment(t) ?
-      (defendingSide === 'player' ? await askPlayerConcealment() : aiUseConcealment()) : [];
+    const online = defendingSide === 'ai' && global.UF_ONLINE?.active;
+    const conceal = canUseConcealment(t) ? (defendingSide === 'player' ? await askPlayerConcealment() :
+      (online ? await global.UF_ONLINE_REACTIONS.concealment(t, { title: radioText('オーバーラン', 'Overrun') })
+        : aiUseConcealment())) : [];
     const concealMod = getConcealMod(conceal, defendingSide);
     const support = Number(adjacentArmorSupport(t));
     const final = strength + tem + jungleFireMod() - support + concealMod;
@@ -459,8 +480,9 @@
     const hero = defendingSide === 'player'
       ? defenders.find(man => !infantryGunProfile(man, defendingSide) &&
           _useHeroFromHand(defendingSide, `ヒーローカードで ${Rr.lookupSoldier(man, tgtKey)?.name || man.id} をオーバーランから守りますか？`))
-      : defenders.find(man => Rr.isPinned(man) && !infantryGunProfile(man, defendingSide) &&
-          _useHeroFromHand(defendingSide));
+      : online ? await global.UF_ONLINE_REACTIONS.overrunHero(t, defenders)
+        : defenders.find(man => Rr.isPinned(man) && !infantryGunProfile(man, defendingSide) &&
+            _useHeroFromHand(defendingSide));
     if (hero) Rr.unpinSoldier(hero);
     const results = [];
     for (const man of defenders) {
@@ -484,12 +506,13 @@
         if (useFlame) c._mainGunMalfunctioned = true;
         else c.malfunctioned = true;
       }
-      if (res.result === 'WOUND') { res.result = typeof applyWound === 'function' ? applyWound(man) : 'NONE'; }
+      const remoteHeroApproved = await requestInfantryHero(man, res.result);
+      if (res.result === 'WOUND') { res.result = typeof applyWound === 'function' ? applyWound(man, remoteHeroApproved) : 'NONE'; }
       if (res.result === 'KIA' || res.result === 'PANIC_KIA') { Rr.killSoldier(man); stats.overrunKills++; }
       else if (res.result === 'PANIC_ROUT') { Rr.routSoldier(man); stats.overrunKills++; }
-      else if (res.result === 'PIN') res.result = applyPersonnelPin(man);
+      else if (res.result === 'PIN') res.result = applyPersonnelPin(man, remoteHeroApproved);
       results.push({ name: def ? def.name : man.id, result: res.result, rnc: signed });
-      const counter = tryMagneticMineAgainstOverrun(man, defendingSide, g, c, r2);
+      const counter = await tryMagneticMineAgainstOverrun(man, defendingSide, g, c, r2);
       if (counter) {
         results.push({ name: defOf(c).name + '（対戦車磁気地雷）', result: counter });
         break;
@@ -777,21 +800,26 @@
   function playerAfvActionAvailable(index) {
     return playerCanStartAction() && !state.actedGroups?.has(index) && global.DISCARD_RULES.canStillAct();
   }
+  function runAfvUiAction(action) {
+    return global.UF_ONLINE?.active ? global.UF_ONLINE.runAction(action) : action();
+  }
   const AFVAPI = {
-    async uiOverrun() {
-      const gs = state.groups.player, gi = state.playerAfvGroup, g = gs[gi];
-      if (!g || !playerAfvActionAvailable(gi) || !canOverrun(g)) return alert('今はオーバーランできません');
-      const mi = handActionCardIndex('player', 'MOVEMENT'); if (mi < 0) return alert('手札に移動カードがありません');
-      const list = overrunTargets(g, gi, 'ai'); if (!list.length) return alert('距離5で隣か正面に敵の歩兵がいません');
-      const i = list.length === 1 ? 0 : (parseInt(prompt(list.map((x, k) => `${k + 1}: ${x.t.name}`).join('\n'), '1'), 10) || 1) - 1;
-      if (!list[i]) return;
-      const flank = chooseOverrunFlank('player', gi, list[i].ti, state.playerHand[mi]);
-      const mv = state.playerHand.splice(mi, 1)[0];
-      radioActionUsed('player', gi);
-      const r = await overrun(g, list[i].t, mv, getFactionKey(state.ai), 'player', flank);
-      if (!r) return;
-      alert(r.bogged ? 'スタックした！' : `オーバーラン（強さ${r.final}）\n` + r.results.map(x => `${x.name}: ${x.result}`).join('\n'));
-      uiAfterAction();
+    uiOverrun() {
+      return runAfvUiAction(async () => {
+        const gs = state.groups.player, gi = state.playerAfvGroup, g = gs[gi];
+        if (!g || !playerAfvActionAvailable(gi) || !canOverrun(g)) return alert('今はオーバーランできません');
+        const mi = handActionCardIndex('player', 'MOVEMENT'); if (mi < 0) return alert('手札に移動カードがありません');
+        const list = overrunTargets(g, gi, 'ai'); if (!list.length) return alert('距離5で隣か正面に敵の歩兵がいません');
+        const i = list.length === 1 ? 0 : (parseInt(prompt(list.map((x, k) => `${k + 1}: ${x.t.name}`).join('\n'), '1'), 10) || 1) - 1;
+        if (!list[i]) return;
+        const flank = chooseOverrunFlank('player', gi, list[i].ti, state.playerHand[mi]);
+        const mv = state.playerHand.splice(mi, 1)[0];
+        radioActionUsed('player', gi);
+        const r = await overrun(g, list[i].t, mv, getFactionKey(state.ai), 'player', flank);
+        if (!r) return;
+        alert(r.bogged ? 'スタックした！' : `オーバーラン（強さ${r.final}）\n` + r.results.map(x => `${x.name}: ${x.result}`).join('\n'));
+        uiAfterAction();
+      });
     },
     uiGun() {
       document.getElementById('btn-ordnance').click();
@@ -809,6 +837,7 @@
       uiAfterAction();
     },
     uiButton() {
+      if (global.UF_ONLINE?.active && !playerCanStartAction()) return;
       const index = state.playerAfvGroup;
       const group = state.groups.player[index];
       const c = afvCard(group);
@@ -824,27 +853,29 @@
       }
       uiAfterAction();
     },
-    async uiCC() {
-      const options = state.groups.player.flatMap((source, index) =>
-        !source || !playerAfvActionAvailable(index) || source.eliminated ? [] :
-          state.groups.ai.flatMap((target, targetIndex) =>
-            target && !target.eliminated && isAfvGroup(target) && isTargetVisibleForPlayer(source, targetIndex, 'ai') &&
-              global.CC_ACTION.canAttemptInfiltration(source, target, 'player').ok
-              ? [{ source, index, target, targetIndex }] : []));
-      if (!options.length) return alert('正面または隣の車両に侵入できるグループがありません。');
-      let option = options[0];
-      if (options.length > 1) {
-        const answer = prompt('攻撃側と対象の組を選んでください。\n' +
-          options.map(({ source, target }, i) => `${i + 1}: ${source.name} → ${target.name}`).join('\n'), '1');
-        option = options[Number(answer) - 1];
-        if (!option) return;
-      }
-      const { source, index, target, targetIndex } = option;
-      const result = await global.CC_ACTION.executeInfiltration(source, target, 'ai', targetIndex,
-        ccDrawCard, getFactionKey(state.player), { singleTarget: true });
-      if (!result.actionUsed) return;
-      radioActionUsed('player', index);
-      uiAfterAction();
+    uiCC() {
+      return runAfvUiAction(async () => {
+        const options = state.groups.player.flatMap((source, index) =>
+          !source || !playerAfvActionAvailable(index) || source.eliminated ? [] :
+            state.groups.ai.flatMap((target, targetIndex) =>
+              target && !target.eliminated && isAfvGroup(target) && isTargetVisibleForPlayer(source, targetIndex, 'ai') &&
+                global.CC_ACTION.canAttemptInfiltration(source, target, 'player').ok
+                ? [{ source, index, target, targetIndex }] : []));
+        if (!options.length) return alert('正面または隣の車両に侵入できるグループがありません。');
+        let option = options[0];
+        if (options.length > 1) {
+          const answer = prompt('攻撃側と対象の組を選んでください。\n' +
+            options.map(({ source, target }, i) => `${i + 1}: ${source.name} → ${target.name}`).join('\n'), '1');
+          option = options[Number(answer) - 1];
+          if (!option) return;
+        }
+        const { source, index, target, targetIndex } = option;
+        const result = await global.CC_ACTION.executeInfiltration(source, target, 'ai', targetIndex,
+          ccDrawCard, getFactionKey(state.player), { singleTarget: true });
+        if (!result.actionUsed) return;
+        radioActionUsed('player', index);
+        uiAfterAction();
+      });
     },
   };
   // ===== 本体への差し込み =====
@@ -936,7 +967,7 @@
     immobilize(group, card);
     return wasImmobile ? 'STUN' : 'IMMOB';
   }
-  function applyOrdnanceHit(target, sourceGroup, strength, side, source, targetIndex, options = {}) {
+  async function applyOrdnanceHit(target, sourceGroup, strength, side, source, targetIndex, options = {}) {
     const card = afvCard(target);
     const flanking = !options.ignoreCrossFire && isFlankFire(side, source, targetIndex);
     const hullDown = isHullDown(target, sourceGroup, flanking);
@@ -947,11 +978,12 @@
     const flank = flanking || !options.ignoreCrossFire &&
       (hasSidewaysMove(target) || target._bog || target._immob);
     const final = strength + terrainModifier;
-    const result = options.againstCrew ? applyExposedCrewHit(card, final) : armorResult(target, card, final, flank, hullDown);
+    const result = options.againstCrew ? await applyExposedCrewHit(card, final, global.UF_ONLINE?.active) :
+      armorResult(target, card, final, flank, hullDown);
     return { name: defOf(card).name, result: result === 'KILL' ? 'KIA' : result, terrainModifier };
   }
   global.AFV = Object.assign({ applyMinefieldHit, adjacentArmorSupport, applyExposedCrewHit, mainArmamentUnavailable, gunProfiles,
-    canHeroOpenHatch, closeCombatColumn, canAttackVehicleInCloseCombat, resolveVehicleCloseCombat, applyOrdnanceHit, isHullDown, radioCritical, hasMagneticMine, isAfvCard, isAfvGroup, afvCard, isButtoned, applySniperHit, wire, boxedAfterFire, aiTryGun, aiTryOverrun, aiTryCCAfv, aiTryUnbog, canTryUnbog, tryUnbog, canOverrun, humanPanel, stats, defOf, gunProfile, registerCards: inject, E, splitAfv }, AFVAPI);
+    canHeroOpenHatch, closeCombatColumn, canAttackVehicleInCloseCombat, resolveVehicleCloseCombat, applyOrdnanceHit, isHullDown, radioCritical, hasMagneticMine, isAfvCard, isAfvGroup, afvCard, isButtoned, applySniperHit, resolveSniperHit, wire, boxedAfterFire, aiTryGun, aiTryOverrun, aiTryCCAfv, aiTryUnbog, canTryUnbog, tryUnbog, canOverrun, humanPanel, stats, defOf, gunProfile, registerCards: inject, E, splitAfv }, AFVAPI);
   wire();
   // シナリオEは公開した（ユーザーの指示 2026-11-06）。以前の scenarioE=1 の制限は外した
   setInterval(() => { try { if (global.document && global.state) humanPanel(); } catch (e) {} }, 800);

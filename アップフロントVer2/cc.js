@@ -444,9 +444,9 @@
   }
 
   /** §20.74: 白兵戦で選べる捕獲は1兵器。残った兵器は地形に置く。 */
-  function ccCaptureOrRemove(winner, winnerSide, winnerFac, loser, loserFac) {
+  async function ccCaptureOrRemove(winner, winnerSide, winnerFac, loser, loserFac) {
     loser._weaponHandled = true;
-    if (winnerSide !== 'player') return;
+    if (winnerSide !== 'player' && !global.UF_ONLINE?.active) return;
     const wd = R().lookupSoldier(winner, winnerFac);
     if ((wd?.needsCrew && !winner.destroyed) || wd?.isInfantryGun || wd?.infantryGun || wd?.afv) return;
     const group = global.state.groups[winnerSide]?.find(candidate => candidate.cards.includes(winner));
@@ -463,7 +463,8 @@
     }
     if (!options.length) return;
     const name = wd?.name || winner.id;
-    const choice = options.length === 1 ?
+    const choice = winnerSide === 'ai' ? await global.UF_ONLINE_REACTIONS.captureWeapon(group, name, options) :
+      options.length === 1 ?
       (confirm(`§20.74 ${name} が「${options[0].label}」を捕獲しますか？（キャンセルで除去）`) ? options[0] : null) :
       options[Number(prompt([`§20.74 ${name} が捕獲する兵器を選んでください。0で除去。`,
         ...options.map((option, index) => `${index + 1}: ${option.label}`)].join('\n'), '0')) - 1];
@@ -526,7 +527,11 @@
     return modifier;
   }
 
-  function closeCombatConcealment(side, name) {
+  async function closeCombatConcealment(side, name, group) {
+    if (side === 'ai' && global.UF_ONLINE?.active) {
+      const cards = await global.UF_ONLINE_REACTIONS.concealment(group, { kind: 'cc-conceal', title: name });
+      return Math.abs(global.getConcealMod(cards, side));
+    }
     return useSingleConcealedCard(side, global.radioText(
       `${name} のCCVを下げる隠ぺいカードを選んでください。0で使いません。`,
       `Choose a Concealed card to reduce ${name}'s close combat value. Enter 0 to decline.`));
@@ -574,8 +579,10 @@
         const dBonus = (otherDefenders + otherGunCrew) * 3;
         // §20.621 この組み合わせに使える隠ぺいは、両軍それぞれ1枚。
         const concealAllowed = !global.ignoresConcealment(d, tgtSide);
-        const aCon = concealAllowed && global.canUseConcealment(tgtGroup) ? closeCombatConcealment(tgtSide, aDef.name) : 0;
-        const dCon = concealAllowed && global.canUseConcealment(srcGroup) ? closeCombatConcealment(srcSide, dDef.name) : 0;
+        const aCon = concealAllowed && global.canUseConcealment(tgtGroup)
+          ? await closeCombatConcealment(tgtSide, aDef.name, tgtGroup) : 0;
+        const dCon = concealAllowed && global.canUseConcealment(srcGroup)
+          ? await closeCombatConcealment(srcSide, dDef.name, srcGroup) : 0;
         let atkCCV = getCCV(a, aDef, { group: srcGroup, faction: srcFacKey }) + aBonus - aCon - (ctx.attackerPenalty || 0);
         let defCCV = getCCV(d, dDef, { group: tgtGroup }) + dBonus - dCon;
         // §32.11 捕虜を取る宣言とCCV−2は、この白兵戦の対戦相手にだけ適用する。
@@ -589,7 +596,8 @@
           (tgtSide === 'player'
             ? confirm(global.radioText(`${aDef.name} を捕虜にしますか？ 防御側のCCVが2下がります。`,
                 `Try to take ${aDef.name} prisoner? The defender’s close combat value is reduced by 2.`))
-            : defCCV - 2 >= atkCCV + 1);
+            : global.UF_ONLINE?.active ? await global.UF_ONLINE_REACTIONS.takePrisoner(tgtGroup, aDef.name)
+              : defCCV - 2 >= atkCCV + 1);
         if (takePrisoner) atkCCV -= 2;
         if (defenderTakesPrisoner) defCCV -= 2;
         // §33.5 ピン状態かつ非武装の負傷兵が単独で防御する白兵戦は自動的に敗北
@@ -620,7 +628,7 @@
           // §32.11 敗れた兵は捕虜になる。捕虜を取った兵は潜入状態を失う
           battles.at(-1).defName += '（捕虜）';
           battles.at(-1).captured = true;
-          ccCaptureOrRemove(a, srcSide, srcFacKey, d, tgtFacKey);
+          await ccCaptureOrRemove(a, srcSide, srcFacKey, d, tgtFacKey);
           a._tookPrisoner = true;
           lastDiff.set(a, combat.diff);
           di++;
@@ -632,7 +640,7 @@
           }
           R().killSoldier(d);
           a.ccKills = (a.ccKills || 0) + 1; // §42.43
-          ccCaptureOrRemove(a, srcSide, srcFacKey, d, tgtFacKey);
+          await ccCaptureOrRemove(a, srcSide, srcFacKey, d, tgtFacKey);
           lastDiff.set(a, combat.diff);
           di++; // §20.71 相棒がいれば続けて戦う
         } else if (combat.result === 'ATK_KIA') {
@@ -643,7 +651,7 @@
           } else {
             R().killSoldier(a);
           }
-          ccCaptureOrRemove(d, tgtSide, tgtFacKey, a, srcFacKey);
+          await ccCaptureOrRemove(d, tgtSide, tgtFacKey, a, srcFacKey);
           clearSoldierInfiltration(a);
           ai++; // §20.72 次の攻撃側
           chooseLead(atkList, ai);
@@ -1531,10 +1539,16 @@
     const baseFP = 8 - Number(Boolean(st.scenario?.jungleMode));
     const defenders = global.attackTargetsOf(tgtGroup).filter(R().isAlive);
     if (!defenders.length) return { ok: false, actionUsed: false };
+    const titleForDefense = global.radioText('爆薬攻撃', 'Demolition charge');
     if (tgtSide === 'player') await global.askPlayerHeroRally(tgtGroup, defenders);
+    else if (global.UF_ONLINE?.active) {
+      await global.UF_ONLINE_REACTIONS.heroRally(tgtGroup, defenders, titleForDefense);
+    }
     // §21.3 攻撃側の地形を使わず、守備側の地形と隠蔽を適用する。
     const conceal = global.canUseConcealment(tgtGroup)
-      ? (tgtSide === 'player' ? await global.askPlayerConcealment() : global.aiUseConcealment()) : [];
+      ? (tgtSide === 'player' ? await global.askPlayerConcealment() : (global.UF_ONLINE?.active
+        ? await global.UF_ONLINE_REACTIONS.concealment(tgtGroup, { title: titleForDefense })
+        : global.aiUseConcealment())) : [];
     const concealMod = global.getConcealMod(conceal, tgtSide);
     const terrainOpts = {
       japanBuildings: global.jungleRulesActive(), encircled: Boolean(tgtGroup.encircled),
@@ -1589,14 +1603,15 @@
       const panicMod = moraleMod - Number(Boolean(wasPinned && defenderGroup.encircled));
       const r = R().resolveFireOnSoldier(fpHere, rnc, def, wasPinned, rpc0r, moraleMod, panicMod, 0, R().rpc7wOf(judge));
       r.result = global.berserkFireResult(r, defenderGroup, card, def, defendingSide, rpc0r);
-      if (r.result === 'WOUND' && typeof global.applyWound === 'function') r.result = global.applyWound(card); // §33.1
+      const remoteHeroApproved = await global.requestInfantryHero?.(card, r.result);
+      if (r.result === 'WOUND' && typeof global.applyWound === 'function') r.result = global.applyWound(card, remoteHeroApproved); // §33.1
       if (r.result === 'KIA' || r.result === 'PANIC_KIA') {
         R().killSoldier(card);
         if (!friendly) demoEnemyKills++;
       } else if (r.result === 'PANIC_ROUT') {
         R().routSoldier(card);
         if (!friendly) demoEnemyKills++;
-      } else if (r.result === 'PIN') r.result = global.applyPersonnelPin(card);
+      } else if (r.result === 'PIN') r.result = global.applyPersonnelPin(card, remoteHeroApproved);
       const morale = def ? (wasPinned ? parseInt(def.panic,10)||0 : parseInt(def.morale,10)||0) : 0;
       const kia = def ? (wasPinned ? parseInt(def.kiaBack,10)||0 : parseInt(def.kiaFront,10)||0) : 0;
       const namePrefix = friendly ? '[味方] ' : '';

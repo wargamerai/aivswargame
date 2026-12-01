@@ -338,6 +338,7 @@ function ufActionInProgress() {
   return !!(state.selectedAction || state.fireSource || state.fireTarget || state.sniperTarget);
 }
 function ufSaveBlockedReason() {
+  if (window.UF_ONLINE?.active) return radioText('オンライン対戦中はセーブできません。', 'Saving is unavailable during an online match.');
   if (!state.player || state.phase !== 'play' || state.currentTurn !== 'player') return '自分の手番の間だけセーブできます';
   if (ufActionInProgress() || deckAttackInProgress()) return 'アクションの途中ではセーブできません。アクションを終えるか取り消してからセーブしてください';
   return null;
@@ -364,6 +365,7 @@ function ufSaveGame() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function ufPickLoad(source = 'game') {
+  if (window.UF_ONLINE?.active) return ufSaveAlert(radioText('オンライン対戦中はロードできません。', 'Loading is unavailable during an online match.'));
   // 相手の手番やアクションの途中に読み込むと、進行中の処理と食い違うので止める
   if (state.player && state.phase !== 'gameover') {
     if (state.phase !== 'play' || state.currentTurn !== 'player') { ufSaveAlert('自分の手番の間だけロードできます'); return; }
@@ -472,13 +474,17 @@ function ufApplySaveData(saved) {
 
 function ufResign() {
   if (state.phase === 'gameover') { ufShowGameOver(); return; }
-  if (state.phase !== 'play') return;
-  if (!confirm('投了しますか？（AI の勝ちとしてゲームを終わり、ここまでのレポートを保存できます）')) return;
+  if (state.phase !== 'play' || (window.UF_ONLINE?.active && !UF_ONLINE.canAct())) return;
+  const message = window.UF_ONLINE?.active
+    ? radioText('投了して相手の勝利としますか？', 'Resign and concede victory to your opponent?')
+    : '投了しますか？（AI の勝ちとしてゲームを終わり、ここまでのレポートを保存できます）';
+  if (!confirm(message)) return;
   state.phase = 'gameover';
   state._ufEndText = `${state.player.name} の投了（手番 ${(state.turnCount || 0) + 1}）— ${state.ai.name} の勝利`;
   if (typeof endCampaignScenario === 'function') endCampaignScenario('ai');
   state._ufReportShown = true;
   try { ufSnapshot('終了時（投了）', ''); } catch (e) {}
+  window.UF_ONLINE?.syncSoon(true);
   ufShowGameOver();
 }
 
@@ -532,10 +538,11 @@ function advanceEditorSegment() {
   return true;
 }
 
-function startGameWithSetup() {
+function startGameWithSetup(onlineOpponent = null) {
   const playerFaction = setupState.faction;
   let scenario = setupState.scenario;
   const secondSegment = setupState.secondSegment;
+  if (onlineOpponent) scenario = UF_ONLINE_LOBBY.withEquipmentOptions(scenario, onlineOpponent);
   if ((scenario?.victoryPresets || scenario?.challenge || scenario?.dyo) && setupState.pool.length) {
     alert(scenario?.dyo ? radioText('入札で確定したカードをすべて配置してください。',
       'Deploy every card in the agreed starting force.') : 'エディタで選んだカードをすべて配置してください。');
@@ -556,7 +563,9 @@ function startGameWithSetup() {
     (!FACTIONS[k].editorOnly || scenario?.factions?.[k]) &&
     (!scenario?.onlyFactions || scenario.onlyFactions.includes(k)));
   let aiKey;
-  if (scenario?.challenge) {
+  if (onlineOpponent) {
+    aiKey = onlineOpponent.faction;
+  } else if (scenario?.challenge) {
     const { budget } = scenario.challenge;
     const opponent = UF_CHALLENGE.opponents(playerFaction, setupState.groups.flat(), budget, scenario.formationYear);
     if (!opponent) {
@@ -587,7 +596,8 @@ function startGameWithSetup() {
   const aiRoster = window.SCENARIO_HELPERS?.getSoldierNumbers(scenario, aiKey, aiRole) || [];
   const aiEquipmentRoster = aiRole === 'defender' && scenario?.dyoPillboxRoster
     ? aiRoster.filter(num => !scenario.dyoPillboxRoster.includes(num)) : aiRoster;
-  const aiEquipment = planSetupEquipment(aiEquipmentRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
+  const aiEquipment = onlineOpponent ? new Map(onlineOpponent.equipment)
+    : planSetupEquipment(aiEquipmentRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
   const formationError = partisanStartingForcesError(scenario, playerFaction, setupState.groups.flat()) ||
     partisanStartingForcesError(scenario, aiKey, aiRoster);
   if (formationError) {
@@ -636,9 +646,11 @@ function startGameWithSetup() {
   state.resolvingPlayerDiscards = false;
   state.retiredCasualties = null;
   state.britishUnitType = britishUnitType(scenario?.britishUnitType ??
-    (playerFaction === 'uk' ? document.getElementById('british-unit-type').value : 'line'));
+    (playerFaction === 'uk' ? document.getElementById('british-unit-type').value
+      : aiKey === 'uk' && onlineOpponent ? onlineOpponent.britishUnitType : 'line'));
   if (!secondSegment) {
     state.troopTypes = { ...scenario?.troopTypes };
+    if (onlineOpponent) state.troopTypes[aiKey] = onlineOpponent.troopType;
     if (BASIC_TROOP_TYPES[playerFaction]) {
       state.troopTypes[playerFaction] = document.getElementById('troop-type-pick')?.value ||
         state.troopTypes[playerFaction] || 'regular';
@@ -647,7 +659,7 @@ function startGameWithSetup() {
   // 時間帯選択（昼/夜）
   state.isNight = setupIsNight(scenario);
   // 非対称シナリオの先攻選択を保存
-  if (scenario && scenario.asymmetric) {
+  if (onlineOpponent || scenario?.asymmetric) {
     const fpPick = document.getElementById('first-player-pick');
     state.firstSideOverride = (fpPick && fpPick.value) ? fpPick.value : 'player';
   } else {
@@ -682,13 +694,14 @@ function startGameWithSetup() {
   state.aiStyle = null; // 性格はなくした（2026-11-08 ユーザーの指示。チャートの AI に入れ替えたため）
 
   // AI は賢い編成 (リーダー分散 + クルー指定)
-  state.groups.ai = (window.SCENARIO_HELPERS && scenario)
-    ? window.SCENARIO_HELPERS.buildAIGroupsSmart(scenario, aiKey, aiRole, state.aiStyle, new Set(aiEquipment.values()))
-    : [];
+  state.groups.ai = onlineOpponent ? UF_ONLINE_LOBBY.buildGroups(onlineOpponent)
+    : (window.SCENARIO_HELPERS && scenario)
+      ? window.SCENARIO_HELPERS.buildAIGroupsSmart(scenario, aiKey, aiRole, state.aiStyle, new Set(aiEquipment.values()))
+      : [];
   state.playerRole = setupState.role || null;
   state.aiRole = aiRole || null;
   // シナリオC 守備側: Bグループは最大3名にリバランス（機関銃を優先的にBに残す）
-  if (scenario && scenario.id === 'C' && aiRole === 'defender') {
+  if (!onlineOpponent && scenario && scenario.id === 'C' && aiRole === 'defender') {
     const bGroup = state.groups.ai.find(g => g.name === 'B');
     if (bGroup) {
       const R = window.INFANTRY_RULES;
@@ -738,8 +751,8 @@ function startGameWithSetup() {
       state.groups.ai.forEach(g => { g.crewPairs = {}; });
     }
   }
-  // AI 初期クルー設定 (needsCrew 全兵士にアシスタント自動割当)
-  initAICrewPairs();
+  // 対人戦では相手自身のクルー指定を使う。
+  if (!onlineOpponent) initAICrewPairs();
 
   if (scenario?.secondaryEquipment) {
     const assignmentsBySide = { player: secondSegment ? [] : setupState.equipmentAssignments, ai: aiEquipment };
@@ -776,8 +789,10 @@ function startGameWithSetup() {
         if (bGroup && bGroup.cards.length > 0) bGroup.cards[0].demoCharge = true;
       }
     }
-    state.groups.ai.forEach(g => g.cards.forEach(c => { delete c.demoCharge; }));
-    if (H.hasDemo(scenario, aiKey, aiRole)) aiGiveDemoCharge(aiKey);
+    if (!onlineOpponent) {
+      state.groups.ai.forEach(g => g.cards.forEach(c => { delete c.demoCharge; }));
+      if (H.hasDemo(scenario, aiKey, aiRole)) aiGiveDemoCharge(aiKey);
+    }
   }
 
   // 初期兵士数を記録（敗北判定用）
@@ -826,16 +841,21 @@ function startGameWithSetup() {
       const c = drawTerrainCard('ai');
       if (c) state.aiHand.push(c);
     }
-    if (bonusBuilding) state.aiHand.push(bonusBuilding);
+    if (bonusBuilding) {
+      const defender = onlineOpponent && state.playerRole === 'defender' ? 'player' : 'ai';
+      state[defender + 'Hand'].push(bonusBuilding);
+    }
     if (scenario?.defenderGuaranteedTerrain) {
-      const canPlace = card => isInitialTerrainCard(card, 'ai') && card.terrain.type !== 'MINEFIELD';
-      if (!state.aiHand.some(canPlace)) {
+      const side = onlineOpponent && state.playerRole === 'defender' ? 'player' : 'ai';
+      const hand = state[side + 'Hand'];
+      const canPlace = card => isInitialTerrainCard(card, side) && card.terrain.type !== 'MINEFIELD';
+      if (!hand.some(canPlace)) {
         const draw = state.terrainDeck.draw;
-        const index = draw.findIndex(i => canPlace(makeTerrainHandCard(i)));
+        const index = draw.findIndex(i => canPlace(makeTerrainHandCard(i, side)));
         if (index >= 0) {
-          const terrain = makeTerrainHandCard(draw.splice(index, 1)[0]);
+          const terrain = makeTerrainHandCard(draw.splice(index, 1)[0], side);
           state.terrainDeck.draw = shuffleTerrainIndices(draw);
-          state.aiHand.push(terrain);
+          hand.push(terrain);
         }
       }
     }

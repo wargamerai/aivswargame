@@ -738,7 +738,7 @@ function resolveFireAction() {
   return withDeckAttack(() => resolveFireActionInProgress());
 }
 
-function resolveFireActionInProgress() {
+async function resolveFireActionInProgress() {
   const R = window.INFANTRY_RULES;
   const src = state.fireSource;
   const srcGroup = src && state.groups[src.side] && state.groups[src.side][src.idx];
@@ -751,13 +751,13 @@ function resolveFireActionInProgress() {
     ans.split(/[\s,]+/).map(x => parseInt(x, 10) - 1).filter(k => k >= 0 && k < infs.length).forEach(k => { infs[k]._noFire = true; });
   }
   try {
-    return _resolveFireActionInner();
+    return await _resolveFireActionInner();
   } finally {
     if (srcGroup) srcGroup.cards.forEach(c => { delete c._noFire; });
   }
 }
 
-function _resolveFireActionInner() {
+async function _resolveFireActionInner() {
   const R = window.INFANTRY_RULES;
   if (!R) { alert('ルールエンジン未読込'); return; }
   const src = state.fireSource;
@@ -968,7 +968,11 @@ function _resolveFireActionInner() {
   const japanRuleMod = infantryTerrainFireMod(flameOnly);
   // §10.45 英雄カード：必要火力の判定にのみ加算（基礎火力は変えない）
   // §9.1 隠蔽は射撃カードと修正値を確定してから適用する。
-  const aiConcealCards = canUseConcealment(tgtGroup) ? aiUseConcealment() : [];
+  const online = window.UF_ONLINE?.active;
+  const incoming = radioText('射撃 → GROUP ', 'Fire → GROUP ') + tgtGroup.name;
+  if (online) await window.UF_ONLINE_REACTIONS.heroRally(tgtGroup, attackTargetsOf(tgtGroup), incoming);
+  const aiConcealCards = canUseConcealment(tgtGroup) ? (online
+    ? await window.UF_ONLINE_REACTIONS.concealment(tgtGroup, { title: incoming }) : aiUseConcealment()) : [];
   const concealMod = getConcealMod(aiConcealCards, 'ai');
   const armorSupport = Number(window.AFV?.adjacentArmorSupport(tgtGroup) || 0);
   const baseFP = movingFP + atkMod + defMod + concealMod + gullyMod + marshDefMod + infShift + japanRuleMod - armorSupport;
@@ -1034,14 +1038,15 @@ function _resolveFireActionInner() {
     const encircleMod = (tgtGroup && tgtGroup.encircled && wasPinned) ? -1 : 0;
     const moraleMod = commissarMod + malfMoraleMod;
     const panicMod = moraleMod + encircleMod;
-    const r = vehicle ? { result: window.AFV.applyExposedCrewHit(card, finalFP + rnc) } :
+    const r = vehicle ? { result: await window.AFV.applyExposedCrewHit(card, finalFP + rnc, window.UF_ONLINE?.active) } :
       R.resolveFireOnSoldier(finalFP, rnc, def, wasPinned, rpc0r, moraleMod,
         panicMod, 0, R.rpc7wOf(judge), isFlankFireNow);
     let actualResult = berserkFireResult(r, tgtGroup, card, def, tgt.side, rpc0r);
-    if (actualResult === 'WOUND') actualResult = applyWound(card);
+    const remoteHeroApproved = await requestInfantryHero(card, actualResult);
+    if (actualResult === 'WOUND') actualResult = applyWound(card, remoteHeroApproved);
     if (actualResult === 'KIA' || actualResult === 'PANIC_KIA') R.killSoldier(card);
     else if (actualResult === 'PANIC_ROUT') R.routSoldier(card);
-    else if (actualResult === 'PIN') actualResult = applyPersonnelPin(card);
+    else if (actualResult === 'PIN') actualResult = applyPersonnelPin(card, remoteHeroApproved);
     // §20.53 ピン/KIA/潰走 → 侵入状態解除
     if (actualResult !== 'NONE' && actualResult !== 'BERSERK' && actualResult !== 'WOUND' && card.infiltrating && window.CC_ACTION) {
       window.CC_ACTION.clearSoldierInfiltration(card);

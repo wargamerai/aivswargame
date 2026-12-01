@@ -42,6 +42,7 @@ function updateInfoPanel() {
 }
 
 function renderField(side) {
+  if (!window.UF_ONLINE || UF_ONLINE.renderCanMutate()) {
   // §17.44/§17.62 終わった側面射撃・解けた包囲、§17.84 移送中のピン、§17.7 側方移送の成立を片付けてから描く
   if (typeof processDroppedWeapons === 'function') processDroppedWeapons(); // §18.1
   if (typeof updateTransfers === 'function') updateTransfers();
@@ -54,6 +55,8 @@ function renderField(side) {
     checkBuildingParityVictory();
     checkEditorVictory();
   }
+  }
+  window.UF_ONLINE?.syncSoon();
   try { updateInfoPanel(); } catch (e) { console.warn('updateInfoPanel', e); } // 枠の上の勝利条件・勝利点・損害
   try { if (state.phase === 'play' && !UF_REPORT.snaps.length) { ufSnapshot('開始時', ''); UF_REPORT.snaps[0].t = -1; } } catch (e) {}
   queueGameOverDisplay();
@@ -200,7 +203,8 @@ function makeMainGroup(side, group, idx) {
   if (group.distance >= 5) dist.classList.add('win');
   minus.addEventListener('click', e => { e.stopPropagation(); if(group.distance>0){group.distance--; renderField(side);} });
   plus.addEventListener('click',  e => { e.stopPropagation(); group.distance++; renderField(side); });
-  dctrl.appendChild(minus); dctrl.appendChild(dist); dctrl.appendChild(plus);
+  if (window.UF_ONLINE?.active) dctrl.appendChild(dist);
+  else dctrl.append(minus, dist, plus);
   header.appendChild(dctrl);
   slot.appendChild(header);
 
@@ -762,6 +766,7 @@ function drawNationalHandFace(wrapper, img, card) {
 }
 
 function renderHands() {
+  window.UF_ONLINE?.syncSoon();
   updateHandRefillOptions();
   updateReinforcementButton();
   updateRadioControls();
@@ -795,6 +800,7 @@ function renderHands() {
         showOverlay(img.src, true);
         return;
       }
+      if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return;
       if (state.phase === 'terrainPlacement') {
         if (state.terrainTurn === 'player') onPlayerHandClickTerrainPhase(idx);
         return;
@@ -815,7 +821,7 @@ function renderHands() {
   });
   const backSrc = encPath('upfrontimages/地形カード/AD Back.gif');
   // 配置フェーズ中はAI手札を「配置可能な地形カード」と「その他」で色分け
-  const aiInPlace = (state.phase === 'terrainPlacement');
+  const aiInPlace = !window.UF_ONLINE?.active && state.phase === 'terrainPlacement';
   const aiCards = state.aiHand || [];
   for (let i = 0; i < state.aiHandCount; i++) {
     const c = document.createElement('div'); c.className = 'hand-card';

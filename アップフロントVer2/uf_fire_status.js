@@ -257,7 +257,8 @@ function _sideOfCard(card) {
   return null;
 }
 /** 手札のヒーローカードを1枚使う（使えたら true）。player はたずねる */
-function _useHeroFromHand(side, question) {
+function _useHeroFromHand(side, question, remoteHeroApproved = false) {
+  if (side === 'ai' && window.UF_ONLINE?.active && !remoteHeroApproved) return false;
   const hand = side === 'player' ? state.playerHand : state.aiHand;
   const hi = hand.findIndex(c => c && c.terrain && c.terrain.type === 'HERO');
   if (hi < 0) return false;
@@ -267,7 +268,7 @@ function _useHeroFromHand(side, question) {
   return true;
 }
 /** §10.4 / §17.8: ピン直後のヒーローで潜入や移送を続けられる。 */
-function applyPersonnelPin(card) {
+function applyPersonnelPin(card, remoteHeroApproved = false) {
   const R = window.INFANTRY_RULES;
   const transferring = Boolean(card.transfer);
   const side = (transferring || card.infiltrating) ? _sideOfCard(card) : null;
@@ -276,8 +277,8 @@ function applyPersonnelPin(card) {
     const action = transferring ? radioText('移送', 'transfer') : radioText('潜入', 'infiltration');
     if (_useHeroFromHand(side, radioText(
       `${name} の${action}を続けるためヒーローを使いますか？`,
-      `Use a Hero to let ${name} continue their ${action}?`))) {
-      if (side === 'ai') alert(`AI: ${name} はヒーローで${action}を続けます。`);
+      `Use a Hero to let ${name} continue their ${action}?`), remoteHeroApproved)) {
+      if (side === 'ai' && !window.UF_ONLINE?.active) alert(`AI: ${name} はヒーローで${action}を続けます。`);
       return 'NONE';
     }
   }
@@ -289,14 +290,15 @@ function applyPersonnelPin(card) {
 
 /** §33.1 負傷を付ける。負傷前と同じ状態（ピンか通常）のまま。
  *  §33.7 すでに負傷している兵が再び負傷したら、ヒーローカードをすぐに使わない限り KIA。戻り値: 'WOUND' | 'KIA' */
-function applyWound(card) {
+function applyWound(card, remoteHeroApproved = false) {
   const R = window.INFANTRY_RULES;
   const side = _sideOfCard(card);
   if (R.isWoundActive(card)) {
     const d = R.lookupSoldier(card, getFactionKey(side === 'player' ? state.player : state.ai));
     const name = d ? d.name : card.id;
-    if (side && _useHeroFromHand(side, `${name} が再び負傷しました。ヒーローカードを使って戦死を防ぎますか？（§33.7）`)) {
-      if (side === 'ai') alert(`AI: ${name} の再負傷にヒーローカードを使い、戦死を防ぎました（§33.7）`);
+    if (side && _useHeroFromHand(side, `${name} が再び負傷しました。ヒーローカードを使って戦死を防ぎますか？（§33.7）`,
+        remoteHeroApproved)) {
+      if (side === 'ai' && !window.UF_ONLINE?.active) alert(`AI: ${name} の再負傷にヒーローカードを使い、戦死を防ぎました（§33.7）`);
       return 'WOUND';
     }
     return 'KIA';
@@ -306,6 +308,11 @@ function applyWound(card) {
   return 'WOUND';
 }
 window.applyWound = applyWound;
+
+function requestInfantryHero(card, result) {
+  if (!window.UF_ONLINE?.active || (result !== 'PIN' && result !== 'WOUND')) return false;
+  return window.UF_ONLINE_REACTIONS.defendInfantry(card, result);
+}
 
 /** §21.1 爆薬（副次兵器）を持てる兵器: 非武装か、小銃・突撃銃・カービン・BAR・短機関銃 */
 const SECONDARY_ELIGIBLE_WEAPONS = ['非武装', 'ボルトアクション小銃', '半自動小銃', '突撃銃', 'カービン', 'BAR自動小銃', '短機関銃'];

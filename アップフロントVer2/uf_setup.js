@@ -998,6 +998,7 @@ function countLeadersInGroup(gi) {
 }
 
 document.getElementById('setup-back').addEventListener('click', () => {
+  if (window.UF_ONLINE?.pendingSetup) window.UF_ONLINE.cancelSetup();
   document.getElementById('setup-screen').classList.remove('active');
   if (setupState.fromCampaign) {
     openCampaignScreen(setupState.faction);
@@ -1064,6 +1065,7 @@ document.getElementById('setup-panzerfaust-count').addEventListener('change', ev
 });
 
 document.getElementById('setup-start').addEventListener('click', () => {
+  if (window.UF_ONLINE?.submitFormation()) return;
   startGameWithSetup();
 });
 

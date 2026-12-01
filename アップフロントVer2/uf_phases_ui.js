@@ -317,45 +317,49 @@ function nextGroupLetter() {
 }
 
 function showCardContextMenu(x, y, fromGroup, cardIdx) {
+  const online = window.UF_ONLINE?.active;
+  if (online && (!UF_ONLINE.canAct() || UF_ONLINE.busy || state.phase !== 'play')) return;
   const card = fromGroup.cards[cardIdx];
   if (!card) return;
   ctxMenu.innerHTML = '';
 
   const title = document.createElement('div');
   title.className = 'ctx-title';
-  title.textContent = `${card.id}${card.name ? ' (' + card.name + ')' : ''} を移動`;
+  title.textContent = `${card.id}${card.name ? ' (' + card.name + ')' : ''}${online ? '' : ' を移動'}`;
   ctxMenu.appendChild(title);
 
-  state.groups.player.forEach(g => {
-    if (g === fromGroup) return;
-    const it = document.createElement('div');
-    it.className = 'ctx-item';
-    it.textContent = `GROUP ${g.name} へ (${g.cards.length}人)`;
-    it.addEventListener('click', () => {
-      moveCard(fromGroup, cardIdx, g);
-      hideContextMenu();
+  if (!online) {
+    state.groups.player.forEach(g => {
+      if (g === fromGroup) return;
+      const it = document.createElement('div');
+      it.className = 'ctx-item';
+      it.textContent = `GROUP ${g.name} へ (${g.cards.length}人)`;
+      it.addEventListener('click', () => {
+        moveCard(fromGroup, cardIdx, g);
+        hideContextMenu();
+      });
+      ctxMenu.appendChild(it);
     });
-    ctxMenu.appendChild(it);
-  });
 
-  const sep = document.createElement('div'); sep.className = 'ctx-sep'; ctxMenu.appendChild(sep);
+    const sep = document.createElement('div'); sep.className = 'ctx-sep'; ctxMenu.appendChild(sep);
 
-  const newItem = document.createElement('div');
-  newItem.className = 'ctx-item new';
-  const nextL = nextGroupLetter();
-  if (nextL) {
-    newItem.textContent = `＋ 新グループ ${nextL} を作成して移動`;
-    newItem.addEventListener('click', () => {
-      const newGroup = { name: nextL, cards: [], distance: 0, terrain: [], actions: [] };
-      state.groups.player.push(newGroup);
-      moveCard(fromGroup, cardIdx, newGroup);
-      hideContextMenu();
-    });
-  } else {
-    newItem.className = 'ctx-item disabled';
-    newItem.textContent = '＋ 新グループ作成 (上限A〜Z)';
+    const newItem = document.createElement('div');
+    newItem.className = 'ctx-item new';
+    const nextL = nextGroupLetter();
+    if (nextL) {
+      newItem.textContent = `＋ 新グループ ${nextL} を作成して移動`;
+      newItem.addEventListener('click', () => {
+        const newGroup = { name: nextL, cards: [], distance: 0, terrain: [], actions: [] };
+        state.groups.player.push(newGroup);
+        moveCard(fromGroup, cardIdx, newGroup);
+        hideContextMenu();
+      });
+    } else {
+      newItem.className = 'ctx-item disabled';
+      newItem.textContent = '＋ 新グループ作成 (上限A〜Z)';
+    }
+    ctxMenu.appendChild(newItem);
   }
-  ctxMenu.appendChild(newItem);
 
   // 火炎放射器を持つ兵士: 任意廃棄オプション
   const R_ctx = window.INFANTRY_RULES;
@@ -462,7 +466,7 @@ function showGroupOverlay(side, group) {
   overlayGroup.style.display = '';
   groupGrid.classList.remove('discard-row');
   const faction = side === 'player' ? state.player : state.ai;
-  const hint = side === 'player' ? '左クリックで裏／表、Shift＋クリックで拡大、右クリックで移動' : 'クリックで裏／表、Shift＋クリックで拡大';
+  const hint = side === 'player' && !window.UF_ONLINE?.active ? '左クリックで裏／表、Shift＋クリックで拡大、右クリックで移動' : 'クリックで裏／表、Shift＋クリックで拡大';
   groupTitle.textContent = `${faction.flag} ${faction.name} — GROUP ${group.name}  (距離 ${group.distance} / 兵士 ${group.cards.length}人)  ${hint}`;
   groupGrid.innerHTML = '';
   groupOverlayImgs = [];
@@ -690,13 +694,18 @@ function startTerrainPlacementPhase() {
   document.getElementById('phase-banner').classList.add('active');
   updatePhaseBanner();
   renderHands();
-  if (state.terrainTurn === 'ai') setTimeout(aiPlaceTerrain, 600);
+  if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced();
+  else if (state.terrainTurn === 'ai') setTimeout(aiPlaceTerrain, 600);
 }
 
 function updatePhaseBanner() {
   const msg = document.getElementById('phase-msg');
   if (state.phase !== 'terrainPlacement') return;
   const turnName = state.terrainTurn === 'player' ? state.player.name : state.ai.name;
+  if (window.UF_ONLINE?.active && state.terrainTurn !== 'player') {
+    msg.textContent = radioText('地形配置フェーズ §3.6 ／ 相手の手番', 'Terrain setup §3.6 · Opponent’s turn');
+    return;
+  }
   const placeable = state.terrainTurn === 'player'
     ? state.playerHand.filter(c => isInitialTerrainCard(c)).length
     : state.aiHand.filter(c => isInitialTerrainCard(c, 'ai')).length;
@@ -798,7 +807,8 @@ function endTerrainPlacementPhase() {
   }
   renderHands();
   updateTurnBanner();
-  if (state.currentTurn === 'ai') setTimeout(aiTurn, 800);
+  if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced(true);
+  else if (state.currentTurn === 'ai') setTimeout(aiTurn, 800);
 }
 
 function updateTurnBanner() {
@@ -1184,7 +1194,8 @@ function endPlayerTurn(draw = true) {
   if (typeof checkScenarioAVictory === 'function') checkScenarioAVictory();
   if (typeof checkScenarioCVictory === 'function') checkScenarioCVictory();
   if (typeof checkScenarioDVictory === 'function') checkScenarioDVictory();
-  if (state.phase === 'play') setTimeout(aiTurn, 3000);
+  if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced();
+  else if (state.phase === 'play') setTimeout(aiTurn, 3000);
   else queueGameOverDisplay();
 }
 
