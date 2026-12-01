@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>帆船の戦い - フリー対戦</title>
+<style>
+  body { background:#0a1a2a; color:#fff; font-family:sans-serif; padding:20px; margin:0; }
+  h1 { color:#88ccff; margin:0; }
+  h3 { margin:0 0 8px 0; }
+  .panel { background:#13243a; border:1px solid #234; border-radius:6px; padding:14px; margin-bottom:14px; }
+  button { cursor:pointer; border:none; border-radius:4px; color:#fff; font-weight:bold; }
+  button.back { background:#555; padding:8px 16px; }
+  button.sm { background:#2266cc; padding:3px 8px; font-size:.8em; }
+  button.sm:hover { background:#3377dd; }
+  button.own { background:#2a8a4a; } button.own:hover { background:#34a35a; }
+  button.en { background:#a33; } button.en:hover { background:#c44; }
+  button.go { background:#2a8; padding:10px 22px; font-size:1.05em; }
+  button.go:disabled { background:#456; cursor:default; }
+  button.mid { background:#2266cc; padding:7px 14px; }
+  button.mid:hover { background:#3377dd; }
+  select, input[type=text], input[type=number] { background:#0a1a2a; color:#fff; border:1px solid #456; border-radius:3px; padding:4px 6px; }
+  .cols { display:grid; grid-template-columns: 1.4fr 1fr 1fr; gap:14px; align-items:start; }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  .lib { max-height:380px; overflow:auto; border:1px solid #234; border-radius:4px; }
+  table { border-collapse:collapse; width:100%; font-size:.86em; }
+  th, td { padding:3px 6px; text-align:left; white-space:nowrap; }
+  th { position:sticky; top:0; background:#1b3350; z-index:1; }
+  tr:nth-child(even) td { background:#102034; }
+  td.num, th.num { text-align:right; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px; }
+  .row label { display:flex; align-items:center; gap:4px; }
+  .muted { color:#9bb; font-size:.85em; }
+  .fleet-item { display:flex; align-items:center; gap:6px; padding:4px 0; border-bottom:1px solid #234; font-size:.9em; }
+  .fleet-item .nm { flex:1; }
+  .total { margin-top:8px; font-weight:bold; }
+  .bar { height:18px; background:#a33; border-radius:4px; overflow:hidden; margin:8px 0 4px; }
+  .bar > div { height:100%; background:#2a8a4a; }
+  .verdict { font-size:1.1em; font-weight:bold; }
+  .warn { color:#fc8; }
+  .ok { color:#8f8; }
+  .err { color:#f88; }
+  pre { background:#0a1a2a; border:1px solid #234; padding:8px; max-height:220px; overflow:auto; font-size:.8em; white-space:pre-wrap; word-break:break-all; }
+</style>
+</head>
+<body>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+  <a href="sandbox-6f3c9a82.html"><button class="back">← シナリオ選択へ</button></a>
+  <h1 style="flex:1;">⚓ 帆船の戦い - フリー対戦</h1>
+</div>
+
+<div class="panel">
+  <div class="muted">自軍の艦を選ぶと、相手を手動で選ぶか、自動で釣り合いの取れる艦を選べます。釣り合いは、船体・乗員・砲・カロネード砲・練度から出す戦力値で判定します。戦力値の式は、既存シナリオの勝利点（pv）に合うよう調整してあります（相関 0.97）。</div>
+</div>
+
+<div class="cols">
+  <div class="panel">
+    <h3>艦の一覧</h3>
+    <div class="row">
+      <label>国
+        <select id="fNat">
+          <option value="">すべて</option>
+          <option value="GB">イギリス</option><option value="FR">フランス</option>
+          <option value="ES">スペイン</option><option value="US">アメリカ</option>
+        </select>
+      </label>
+      <label>艦種
+        <select id="fCls">
+          <option value="">すべて</option>
+          <option value="SOL">戦列艦</option><option value="F">フリゲート</option>
+          <option value="M">M</option><option value="B">ブリッグ</option><option value="S">スループ</option>
+        </select>
+      </label>
+      <label>検索 <input type="text" id="fText" size="12" placeholder="艦名"></label>
+    </div>
+    <div class="lib"><table id="libTable"></table></div>
+    <div class="muted" style="margin-top:6px;">同じ名前の艦が複数あるのは、シナリオごとに能力値が違うためです（出典のシナリオ番号を表示）。</div>
+  </div>
+
+  <div class="panel">
+    <h3 style="color:#8fd;">自軍</h3>
+    <div id="ownList"></div>
+    <div class="total" id="ownTotal"></div>
+  </div>
+
+  <div class="panel">
+    <h3 style="color:#f99;">敵軍</h3>
+    <div id="enList"></div>
+    <div class="total" id="enTotal"></div>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>相手を自動で選ぶ</h3>
+  <div class="row">
+    <label style="font-weight:bold;"><input type="checkbox" id="aOn" checked> 敵はおまかせ（自軍を選ぶと、自動で敵を選ぶ）</label>
+  </div>
+  <div class="row">
+    <label>敵の戦力（自軍の何倍か）
+      <input type="number" id="aRatio" value="1" min="0.3" max="5" step="0.1" style="width:70px;">倍
+    </label>
+    <span class="muted">すばやく指定：</span>
+    <button class="sm" onclick="setRatio(1)">互角</button>
+    <button class="sm" onclick="setRatio(1.1)">1.1倍</button>
+    <button class="sm" onclick="setRatio(1.5)">1.5倍</button>
+    <button class="sm" onclick="setRatio(2)">2倍</button>
+    <button class="sm" onclick="setRatio(3)">3倍</button>
+    <label>敵の国
+      <select id="aNat">
+        <option value="">おまかせ</option>
+        <option value="GB">イギリス</option><option value="FR">フランス</option>
+        <option value="ES">スペイン</option><option value="US">アメリカ</option>
+      </select>
+    </label>
+    <label>敵の最大隻数 <input type="number" id="aMax" value="3" min="1" max="8" style="width:56px;"></label>
+    <button class="mid" id="btnAuto">選び直す</button>
+    <button class="mid" id="btnClearEn" style="background:#555;">敵軍を空にする</button>
+  </div>
+  <div class="muted">自軍の艦を変えるか、条件を変えると、敵を自動で選び直します。「選び直す」で別の組み合わせになります。自軍と同じ名前の艦は選びません。敵を手動で選びたいときは、おまかせのチェックを外してください。</div>
+</div>
+
+<div class="panel">
+  <h3>戦力の釣り合い</h3>
+  <div class="bar"><div id="balBar" style="width:50%"></div></div>
+  <div class="verdict" id="verdict">自軍と敵軍の艦を選んでください</div>
+  <div class="muted" id="balDetail"></div>
+</div>
+
+<div class="panel">
+  <h3>開始条件</h3>
+  <div class="row">
+    <label>風向
+      <select id="wDir">
+        <option value="">ランダム</option>
+        <option value="1">1（北）</option><option value="2">2（北東）</option><option value="3">3（南東）</option>
+        <option value="4">4（南）</option><option value="5">5（南西）</option><option value="6">6（北西）</option>
+      </select>
+    </label>
+    <label>風速
+      <select id="wVel">
+        <option value="2">2（弱い）</option><option value="3" selected>3（普通）</option><option value="4">4（強い）</option>
+      </select>
+    </label>
+    <label>開始距離
+      <select id="dist">
+        <option value="8">近い（8ヘクス）</option>
+        <option value="13" selected>普通（13ヘクス）</option>
+        <option value="18">遠い（18ヘクス）</option>
+      </select>
+    </label>
+  </div>
+  <div class="muted">両軍は縦一列で向かい合って始まります。向きは、どちらの艦も風上へ直進しない向きにします。</div>
+  <h3 style="margin-top:12px;">ゲームモード</h3>
+  <div style="display:flex;flex-direction:column;gap:6px;">
+    <label style="cursor:pointer;"><input type="radio" name="gameMode" value="human-vs-ai" checked> 人間対AI（自軍=人間、敵軍=AI）</label>
+    <label style="cursor:pointer;"><input type="radio" name="gameMode" value="human-vs-human"> 人間対人間（同じ画面で交代）</label>
+    <label style="cursor:pointer;"><input type="radio" name="gameMode" value="ai-vs-ai-step"> AI対AI ステップ確認（フェイズ毎に停止）</label>
+    <label style="cursor:pointer;"><input type="radio" name="gameMode" value="ai-vs-ai-auto"> AI対AI オート観戦（自動進行）</label>
+  </div>
+  <div class="row" style="margin-top:12px;">
+    <button class="go" id="btnStart" disabled>この条件で開始</button>
+    <button class="mid" id="btnCopy" style="background:#555;">シナリオ定義を表示</button>
+    <span id="msg" class="muted"></span>
+  </div>
+  <pre id="out" style="display:none;"></pre>
+</div>
+
+<script>
+const LIB = [{"id":0,"nat":"US","nm":"Ranger","g":18,"c":"S","nr":5,"h":3,"q":"Cr","cr":[1,1,1],"gL":1,"gR":1,"cL":0,"cR":0,"rig":[3,3,3,3],"dp":12,"pv":8,"src":"2","ta":3,"bs":4,"fs":7},{"id":1,"nat":"GB","nm":"Drake","g":20,"c":"S","nr":5,"h":3,"q":"Gr","cr":[1,1,1],"gL":1,"gR":1,"cL":0,"cR":0,"rig":[3,3,3,3],"dp":12,"pv":6,"src":"2","ta":3,"bs":4,"fs":7},{"id":2,"nat":"US","nm":"Bonhomme-Richard","g":42,"c":"M","nr":4,"h":7,"q":"Cr","cr":[2,2,2],"gL":2,"gR":2,"cL":0,"cR":0,"rig":[5,5,5,0],"dp":17,"pv":11,"src":"4"},{"id":3,"nat":"GB","nm":"Serapis","g":44,"c":"F","nr":3,"h":7,"q":"Cr","cr":[2,2,2],"gL":3,"gR":3,"cL":0,"cR":0,"rig":[5,5,5,5],"dp":17,"pv":12,"src":"4"},{"id":4,"nat":"GB","nm":"Nymphe","g":36,"c":"F","nr":3,"h":7,"q":"Cr","cr":[2,2,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":15,"pv":11,"src":"9"},{"id":5,"nat":"FR","nm":"Cleopatre","g":36,"c":"F","nr":3,"h":7,"q":"Av","cr":[2,2,2],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":15,"pv":10,"src":"9"},{"id":6,"nat":"GB","nm":"Mars","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[5,4,4],"gL":9,"gR":9,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":21,"pv":25,"src":"10","ta":2,"bs":3,"fs":5},{"id":7,"nat":"FR","nm":"Hercule","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"10","ta":2,"bs":3,"fs":5},{"id":8,"nat":"GB","nm":"Ambuscade","g":32,"c":"F","nr":3,"h":5,"q":"Av","cr":[2,1,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":13,"pv":9,"src":"12"},{"id":9,"nat":"FR","nm":"Baionnaise","g":24,"c":"F","nr":3,"h":4,"q":"Av","cr":[2,2,2],"gL":1,"gR":1,"cL":0,"cR":0,"rig":[4,4,4,4],"dp":12,"pv":9,"src":"12"},{"id":10,"nat":"US","nm":"Constellation","g":38,"c":"F","nr":4,"h":9,"q":"El","cr":[2,2,2],"gL":2,"gR":2,"cL":3,"cR":3,"rig":[5,5,5,5],"dp":17,"pv":17,"src":"13"},{"id":11,"nat":"FR","nm":"Insurgent","g":36,"c":"F","nr":4,"h":7,"q":"Av","cr":[3,3,2],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":15,"pv":11,"src":"13"},{"id":12,"nat":"US","nm":"Constellation","g":38,"c":"F","nr":4,"h":9,"q":"El","cr":[3,2,2],"gL":2,"gR":2,"cL":3,"cR":3,"rig":[5,5,5,5],"dp":17,"pv":17,"src":"14"},{"id":13,"nat":"FR","nm":"Vengeance","g":40,"c":"F","nr":3,"h":10,"q":"Av","cr":[4,3,3],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":19,"pv":15,"src":"14"},{"id":14,"nat":"GB","nm":"Amphion","g":32,"c":"F","nr":3,"h":7,"q":"El","cr":[2,2,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":15,"pv":13,"src":"16"},{"id":15,"nat":"GB","nm":"Active","g":38,"c":"F","nr":3,"h":9,"q":"El","cr":[2,2,2],"gL":2,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":18,"pv":18,"src":"16"},{"id":16,"nat":"GB","nm":"Volage","g":22,"c":"F","nr":3,"h":4,"q":"El","cr":[1,1,1],"gL":0,"gR":0,"cL":4,"cR":4,"rig":[4,4,4,4],"dp":12,"pv":11,"src":"16"},{"id":17,"nat":"GB","nm":"Cerberus","g":32,"c":"F","nr":3,"h":7,"q":"El","cr":[2,2,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":15,"pv":13,"src":"16"},{"id":18,"nat":"FR","nm":"Favorite","g":40,"c":"F","nr":3,"h":9,"q":"Av","cr":[3,3,2],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":19,"pv":15,"src":"16"},{"id":19,"nat":"FR","nm":"Flore","g":40,"c":"F","nr":3,"h":9,"q":"Av","cr":[3,3,2],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":19,"pv":15,"src":"16"},{"id":20,"nat":"FR","nm":"Dana'e","g":40,"c":"F","nr":3,"h":9,"q":"Av","cr":[3,3,2],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":19,"pv":15,"src":"16"},{"id":21,"nat":"FR","nm":"Bellona","g":32,"c":"F","nr":3,"h":7,"q":"Gr","cr":[2,2,2],"gL":2,"gR":2,"cL":0,"cR":0,"rig":[5,5,5,5],"dp":15,"pv":9,"src":"16"},{"id":22,"nat":"FR","nm":"Corona","g":40,"c":"F","nr":3,"h":9,"q":"Gr","cr":[3,3,2],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":19,"pv":12,"src":"16"},{"id":23,"nat":"FR","nm":"Carolina","g":30,"c":"F","nr":3,"h":5,"q":"Gr","cr":[2,2,1],"gL":1,"gR":1,"cL":0,"cR":0,"rig":[4,4,4,4],"dp":13,"pv":7,"src":"16"},{"id":24,"nat":"US","nm":"Constitution","g":44,"c":"F","nr":4,"h":12,"q":"El","cr":[3,3,3],"gL":4,"gR":4,"cL":3,"cR":3,"rig":[6,6,6,6],"dp":19,"pv":24,"src":"17"},{"id":25,"nat":"GB","nm":"Guerriere","g":38,"c":"F","nr":3,"h":9,"q":"Cr","cr":[2,2,1],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":17,"pv":15,"src":"17"},{"id":26,"nat":"US","nm":"United States","g":44,"c":"F","nr":4,"h":12,"q":"El","cr":[4,3,3],"gL":4,"gR":4,"cL":4,"cR":4,"rig":[6,6,6,6],"dp":19,"pv":24,"src":"18"},{"id":27,"nat":"GB","nm":"Macedonian","g":38,"c":"F","nr":3,"h":9,"q":"Cr","cr":[2,2,2],"gL":3,"gR":3,"cL":2,"cR":2,"rig":[5,5,5,5],"dp":17,"pv":15,"src":"18"},{"id":28,"nat":"US","nm":"Constitution","g":44,"c":"F","nr":4,"h":12,"q":"El","cr":[4,3,3],"gL":4,"gR":4,"cL":3,"cR":3,"rig":[6,6,6,6],"dp":19,"pv":24,"src":"19"},{"id":29,"nat":"GB","nm":"Java","g":38,"c":"F","nr":4,"h":9,"q":"Cr","cr":[3,3,3],"gL":3,"gR":3,"cL":3,"cR":3,"rig":[5,5,5,5],"dp":17,"pv":19,"src":"19"},{"id":30,"nat":"US","nm":"Chesapeake","g":38,"c":"F","nr":3,"h":9,"q":"Av","cr":[3,3,2],"gL":3,"gR":3,"cL":3,"cR":3,"rig":[5,5,5,5],"dp":17,"pv":14,"src":"20"},{"id":31,"nat":"GB","nm":"Shannon","g":38,"c":"F","nr":3,"h":9,"q":"El","cr":[3,2,2],"gL":3,"gR":3,"cL":3,"cR":3,"rig":[5,5,5,5],"dp":17,"pv":17,"src":"20"},{"id":32,"nat":"US","nm":"Lawrence","g":20,"c":"B","nr":5,"h":4,"q":"Cr","cr":[2,1,1],"gL":0,"gR":0,"cL":3,"cR":3,"rig":[4,4,4,4],"dp":9,"pv":9,"src":"21"},{"id":33,"nat":"US","nm":"Niagra","g":20,"c":"B","nr":5,"h":4,"q":"Cr","cr":[2,1,1],"gL":0,"gR":0,"cL":3,"cR":3,"rig":[4,4,4,4],"dp":9,"pv":9,"src":"21"},{"id":34,"nat":"GB","nm":"Lady Prevost","g":13,"c":"B","nr":5,"h":3,"q":"Cr","cr":[1,1,0],"gL":0,"gR":0,"cL":1,"cR":1,"rig":[2,2,2,2],"dp":6,"pv":5,"src":"21"},{"id":35,"nat":"GB","nm":"Detroit","g":19,"c":"B","nr":5,"h":3,"q":"Cr","cr":[1,1,1],"gL":1,"gR":1,"cL":0,"cR":0,"rig":[4,4,4,4],"dp":8,"pv":7,"src":"21"},{"id":36,"nat":"GB","nm":"Q. Charlotte","g":17,"c":"B","nr":5,"h":3,"q":"Cr","cr":[1,1,1],"gL":0,"gR":0,"cL":2,"cR":2,"rig":[3,3,3,3],"dp":7,"pv":6,"src":"21"},{"id":37,"nat":"US","nm":"Wasp","g":20,"c":"B","nr":5,"h":4,"q":"El","cr":[2,1,1],"gL":0,"gR":0,"cL":3,"cR":3,"rig":[4,4,4,4],"dp":12,"pv":12,"src":"22"},{"id":38,"nat":"GB","nm":"Reindeer","g":18,"c":"B","nr":5,"h":3,"q":"El","cr":[1,1,1],"gL":0,"gR":0,"cL":3,"cR":3,"rig":[4,4,4,4],"dp":11,"pv":9,"src":"22"},{"id":39,"nat":"US","nm":"Constitution","g":44,"c":"F","nr":4,"h":12,"q":"El","cr":[3,3,3],"gL":4,"gR":4,"cL":4,"cR":4,"rig":[6,6,6,6],"dp":19,"pv":24,"src":"23"},{"id":40,"nat":"GB","nm":"Cyane","g":24,"c":"S","nr":5,"h":4,"q":"Cr","cr":[2,1,1],"gL":0,"gR":0,"cL":5,"cR":5,"rig":[4,4,4,4],"dp":13,"pv":11,"src":"23"},{"id":41,"nat":"GB","nm":"Levant","g":20,"c":"S","nr":5,"h":4,"q":"Cr","cr":[1,1,1],"gL":0,"gR":0,"cL":4,"cR":4,"rig":[4,4,4,4],"dp":12,"pv":10,"src":"23"},{"id":42,"nat":"GB","nm":"Victory","g":100,"c":"SOL","nr":1,"h":17,"q":"El","cr":[5,5,4],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":25,"pv":32,"src":"25","ta":1,"bs":3,"fs":5},{"id":43,"nat":"GB","nm":"Temeraire","g":98,"c":"SOL","nr":1,"h":16,"q":"Cr","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":24,"pv":27,"src":"25","ta":1,"bs":3,"fs":5},{"id":44,"nat":"GB","nm":"Neptune(GB)","g":98,"c":"SOL","nr":1,"h":16,"q":"Cr","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":24,"pv":27,"src":"25","ta":1,"bs":3,"fs":5},{"id":45,"nat":"GB","nm":"Leviathan","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":46,"nat":"GB","nm":"Conqueror","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":47,"nat":"GB","nm":"Britannia","g":100,"c":"SOL","nr":1,"h":17,"q":"Cr","cr":[5,5,5],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":25,"pv":30,"src":"25","ta":1,"bs":3,"fs":5},{"id":48,"nat":"GB","nm":"Ajax","g":74,"c":"SOL","nr":2,"h":14,"q":"El","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":25,"src":"25","ta":2,"bs":3,"fs":5},{"id":49,"nat":"GB","nm":"Agamemnon","g":64,"c":"SOL","nr":2,"h":11,"q":"Cr","cr":[3,3,3],"gL":6,"gR":6,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":18,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":50,"nat":"GB","nm":"Orion","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":51,"nat":"GB","nm":"Minotaur","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":52,"nat":"GB","nm":"Spartiate","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":9,"gR":9,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":53,"nat":"GB","nm":"Prince","g":98,"c":"SOL","nr":1,"h":16,"q":"Cr","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":24,"pv":27,"src":"25","ta":1,"bs":3,"fs":5},{"id":54,"nat":"GB","nm":"Royal Sovereign","g":110,"c":"SOL","nr":1,"h":18,"q":"El","cr":[5,5,5],"gL":12,"gR":12,"cL":1,"cR":1,"rig":[9,9,9,0],"dp":26,"pv":34,"src":"25","ta":1,"bs":3,"fs":5},{"id":55,"nat":"GB","nm":"Belleisle","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":56,"nat":"GB","nm":"Mars(GB)","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":9,"gR":9,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":57,"nat":"GB","nm":"Tonnant","g":80,"c":"SOL","nr":1,"h":16,"q":"El","cr":[5,4,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":23,"pv":28,"src":"25","ta":1,"bs":3,"fs":5},{"id":58,"nat":"GB","nm":"Bellerophon","g":74,"c":"SOL","nr":2,"h":14,"q":"El","cr":[4,4,4],"gL":9,"gR":9,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":25,"src":"25","ta":2,"bs":3,"fs":5},{"id":59,"nat":"GB","nm":"Colossus","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":60,"nat":"GB","nm":"Achille(GB)","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":9,"gR":9,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":61,"nat":"GB","nm":"Africa","g":64,"c":"SOL","nr":2,"h":11,"q":"El","cr":[3,3,3],"gL":6,"gR":6,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":18,"pv":20,"src":"25","ta":2,"bs":3,"fs":5},{"id":62,"nat":"GB","nm":"Revenge","g":74,"c":"SOL","nr":2,"h":14,"q":"El","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":25,"src":"25","ta":2,"bs":3,"fs":5},{"id":63,"nat":"GB","nm":"Defiance","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":64,"nat":"GB","nm":"Dreadnaught","g":98,"c":"SOL","nr":1,"h":16,"q":"El","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":24,"pv":28,"src":"25","ta":1,"bs":3,"fs":5},{"id":65,"nat":"GB","nm":"Swiftsure(GB)","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":66,"nat":"GB","nm":"Polyphemus","g":64,"c":"SOL","nr":2,"h":11,"q":"Cr","cr":[3,3,3],"gL":6,"gR":6,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":18,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":67,"nat":"GB","nm":"Thunderer","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":68,"nat":"GB","nm":"Defence","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,3],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":22,"src":"25","ta":2,"bs":3,"fs":5},{"id":69,"nat":"FR","nm":"Scipion","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":70,"nat":"FR","nm":"Intrepide","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":8,"gR":8,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":71,"nat":"FR","nm":"Formidable","g":80,"c":"SOL","nr":1,"h":16,"q":"Av","cr":[6,6,5],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":23,"pv":26,"src":"25","ta":1,"bs":3,"fs":5},{"id":72,"nat":"FR","nm":"Mont-Blanc","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":73,"nat":"FR","nm":"Duguay-Trouin","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":74,"nat":"FR","nm":"Heros","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":75,"nat":"FR","nm":"Bucentaure","g":80,"c":"SOL","nr":1,"h":16,"q":"Av","cr":[6,6,5],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":23,"pv":26,"src":"25","ta":1,"bs":3,"fs":5},{"id":76,"nat":"FR","nm":"Redoutable","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":77,"nat":"FR","nm":"Neptune(FR)","g":80,"c":"SOL","nr":1,"h":16,"q":"Av","cr":[6,6,5],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":23,"pv":26,"src":"25","ta":1,"bs":3,"fs":5},{"id":78,"nat":"FR","nm":"Indomptable","g":80,"c":"SOL","nr":1,"h":16,"q":"Av","cr":[6,6,5],"gL":11,"gR":11,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":23,"pv":26,"src":"25","ta":1,"bs":3,"fs":5},{"id":79,"nat":"FR","nm":"Fougueux","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":80,"nat":"FR","nm":"Pluton","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":81,"nat":"FR","nm":"Algeciras","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":82,"nat":"FR","nm":"Aigle","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":83,"nat":"FR","nm":"Swiftsure(FR)","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":84,"nat":"FR","nm":"Argonaute","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":85,"nat":"FR","nm":"Achille(FR)","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":86,"nat":"FR","nm":"Berwick","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":22,"pv":23,"src":"25","ta":2,"bs":3,"fs":5},{"id":87,"nat":"ES","nm":"Neptuno","g":80,"c":"SOL","nr":2,"h":15,"q":"Gr","cr":[5,5,4],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":88,"nat":"ES","nm":"Rayo","g":100,"c":"SOL","nr":1,"h":16,"q":"Gr","cr":[6,6,5],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[8,8,8,0],"dp":24,"pv":22,"src":"25","ta":1,"bs":3,"fs":5},{"id":89,"nat":"ES","nm":"San Francisco de Asis","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":20,"pv":17,"src":"25","ta":2,"bs":3,"fs":5},{"id":90,"nat":"ES","nm":"San Augustino","g":74,"c":"SOL","nr":2,"h":14,"q":"Gr","cr":[5,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":91,"nat":"ES","nm":"Santissima Trinidad","g":130,"c":"SOL","nr":1,"h":20,"q":"Gr","cr":[8,7,7],"gL":13,"gR":13,"cL":0,"cR":0,"rig":[10,10,10,0],"dp":27,"pv":28,"src":"25","ta":1,"bs":3,"fs":5},{"id":92,"nat":"ES","nm":"San Justo","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":20,"pv":17,"src":"25","ta":2,"bs":3,"fs":5},{"id":93,"nat":"ES","nm":"San Leandro","g":64,"c":"SOL","nr":2,"h":11,"q":"Gr","cr":[4,3,3],"gL":6,"gR":6,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":18,"pv":13,"src":"25","ta":2,"bs":3,"fs":5},{"id":94,"nat":"ES","nm":"Santa Ana","g":112,"c":"SOL","nr":1,"h":11,"q":"Gr","cr":[6,6,6],"gL":12,"gR":12,"cL":0,"cR":0,"rig":[9,9,9,0],"dp":25,"pv":24,"src":"25","ta":1,"bs":3,"fs":5},{"id":95,"nat":"ES","nm":"Monarca","g":74,"c":"SOL","nr":2,"h":14,"q":"Gr","cr":[5,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":96,"nat":"ES","nm":"Bahama","g":74,"c":"SOL","nr":2,"h":14,"q":"Gr","cr":[5,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":97,"nat":"ES","nm":"Montanez","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":20,"pv":17,"src":"25","ta":2,"bs":3,"fs":5},{"id":98,"nat":"ES","nm":"Argonauta","g":80,"c":"SOL","nr":2,"h":15,"q":"Gr","cr":[5,5,5],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":99,"nat":"ES","nm":"San Ildefonso","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":20,"pv":17,"src":"25","ta":2,"bs":3,"fs":5},{"id":100,"nat":"ES","nm":"Principe de Asturias","g":112,"c":"SOL","nr":2,"h":18,"q":"Gr","cr":[6,6,6],"gL":12,"gR":12,"cL":0,"cR":0,"rig":[9,9,9,0],"dp":25,"pv":24,"src":"25","ta":2,"bs":3,"fs":5},{"id":101,"nat":"ES","nm":"San Juan de Nepomuceno","g":74,"c":"SOL","nr":2,"h":14,"q":"Gr","cr":[5,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":21,"pv":18,"src":"25","ta":2,"bs":3,"fs":5},{"id":102,"nat":"GB","nm":"Trojan","g":80,"c":"SOL","nr":1,"h":15,"q":"Cr","cr":[4,3,3],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":28,"src":"101","ta":1,"bs":3,"fs":5},{"id":103,"nat":"FR","nm":"Argonaute","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[5,5,4],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":29,"src":"101","ta":2,"bs":3,"fs":5},{"id":104,"nat":"GB","nm":"Phalarope","g":32,"c":"F","nr":3,"h":5,"q":"El","cr":[2,1,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":null,"pv":10,"src":"108"},{"id":105,"nat":"GB","nm":"Cassius","g":74,"c":"SOL","nr":2,"h":12,"q":"Cr","cr":[4,4,4],"gL":8,"gR":8,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":26,"src":"108","ta":2,"bs":3,"fs":5},{"id":106,"nat":"GB","nm":"Volcano","g":32,"c":"F","nr":3,"h":5,"q":"Cr","cr":[2,1,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":null,"pv":10,"src":"108"},{"id":107,"nat":"FR","nm":"Ondine","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"108","ta":2,"bs":3,"fs":5},{"id":108,"nat":"FR","nm":"Triomphant","g":80,"c":"SOL","nr":1,"h":15,"q":"Av","cr":[6,6,5],"gL":11,"gR":11,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"108","ta":1,"bs":3,"fs":5},{"id":109,"nat":"FR","nm":"Vaillant","g":36,"c":"F","nr":3,"h":7,"q":"Av","cr":[2,2,2],"gL":2,"gR":2,"cL":0,"cR":0,"rig":[5,5,5,5],"dp":null,"pv":11,"src":"108"},{"id":110,"nat":"FR","nm":"Griffon","g":32,"c":"F","nr":3,"h":6,"q":"Av","cr":[2,2,1],"gL":2,"gR":2,"cL":0,"cR":0,"rig":[5,5,5,5],"dp":null,"pv":10,"src":"108"},{"id":111,"nat":"GB","nm":"Undine","g":32,"c":"F","nr":3,"h":5,"q":"El","cr":[2,1,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":null,"pv":12,"src":"109"},{"id":112,"nat":"FR","nm":"Argus","g":44,"c":"F","nr":3,"h":9,"q":"Cr","cr":[3,2,2],"gL":3,"gR":3,"cL":0,"cR":0,"rig":[5,5,5,5],"dp":null,"pv":17,"src":"109"},{"id":113,"nat":"GB","nm":"Zenith","g":74,"c":"SOL","nr":2,"h":14,"q":"El","cr":[4,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"112","ta":2,"bs":3,"fs":5},{"id":114,"nat":"GB","nm":"Hyperion","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"112","ta":2,"bs":3,"fs":5},{"id":115,"nat":"GB","nm":"Tenacious","g":90,"c":"SOL","nr":1,"h":16,"q":"Cr","cr":[5,5,5],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":null,"pv":30,"src":"112","ta":1,"bs":3,"fs":5},{"id":116,"nat":"GB","nm":"Harvester","g":32,"c":"F","nr":3,"h":5,"q":"Cr","cr":[2,1,1],"gL":2,"gR":2,"cL":1,"cR":1,"rig":[5,5,5,5],"dp":null,"pv":10,"src":"112"},{"id":117,"nat":"FR","nm":"Admirable","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"112","ta":2,"bs":3,"fs":5},{"id":118,"nat":"FR","nm":"Orifamme","g":100,"c":"SOL","nr":1,"h":18,"q":"Av","cr":[7,6,6],"gL":12,"gR":12,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":null,"pv":30,"src":"112","ta":1,"bs":3,"fs":5},{"id":119,"nat":"FR","nm":"Carnot","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"112","ta":2,"bs":3,"fs":5},{"id":120,"nat":"FR","nm":"Eclatant","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"112","ta":2,"bs":3,"fs":5},{"id":121,"nat":"FR","nm":"St. Philippe","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"112","ta":2,"bs":3,"fs":5},{"id":122,"nat":"FR","nm":"Portefaix","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"112","ta":2,"bs":3,"fs":5},{"id":123,"nat":"GB","nm":"Euryalus","g":100,"c":"SOL","nr":1,"h":18,"q":"El","cr":[6,6,5],"gL":12,"gR":12,"cL":2,"cR":2,"rig":[8,8,8,0],"dp":null,"pv":35,"src":"118","ta":1,"bs":3,"fs":5},{"id":124,"nat":"GB","nm":"Impulsive","g":64,"c":"SOL","nr":2,"h":11,"q":"El","cr":[4,3,3],"gL":6,"gR":6,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":22,"src":"118","ta":2,"bs":3,"fs":5},{"id":125,"nat":"GB","nm":"Zeus","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"118","ta":2,"bs":3,"fs":5},{"id":126,"nat":"GB","nm":"Valorous","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"118","ta":2,"bs":3,"fs":5},{"id":127,"nat":"GB","nm":"Tanais","g":74,"c":"SOL","nr":2,"h":14,"q":"Cr","cr":[4,4,4],"gL":8,"gR":8,"cL":2,"cR":2,"rig":[7,7,7,0],"dp":null,"pv":27,"src":"118","ta":2,"bs":3,"fs":5},{"id":128,"nat":"FR","nm":"Le Glorieux","g":100,"c":"SOL","nr":1,"h":18,"q":"Av","cr":[7,6,6],"gL":12,"gR":12,"cL":1,"cR":1,"rig":[8,8,8,0],"dp":null,"pv":30,"src":"118","ta":1,"bs":3,"fs":5},{"id":129,"nat":"FR","nm":"Les Jacquerie","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":130,"nat":"FR","nm":"Apollon","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":131,"nat":"FR","nm":"Fourdroyant","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":132,"nat":"ES","nm":"Santa Catalina","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":18,"src":"118","ta":2,"bs":3,"fs":5},{"id":133,"nat":"ES","nm":"Girona","g":74,"c":"SOL","nr":2,"h":13,"q":"Gr","cr":[4,4,4],"gL":8,"gR":8,"cL":0,"cR":0,"rig":[7,7,7,0],"dp":null,"pv":18,"src":"118","ta":2,"bs":3,"fs":5},{"id":134,"nat":"FR","nm":"Entreprenant","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":135,"nat":"FR","nm":"Marche","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":136,"nat":"FR","nm":"Nantes","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5},{"id":137,"nat":"FR","nm":"Boudeuse","g":74,"c":"SOL","nr":2,"h":14,"q":"Av","cr":[5,5,4],"gL":10,"gR":10,"cL":1,"cR":1,"rig":[7,7,7,0],"dp":null,"pv":24,"src":"118","ta":2,"bs":3,"fs":5}];
+const NATION_JP = { GB:'イギリス', FR:'フランス', ES:'スペイン', US:'アメリカ' };
+const NATION_LABEL = { GB:'British', FR:'French', ES:'Spanish', US:'American' };
+const CLS_JP = { SOL:'戦列艦', F:'フリゲート', M:'M', B:'ブリッグ', S:'スループ' };
+const QUAL_JP = { Pr:'最低', Gr:'新兵', Av:'平均', Cr:'熟練', El:'精鋭' };
+const QUAL_PT = { Pr:0, Gr:1, Av:2, Cr:3, El:4 };
+const MAX_FLEET = 8;
+
+// 戦力値: 既存シナリオの pv を目的変数に、非負の最小二乗法で当てはめた式
+function strength(s) {
+  const crew = s.cr.reduce((a, b) => a + b, 0);
+  return 0.412 * s.h + 0.301 * crew + 0.463 * (s.gL + s.gR) + 0.232 * (s.cL + s.cR) + 1.962 * QUAL_PT[s.q];
+}
+LIB.forEach(s => { s.st = strength(s); });
+const byId = {};
+LIB.forEach(s => { byId[s.id] = s; });
+
+let own = [];   // 艦IDの配列（先頭が旗艦）
+let enemy = [];
+
+const $ = id => document.getElementById(id);
+const sum = a => a.reduce((t, id) => t + byId[id].st, 0);
+
+// ---------- 一覧 ----------
+function renderLib() {
+  const nat = $('fNat').value, cls = $('fCls').value, tx = $('fText').value.trim().toLowerCase();
+  const rows = LIB.filter(s => (!nat || s.nat === nat) && (!cls || s.c === cls) && (!tx || s.nm.toLowerCase().includes(tx)))
+    .sort((a, b) => b.st - a.st);
+  let h = '<tr><th></th><th>艦名</th><th>国</th><th>艦種</th><th class="num">砲</th><th>練度</th><th class="num">戦力値</th><th>出典</th></tr>';
+  for (const s of rows) {
+    h += `<tr><td><button class="sm own" onclick="add('own',${s.id})">自軍へ</button>${autoOn() ? '' : ` <button class="sm en" onclick="add('en',${s.id})">敵軍へ</button>`}</td>` +
+      `<td>${esc(s.nm)}</td><td>${NATION_JP[s.nat]}</td><td>${CLS_JP[s.c] || s.c}</td><td class="num">${s.g}</td>` +
+      `<td>${QUAL_JP[s.q]}</td><td class="num">${s.st.toFixed(1)}</td><td>Sc.${s.src}</td></tr>`;
+  }
+  $('libTable').innerHTML = h;
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function add(side, id) {
+  const arr = side === 'own' ? own : enemy;
+  if (arr.length >= MAX_FLEET) { setMsg('一軍の艦は ' + MAX_FLEET + ' 隻までです', true); return; }
+  arr.push(id);
+  setMsg('');
+  refresh(side);
+}
+function removeAt(side, i) { (side === 'own' ? own : enemy).splice(i, 1); refresh(side); }
+function toTop(side, i) {
+  const arr = side === 'own' ? own : enemy;
+  const [x] = arr.splice(i, 1); arr.unshift(x); refresh(side);
+}
+function autoOn() { return $('aOn').checked; }
+// 自軍が変わったら、おまかせのときは敵を選び直す
+function refresh(side) {
+  if (side === 'own' && autoOn()) {
+    if (own.length) { autoEnemy(); return; }
+    enemy = [];
+  }
+  renderAll();
+}
+
+function renderFleet(el, arr, side) {
+  if (side === 'en' && autoOn() && !arr.length) { el.innerHTML = '<div class="muted">自軍を選ぶと、自動で選びます</div>'; return; }
+  if (!arr.length) { el.innerHTML = '<div class="muted">艦が選ばれていません</div>'; return; }
+  el.innerHTML = arr.map((id, i) => {
+    const s = byId[id];
+    return `<div class="fleet-item"><span class="nm">${i === 0 ? '★ ' : ''}${esc(s.nm)} <span class="muted">${NATION_JP[s.nat]} ${s.g}門 ${QUAL_JP[s.q]} / ${s.st.toFixed(1)}</span></span>` +
+      (i > 0 && !(side === 'en' && autoOn()) ? `<button class="sm" onclick="toTop('${side}',${i})">先頭へ</button>` : '') +
+      ((side === 'en' && autoOn()) ? '' : `<button class="sm" style="background:#555" onclick="removeAt('${side}',${i})">外す</button>`) + '</div>';
+  }).join('');
+}
+
+function renderAll() {
+  renderFleet($('ownList'), own, 'own');
+  renderFleet($('enList'), enemy, 'en');
+  const a = sum(own), b = sum(enemy);
+  $('ownTotal').textContent = own.length ? `${own.length}隻 / 戦力値 ${a.toFixed(1)}` : '';
+  $('enTotal').textContent = enemy.length ? `${enemy.length}隻 / 戦力値 ${b.toFixed(1)}` : '';
+  const v = $('verdict'), bar = $('balBar'), det = $('balDetail');
+  if (!own.length || !enemy.length) {
+    v.textContent = '自軍と敵軍の艦を選んでください'; v.className = 'verdict';
+    bar.style.width = '50%'; det.textContent = ''; $('btnStart').disabled = true; return;
+  }
+  const r = b / a;
+  bar.style.width = (100 * a / (a + b)).toFixed(1) + '%';
+  let t, c;
+  if (r >= 0.92 && r <= 1.08) { t = '互角です'; c = 'ok'; }
+  else if (r < 0.92) { t = r >= 0.75 ? '自軍がやや有利です' : '自軍がかなり有利です'; c = 'warn'; }
+  else { t = r <= 1.33 ? '自軍がやや不利です' : '自軍がかなり不利です'; c = 'warn'; }
+  v.textContent = t; v.className = 'verdict ' + c;
+  det.textContent = `自軍 ${a.toFixed(1)} 対 敵軍 ${b.toFixed(1)}（敵/自 = ${r.toFixed(2)}）。既存シナリオの敵/自の比は 0.6〜1.8 の範囲に入っています。`;
+  $('btnStart').disabled = false;
+}
+
+function setMsg(t, bad) { const m = $('msg'); m.textContent = t; m.className = bad ? 'err' : 'muted'; }
+
+// ---------- 自動で相手を選ぶ ----------
+function autoEnemy() {
+  if (!own.length) { setMsg('先に自軍の艦を選んでください', true); renderAll(); return; }
+  let ratio = parseFloat($('aRatio').value);
+  if (!(ratio > 0)) { setMsg('倍率を正しく入力してください', true); renderAll(); return; }
+  ratio = Math.min(5, Math.max(0.3, ratio));
+  const target = sum(own) * ratio;
+  const maxN = Math.max(1, Math.min(MAX_FLEET, parseInt($('aMax').value) || 1));
+  const ownNames = new Set(own.map(id => byId[id].nm));
+  const ownNat = new Set(own.map(id => byId[id].nat));
+  const ownCount = own.length;
+  const ownMax = Math.max(...own.map(id => byId[id].st));
+  let nats = $('aNat').value ? [$('aNat').value] : ['GB', 'FR', 'ES', 'US'].filter(n => !ownNat.has(n));
+  if (!nats.length) nats = ['GB', 'FR', 'ES', 'US'];
+  const found = [];
+  for (const nat of nats) {
+    const pool = LIB.filter(s => s.nat === nat && !ownNames.has(s.nm));
+    if (!pool.length) continue;
+    // 同じ名前の別バージョンは、1つの組み合わせに重ねない
+    for (let it = 0; it < 12000; it++) {
+      const k = 1 + Math.floor(Math.random() * maxN);
+      const pick = [], names = new Set();
+      let tot = 0, ok = true;
+      for (let j = 0; j < k; j++) {
+        const s = pool[Math.floor(Math.random() * pool.length)];
+        if (names.has(s.nm)) { ok = false; break; }
+        names.add(s.nm); pick.push(s.id); tot += s.st;
+      }
+      if (!ok) continue;
+      const mx = Math.max(...pick.map(id => byId[id].st));
+      const err = Math.abs(tot / target - 1);
+      const cost = err + 0.04 * Math.abs(k - ownCount) + 0.10 * Math.abs(Math.log(mx / ownMax));
+      found.push({ pick, cost, err });
+    }
+  }
+  const good = found.filter(f => f.err <= 0.06).sort((a, b) => a.cost - b.cost);
+  const list = good.length ? good : found.sort((a, b) => a.err - b.err);
+  if (!list.length) { enemy = []; setMsg('条件に合う艦が見つかりませんでした', true); renderAll(); return; }
+  const top = list.slice(0, Math.min(8, list.length));
+  const chosen = top[Math.floor(Math.random() * top.length)];
+  // 強い艦を先頭にする
+  enemy = chosen.pick.slice().sort((a, b) => byId[b].st - byId[a].st);
+  setMsg(good.length ? '' : '誤差6%以内の組み合わせがなかったため、最も近いものを選びました（倍率が大きいときは、敵の最大隻数を増やすと近づきます）');
+  renderAll();
+}
+
+// ---------- 配置（flat-top odd-q、hub の hexNeighbor と同じ規則） ----------
+const WSM_TO_NP = { 1: 8, 2: 9, 3: 3, 4: 2, 5: 1, 6: 7 };
+const DIR_OPP = { 8: 2, 9: 1, 3: 7, 2: 8, 1: 9, 7: 3 };
+const COLS = 51, ROWS = 35;
+function nb(col, row, dir) {
+  const even = col % 2 === 0;
+  const o = { 8: [0, -1], 2: [0, 1], 9: even ? [1, -1] : [1, 0], 3: even ? [1, 0] : [1, 1], 7: even ? [-1, -1] : [-1, 0], 1: even ? [-1, 0] : [-1, 1] }[dir];
+  return { col: col + o[0], row: row + o[1] };
+}
+function step(p, dir, n) { let q = { col: p.col, row: p.row }; for (let i = 0; i < n; i++) q = nb(q.col, q.row, dir); return q; }
+function inMap(p) { return p.col >= 0 && p.row >= 0 && p.col < COLS && p.row < ROWS; }
+function hexName(p) {
+  const c = p.col;
+  const l = c < 26 ? String.fromCharCode(65 + c) : String.fromCharCode(65 + c - 26).repeat(2);
+  return l + (p.row + 1);
+}
+// 縦一列。先頭から、艦尾側へ 3 ヘクスずつ離して並べる（艦は艦首+艦尾の2ヘクス）
+function column(lead, headingNp, n) {
+  const back = DIR_OPP[headingNp], out = [];
+  for (let i = 0; i < n; i++) {
+    const bow = step(lead, back, 3 * i);
+    out.push({ bow, stern: nb(bow.col, bow.row, back) });
+  }
+  return out;
+}
+function layout(nOwn, nEn, dist, windFixed) {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const a = 1 + Math.floor(Math.random() * 6);          // 自軍の進行方向（WSM方位）
+    // 風向: 両軍が風上へ直進しない向き（進行方向±1, ±2）
+    let w;
+    if (windFixed) {
+      w = windFixed;
+      const d = ((w - a) % 6 + 6) % 6;
+      if (d === 0 || d === 3) continue;                    // 真追い風・真向かい風は避ける
+    } else {
+      const off = [1, 2, 4, 5][Math.floor(Math.random() * 4)];
+      w = ((a - 1 + off) % 6) + 1;
+    }
+    const npA = WSM_TO_NP[a], npB = DIR_OPP[npA];
+    const cx = 10 + Math.floor(Math.random() * 31), cy = 8 + Math.floor(Math.random() * 19);
+    const mid = { col: cx, row: cy };
+    const half = Math.floor(dist / 2);
+    const ownLead = step(mid, npB, half);
+    const enLead = step(mid, npA, dist - half);
+    const o = column(ownLead, npA, nOwn), e = column(enLead, npB, nEn);
+    const all = [...o, ...e].flatMap(s => [s.bow, s.stern]);
+    if (!all.every(inMap)) continue;
+    const keys = new Set(all.map(p => p.col + ',' + p.row));
+    if (keys.size !== all.length) continue;
+    return { a, w, ownDir: a, enDir: ((a + 2) % 6) + 1, own: o, en: e };
+  }
+  return null;
+}
+
+// ---------- シナリオ生成 ----------
+function uniqNames(ids) {
+  const cnt = {}; return ids.map(id => {
+    const nm = byId[id].nm; cnt[nm] = (cnt[nm] || 0) + 1;
+    return cnt[nm] === 1 ? nm : `${nm} (${cnt[nm]})`;
+  });
+}
+function toShip(s, name, bow, dir) {
+  const o = { name, guns: s.g, cls: s.c, nr: s.nr, bow, dir, hull: s.h, qual: s.q, crew: s.cr.slice(),
+    gL: s.gL, gR: s.gR, cL: s.cL, cR: s.cR, rig: s.rig.slice(), depth: s.dp, pv: s.pv };
+  if (s.ta != null) o.ta = s.ta; if (s.bs != null) o.bs = s.bs; if (s.fs != null) o.fs = s.fs;
+  return o;
+}
+function sideBlocks(ids, pos, dir, sideKey) {
+  const names = uniqNames(ids), blocks = [];
+  ids.forEach((id, i) => {
+    const s = byId[id];
+    let b = blocks.find(x => x.nation === s.nat);
+    if (!b) { b = { nation: s.nat, label: NATION_LABEL[s.nat], side: sideKey, ships: [] }; blocks.push(b); }
+    b.ships.push(toShip(s, names[i], hexName(pos[i].bow), dir));
+  });
+  return blocks;
+}
+function build() {
+  const windFixed = $('wDir').value ? parseInt($('wDir').value) : 0;
+  const L = layout(own.length, enemy.length, parseInt($('dist').value), windFixed);
+  if (!L) return null;
+  const sc = {
+    name: 'フリー対戦',
+    wind: { direction: L.w, velocity: parseInt($('wVel').value), windChangeNumber: 5 },
+    victoryText: '通常どおり（点数で決める）',
+    sides: [...sideBlocks(own, L.own, L.ownDir, 'jp'), ...sideBlocks(enemy, L.en, L.enDir, 'us')]
+  };
+  return sc;
+}
+
+$('btnStart').onclick = () => {
+  if (autoOn() && own.length && !enemy.length) autoEnemy();
+  const sc = build();
+  if (!sc) { setMsg('配置できませんでした。風向を変えてもう一度押してください', true); return; }
+  const mode = document.querySelector('input[name="gameMode"]:checked').value;
+  try {
+    localStorage.setItem('wsmCustomScenario', JSON.stringify(sc));
+    localStorage.setItem('wsmHumanSide', '0');
+    localStorage.removeItem('wsmHubState');
+    localStorage.removeItem('wsmResumeSave');
+    localStorage.setItem('wsmPendingScenario', '999');
+    localStorage.setItem('wsmGameMode', mode);
+    localStorage.setItem('campaignReady', 'true');
+    localStorage.setItem('scenarioMode', 'scenario');
+    localStorage.setItem('scenarioRules', JSON.stringify({ jpHandicap: 0 }));
+    localStorage.setItem('jpAutoAI', mode.startsWith('ai-vs-ai') ? '1' : '0');
+    localStorage.setItem('fullAutoAI', mode === 'ai-vs-ai-auto' ? '1' : '0');
+  } catch (e) { setMsg('ブラウザの保存領域に書き込めませんでした: ' + e.message, true); return; }
+  window.location.href = 'wsm_hub.html';
+};
+$('btnCopy').onclick = () => {
+  const sc = build();
+  if (!sc) { setMsg('配置できませんでした。もう一度押してください', true); return; }
+  const pre = $('out');
+  pre.style.display = 'block';
+  pre.textContent = '  999: ' + JSON.stringify(sc);
+  setMsg('wsm_hub.html の SCENARIOS に追加できる形です（風向・配置は押すたびに変わります）');
+};
+function setRatio(r) { $('aRatio').value = r; if (autoOn()) autoEnemy(); }
+['aRatio', 'aNat', 'aMax'].forEach(i => $(i).addEventListener('change', () => { if (autoOn()) autoEnemy(); }));
+$('aOn').addEventListener('change', () => { if (autoOn()) { if (own.length) autoEnemy(); else renderAll(); } renderLib(); renderAll(); });
+$('btnAuto').onclick = autoEnemy;
+$('btnClearEn').onclick = () => { enemy = []; renderAll(); };
+['fNat', 'fCls'].forEach(i => $(i).onchange = renderLib);
+$('fText').oninput = renderLib;
+
+renderLib(); renderAll();
+// テスト用
+window.__free = { get own() { return own; }, get enemy() { return enemy; }, add, autoEnemy, build, byId, LIB };
+</script>
+</body>
+</html>
