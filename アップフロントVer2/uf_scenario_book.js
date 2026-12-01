@@ -39,7 +39,7 @@
       { treatAsPlain: ['PILLBOX', 'MINEFIELD'], treatAsPlainAttacker: ['SNIPER'] }],
     ['H3', '守備側の初期手札に使用可能な地形を最低1枚確保', { defenderGuaranteedTerrain: true }],
     ['I1', 'トーチカを非機能にする', { treatAsPlain: ['PILLBOX'] }],
-    ['I2', 'ドイツ軍の狙撃・地雷原を非機能にし、ソ連軍をパルチザンとして扱う', { partisans: 'rus', treatAsPlainAttacker: ['SNIPER', 'MINEFIELD'] }],
+    ['I2', 'ドイツ軍の狙撃・地雷原を非機能にし、守備側（ソ連軍・フランス軍）をパルチザンとして扱う', { partisans: ['rus', 'fra'], treatAsPlainAttacker: ['SNIPER', 'MINEFIELD'] }],
     ['K1', 'トーチカ・地雷原を非機能にする', { treatAsPlain: ['PILLBOX', 'MINEFIELD'] }],
     ['K2', '攻撃側が第1区間に勝つと、生き残った攻撃側と元の守備側で再編成する。山札は残りを引き継ぐ', { twoSegments: true }],
     ['K3', '第2区間で狙撃と印刷武器を回復。鹵獲武器は持ち越さず、攻撃側の負傷は引き継ぐ', { restoreSegmentWeapons: true }],
@@ -229,6 +229,17 @@
       terrainRemovalCounts: {"BUILDINGS": 4},
       victories: ["H"],
       special: ["H2", "H3", "Hbuildings"],
+    },
+    I: {
+      name: "PARTISANS",
+      player: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "reserves": [], "equipment": [], "pointLimit": null},
+      opponent: {"faction": "rus", "soldiers": [1, 3, 4, 5, 6, 7, 8, 9, 10, 28], "reserves": [], "equipment": [], "pointLimit": null},
+      formationYear: null,
+      deckCycles: 3,
+      timeOfDay: "day",
+      treatAsPlain: ["PILLBOX"],
+      victories: ["I"],
+      special: ["I1", "I2", "Ibuildings"],
     },
     K: {
       name: "ELITE TROOP ON THE ATTACK US vs GE",
@@ -507,7 +518,6 @@
   // 表の読み取りや既存設定との食い違いが未確認の組み合わせは、確認が取れるまで開放しない（米対独の既存設定は除く）
   function unsureMatchups(id, attacker, defender) {
     if (attacker === 'us' && defender === 'ger') return false;
-    if (id === 'H' && ['rus', 'jpn'].includes(defender)) return true; // ATMMの数が不明
     return false;
   }
   for (const id of Object.keys(sheetForces)) {
@@ -519,6 +529,7 @@
   // 文書「オリジナル、イギリスと日本のルールについて」のシナリオM〜W・Rの編成。'攻撃側-守備側': [攻撃側, 守備側]
   // M・N は先攻を争う対称のシナリオなので、基本条件の英・日・米の編成どうしも組み合わせる。#(BAR) は米軍44番
   const bookPairs = {
+    I: { 'ger-fra': ['1-10', '1,5,6,8-12,27'] },
     O: { 'us-jpn': ['1-9,11,12,16,19;dc', '4-12,16,20,21,25'], 'uk-jpn': ['1-9,14;dc', '4-11,16,21,25'] },
     P: { 'us-ger': ['1-12', '1-10'], 'ger-uk': ['1-10', '1-10'], 'ger-rus': ['1-10', '1-15'], 'ger-us': ['1-10', '1-12'],
       'rus-jpn': ['1-15', '1-13'], 'rus-ger': ['1-15', '1-10'], 'uk-jpn': ['1-10', '1-13'], 'uk-ger': ['1-10', '1-10'],
@@ -582,16 +593,24 @@
       uk: ['1-6,14-17,20,25;dc', '1-7'], fra: ['1-4,6-12,14-17,20,25;dc', '1-9'], ita: ['3-18,22-26,28;dc=2', '1-16'],
       jpn: ['1-15,17,23,28;dc', '1-10'], fin: ['1,3-5,10,14,17,18,20,22,24,25', '1-6'] },
   };
-  const newNations = ['ita', 'fra', 'fin'];
+  // シナリオ表の alt（相手国ごとの編成）。文書にない組み合わせだけに使う
+  const altSheetPairs = {
+    P: { 'jpn-us': ['1-13', '3-5,7,9,11,12,42,43'] },
+    V: { 'us-jpn': ['3-8,11-13,16-20,44', '1-10'] },
+    W: { 'jpn-us': ['1-13', '3-5,7,9,11,12,42,43'] },
+  };
   for (const [id, forces] of Object.entries(lateSheetForces)) {
     const pairs = bookPairs[id] ||= {};
+    const base = contributedScenarios[id];
+    const basePair = base.player.faction + '-' + base.opponent.faction;
     const role = (faction, index) => Array.isArray(forces[faction]) ? forces[faction][index] : forces[faction];
+    // 文書の組み合わせと元の組み合わせはそのまま。表に編成がある残りの組み合わせを表の編成で加える
     for (const a of Object.keys(forces)) for (const d of Object.keys(forces)) {
-      if (a === d || (!newNations.includes(a) && !newNations.includes(d)) || !role(a, 0) || !role(d, 1)) continue;
-      pairs[a + '-' + d] = [role(a, 0), role(d, 1)];
+      const key = a + '-' + d;
+      if (a === d || key === basePair || pairs[key] || !role(a, 0) || !role(d, 1)) continue;
+      pairs[key] = altSheetPairs[id]?.[key] || [role(a, 0), role(d, 1)];
     }
     const scenario = window.SCENARIOS[id];
-    const base = contributedScenarios[id];
     scenario.matchupKeys = [...new Set([base.player.faction + '-' + base.opponent.faction, ...Object.keys(pairs)])];
   }
   window.UF_SHEET_MATCHUP = (id, attacker, defender) =>
