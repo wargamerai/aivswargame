@@ -1253,7 +1253,9 @@ async function aiFireAt(targetIdxList, opts) {
   const _sortC = window.__inChart
     ? (a, b) => { const x = _tgtKey(a), y = _tgtKey(b); return (flameOnly ? ((b._pill ? 1 : 0) - (a._pill ? 1 : 0)) : 0) || (y.pin - x.pin) || (x.dist - y.dist) || (y.tfp - x.tfp) || (b._score - a._score); }
     : (a, b) => b._score - a._score;
-  best = _cands.filter(takeShot).sort(_sortC)[0] || null;
+  const sort = state.scenario?.dyo ? (a, b) =>
+    UF_BID_DYO.aiTargetPriority(b) - UF_BID_DYO.aiTargetPriority(a) || _sortC(a, b) : _sortC;
+  best = _cands.filter(takeShot).sort(sort)[0] || null;
   if (best && window.__inChart && window.__fireLog) { const g = state.groups.ai[best.si], t = state.groups.player[best.ti]; window.__fireLog.push({ nat: aiKey, scn: state.scenario && state.scenario.id, night: !!state.isNight, src: g.name, tgt: t.name, mg: _hasMG(g), est: best._est, minMor: _minMor(t), pill: !!best._pill, oldOK: _okFire0(best), dist: best.dist, n: _cands.filter(_okFire).length, turn: state.turnCount }); }
   if (!best) return false;
   // §10.45 ヒーローの火力2倍: 使うと射撃の値の合計が 2以上増えるなら使う（ピン状態の兵がいるグループでは回復に取っておく）
@@ -1809,6 +1811,7 @@ function aiGroupWantsAdvance(g, i) {
 
 function aiMovementPolicy() {
   const scenario = state.scenario;
+  if (scenario?.dyo) return UF_BID_DYO.aiPolicy(scenario.dyo.goal);
   if (scenario?.aiPolicy) return scenario.aiPolicy;
   if (state.aiRole === 'defender' && scenario?.defenderInitialBuildings) return 'hold';
   if (state.aiRole === 'defender' && (scenario?.id === 'D' || scenario?.id === 'E')) return 'retreat';
@@ -1834,7 +1837,7 @@ async function aiTryMove(opts) {
 
   const acted = state.aiActedGroups || new Set();
   const fired = state.aiFiredGroups || new Set();
-  const canAdvance = (g, i) => aiHasCoverToMove(g, i, true) &&
+  const canAdvance = (g, i) => !UF_BID_DYO.aiStopAtObjective(g, i) && aiHasCoverToMove(g, i, true) &&
     (!['cycle', 'flank'].includes(g._role) || aiGroupWantsAdvance(g, i));
   const isSkipped = (i) => {
     const g = state.groups.ai[i];
@@ -1850,8 +1853,8 @@ async function aiTryMove(opts) {
     if (R.hasTerrainType && R.hasTerrainType(g, 'WIRE')) return true;
     // §24.4 地雷原の横移動は判定を行う専用の経路で処理する。
     if (R.hasTerrainType(g, 'MINEFIELD')) return true;
-    if (state.scenario && state.scenario.id === 'C'
-        && R.hasTerrainType && R.hasTerrainType(g, 'PILLBOX')) return true;
+    if ((state.scenario?.id === 'C' || state.scenario?.dyo?.goal === 5) && hasPillbox(g)) return true;
+    if (UF_BID_DYO.aiStopAtObjective(g, i)) return true;
     return false;
   };
 
@@ -2112,6 +2115,7 @@ function aiGullyApproach(g, gi) {
 // 1: 用途に合う地形、0: 通常の評価、-1: 味方への配置を見送る地形。
 function aiOwnTerrainPreference(type, g, gi) {
   if (g?.banzai) return -1; // §45.421 バンザイ突撃グループには自軍の地形カードを使えない
+  if (type === 'BUILDINGS' && [1, 4].includes(state.scenario?.dyo?.goal)) return 2;
   if (type !== 'GULLY' && type !== 'HILL') return 0;
   const afv = window.AFV && window.AFV.isAfvGroup(g);
   const fire = aiFiringGroup(g, getFactionKey(state.ai));
@@ -2200,7 +2204,8 @@ async function aiTryPlaceOwnTerrain(onlyGi) {
       if (!infantryGunCanEnter(group,c.terrain.type,'ai') || !jungleTerrainAllowed(group, c, 'ai')) continue;
       const preference = aiOwnTerrainPreference(c.terrain.type, group, gi);
       if (preference < 0) continue;
-      const priority = Number(reservedCover.get(c) === group);
+      const priority = Number(reservedCover.get(c) === group) +
+        2 * Number(UF_BID_DYO.aiStopAtObjective(group, gi));
       if (!best || priority > best.priority || (priority === best.priority &&
           (preference > best.preference || (preference === best.preference && cover > best.cover)))) {
         best = { idx, gi, preference, cover, priority };
@@ -3313,7 +3318,9 @@ async function chartTurn0(nat) {
   const retreating = policy === 'retreat';
   const hold = policy ? holdingPosition :
     !chartDefAdv() && ((state.groups.ai || []).some(g => g && g._role === 'hold') || state.aiRole === 'defender');
-  const tryOverrun = () => !retreating && window.AFV ? window.AFV.aiTryOverrun() : false;
+  const dyoRangeGoal = [6, 7].includes(state.scenario?.dyo?.goal);
+  const tryOverrun = () => !retreating && !dyoRangeGoal && window.AFV ? window.AFV.aiTryOverrun() : false;
+  const tryFlank = () => !retreating && !dyoRangeGoal && aiTryFlankEncircle();
   // 前の手番の終わりに移動中だったグループが、相手の手番のあとどうなったか
   const isMovingTop = g => { const t = g.terrain && g.terrain.length ? g.terrain[g.terrain.length - 1] : null; return !!(t && t.terrain && t.terrain.type === 'MOVEMENT'); };
   (state.groups.ai || []).forEach(g => {
@@ -3416,12 +3423,12 @@ async function chartTurn0(nat) {
     ['敵が射撃した次のターン→地形なしで移動', [
       () => firedLast() && aiTryMove({ noTerrainNeed: true }),
       () => firedLast() && tryOverrun(),
-      () => !retreating && firedLast() && aiTryFlankEncircle(),
+      () => firedLast() && tryFlank(),
     ]],
     ['移動+地形カード→移動', [
       () => (retreating || goodTerrain() || (window.__nightMove && state.isNight)) && aiTryMove(),
       tryOverrun,
-      () => !retreating && aiTryFlankEncircle(),
+      tryFlank,
     ]],
     ['移動中→さらに移動', [() => {
       const i = keepMovingGroup();

@@ -712,6 +712,9 @@ function ufUsesVictory(scenario, id) {
     return gs.filter(g => g.cards.length);
   }
   function maneuverGoalSize(scenario, role, startingCount) {
+    const dyoGoal = scenario?.dyo?.goal;
+    if (dyoGoal === 6) return 4;
+    if (dyoGoal === 7 && role === 'attacker') return Math.min(10, Math.ceil(startingCount / 2));
     if (scenario?.victoryPreset) {
       const usesAny = ids => ids.some(id => ufUsesVictory(scenario, id));
       const attacking = role === 'attacker';
@@ -795,6 +798,37 @@ function ufUsesVictory(scenario, id) {
     }
     return groups;
   }
+  function buildDYOGroups(units, faction, maneuverGoal, pillbox = []) {
+    const { GROUP_MAX } = global.INFANTRY_RULES;
+    const shelter = units.filter(unit => pillbox.includes(unit.num));
+    const vehicles = units.filter(unit => unit.def?.afv);
+    const field = units.filter(unit => !unit.def?.afv && !pillbox.includes(unit.num));
+    const soloGun = field.length === 3 && !vehicles.length && !shelter.length
+      ? field.find(unit => unit.def.infantryGun) : null;
+    if (soloGun) vehicles.push(...field.splice(field.indexOf(soloGun), 1));
+    const count = Math.max(Math.ceil(field.length / GROUP_MAX),
+      2 - vehicles.length - Number(Boolean(shelter.length)));
+    const lead = count > 1 ? Math.max(Math.ceil(field.length / count), Math.min(
+      GROUP_MAX, maneuverGoal, field.length - (count - 1) * 2)) : field.length;
+    const support = field.length - lead;
+    const sizes = Array.from({ length: count }, (_, i) => i === 0 ? lead :
+      Math.floor(support / (count - 1)) + Number(i <= support % (count - 1)));
+    const groups = field.length ? _forcedSplit(field, faction, sizes) : [];
+    vehicles.forEach(unit => {
+      const group = _newGroup('', faction);
+      addCard(group, unit);
+      groups.push(group);
+    });
+    if (shelter.length) {
+      const fort = _newGroup('B', faction);
+      fort._role = 'hold';
+      shelter.forEach(unit => addCard(fort, unit));
+      groups.splice(1, 0, fort);
+    }
+    groups.forEach((group, index) => { group.name = 'ABCD'[index]; });
+    _assignCrew(groups, units);
+    return groups;
+  }
   function buildAIGroupsSmart0(scenario, factionKey, role, style, equipmentHolders) {
     const units = buildUnitCards(scenario, factionKey, role);
     if (!units.length) return [];
@@ -806,6 +840,9 @@ function ufUsesVictory(scenario, id) {
       const sizes = Array.from({ length: 4 }, (_, i) => Math.floor(enriched.length / 4) + Number(i < enriched.length % 4));
       return _forcedSplit(enriched, factionKey, sizes);
     }
+    if (role === 'defender' && scenario?.dyoPillboxRoster) {
+      return buildDYOGroups(enriched, factionKey, maneuverGoal, scenario.dyoPillboxRoster);
+    }
     const fixedDefense = role === 'defender' && (scenario?.evacuationSetup || scenario?.defenderPillbox || ufUsesVictory(scenario, 'C'));
     if (!fixedDefense && !global.__forceSplit) {
       const requiredGroups = role === 'defender' ? scenario?.defenderInitialBuildings : 0;
@@ -815,6 +852,7 @@ function ufUsesVictory(scenario, id) {
         { maneuverGoal, requiredGroups, minimumGroups: isEditor ? 1 : 2, equipped });
       if (groups) return groups;
     }
+    if (scenario?.dyo) return buildDYOGroups(enriched, factionKey, maneuverGoal);
     if (isEditor || (scenario?.id === 'E' && role === 'attacker')) {
       if (scenario.evacuationSetup && role === 'defender') {
         const count = enriched.length > 30 ? 4 : 3;

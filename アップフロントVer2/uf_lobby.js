@@ -152,8 +152,8 @@
   }
   startButton.addEventListener('click', () => {
     switch (activeTab.id) {
-      case 'uf-lobby-tab-editor':
-        window.UF_SCENARIO_EDITOR.open();
+      case 'uf-lobby-tab-dyo':
+        window.UF_OPEN_BID_DYO();
         break;
       case 'uf-lobby-tab-challenge':
         window.UF_SCENARIO_EDITOR.open('challenge');

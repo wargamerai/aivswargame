@@ -536,8 +536,9 @@ function startGameWithSetup() {
   const playerFaction = setupState.faction;
   let scenario = setupState.scenario;
   const secondSegment = setupState.secondSegment;
-  if ((scenario?.victoryPresets || scenario?.challenge) && setupState.pool.length) {
-    alert('エディタで選んだカードをすべて配置してください。');
+  if ((scenario?.victoryPresets || scenario?.challenge || scenario?.dyo) && setupState.pool.length) {
+    alert(scenario?.dyo ? radioText('入札で確定したカードをすべて配置してください。',
+      'Deploy every card in the agreed starting force.') : 'エディタで選んだカードをすべて配置してください。');
     return false;
   }
   const groupCountError = setupGroupCountError() || setupEquipmentError();
@@ -584,7 +585,9 @@ function startGameWithSetup() {
   }
   const aiRole = setupState.role === 'attacker' ? 'defender' : (setupState.role === 'defender' ? 'attacker' : undefined);
   const aiRoster = window.SCENARIO_HELPERS?.getSoldierNumbers(scenario, aiKey, aiRole) || [];
-  const aiEquipment = planSetupEquipment(aiRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
+  const aiEquipmentRoster = aiRole === 'defender' && scenario?.dyoPillboxRoster
+    ? aiRoster.filter(num => !scenario.dyoPillboxRoster.includes(num)) : aiRoster;
+  const aiEquipment = planSetupEquipment(aiEquipmentRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
   const formationError = partisanStartingForcesError(scenario, playerFaction, setupState.groups.flat()) ||
     partisanStartingForcesError(scenario, aiKey, aiRoster);
   if (formationError) {
@@ -608,7 +611,8 @@ function startGameWithSetup() {
     state.playerSnipeCheckRnc = state.aiSnipeCheckRnc = null;
     state.playerSnipeRncThisTurn = state.aiSnipeRncThisTurn = null;
     state.playerSniperDisabled = state.aiSniperDisabled = false;
-    state.aiExtraSnipers = 0;
+    state.aiExtraSnipers = scenario?.extraSnipers?.[aiKey] || 0;
+    state.playerExtraSnipers = scenario?.extraSnipers?.[playerFaction] || 0;
   } else {
     state.selectedHand.clear();
     state.selectedAction = state.fireSource = state.fireTarget = state.sniperTarget = null;
@@ -790,7 +794,8 @@ function startGameWithSetup() {
   state.aiHandCount = state.ai.handMax;
   if (TERRAIN_CARDS.length > 0) {
     if (!secondSegment) initTerrainDeck();
-    if (scenario?.victoryPreset && (scenario.defenderPillbox || ufUsesVictory(scenario, 'C'))) {
+    if (scenario?.dyoPillboxRoster ||
+        (scenario?.victoryPreset && (scenario.defenderPillbox || ufUsesVictory(scenario, 'C')))) {
       const draw = state.terrainDeck.draw;
       const index = draw.findIndex(i => TERRAIN_CARDS[i].type === 'PILLBOX');
       const defender = state.playerRole === 'defender' ? 'player' : 'ai';
@@ -835,7 +840,7 @@ function startGameWithSetup() {
       }
     }
     // シナリオC: 防御側のグループBにトーチカを初期配置（§C.1）
-    if (scenario && scenario.initialTerrain && scenario.initialTerrain.defender) {
+    if (!scenario?.dyoPillboxRoster && scenario?.initialTerrain?.defender) {
       const defenderSide = state.playerRole === 'defender' ? 'player' : 'ai';
       scenario.initialTerrain.defender.forEach(item => {
         const grp = state.groups[defenderSide].find(g => g.name === item.groupName);

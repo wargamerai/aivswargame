@@ -135,6 +135,12 @@
   cardZoom.addEventListener('click', event => {
     if (event.target === cardZoom) cardZoom.close();
   });
+  function openCardZoom(src, name) {
+    zoomImage.src = src;
+    zoomImage.alt = name;
+    cardZoom.setAttribute('aria-label', name);
+    if (!cardZoom.open) cardZoom.showModal();
+  }
   function bindTabs(tabs, panels, idPrefix, onSelect) {
     function selectTab(index, focus = false) {
       tabs.forEach((tab, position) => {
@@ -385,10 +391,7 @@
         front.addEventListener('error', () => { enlarge.hidden = true; });
         enlarge.addEventListener('click', event => {
           if (!event.shiftKey && event.detail !== 0) return;
-          zoomImage.src = front.src;
-          zoomImage.alt = name;
-          cardZoom.setAttribute('aria-label', name);
-          cardZoom.showModal();
+          openCardZoom(front.src, name);
         });
         const caption = document.createElement('figcaption');
         caption.textContent = name;
@@ -801,7 +804,7 @@
     showTab(tab);
     dialog.showModal();
   }
-  window.UF_SCENARIO_EDITOR = { open: openEditor };
+  window.UF_SCENARIO_EDITOR = { open: openEditor, openCardZoom };
   dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
   dialog.querySelector('[data-load]').addEventListener('click', () => {
     const saved = library().find(entry => entry.name === form.elements.saved.value);

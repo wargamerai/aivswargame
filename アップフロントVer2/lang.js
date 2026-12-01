@@ -15,6 +15,8 @@ const LANG_EXACT = {
   'シナリオ': 'Scenario',
   'シナリオを選ぶ': 'Choose a scenario',
   'エディタ': 'Editor',
+  '入札型DYO': 'Bid DYO',
+  '守備隊を決め、AIと攻撃側を入札で争います。': 'Agree on the defense and bid against the AI for the right to attack.',
   'チャレンジ': 'Challenge',
   'キャンペーン': 'Campaign',
   'スタート': 'Start',

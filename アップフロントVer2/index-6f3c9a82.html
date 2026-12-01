@@ -5,6 +5,7 @@
 <script src="../nobrowserback.js"></script>
 <meta charset="UTF-8">
 <title>Up Front</title>
+<link rel="stylesheet" href="uf_bid_dyo.css">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -850,7 +851,7 @@
     </div>
     <div class="uf-lobby-tabs" role="tablist" aria-label="ゲームモード">
       <button id="uf-lobby-tab-scenario" role="tab" type="button" aria-selected="true" aria-controls="uf-lobby-panel-scenario">シナリオ</button>
-      <button id="uf-lobby-tab-editor" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-editor" tabindex="-1">エディタ</button>
+      <button id="uf-lobby-tab-dyo" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-dyo" tabindex="-1">入札型DYO</button>
       <button id="uf-lobby-tab-challenge" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-challenge" tabindex="-1">チャレンジ</button>
       <button id="uf-lobby-tab-campaign" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-campaign" tabindex="-1">キャンペーン</button>
     </div>
@@ -908,8 +909,8 @@
         </div>
       </div>
     </section>
-    <section id="uf-lobby-panel-editor" role="tabpanel" aria-labelledby="uf-lobby-tab-editor" hidden>
-      <p>部隊編成、特別ルール、勝利条件を設定してシナリオを作成できます。</p>
+    <section id="uf-lobby-panel-dyo" role="tabpanel" aria-labelledby="uf-lobby-tab-dyo" hidden>
+      <p>守備隊を決め、AIと攻撃側を入札で争います。</p>
     </section>
     <section id="uf-lobby-panel-challenge" role="tabpanel" aria-labelledby="uf-lobby-tab-challenge" hidden>
       <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
@@ -1235,14 +1236,14 @@
 </div>
 
 <script src="infantry_rules.js?v=challenge-formation"></script>
-<script src="scenarios.js?v=challenge-mode"></script>
+<script src="scenarios.js?v=bid-dyo"></script>
 <script src="discard.js"></script>
 <script src="embedded_csv.js"></script>
 <script src="cc.js"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
 <script src="uf_i18n.js?v=campaign-year-range"></script>
-<script src="lang.js?v=campaign-year-range"></script>
+<script src="lang.js?v=bid-dyo"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1262,28 +1263,30 @@ ufApplyZoom();
 <script src="uf_flank.js"></script>
 <script src="uf_desert_data.js"></script>
 <script src="uf_finland_data.js"></script>
-<script src="uf_setup.js?v=campaign-year-range"></script>
+<script src="uf_setup.js?v=bid-dyo"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
-<script src="uf_report_save.js?v=campaign-editor"></script>
-<script src="uf_field.js?v=action-log"></script>
+<script src="uf_report_save.js?v=bid-dyo"></script>
+<script src="uf_field.js?v=bid-dyo"></script>
 <script src="uf_national_rules.js"></script>
 <script src="uf_actions.js?v=action-log"></script>
-<script src="uf_fire_status.js"></script>
+<script src="uf_fire_status.js?v=bid-dyo"></script>
 <script src="uf_campaign.js?v=jp-jpeg"></script>
 <script src="uf_phases_ui.js"></script>
-<script src="uf_ai.js?v=matchup-roles"></script>
+<script src="uf_ai.js?v=bid-dyo"></script>
 <script src="uf_cardscore.js"></script>
 <script src="uf_vehicle_data.js"></script>
 <script src="uf_afv.js?v=challenge-formation"></script>
-<script src="uf_reinforcements.js?v=campaign-editor"></script>
+<script src="uf_reinforcements.js?v=bid-dyo"></script>
 <script src="uf_radio.js"></script>
 <script src="uf_ordnance.js"></script>
 <script src="uf_partisans.js"></script>
 <script src="uf_ai3.js?v=three-group-ai"></script>
 <script src="uf_challenge.js?v=challenge-formation"></script>
 <script src="uf_scenario_book.js"></script>
-<script src="uf_scenario_editor.js?v=matchup-lobby"></script>
+<script src="uf_scenario_editor.js?v=bid-dyo"></script>
 <script src="uf_campaign_editor.js?v=campaign-year-range"></script>
-<script src="uf_lobby.js?v=campaign-year-range"></script>
+<script src="uf_bid_dyo.js?v=bid-dyo"></script>
+<script src="uf_bid_dyo_ui.js?v=bid-dyo"></script>
+<script src="uf_lobby.js?v=bid-dyo"></script>
 </body>
 </html>

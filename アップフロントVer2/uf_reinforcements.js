@@ -3,15 +3,24 @@
 
 function reinforcementPlan(side) {
   const faction = getFactionKey(state[side]);
-  const rule = state.scenario?.reinforcements?.[faction];
-  if (!rule || state.reinforcementsUsed?.[side] || !rule.soldiers?.length ||
-      (state.terrainDeck?.cycle ?? 0) < rule.afterCycles) return null;
-  const occupied = new Set(state.groups[side].flatMap(g => g?.cards.map(c => c.num) || []));
-  if (state.groups[side][reinforcementSlot('E')]?.cards.length ||
+  const plan = state.scenario?.reinforcements?.[faction];
+  if (!plan) return null;
+  const cycle = state.terrainDeck?.cycle ?? 0;
+  const next = plan.waves?.findIndex((wave, index) =>
+    cycle >= wave.afterCycles && !state.reinforcementsUsed?.[side + ':' + index]);
+  const key = plan.waves ? side + ':' + next : side;
+  const rule = plan.waves ? plan.waves[next] : plan;
+  if (!rule?.soldiers?.length || state.reinforcementsUsed?.[key] || cycle < rule.afterCycles) return null;
+  const groups = state.groups[side];
+  const slot = plan.waves ? Math.max(groups.length, 4) : reinforcementSlot('E');
+  const occupied = new Set(groups.flatMap(g => g?.cards.map(c => c.num) || []));
+  const name = plan.waves ? ALL_GROUP_LETTERS[slot] : 'E';
+  if (!name || groups[slot]?.cards.length ||
       new Set(rule.soldiers).size !== rule.soldiers.length ||
       rule.soldiers.some(num => occupied.has(num) || !getSoldierDef(faction, num)) ||
       partisanFormationError(state.scenario, faction, [...occupied, ...rule.soldiers])) return null;
-  return { faction, rule };
+  const rangeZero = Boolean(plan.waves && rule.soldiers.some(num => getSoldierDef(faction, num).afv));
+  return { faction, rule, key, slot, name, rangeZero };
 }
 
 function reinforcementOptions(side) {
@@ -54,7 +63,7 @@ function recordReinforcementStartingRange(side) {
 }
 
 function reinforcementEntryRange(side, move) {
-  if (handActionFace(move, 'MOVEMENT', side)?.sub !== '側面') return 0;
+  if (reinforcementPlan(side)?.rangeZero || handActionFace(move, 'MOVEMENT', side)?.sub !== '側面') return 0;
   const start = state.reinforcementStart?.[side];
   return start?.turn === (state.turnCount || 0) ? start.distance : recordReinforcementStartingRange(side);
 }
@@ -68,13 +77,13 @@ function enterReinforcements(side, move, distance, concealed, terrain) {
   useHandActionFace(move, handActionFace(move, 'MOVEMENT', side));
   if (concealed) useHandActionFace(concealed, handActionFace(concealed, 'CONCEALED', side));
   const groups = state.groups[side];
-  const slot = reinforcementSlot('E');
+  const slot = opts.slot;
   while (groups.length < slot) groups.push(makeReinforcementGroup(groupSlotName(groups.length), opts.faction));
-  const entry = makeReinforcementGroup('E', opts.faction);
+  const entry = makeReinforcementGroup(opts.name, opts.faction);
   entry.cards = opts.rule.soldiers.map(num => makeCardWithMeta(opts.faction, num));
   entry.distance = distance;
   groups[slot] = entry;
-  (state.reinforcementsUsed ||= {})[side] = true;
+  (state.reinforcementsUsed ||= {})[opts.key] = true;
   state.initialSoldierCount[side] += entry.cards.length;
   for (const card of terrain ? [move, concealed, terrain] : [move]) {
     opts.hand.splice(opts.hand.indexOf(card), 1);
@@ -90,7 +99,7 @@ function enterReinforcements(side, move, distance, concealed, terrain) {
     (state.aiActedGroups ||= new Set()).add(slot);
     state.aiHandCount = state.aiHand.length;
   }
-  ufReportLog(side, '増援: GROUP E', side);
+  ufReportLog(side, '増援: GROUP ' + entry.name, side);
   renderField(side);
   updateDeckCounts();
   return true;
@@ -150,7 +159,7 @@ async function aiEnterReinforcements() {
   const move = opts.moves.find(card => handActionFace(card, 'MOVEMENT', 'ai')?.sub === '側面') || opts.moves[0];
   const distance = reinforcementEntryRange('ai', move);
   if (!enterReinforcements('ai', move, distance)) return false;
-  await showAIAction('AI: 増援 → GROUP E', null, reinforcementSlot('E'));
+  await showAIAction('AI: 増援 → GROUP ' + opts.name, null, opts.slot);
   return true;
 }
 

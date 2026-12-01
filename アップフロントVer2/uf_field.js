@@ -11,7 +11,7 @@ function updateInfoPanel() {
   const role = state.playerRole === 'attacker' ? '（自軍は攻撃側）' : state.playerRole === 'defender' ? '（自軍は防御側）' : '';
   let title = '勝利条件', cond = '';
   const v = sc && sc.victory;
-  if (sc) title = sc.victoryPreset ? sc.name + role : `シナリオ${sc.id}「${sc.name}」${role}`;
+  if (sc) title = (sc.victoryPreset || sc.dyo) ? sc.name + role : `シナリオ${sc.id}「${sc.name}」${role}`;
   if (!v) cond = '敵の兵の過半数に損害を与えれば勝ち（§16.5）';
   else if (v.type === 'reachAndHold') cond = `相対射程${v.maxRelativeRange}以内で、侵入されておらず、ピン状態でない兵${v.minSoldiers}人以上が守りになる地形にいるグループを作れば勝ち`;
   else if (v.type === 'vpCount') cond = `デッキ${getScenarioDeckCycles()}巡の時間切れで、勝利点の多い側が勝ち${v.requireBuildingsForTerritorial ? '（距離の点は建物にいる兵だけ）' : ''}`;

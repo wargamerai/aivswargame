@@ -1245,6 +1245,7 @@ function checkParachuteVictory(side) {
 
 function checkEditorVictory(atTimeLimit = false) {
   const sc = state.scenario;
+  if (sc?.dyo && state.phase === 'play') return UF_BID_DYO.checkVictory(atTimeLimit);
   if (state.phase !== 'play' || !sc?.victoryPresets) return false;
   const R = window.INFANTRY_RULES;
   const enabled = id => sc.victoryPresets.includes(id);

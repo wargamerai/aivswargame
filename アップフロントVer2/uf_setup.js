@@ -310,9 +310,9 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
     if (scenario.campaignYear) campaignMatch.textContent += ` ／ ${scenario.campaignYear}年`;
   }
   const roleLabel = (scenario.fixedAttackerFaction || scenario.id === 'C' || scenario.defenderInitialBuildings) ? (playerRole === 'attacker' ? '攻撃側・先攻' : '防御側・後攻') : '';
-  const scenarioName = scenario.id === 'custom' || scenario.challenge ? scenario.name : scenarioNameForDisplay(scenario.name);
+  const scenarioName = scenario.id === 'custom' || scenario.challenge || scenario.dyo ? scenario.name : scenarioNameForDisplay(scenario.name);
   document.getElementById('setup-title').textContent =
-    `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge ? scenarioName : `シナリオ${scenario.id}「${scenarioName}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
+    `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge || scenario.dyo ? scenarioName : `シナリオ${scenario.id}「${scenarioName}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
   if (secondSegment) document.getElementById('setup-title').textContent += ' — 第2区間';
   document.getElementById('setup-scenario-note').hidden =
     !(scenario.defenderInitialBuildings && playerRole === 'defender');
@@ -361,7 +361,7 @@ function showSetupScenarioInfo() {
   const dialog = document.getElementById('setup-scenario-info');
   if (!scenario || dialog.open) return;
   document.getElementById('setup-scenario-info-title').textContent =
-    scenario.id === 'custom' || scenario.challenge ? scenario.name : scenarioNameForDisplay(scenario.name);
+    scenario.id === 'custom' || scenario.challenge || scenario.dyo ? scenario.name : scenarioNameForDisplay(scenario.name);
   const body = dialog.querySelector('[data-scenario-info-body]');
   body.replaceChildren();
   const summary = document.createElement('p');
@@ -401,8 +401,9 @@ function showSetupScenarioInfo() {
   for (const { type, count } of scenario.deckRemovals || []) {
     rules.push(`捨て札・判定に出た最初の${terrainName(type)}${count}枚を除外。`);
   }
-  const reserves = Object.entries(scenario.reinforcements || {}).map(([faction, plan]) =>
-    `${FACTIONS[faction]?.name || faction}は第${plan.afterCycles + 1}山から増援${plan.soldiers.length}枚が登場可能。`);
+  const reserves = Object.entries(scenario.reinforcements || {}).flatMap(([faction, plan]) =>
+    (plan.waves || [plan]).map(wave =>
+      `${FACTIONS[faction]?.name || faction}は第${wave.afterCycles + 1}山から増援${wave.soldiers.length}枚が登場可能。`));
 
   addSection('勝利条件', setupVictoryLines(scenario));
   addSection('特別ルール', rules);
@@ -690,6 +691,11 @@ function setupEquipmentLabel(kinds, slot) {
 
 function setupEquipmentError() {
   const kinds = requiredSetupEquipment();
+  if (setupState.scenario?.dyoPillboxRoster && setupState.role === 'defender' &&
+      [...setupState.equipmentAssignments.values()].some(num => setupState.groups[1].includes(num))) {
+    return radioText('副次兵器の所持者をトーチカ以外のグループから選んでください。',
+      'Assign secondary weapons to personnel outside the pillbox.');
+  }
   const pending = kinds.flatMap((_, slot) =>
     setupState.equipmentAssignments.has(slot) ? [] : [setupEquipmentLabel(kinds, slot)]);
   return pending.length ? `${pending.join('・')}の所持者を選んでください。` : '';
@@ -723,6 +729,7 @@ function renderSetupEquipment() {
     select.add(new Option('選択してください', ''));
     const current = assignments.get(slot);
     for (const { num, group } of eligible) {
+      if (group === 'B' && setupState.scenario?.dyoPillboxRoster && setupState.role === 'defender') continue;
       if (assigned.has(num) && num !== current) continue;
       const def = getSoldierDef(setupState.faction, num);
       const copy = Math.floor(num / CHALLENGE_CARD_STRIDE);
@@ -941,7 +948,8 @@ function renderSetup() {
     g.length === 0 || (g.length >= 2 && g.length <= 10) || soloUnit(g));
   renderSetupEquipment();
   const formationError = setupGroupCountError() || setupEquipmentError();
-  const editorRoster = setupState.secondSegment || Boolean(setupState.scenario?.victoryPresets || setupState.scenario?.challenge);
+  const editorRoster = setupState.secondSegment || Boolean(setupState.scenario?.victoryPresets ||
+    setupState.scenario?.challenge || setupState.scenario?.dyo);
   const allAssigned = !editorRoster || setupState.pool.length === 0;
   const start = document.getElementById('setup-start');
   start.disabled = !(sizesOk && !formationError && allAssigned);
@@ -964,6 +972,14 @@ function setupGroupCountError() {
   if (buildings && role === 'defender' && count !== buildings) {
     return radioText(`守備側は${buildings}グループに編成します。`,
       `The defending force must form ${buildings} groups.`);
+  }
+  if (scenario?.dyoPillboxRoster && role === 'defender') {
+    const garrison = groups[1].map(num => getSoldierDef(setupState.faction, num));
+    if (garrison.length < 2 || garrison.length > 3 || garrison.some(card =>
+      card.afv || card.infantryGun || pillboxForbiddenWeapon(card.weaponCat))) {
+      return radioText('Bグループにトーチカに入れるカードを2〜3枚配置してください。',
+        'Place two or three eligible cards in the Group B pillbox.');
+    }
   }
   if (!secondSegment && !scenario?.victoryPresets && !scenario?.challenge &&
       (count < 2 || count > 4 || groups.slice(0, count).some(group => !group.length))) {
@@ -988,6 +1004,7 @@ document.getElementById('setup-back').addEventListener('click', () => {
     return;
   }
   document.getElementById('faction-select').style.display = '';
+  if (setupState.scenario?.dyo && window.UF_RESUME_BID_DYO()) return;
   if (setupState.returnToEditor) {
     window.UF_SCENARIO_EDITOR.open(setupState.scenario?.challenge ? 'challenge' : 'victory');
   }
