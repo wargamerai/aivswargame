@@ -1321,9 +1321,18 @@
     const allowSecondPanzerfaust = scenario.secondaryEquipment.ger?.filter(kind => kind === panzerfaustKind).length === 1;
     return { ...scenario, id, fixedAttackerFaction: attacker, allowSecondPanzerfaust };
   }
+  // 表の読み取りや既存設定との食い違いが未確認の組み合わせは、確認が取れるまで開放しない（米対独の既存設定は除く）
+  function unsureMatchups(id, attacker, defender) {
+    if (attacker === 'us' && defender === 'ger') return false;
+    if (['G', 'H', 'L'].includes(id) && defender === 'ger') return true; // ドイツ守備側の番号が既存設定と食い違う
+    if (id === 'H' && ['rus', 'jpn'].includes(defender)) return true; // ATMMの数が不明
+    if (id === 'F' && attacker === 'ger') return true; // ドイツ車両31番の対応が未確認
+    return false;
+  }
   for (const id of Object.keys(sheetForces)) {
     const nations = Object.keys(sheetForces[id]);
-    window.SCENARIOS[id].matchupKeys = nations.flatMap(a => nations.filter(d => d !== a).map(d => a + '-' + d));
+    window.SCENARIOS[id].matchupKeys = nations.flatMap(a => nations.filter(d => d !== a).map(d => a + '-' + d))
+      .filter(key => !unsureMatchups(id, ...key.split('-')));
   }
   window.UF_SHEET_MATCHUP = (id, attacker, defender) =>
     sheetForces[id] ? buildSheetMatchup(id, attacker, defender) : null;
