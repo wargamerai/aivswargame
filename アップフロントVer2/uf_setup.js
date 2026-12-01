@@ -1201,7 +1201,9 @@ document.querySelectorAll('#camp-fac-pick button').forEach(btn => {
 // シナリオ開始: シナリオ・AI陣営・役割をランダム決定し、setup-screen へ
 document.getElementById('camp-start-scenario').addEventListener('click', () => {
   const ids = ['A', 'B', 'C', 'D', ...Object.values(window.SCENARIOS)
-    .filter(scenario => scenario.fixedAttackerFaction && scenario.onlyFactions.includes(campState.faction))
+    .filter(scenario => scenario.matchupKeys
+      ? scenario.matchupKeys.some(key => key.split('-').includes(campState.faction))
+      : scenario.fixedAttackerFaction && scenario.onlyFactions.includes(campState.faction))
     .map(scenario => scenario.id)];
   const scenarioId = ids[Math.floor(Math.random() * ids.length)];
   const sp = document.getElementById('scenario-pick');
@@ -1215,14 +1217,22 @@ document.getElementById('camp-start-scenario').addEventListener('click', () => {
   }
   const others = (scenario?.onlyFactions || ['ger', 'rus', 'us', 'jpn', 'uk'])
     .filter(f => f !== campState.faction);
-  const aiFaction = others[Math.floor(Math.random() * others.length)];
+  let aiFaction = others[Math.floor(Math.random() * others.length)];
+  // 国別の組み合わせがあるシナリオは、自分の国が入った組み合わせからランダムに選ぶ
+  let pairScenario = null;
+  if (scenario?.matchupKeys) {
+    const keys = scenario.matchupKeys.filter(key => key.split('-').includes(campState.faction));
+    const [attacker, defender] = keys[Math.floor(Math.random() * keys.length)].split('-');
+    aiFaction = attacker === campState.faction ? defender : attacker;
+    pairScenario = window.UF_SHEET_MATCHUP?.(scenarioId, attacker, defender) || null;
+  }
   setupState.aiFactionOverride = aiFaction;
   setupState.fromCampaign = true;
   // キャンペーンでは 1/3 の確率で夜間モード
   const _tod = document.getElementById('time-of-day-pick');
   if (_tod) _tod.value = (Math.random() < 1/3) ? 'night' : 'day';
   document.getElementById('campaign-screen').classList.remove('active');
-  openSetupScreen(campState.faction);
+  openSetupScreen(campState.faction, pairScenario);
 });
 
 const STATUS_LABEL = { active: '', wounded: '負傷', killed: '戦死', retired: '離脱' };
