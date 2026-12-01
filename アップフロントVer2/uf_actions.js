@@ -382,8 +382,11 @@ function updateConfirmBtn() {
   if (!act || !playerCanStartAction()) { btn.disabled = true; return; }
   if (act === 'banzai') {
     const [index] = state.selectedHand;
-    btn.disabled = state.selectedHand.size !== 1 || state.playerHand[index]?.terrain?.type !== 'MOVEMENT' ||
-      !banzaiOptions('player', state.fireSource?.idx, state.fireTarget?.idx).length;
+    const source = state.groups.player[state.fireSource?.idx];
+    // §45.43 突撃中のグループを選べば取り消し。そうでなければ移動カード1枚で宣言
+    btn.disabled = source?.banzai ? !banzaiCancelAllowed('player', source) :
+      state.selectedHand.size !== 1 || !handActionFace(state.playerHand[index], 'MOVEMENT', 'player') ||
+      !banzaiCanDeclare('player', state.fireSource?.idx, state.fireTarget?.idx);
     return;
   }
   if (act === 'afv-smoke') {
@@ -508,7 +511,7 @@ function updateConfirmBtn() {
     const src = state.groups.player[state.fireSource.idx];
     if (!src || !window.CC_ACTION) { btn.disabled = true; return; }
     const chk = window.CC_ACTION.canAttemptCC(src);
-    btn.disabled = !chk.ok;
+    btn.disabled = !chk.ok && !banzaiCounterOptions('player', state.fireSource.idx).length; // §45.47
     return;
   }
   if (act === 'demo') {
@@ -567,6 +570,11 @@ async function confirmPlayerAction(asOpenGround = false) {
     alert(radioText('降伏中のグループは行動できません（§50.41）。', 'This surrendered group cannot perform that action (§50.41).'));
     return;
   }
+  // §45.42・§45.421 バンザイ突撃中の制限
+  {
+    const blocked = banzaiActionBlock('player', act, state.fireSource, state.fireTarget);
+    if (blocked) { alert(blocked); return; }
+  }
   let playerDidRuleAction = false;
   try { const _b = document.querySelector('.action-btn[data-act="' + act + '"]'); ufReportLog('player', '行動: ' + (_b ? _b.textContent : act), 'player'); } catch (e) {}
   // §4.3/§14.1 捨て札（狙撃・相手への地形配置を含む）をしたターンは、国籍によってはアクションできない
@@ -576,7 +584,7 @@ async function confirmPlayerAction(asOpenGround = false) {
     const _notAction = act === 'discard' || act === 'snipe' || act === 'voluntary-panic'
       || (act === 'terrain' && _tTarget && _tTarget.side === 'ai')
       || (act === 'recover' && _selCard && _selCard.terrain && _selCard.terrain.type === 'HERO')
-      || (['move', 'groupshift'].includes(act) && getFactionKey(state.player) === 'jpn'); // §45 日本軍の移動はアクションに数えない
+      || (['move', 'groupshift', 'banzai'].includes(act) && japaneseFreeMovement(getFactionKey(state.player))); // §45.11・§45.8
     if (!_notAction && !partisanActionRoom('player')) {
       alert(radioText('パルチザンの行動上限です。','The partisan action limit has been reached.'));
       return;
@@ -591,20 +599,16 @@ async function confirmPlayerAction(asOpenGround = false) {
   if (act === 'banzai') {
     const source = state.fireSource?.idx;
     const target = state.fireTarget?.idx;
-    const candidates = banzaiOptions('player', source, target);
-    if (!candidates.length) return;
-    const R = window.INFANTRY_RULES;
-    const names = candidates.map((c, i) => (i + 1) + ': ' + R.lookupSoldier(c, 'jpn').name);
-    const answer = prompt([radioText('参加する兵士を1～2人選んでください（例 1,2）。',
-      'Choose one or two soldiers (e.g. 1,2).'), ...names].join('\n'), '1');
-    if (answer == null) return;
-    const soldiers = answer.trim().split(/[,、，\s]+/).map(value => /^\d+$/.test(value) && candidates[Number(value) - 1]);
-    if (soldiers.length > 2 || soldiers.some(c => !c) || new Set(soldiers).size !== soldiers.length) {
-      alert(radioText('異なる兵士を1～2人選んでください。', 'Choose one or two different soldiers.'));
-      return;
+    if (state.groups.player[source]?.banzai) {
+      // §45.43 取り消しはアクションではない
+      if (!confirm(radioText('このグループのバンザイ突撃を取り消しますか？（§45.43）',
+        'Cancel this group’s Banzai Charge? (§45.43)')) || !cancelBanzai('player', source)) return;
+    } else {
+      const [index] = state.selectedHand;
+      if (!confirm(radioText('バンザイ突撃を宣言しますか？ 移動カードは横移動モードで使い、他の働きはしません。宣言したグループはこのターン他のアクションができず、以後は前進・横移動と自動の白兵戦しかできません（§45.4）。',
+        'Declare a Banzai Charge? The Movement card is played sideways and has no other effect. This group can take no other action this turn, and from now on it may only advance, move sideways and close combat automatically (§45.4).'))) return;
+      if (!await declareBanzai('player', source, target, state.playerHand[index])) return;
     }
-    const [index] = state.selectedHand;
-    if (!await executeBanzai('player', source, target, state.playerHand[index], soldiers)) return;
   }
 
   if (act === 'afv-smoke') {
@@ -675,7 +679,7 @@ async function confirmPlayerAction(asOpenGround = false) {
       triggerMinefieldRNCCheck(grp, 'player');
       // 日本軍以外: 移動はアクションとしてカウント
       const facKey = getFactionKey(state.player);
-      if (facKey !== 'jpn' && window.DISCARD_RULES) window.DISCARD_RULES.markActed();
+      if (!japaneseFreeMovement(facKey) && window.DISCARD_RULES) window.DISCARD_RULES.markActed();
       if (!state.actedGroups) state.actedGroups = new Set();
       if (state.fireSource) state.actedGroups.add(state.fireSource.idx);
       state.selectedAction = null;
@@ -1540,6 +1544,27 @@ async function confirmPlayerAction(asOpenGround = false) {
     const srcGrp = state.groups.player[state.fireSource.idx];
     const facKey = getFactionKey(state.player) || 'us';
     const srcIdx = state.fireSource.idx;
+    // §45.47 バンザイ突撃への反撃（侵入なしの白兵戦）
+    const counter = banzaiCounterOptions('player', srcIdx);
+    if (counter.length && (!window.CC_ACTION.canAttemptCC(srcGrp).ok || confirm(radioText(
+      'バンザイ突撃のグループに侵入なしで反撃しますか？（キャンセルで通常の白兵戦）（§45.47）',
+      'Counterattack the Banzai Charge group without infiltrating? (Cancel for normal close combat) (§45.47)')))) {
+      let attacker = counter[0];
+      if (counter.length > 1) {
+        const answer = prompt(radioText('反撃するグループを番号で選んでください。', 'Choose the group to counterattack.') + '\n' +
+          counter.map((group, i) => `${i + 1}: GROUP ${group.name}`).join('\n'), '1');
+        if (answer == null) return;
+        attacker = counter[Number(answer) - 1] || attacker;
+      }
+      await banzaiCounterattack('player', srcIdx, attacker);
+      state.selectedAction = null;
+      state.selectedHand.clear();
+      state.fireSource = null;
+      state.fireTarget = null;
+      document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('active'));
+      renderField('player'); renderField('ai'); renderHands(); updateConfirmBtn(); updateDecideBtn();
+      return;
+    }
     (async () => {
       const res = await window.CC_ACTION.executeCC(
         srcGrp, srcIdx, ccDrawCard, facKey
@@ -1767,9 +1792,8 @@ function getFactionKey(facObj) {
   return Object.keys(FACTIONS).find(k => FACTIONS[k] === facObj);
 }
 
-// 日本軍がゲームに参加しているか（建物-3 / 全射撃-1 ルール用）
-function isJapanInGame() {
-  return (state && state.player && getFactionKey(state.player) === 'jpn') ||
-         (state && state.ai     && getFactionKey(state.ai)     === 'jpn');
+// §47.2 ジャングルルールを使うシナリオか（日本軍と英軍・米軍の対戦で、シナリオが指定した時だけ）
+function jungleRulesActive() {
+  return Boolean(state && state.scenario && state.scenario.jungleMode);
 }
 

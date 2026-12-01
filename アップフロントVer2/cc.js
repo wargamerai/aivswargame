@@ -1537,7 +1537,7 @@
       ? (tgtSide === 'player' ? await global.askPlayerConcealment() : global.aiUseConcealment()) : [];
     const concealMod = global.getConcealMod(conceal, tgtSide);
     const terrainOpts = {
-      japanBuildings: global.isJapanInGame(), encircled: Boolean(tgtGroup.encircled),
+      japanBuildings: global.jungleRulesActive(), encircled: Boolean(tgtGroup.encircled),
       isFlank: st.groups[srcSide].indexOf(srcGroup) !== tgtIdx
     };
     const defenderModifiers = R().getTerrainModBreakdown(tgtGroup.terrain, false, terrainOpts);
@@ -1907,11 +1907,13 @@
   // 12. エクスポート
   // ===========================================================
 
-  async function executeBanzaiCombat(srcGroup, srcSide, tgtGroup, tgtSide, tgtIdx, participants, drawFn, title) {
+  // §45.422 バンザイ突撃の白兵戦（§45.47 反撃にも使う）。侵入の手順はなく、勝っても侵入状態にならない
+  async function executeBanzaiCombat(srcGroup, srcSide, tgtGroup, tgtSide, tgtIdx, participants, drawFn, title,
+    attackerPenalty = 0, srcFacKey = 'jpn') {
     const tgtFacKey = tgtGroup._faction || global.getFactionKey(global.state[tgtSide]);
     const battles = await resolveCCBattles({
-      srcGroup, srcSide, srcFacKey: 'jpn', tgtGroup, tgtSide, tgtIdx, tgtFacKey,
-      participants, drawFn, banzai: true, attackerPenalty: 1,
+      srcGroup, srcSide, srcFacKey, tgtGroup, tgtSide, tgtIdx, tgtFacKey,
+      participants, drawFn, banzai: true, attackerPenalty,
     });
     if (battles.length) await showCCResultOverlay(title, battles);
     return battles;

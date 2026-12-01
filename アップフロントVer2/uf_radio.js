@@ -19,13 +19,14 @@ function radioHolders(side) {
 
 function isRadioCard(card, side) {
   const faction = getFactionKey(state[side]);
-  const borrowed = faction === 'ita' || faction === 'fra';
+  const borrowed = faction === 'ita' || faction === 'fra' || faction === 'fin';
   const terrain = borrowed ? TERRAIN_CARDS[card?.terrainIndex] || card?.terrain : card?.terrain;
   if (!terrain || !/RADIO|無線機/i.test(terrain.sub || '') ||
       !String(terrain.type).startsWith('RALLY') ||
       window.SCENARIO_HELPERS.isCardDisabledAsTerrain(state.scenario, { ...card, terrain },
         state[side+'Role'] === 'attacker')) return false;
-  const mark = { ger:'独', rus:'ソ', us:'米', jpn:'日', uk:'英', ita:'ソ', fra:'独' }[faction];
+  // フィンランド軍ルール 6.22 ソ連軍の無線カードを使う
+  const mark = { ger:'独', rus:'ソ', us:'米', jpn:'日', uk:'英', ita:'ソ', fra:'独', fin:'ソ' }[faction];
   return !terrain.leftFactions?.length || terrain.leftFactions.includes(mark);
 }
 
@@ -73,7 +74,7 @@ function ordnanceTargets(target, source) {
     card.infiltratedGroupSide !== origin.side || card.infiltratedGroupIdx !== origin.idx);
 }
 
-function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=false, flame=false, source=null, hitStrengths=null, mortar=false, concealMod=0) {
+function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=false, flame=false, source=null, hitStrengths=null, mortar=false, concealMod=0, redZero=false) {
   const R = window.INFANTRY_RULES;
   const faction = getFactionKey(state[targetSide]);
   const terrain = target.terrain.filter(card => {
@@ -89,12 +90,15 @@ function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=fa
     adjacent: Math.abs(firingSlot.idx - targetSlot.idx) === 1
   }) : null;
   const terrainOpts = {
-    japanBuildings: isJapanInGame(),
+    japanBuildings: jungleRulesActive(),
     isFlank: radio || mortar || Boolean(firingSlot && targetSlot && firingSlot.idx !== targetSlot.idx),
     encircled: Boolean(target.encircled), attackRange, isMortar: mortar, otherStack: source?.terrain
   };
   const terrainMod = (flame ? 0 : jungleFireMod()) + R.calcTerrainMod(terrain, false, terrainOpts);
-  const trench = R.getTerrainModBreakdown(terrain, false, terrainOpts).find(item => item.type === 'TRENCH');
+  const breakdown = R.getTerrainModBreakdown(terrain, false, terrainOpts);
+  const trench = breakdown.find(item => item.type === 'TRENCH');
+  // §44.6 赤い0の砲の最大打撃数は0。鉄条網と移動による＋の修正だけは加える
+  const wirePlus = breakdown.filter(item => item.type === 'WIRE' && item.mod > 0).reduce((sum, item) => sum + item.mod, 0);
   return ordnanceTargets(target, source).filter(card => R.isAlive(card) && (!hitStrengths || hitStrengths.has(card))).flatMap(card => {
     const draw = ccDrawCard(state.currentTurn);
     const def = R.lookupSoldier(card, faction);
@@ -112,7 +116,8 @@ function resolveSupportHits(target, targetSide, base=5, radio=false, ordnance=fa
     const hit = hitStrengths?.get(card) ?? base;
     const infantrySupport = infantryGunProfile(card, targetSide) ? 0 : support;
     const adjusted = def.afv ? hit : hit - infantrySupport + (hullDown ? jungleFireMod() : terrainMod);
-    const finalFP = adjusted + personnelDefenseAdjustment(card, targetSide, hullDown || def.afv ? 0 : trench?.mod, concealMod);
+    let finalFP = adjusted + personnelDefenseAdjustment(card, targetSide, hullDown || def.afv ? 0 : trench?.mod, concealMod);
+    if (redZero && !def.afv) finalFP = Math.min(finalFP, wirePlus + (card.transfer ? 2 : 0));
     if (!result && def.afv) result = window.AFV.applyExposedCrewHit(card, finalFP + rnc);
     if (!result) {
       const rpc = Number(draw.terrain.dice?.['0r']) || 0;

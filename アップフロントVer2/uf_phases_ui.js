@@ -658,6 +658,7 @@ function isDummyPlain(c) { return !!(c && c._isPlain && c.terrainIndex == null);
 
 function startTerrainPlacementPhase() {
   state.phase = 'terrainPlacement';
+  applyParachuteDrop(); // R2・R4
   prepareRandomReinforcementSlots();
   // §15.51 コミッサールはプレイ開始時、一番大きなグループへ
   placeCommissarInLargestGroup('player');
@@ -748,6 +749,7 @@ function applyEvacuationWounds() {
 
 function endTerrainPlacementPhase() {
   applyEvacuationWounds();
+  applyParachuteWoods(); // R3
   applyInitialTrenches();
   startSurpriseRules();
   state.phase = 'play';
@@ -825,7 +827,10 @@ function getEffectiveHandMax(side) {
   let slPen = 0, leaderLost = 0, enemyBonus = 0;
   // §15.4 SL・ASL（コミッサール含む）が全員除去 → 以後ずっと -1
   // §15.2/§15.3 それ以外は、SL（除去後は ASL/コミッサール）がピン、またはこのゲームターンに除去 → -1（重ねない）
-  if (checkAllLeadersLost(side)) {
+  // フィンランド軍ルール 6.4 第15節の指揮官の制約を受けない
+  if (getFactionKey(fac) === 'fin') {
+    // 指揮官による手札の減少なし
+  } else if (checkAllLeadersLost(side)) {
     leaderLost = 1;
     max -= 1;
   } else {
@@ -1156,6 +1161,7 @@ function endPlayerTurn(draw = true) {
   // 次ターンでSLペナルティリセット
   resetSLDamagePenalty();
   removeSmokeUnderTwoMoves(); // §13.242
+  if (checkParachuteVictory('player')) { queueGameOverDisplay(); return; } // シナリオR
   state.currentTurn = 'ai';
   state.actedGroups = new Set();
   try { ufSnapshot('自軍の手番の終わり', 'player'); } catch (e) {}
@@ -1214,6 +1220,7 @@ async function endAITurn() {
   expireWoundSuspensions();
   recordSLAtTurnEnd('ai'); // §15.2 次のゲームターンの判定用
   removeSmokeUnderTwoMoves(); // §13.242
+  if (checkParachuteVictory('ai')) { queueGameOverDisplay(); return; } // シナリオR
   state.currentTurn = 'player';
   state.actionDone = false;
   state.actedGroups = new Set();
@@ -1245,5 +1252,8 @@ async function endAITurn() {
   if (state.phase !== 'play') { queueGameOverDisplay(); return; }
 
   await runBerserkAtTurnStart('player');
+  if (state.phase !== 'play' || settleDeckTimeLimit()) return;
+  noteScenarioTurnStart('player'); // R4
+  await runBanzaiAtTurnStart('player'); // §45.422
 }
 

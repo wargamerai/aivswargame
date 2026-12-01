@@ -421,7 +421,7 @@ function transferFireCandidates(group, side, index, range, eliteBlackFire = fals
   return [...group.cards.filter(card => card.transfer), ...incomingTransit(side, index)].filter(card =>
     card._transferFireTurn !== (state.turnCount || 0) && R.isAlive(card) && !R.isPinned(card) &&
     R.calcGroupFirepower({ ...group, cards: [card], transferFire: new Set([card]) }, faction, range,
-      { eliteBlackFire }) > 0);
+      { eliteBlackFire, japanPistol: eliteBlackFire }) > 0);
 }
 
 function chooseTransferFire(candidates, side) {

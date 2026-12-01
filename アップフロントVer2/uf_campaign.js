@@ -633,7 +633,7 @@ function showMoveDirectionModal(grp, card, cardIdx) {
     modal.style.display = 'none';
     // §45 日本軍: 移動はアクションとしてカウントしない（捨て札制限に影響しない）
     const facKey = getFactionKey(state.player);
-    if (facKey !== 'jpn' && window.DISCARD_RULES) window.DISCARD_RULES.markActed();
+    if (!japaneseFreeMovement(facKey) && window.DISCARD_RULES) window.DISCARD_RULES.markActed();
     if (!state.actedGroups) state.actedGroups = new Set();
     if (state.fireSource) state.actedGroups.add(state.fireSource.idx);
     // §20.53 侵入されたグループが相対距離3まで下がった → 敵の侵入兵は侵入状態でなくなる
@@ -658,6 +658,8 @@ function showMoveDirectionModal(grp, card, cardIdx) {
     newAdv.disabled = true; newAdv.style.opacity = '0.4';
     newRet.disabled = true; newRet.style.opacity = '0.4';
   }
+  // §45.42 バンザイ突撃中は前進と横移動だけ
+  if (grp.banzai) { newRet.disabled = true; newRet.style.opacity = '0.4'; }
 
   newAdv.addEventListener('click', () => {
     if (lateralOnly) return;
@@ -698,6 +700,7 @@ function showMoveDirectionModal(grp, card, cardIdx) {
   });
 
   newRet.addEventListener('click', () => {
+    if (grp.banzai) return;
     if (lateralOnly) return;
     // §5.51 撤退: 一番近い敵グループとの相対距離が0より小さくなる後退は不可
     const newDist = grp.distance - 1;
@@ -707,7 +710,8 @@ function showMoveDirectionModal(grp, card, cardIdx) {
       return;
     }
     // §5.51 距離チットがマイナスになる後退は、赤いRNCの移動カードでなければならない
-    if (newDist < 0 && !(card.terrain && card.terrain.rncColor === '赤')) {
+    // X3 シナリオで指定されていれば赤のRNCはいらない
+    if (newDist < 0 && !state.scenario?.freeRetreat && !(card.terrain && card.terrain.rncColor === '赤')) {
       alert('距離チットがマイナスになる後退には、赤いRNCの移動カードが必要です（§5.51）');
       return;
     }
@@ -806,7 +810,7 @@ function _resolveFireActionInner() {
   }
   const firingGroup = fireGroupWithTransfers(srcGroup, transfers);
   const crewMap = buildCrewMapFromPairs(firingGroup);
-  const fireOpts = { moving, crewMap, eliteBlackFire };
+  const fireOpts = { moving, crewMap, eliteBlackFire, japanPistol: eliteBlackFire };
   let fp = R.calcGroupFirepower(firingGroup, srcFacKey, distance, fireOpts);
   // ===== 射撃詳細ログ =====
   try {
@@ -892,7 +896,7 @@ function _resolveFireActionInner() {
   }
 
   // 地形修正 (攻撃側 + 防御側)
-  const jpOpts = { japanBuildings: isJapanInGame() };
+  const jpOpts = { japanBuildings: jungleRulesActive() };
   // §22.1 火炎放射器を含む攻撃は、防御側の地形の修正を受けない（煙幕・鉄条網・隠蔽は使える）。攻撃側の地形の修正は受ける
   //   火炎放射器の火力があるのは相対距離5だけ。§22.2 参加しないと宣言した火炎放射器は除く
   const _hasFlamethrowerFire = distance === 5 && firingGroup.cards.some(card =>
@@ -1079,7 +1083,7 @@ function _resolveFireActionInner() {
   });
   if (concealMod) mods.push(`隠蔽${concealMod>=0?'+':''}${concealMod}`);
   if (malfuncMod) mods.push(`故障${malfuncMod>=0?'+':''}${malfuncMod}`);
-  if (japanRuleMod) mods.push(`日本ルール ${japanRuleMod>=0?'+':''}${japanRuleMod}`);
+  if (japanRuleMod) mods.push(`ジャングル ${japanRuleMod>=0?'+':''}${japanRuleMod}`);
   const title = `射撃 ${srcGroup.name}→${tgtGroup.name} 距離${distance} 基礎射撃力${strength}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}`;
   const presented = showFireResultOverlay(title, results, usedFireCards).then(() => {
     cleanupEliminatedGroups();

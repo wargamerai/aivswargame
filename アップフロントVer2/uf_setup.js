@@ -1,7 +1,7 @@
 // アップフロント: 兵士カード・陣営のデータ・ゲームの状態・初期化・開始と編成の画面・キャンペーン編成・戦歴
 // （index.html から切り出したもの。読み込む順番が大事: index.html の <script src> の順で読み込む）
 // ===== 兵士カードデータ =====
-var SOLDIER_CARDS = { us: [], ger: [], rus: [], jpn: [], uk: [], ita: [], fra: [] };
+var SOLDIER_CARDS = { us: [], ger: [], rus: [], jpn: [], uk: [], ita: [], fra: [], fin: [] };
 
 function splitCSVLine(line) {
   // クォート対応CSV行分割
@@ -27,6 +27,7 @@ function splitCSVLine(line) {
 function soldierImgPath(faction, num) {
   if (faction === 'ita') return { dir: 'upfrontimages/イタリア', prefix: 'It' };
   if (faction === 'fra') return { dir: 'upfrontimages/フランス', prefix: 'French' };
+  if (faction === 'fin') return { dir: 'upfrontimages/フィンランド', prefix: 'Finn' };
   if (faction === 'us')  return { dir: 'upfrontimages/ありか', prefix: 'US' };
   if (faction === 'ger') return { dir: 'upfrontimages/ドイツ', prefix: 'Ger' };
   if (faction === 'rus') {
@@ -149,6 +150,8 @@ const FACTIONS = {
   uk:  { name: 'イギリス', flag: '🇬🇧', dir: 'upfrontimages/イギリス', prefix: 'Brit', count: 40, handMax: 5, handDraw: 2, breakLvl: 0.51 },
   ita: { name: 'イタリア', flag: '🇮🇹', dir: 'upfrontimages/イタリア', prefix: 'It', count: 35, handMax: 4, handDraw: 2, breakLvl: 0.4, editorOnly: true },
   fra: { name: 'フランス', flag: '🇫🇷', dir: 'upfrontimages/フランス', prefix: 'French', count: 35, handMax: 6, handDraw: 1, breakLvl: 0.5, editorOnly: true },
+  // フィンランド軍ルール 6.2 手札はドイツ軍と同じ。6.12 損失60%で分隊崩壊
+  fin: { name: 'フィンランド', flag: '🇫🇮', dir: 'upfrontimages/フィンランド', prefix: 'Finn', count: 40, handMax: 5, handDraw: 1, breakLvl: 0.6, editorOnly: true },
 };
 // scenarios.js などの外部スクリプトから参照できるようにグローバル公開
 window.FACTIONS = FACTIONS;
@@ -544,6 +547,7 @@ const WPN_CHIT_FOLDER = {
   ger: ['ドイツマーカ', 'Ger'], rus: ['ソ連マーカー', 'Russian'], us: ['アメリカマーカ', 'US'],
   jpn: ['日本マーカー', 'Jap'], uk: ['共通マーカー/イギリスマーカー', 'Brit'],
   ita: ['共通マーカー/イタリアマーカ', 'Ita'], fra: ['共通マーカー/フランスマーカー', 'French'],
+  fin: ['共通マーカー/フィンランドマーカー', 'Finn'],
 };
 /** 兵器の種類 → 兵器チットの記号 */
 function weaponChitCode(weaponCat, fac) {
@@ -558,7 +562,7 @@ function weaponChitCode(weaponCat, fac) {
   if (w.indexOf('軽機関銃') === 0) return fac === 'jpn' ? 'LMG1' : 'LMG';
   if (w.indexOf('中機関銃') === 0) return 'MMG';
   if (w.indexOf('擲弾筒') === 0) return fac === 'jpn' ? 'GL' : 'MTR';
-  if (w.indexOf('迫撃砲') >= 0) return fac === 'fra' ? (w.startsWith('60') ? '6cm MTR' : '5cm MTR') : 'MTR';
+  if (w.indexOf('迫撃砲') >= 0) return fac === 'fra' ? (w.startsWith('60') ? '6cm MTR' : '5cm MTR') : fac === 'fin' ? 'MOR' : 'MTR';
   if (w.indexOf('火炎放射器') === 0) return 'FTR';
   if (w.indexOf('対戦車ライフル') === 0) return 'ATR';
   if (w.indexOf('バズーカ') === 0) return 'BAZ';
@@ -575,6 +579,7 @@ const WPN_CHIT_BACK = {
   uk: ['ATR', 'BAR', 'FTR', 'LMG MMG', 'MOR', 'MP', 'PIAT', 'RAD'],
   ita: ['BAR', 'FTR', 'LMG ATR MOR', 'MMG', 'MP', 'RAD'],
   fra: ['BAR', 'FTR', 'LMG MOR', 'MMG', 'RAD'],
+  fin: ['ATR MMG', 'BAR', 'FTR', 'HATR', 'MOR', 'MP LMG', 'PSK', 'RAD'],
 };
 function weaponChitImage(w, broken) {
   if (!w) return null;
@@ -633,6 +638,7 @@ function getDemoImagePath(factionKey) {
     uk:  'images/共通マーカー/イギリスマーカー/Wpn Front DEMO Brit.gif',
     ita: 'images/共通マーカー/イタリアマーカ/Wpn Front DEMO Ita.gif',
     fra: 'images/共通マーカー/フランスマーカー/Wpn Front DEMO French.gif',
+    fin: 'images/共通マーカー/フィンランドマーカー/Wpn Front DEMO Finn.gif',
   };
   return map[factionKey] || '';
 }
@@ -939,6 +945,8 @@ function setupGroupCountError() {
     return radioText('AFVは1枚で単独グループに編成してください（§28.11）。',
       'Place each AFV in its own group (§28.11).');
   }
+  const parachute = !secondSegment && scenario?.parachuteDrop && parachuteGroupError(groups, role);
+  if (parachute) return parachute;
   const buildings = scenario?.defenderInitialBuildings;
   if (buildings && role === 'defender' && count !== buildings) {
     return radioText(`守備側は${buildings}グループに編成します。`,
@@ -1027,6 +1035,17 @@ document.getElementById('setup-start').addEventListener('click', () => {
 
 // ===== キャンペーン編成 =====
 function getAllSoldiers(facKey) {
+  // イタリア・フランス（1〜35）、フィンランド（1〜34・40）。歩兵・対戦車砲・車両のカード
+  if (['ita', 'fra', 'fin'].includes(facKey)) {
+    const { dir, prefix } = soldierImgPath(facKey);
+    const numbers = facKey === 'fin' ? [...Array.from({ length: 34 }, (_, i) => i + 1), 40] :
+      Array.from({ length: 35 }, (_, i) => i + 1);
+    return numbers.map(num => ({
+      id: `${prefix} ${num}`,
+      img:     encPath(`${dir}/${prefix} ${num}f.gif`),
+      imgBack: encPath(`${dir}/${prefix} ${num}b.gif`),
+    }));
+  }
   if (facKey === 'ger') {
     return Array.from({length: 46}, (_, i) => ({
       id: `Ger ${i+1}`,

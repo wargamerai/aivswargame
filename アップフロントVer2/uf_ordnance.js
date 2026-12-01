@@ -184,6 +184,8 @@ function ordnancePlans(side, source, targetIndex, continuing = false) {
   if (!ordnanceTargets(target, own).some(R.isAlive) || (state.isNight &&
       !(side === 'ai' ? aiCanTargetRecognized(source, targetIndex) : isTargetVisibleForPlayer(own, targetIndex, enemySide)))) return [];
   if (pillboxRelation(side, source, targetIndex) === 'blocked') return [];
+  // §45.47 バンザイ突撃で白兵戦になった防御グループの砲兵器は、相対距離5の間その突撃グループを撃てない
+  if (target.banzai?.engaged && banzaiTarget(target) === own && banzaiRange(target) === 5) return [];
   const targetArmored = window.AFV.isAfvGroup(target);
   const targetHasInfantryGun = groupHasInfantryGun(target, enemySide);
   const distance = R.relativeRangeBetweenGroups(own, target, {
@@ -305,6 +307,12 @@ function ordnanceHitStrength(weapon, effect, distance, vehicleTarget, profile, h
   if (weapon.kind === 'atr' || (vehicleTarget && ['ig', 'afv'].includes(weapon.kind))) return effect + distance;
   // §25.43: 黒0で命中できない場合、命中判定の数字は効果に加えない。
   return effect + (ordnanceHitAllowed(profile, { terrain: { range: '0', rncColor: '黒' } }) ? hitNumber : 0);
+}
+
+// §44.6 HE弾を撃てないイギリス軍の砲（囲みなし効果が赤い0）。歩兵目標には命中の数を加えず、最大打撃数は0
+function britishRedZero(plan, vehicleTarget) {
+  return !vehicleTarget && getFactionKey(state[plan.side]) === 'uk' &&
+    ['ig', 'afv'].includes(plan.weapon.kind) && plan.weapon.infantry === 0;
 }
 
 function ordnanceName(plan) {
@@ -444,7 +452,8 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
   const results = [];
   if (accepted) {
     if (weapon.kind === 'afv') window.AFV.stats.gunHits++;
-    const baseEffect = hitProfile =>
+    const redZero = britishRedZero(plan, vehicleTarget);
+    const baseEffect = hitProfile => redZero ? 0 :
       ordnanceHitStrength(weapon, plan.effect, plan.distance, vehicleTarget, hitProfile, rnc.number);
     const elevation = ordnanceHighGroundBonus(plan.own, target);
     const strength = baseEffect(profile) + elevation + (vehicleTarget ? jungleFireMod() : 0);
@@ -464,7 +473,7 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
       }
     } else {
       const strengths = new Map(hits.map(([card, hitProfile]) => [card, baseEffect(hitProfile) + elevation]));
-      results.push(...resolveSupportHits(target, enemySide, strength, false, true, false, plan.own, strengths, mortar));
+      results.push(...resolveSupportHits(target, enemySide, strength, false, true, false, plan.own, strengths, mortar, 0, redZero));
     }
   }
   const status = malfunction ? radioText('故障','Malfunction') : accepted ? radioText('命中','Hit') : radioText('外れ','Miss');

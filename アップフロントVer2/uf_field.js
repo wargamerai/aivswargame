@@ -179,7 +179,9 @@ function makeMainGroup(side, group, idx) {
   const trTag = (_outT || _inT) ? `<span style="color:#9cf;margin-left:8px;font-size:12px;">移送${_outT ? ' 送出' + _outT : ''}${_inT ? ' 受入待' + _inT : ''}</span>` : '';
   const fmTag = group.forming ? '<span style="color:#9f9;margin-left:8px;font-size:12px;">設立中</span>' : '';
   const shTag = group.pendingShift ? `<span style="color:#f9c;margin-left:8px;font-size:12px;">→${groupSlotName(group.pendingShift.toIdx)}へ側方移送中</span>` : '';
-  header.innerHTML = `<span class="gname">GROUP ${group.name}</span>${flankTag}${encTag}${ppTag}${trTag}${fmTag}${shTag}${nightTag}${fpRow}`;
+  // §45.4 バンザイ・チット（目標グループ名）
+  const bzTag = group.banzai ? `<span style="color:#f66;margin-left:8px;font-size:12px;font-weight:bold;">${radioText('バンザイ', 'Banzai')}→${group.banzai.name}</span>` : '';
+  header.innerHTML = `<span class="gname">GROUP ${group.name}</span>${bzTag}${flankTag}${encTag}${ppTag}${trTag}${fmTag}${shTag}${nightTag}${fpRow}`;
   if (group.italianSurrender) {
     const marker = document.createElement('img');
     marker.src = encPath('images/共通マーカー/Surrender Front.gif');
@@ -559,6 +561,19 @@ const REPAIR_TABLE = {
     '軽機関銃': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
     '対戦車ライフル': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
     '45mm迫撃砲': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '火炎放射器': { repair: '黒6', destroy: '赤0-6', moralePenalty: -1 },
+    '無線機': { repair: '黒4-6', destroy: '赤3-6', moralePenalty: -1 },
+  },
+  // フィンランド軍の兵器チットの裏面
+  fin: {
+    'ボルトアクション小銃': { repair: '黒0-6,赤0', destroy: '赤6', moralePenalty: -1 },
+    '短機関銃': { repair: '黒0-6', destroy: '赤5-6', moralePenalty: -1 },
+    '軽機関銃': { repair: '黒0-6', destroy: '赤5-6', moralePenalty: -1 },
+    '中機関銃': { repair: '黒1-6', destroy: '赤5-6', moralePenalty: -1 },
+    '対戦車ライフル(効果0・重)': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 }, // 20番 LS/39（HATR のチット）
+    '対戦車ライフル': { repair: '黒1-6', destroy: '赤5-6', moralePenalty: -1 },
+    '50mm迫撃砲': { repair: '黒2-6', destroy: '赤3-6', moralePenalty: -1 },
+    'パンツァーシュレック': { repair: '黒5-6', destroy: '赤1-6', moralePenalty: -1 },
     '火炎放射器': { repair: '黒6', destroy: '赤0-6', moralePenalty: -1 },
     '無線機': { repair: '黒4-6', destroy: '赤3-6', moralePenalty: -1 },
   },
