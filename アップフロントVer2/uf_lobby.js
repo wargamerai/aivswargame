@@ -17,6 +17,7 @@
   let matchup;
 
   function allowsMatchup(scenario, attacker, defender) {
+    if (scenario.matchupKeys) return scenario.matchupKeys.includes(attacker + '-' + defender);
     if (scenario.fixedAttackerFaction && attacker !== scenario.fixedAttackerFaction) return false;
     return [attacker, defender].every(faction =>
       (!scenario.onlyFactions || scenario.onlyFactions.includes(faction)) &&
@@ -166,7 +167,8 @@
         firstPlayer.value = attacking ? 'player' : 'ai';
         setupState.fromCampaign = false;
         setupState.aiFactionOverride = attacking ? matchup.defender : matchup.attacker;
-        openSetupScreen(attacking ? matchup.attacker : matchup.defender);
+        openSetupScreen(attacking ? matchup.attacker : matchup.defender,
+          window.UF_SHEET_MATCHUP?.(scenarioPicker.value, matchup.attacker, matchup.defender) || null);
     }
   });
 

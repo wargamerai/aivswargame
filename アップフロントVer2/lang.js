@@ -170,7 +170,7 @@ const LANG_EXACT = {
   'E: 機甲偵察（AFV、非対称）': 'E: Armored Recon Patrol (AFV, asymmetric)',
   '機甲偵察': 'Armored Recon Patrol',
   '攻撃側に装甲車が1両つく。距離4で、ピン状態でない4枚が身を隠せる地形に入れば勝ち。時間切れは防御側の勝ち。': 'The attacker has one armored vehicle. Win by getting 4 unpinned cards into protective terrain at range 4. The defender wins on time.',
-  'シナリオEはドイツ・ソ連・アメリカだけです': 'Scenario E is for Germany, the Soviet Union and the USA only',
+  'シナリオEはドイツ・ソ連・アメリカ・イギリス・日本だけです': 'Scenario E is for Germany, the Soviet Union, the USA, Britain and Japan only',
 };
 
 // 語句の訳（長い語句から順に置き換える）

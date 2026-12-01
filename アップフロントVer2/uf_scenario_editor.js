@@ -1248,6 +1248,86 @@
     window.SCENARIOS[id] = { ...scenario, id, fixedAttackerFaction: config.player.faction, allowSecondPanzerfaust };
   }
 
+  // シナリオ表（images/シナリオ/Scenario F〜L.gif）の国別の使用カード。[攻撃側, 守備側]
+  // 書式: "番号" に ;pzf=N ;atmm=N ;dc ;radio ;R=番号（増援・H のみ）を付ける。
+  // ドイツの車両は表の30→内部31（SPW 251/1）、表の31→内部1031（SdKfz 231）。
+  // パンツァーファウストの「2x」は、従来どおり1個＋選択で2個目（allowSecondPanzerfaust）。
+  const sheetForces = {
+    F: {
+      ger: ['3-7,9,23,24,31', '3-10,23,24;pzf=1'],
+      rus: ['3-12,19,26,28,40', '1-15,18;atmm=3'],
+      us: ['3-9,11,18,20,32', '1-10,13,22'],
+      uk: ['4,6-8,12,21,22,25,32', '1,2,6-12'],
+      jpn: ['3-10,20,21,25,32', '1-13,28;atmm=3'],
+    },
+    G: {
+      ger: ['1,8-10,12,18,22,24,40', '1-5,7,9,10,17,18;pzf=1'],
+      rus: ['2-9,12,13,24-26,34', '2-10,12,18,22-26;atmm=3'],
+      us: ['3-9,18,20,25,34', '3-8,13,18,20,22,23,27'],
+      uk: ['12,15-19,21,22,42', '1,2,6,8-10,12,17,18,20'],
+      jpn: ['1-12,18-20,35', '1-11,20,26,28;atmm=3'],
+    },
+    H: {
+      ger: ['3-10,23,24,42', '3,5,8-10,23,28;pzf=1;R=2,4,6,17'],
+      rus: ['1,6-15,21,28,32;R=37', '2-8,12,18,20,26,29;atmm=2;R=22-25'],
+      us: ['3-5,7-9,11,12,18,20,23,25,41', '3-8,18,29;R=9,11-13,20'],
+      uk: ['1-10,37', '1-4,17,18,27;R=6-9,24,26'],
+      jpn: ['1-11,18,20,33;dc', '1-6,18-20,29;atmm=2;R=12-15,28'],
+    },
+    K: {
+      ger: ['1-5,10,15,19,26,27', '3-5,7-10,22-24'],
+      rus: ['2-8,12,13,20,22-26', '1,4-7,9-11,13-15,20-22,28'],
+      us: ['3-5,7-9,11,12,17,18,20,21', '1,2,4-8,10-12,19,26'],
+      uk: ['1,3,4,6,15-18,22,24', '5,9,10,12,15,16,18,19,21,22'],
+      jpn: ['1-4,6,10-15,18-20', '6-13,15,19,21,25-27'],
+    },
+    L: {
+      ger: ['1-10,15,17,22,46;radio', '4,9,10,13,23-25'],
+      rus: ['2-15,20,23,26,28,32;radio', '2,5,10-16,18,26,27;radio'],
+      us: ['3-8,10-12,18-23,40', '1,2,4-8,15,28'],
+      uk: ['1-10,12,15,16,34;dc;radio', '1,2,5,6,8,13,23'],
+      jpn: ['1-15,18,19,23,24,36;radio', '1,2,4-8,16,23,25'],
+    },
+  };
+  const matchupLabels = { us: 'US', ger: 'GE', rus: 'RUS', uk: 'UK', jpn: 'JAP' };
+  function parseSheetForce(faction, text) {
+    const [numbers, ...flags] = text.split(';');
+    const expand = list => list.split(',').flatMap(part => {
+      const [low, high = low] = part.split('-').map(Number);
+      return Array.from({ length: high - low + 1 }, (_, i) => low + i);
+    }).map(n => faction === 'ger' && n === 31 ? 1031 : faction === 'ger' && n === 30 ? 31 : n);
+    const force = { soldiers: expand(numbers), reserves: [], equipment: [] };
+    for (const flag of flags) {
+      const [key, value] = flag.split('=');
+      if (key === 'R') force.reserves = expand(value);
+      else if (key === 'pzf') force.equipment.push(...Array(+value).fill(panzerfaustKind));
+      else if (key === 'atmm') force.equipment.push(...Array(+value).fill('antiTankMines'));
+      else if (key === 'dc') force.equipment.push('demo');
+      else if (key === 'radio') force.equipment.push('radioHolders');
+    }
+    return force;
+  }
+  function buildSheetMatchup(id, attacker, defender) {
+    const base = contributedScenarios[id];
+    if (attacker === base.player.faction && defender === base.opponent.faction) return window.SCENARIOS[id];
+    const attack = parseSheetForce(attacker, sheetForces[id][attacker][0]);
+    const defend = parseSheetForce(defender, sheetForces[id][defender][1]);
+    const team = (faction, force, source) => ({ faction, soldiers: force.soldiers, reserves: force.reserves,
+      equipment: force.equipment, pointLimit: null, ...(force.reserves.length && source.reserveDeck ? { reserveDeck: source.reserveDeck } : {}) });
+    const config = { ...base,
+      name: base.name.replace(/ US vs (GE|JAP)( JUNGLE RULES)?$/, '') + ` ${matchupLabels[attacker]} vs ${matchupLabels[defender]}`,
+      player: team(attacker, attack, base.opponent), opponent: team(defender, defend, base.opponent) };
+    const { scenario } = buildEditorScenario(config);
+    const allowSecondPanzerfaust = scenario.secondaryEquipment.ger?.filter(kind => kind === panzerfaustKind).length === 1;
+    return { ...scenario, id, fixedAttackerFaction: attacker, allowSecondPanzerfaust };
+  }
+  for (const id of Object.keys(sheetForces)) {
+    const nations = Object.keys(sheetForces[id]);
+    window.SCENARIOS[id].matchupKeys = nations.flatMap(a => nations.filter(d => d !== a).map(d => a + '-' + d));
+  }
+  window.UF_SHEET_MATCHUP = (id, attacker, defender) =>
+    sheetForces[id] ? buildSheetMatchup(id, attacker, defender) : null;
+
   function startEditorScenario(config, returnToEditor) {
     const { faction, scenario } = buildEditorScenario(config);
     setupState.fromCampaign = false;
