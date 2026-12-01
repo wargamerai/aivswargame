@@ -1,13 +1,13 @@
 const refreshCampaignEditorStatus = (() => {
   const settingsKey = 'upfront_campaign_editor_v1';
-  const defaults = { nations: null, scenarios: null, year: null, day: 2, night: 1 };
+  const defaults = { nations: null, scenarios: null, yearRange: null, day: 2, night: 1 };
   const firstYear = 1936;
   const lastYear = 1945;
   const nations = Object.keys(FACTIONS).filter(key => !FACTIONS[key].editorOnly);
   const noMatch = 'この設定で対戦できる組み合わせがありません。';
   const dialog = document.getElementById('camp-editor');
   const form = document.getElementById('camp-editor-form');
-  const yearPicker = form.elements.year;
+  const { yearFrom, yearTo } = form.elements;
   const status = document.getElementById('camp-editor-status');
   const start = document.getElementById('camp-start-scenario');
   const error = document.getElementById('camp-editor-error');
@@ -15,8 +15,9 @@ const refreshCampaignEditorStatus = (() => {
   const nationOptions = document.getElementById('camp-editor-nations');
   const scenarioOptions = document.getElementById('camp-editor-scenarios');
 
-  for (let year = firstYear; year <= lastYear; year++) {
-    yearPicker.add(new Option(String(year), String(year)));
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+  for (const picker of [yearFrom, yearTo]) {
+    for (const year of years) picker.add(new Option(String(year), String(year)));
   }
 
   const validWeights = (day, night) => [day, night].every(
@@ -27,10 +28,12 @@ const refreshCampaignEditorStatus = (() => {
     const saved = JSON.parse(localStorage.getItem(settingsKey));
     if (saved && validWeights(saved.day, saved.night)) {
       const selection = values => Array.isArray(values) ? values.filter(value => typeof value === 'string') : null;
-      const year = Number.isInteger(saved.year) && saved.year >= firstYear && saved.year <= lastYear
-        ? saved.year : null;
+      // 旧設定で指定した単年は、開始年と終了年が同じ範囲として扱う。
+      const range = saved.yearRange ?? [saved.year, saved.year];
+      const yearRange = Array.isArray(range) && range.length === 2 && range.every(year => years.includes(year))
+        && range[0] <= range[1] ? range : null;
       settings = { nations: selection(saved.nations), scenarios: selection(saved.scenarios),
-        year, day: saved.day, night: saved.night };
+        yearRange, day: saved.day, night: saved.night };
     }
   } catch (err) {
     console.warn('Campaign settings could not be loaded.', err);
@@ -41,16 +44,18 @@ const refreshCampaignEditorStatus = (() => {
       ['A', 'B', 'C', 'D'].includes(scenario.id) || scenario.matchupKeys || scenario.fixedAttackerFaction);
   }
 
-  function rosterMatchesYear(scenario, faction, role) {
+  function rosterMatchesYear(scenario, faction, role, year) {
     const roster = window.SCENARIO_HELPERS.getSoldierNumbers(scenario, faction, role);
     const reserves = scenario.reinforcements?.[faction]?.soldiers ?? [];
     return roster.length > 0 && [...roster, ...reserves].every(num => {
       const card = getSoldierDef(faction, num);
-      return card && UF_CHALLENGE.availableInYear(card, settings.year, faction);
+      return card && UF_CHALLENGE.availableInYear(card, year, faction);
     });
   }
 
   function eligibleScenarios(faction) {
+    const range = settings.yearRange;
+    const candidates = range ? years.filter(year => year >= range[0] && year <= range[1]) : [null];
     const opponents = (settings.nations ?? nations).filter(key => key !== faction && nations.includes(key));
     return campaignScenarios().filter(scenario => settings.scenarios?.includes(scenario.id) ?? true)
       .map(scenario => {
@@ -71,10 +76,12 @@ const refreshCampaignEditorStatus = (() => {
           const opponent = attacker === faction ? defender : attacker;
           if (!opponents.includes(opponent)) return [];
           const matchup = scenario.matchupKeys ? window.UF_SHEET_MATCHUP(scenario.id, attacker, defender) : scenario;
-          if (!matchup || (settings.year &&
-              !(rosterMatchesYear(matchup, attacker, 'attacker') &&
-                rosterMatchesYear(matchup, defender, 'defender')))) return [];
-          return [{ scenario: matchup, opponent, playerAttacks: attacker === faction }];
+          if (!matchup) return [];
+          const eligibleYears = candidates.filter(year => year === null ||
+            (rosterMatchesYear(matchup, attacker, 'attacker', year) &&
+              rosterMatchesYear(matchup, defender, 'defender', year)));
+          if (!eligibleYears.length) return [];
+          return [{ scenario: matchup, opponent, playerAttacks: attacker === faction, eligibleYears }];
         });
       }).filter(matches => matches.length);
   }
@@ -120,9 +127,10 @@ const refreshCampaignEditorStatus = (() => {
     }));
     scenarioOptions.replaceChildren(...campaignScenarios().map(scenario => {
       const name = scenario.matchupKeys ? scenario.name.replace(/ US vs (GE|JAP)( JUNGLE RULES)?$/, '') : scenario.name;
-      return checkbox(scenario.id, `${scenario.id} ${name}`, values.scenarios);
+      return checkbox(scenario.id, `${scenario.id} ${scenarioNameForDisplay(name)}`, values.scenarios);
     }));
-    yearPicker.value = values.year ?? '';
+    yearFrom.value = values.yearRange?.[0] ?? '';
+    yearTo.value = values.yearRange?.[1] ?? '';
     form.elements.day.value = values.day;
     form.elements.night.value = values.night;
     showError('');
@@ -157,10 +165,13 @@ const refreshCampaignEditorStatus = (() => {
     if (!selectedNations.length) return showError('対戦相手の国を1つ以上選んでください。');
     if (!selectedScenarios.length) return showError('シナリオを1つ以上選んでください。');
     if (!validWeights(day, night)) return showError('昼と夜の割合は0以上の整数で入力し、少なくとも片方を1以上にしてください。');
+    const from = Number(yearFrom.value);
+    const to = Number(yearTo.value);
+    if (from && to && from > to) return showError('開始年は終了年以前にしてください。');
     const updated = {
       nations: selectedNations.length === nations.length ? null : selectedNations,
       scenarios: selectedScenarios.length === campaignScenarios().length ? null : selectedScenarios,
-      year: Number(yearPicker.value) || null,
+      yearRange: from || to ? [from || to, to || from] : null,
       day, night,
     };
     try {
@@ -178,13 +189,14 @@ const refreshCampaignEditorStatus = (() => {
     const choices = eligibleScenarios(faction);
     if (!choices.length) return refreshStatus();
     const pick = list => list[Math.floor(Math.random() * list.length)];
-    const { scenario, opponent, playerAttacks } = pick(pick(choices));
+    const { scenario, opponent, playerAttacks, eligibleYears } = pick(pick(choices));
     if (scenario.asymmetric) document.getElementById('first-player-pick').value = playerAttacks ? 'player' : 'ai';
     const timeOfDay = Math.random() * (settings.day + settings.night) < settings.night ? 'night' : 'day';
+    const campaignYear = eligibleYears.length === 1 ? eligibleYears[0] : pick(eligibleYears);
     setupState.aiFactionOverride = opponent;
     setupState.fromCampaign = true;
     document.getElementById('campaign-screen').classList.remove('active');
-    openSetupScreen(faction, { ...scenario, timeOfDay, campaignYear: settings.year });
+    openSetupScreen(faction, { ...scenario, timeOfDay, campaignYear });
   });
 
   return refreshStatus;

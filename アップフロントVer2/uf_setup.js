@@ -307,8 +307,9 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
     if (scenario.campaignYear) campaignMatch.textContent += ` ／ ${scenario.campaignYear}年`;
   }
   const roleLabel = (scenario.fixedAttackerFaction || scenario.id === 'C' || scenario.defenderInitialBuildings) ? (playerRole === 'attacker' ? '攻撃側・先攻' : '防御側・後攻') : '';
+  const scenarioName = scenario.id === 'custom' || scenario.challenge ? scenario.name : scenarioNameForDisplay(scenario.name);
   document.getElementById('setup-title').textContent =
-    `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge ? scenario.name : `シナリオ${scenario.id}「${scenario.name}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
+    `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge ? scenarioName : `シナリオ${scenario.id}「${scenarioName}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
   if (secondSegment) document.getElementById('setup-title').textContent += ' — 第2区間';
   document.getElementById('setup-scenario-note').hidden =
     !(scenario.defenderInitialBuildings && playerRole === 'defender');
@@ -356,7 +357,8 @@ function showSetupScenarioInfo() {
   const { scenario, role } = setupState;
   const dialog = document.getElementById('setup-scenario-info');
   if (!scenario || dialog.open) return;
-  document.getElementById('setup-scenario-info-title').textContent = scenario.name;
+  document.getElementById('setup-scenario-info-title').textContent =
+    scenario.id === 'custom' || scenario.challenge ? scenario.name : scenarioNameForDisplay(scenario.name);
   const body = dialog.querySelector('[data-scenario-info-body]');
   body.replaceChildren();
   const summary = document.createElement('p');

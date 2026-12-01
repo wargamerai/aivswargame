@@ -59,14 +59,15 @@
     const code = option.value;
     const label = option.textContent.trim();
     const prefix = code + ':';
-    scenarioTitles.set(code, label.startsWith(prefix) ? label.slice(prefix.length).trim() : label);
+    const title = scenarioNameForDisplay(label.startsWith(prefix) ? label.slice(prefix.length).trim() : label);
+    scenarioTitles.set(code, title);
     const tab = document.createElement('button');
     tab.type = 'button';
     tab.id = 'uf-lobby-scenario-' + code;
     tab.dataset.scenarioId = code;
     tab.textContent = code;
     tab.setAttribute('role', 'tab');
-    tab.setAttribute('aria-label', label);
+    tab.setAttribute('aria-label', `${code}: ${title}`);
     tab.setAttribute('aria-controls', matchupPanel.id);
     scenarioTabList.append(tab);
     return tab;

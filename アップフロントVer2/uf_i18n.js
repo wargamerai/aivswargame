@@ -7,13 +7,34 @@ Object.assign(window.UF_I18N.it, {
   'AI: cancelled fire {0}→{1}': 'IA: fuoco annullato {0}→{1}',
 });
 
+window.UF_I18N.scenarioNamesJa = {
+  "INFANTRY'S IRON FIST": "歩兵の鉄拳",
+  "BLOCK CLEARING": "街区掃討",
+  "ARMORED ADVANCE": "機甲部隊の前進",
+  "ELITE TROOP ON THE ATTACK": "精鋭部隊の攻撃",
+  "OUTPOST LINE": "前哨線",
+  "PATROL": "パトロール",
+  "JUNGLE MEETING ENGAGEMENT": "ジャングルでの遭遇戦",
+  "ASSAULTING A PILBOX": "トーチカ強襲",
+  "EVACUATION": "撤退",
+  "DELAYING ACTION": "遅滞戦",
+  "JUNGLE ASSAULT": "ジャングルでの強襲",
+  "ARMOR PATROL": "機甲哨戒",
+  "ARMOR": "機甲戦",
+  "AMBUSH": "待ち伏せ",
+  "SURPRISE ATTACK": "奇襲"
+};
+
 window.UF_I18N.scenarioUI = [
+  ["開始年", "From year", "Anno iniziale"],
+  ["終了年", "To year", "Anno finale"],
+  ["範囲内で両軍のカードが登場できる年を戦闘ごとに抽選します。片方だけ選ぶとその年に固定されます。", "Each battle draws an eligible year within the range. Select just one year to use it for every battle.", "Ogni battaglia estrae un anno valido nell’intervallo. Seleziona un solo anno per usarlo in ogni battaglia."],
+  ["開始年は終了年以前にしてください。", "The start year must be on or before the end year.", "L’anno iniziale deve precedere o coincidere con quello finale."],
   ["キャンペーンエディタ", "Campaign Editor", "Editor della campagna"],
   ["対戦相手の国", "Opposing nations", "Nazioni avversarie"],
   ["抽選するシナリオ", "Eligible scenarios", "Scenari selezionabili"],
   ["すべて選ぶ", "Select all", "Seleziona tutti"],
   ["すべて外す", "Clear all", "Deseleziona tutti"],
-  ["両軍の編成と増援のカードが、その年に登場できる対戦に絞ります。", "Only matchups with starting and reserve cards available to both sides in that year are eligible.", "Sono ammessi solo gli scontri in cui le carte delle forze iniziali e dei rinforzi di entrambi gli schieramenti sono disponibili in quell’anno."],
   ["昼夜の割合", "Day and night weights", "Pesi di giorno e notte"],
   ["昼", "Day", "Giorno"],
   ["夜", "Night", "Notte"],
