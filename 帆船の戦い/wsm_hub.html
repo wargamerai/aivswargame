@@ -1556,6 +1556,8 @@ const SCENARIOS = {
     ]}
   ]},
 };
+// フリー対戦（wsm_free.html）が localStorage に保存したシナリオを 999 番として使う
+try { const _cs = localStorage.getItem('wsmCustomScenario'); if (_cs) SCENARIOS[999] = JSON.parse(_cs); } catch (e) {}
 
 // ボライソー B-8 特別ルール5: Triomphant が戦う（撃つ）前にほかのフランス3隻が失われたら、Triomphant は自動で降伏する
 function bolithoTriomphantStrike(all) {
