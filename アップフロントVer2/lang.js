@@ -1155,6 +1155,23 @@ const LANG_TERM_RE = new RegExp(
   Object.keys(LANG_TERMS).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const langCache = new Map();
 
+// ルールとセーブには元のシナリオ名を残し、表示名だけを日本語にする。
+function scenarioNameForDisplay(name) {
+  const titles = window.UF_I18N?.scenarioNamesJa;
+  const matchup = /^(.*) (US|GE|RUS|JAP|UK) vs (US|GE|RUS|JAP|UK)( JUNGLE RULES)?$/.exec(name);
+  const title = titles?.[matchup?.[1] ?? name];
+  if (!title) return name;
+  if (!matchup) {
+    LANG_EXACT[title] ??= name;
+    return title;
+  }
+  const sides = { US: 'アメリカ', GE: 'ドイツ', RUS: 'ソ連', JAP: '日本', UK: 'イギリス' };
+  const [, , attacker, defender, jungle] = matchup;
+  const label = `${title}（${sides[attacker]}対${sides[defender]}${jungle ? '・ジャングル戦ルール' : ''}）`;
+  LANG_EXACT[label] = name;
+  return label;
+}
+
 // 日本語の文字列を英語にする
 function langTranslate(s){
   if(!LANG_JP.test(s)) return s;
@@ -1169,7 +1186,7 @@ function langTranslate(s){
     out = langX(LANG_EXACT[core]);
   } else if((pm = langMatchPattern(core)) !== null){
     out = pm;
-  } else if((pm = core.match(/^([A-X]\d?)\s+(.+)$/)) && LANG_EXACT[pm[2]] !== undefined){
+  } else if((pm = core.match(/^([A-X]\d?:?)\s+(.+)$/)) && LANG_EXACT[pm[2]] !== undefined){
     out = pm[1] + ' ' + langX(LANG_EXACT[pm[2]]);
   } else {
     // 語句を置き換え、英単語どうしや数字と続くところに空白を入れる

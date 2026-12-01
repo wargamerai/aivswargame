@@ -570,6 +570,14 @@ function startGameWithSetup() {
       secondaryEquipment: { ...scenario.secondaryEquipment, [aiKey]: opponent.equipment },
       challenge: { ...scenario.challenge, aiPoints: opponent.spent },
     };
+  } else if (secondSegment && state.isCampaign) {
+    aiKey = getFactionKey(state.ai);
+  } else if (setupState.fromCampaign) {
+    aiKey = setupState.aiFactionOverride;
+    if (!others.includes(aiKey)) {
+      alert('この設定で対戦できる組み合わせがありません。');
+      return false;
+    }
   } else {
     aiKey = others.includes(setupState.aiFactionOverride)
       ? setupState.aiFactionOverride : others[Math.floor(Math.random() * others.length)];
@@ -613,7 +621,7 @@ function startGameWithSetup() {
     }
   }
   state.phase = 'terrainPlacement';
-  state.isCampaign = !!setupState.fromCampaign; // キャンペーン編成から始めた時だけ true
+  if (!secondSegment) state.isCampaign = !!setupState.fromCampaign; // キャンペーン編成から始めた時だけ true
   state.player = FACTIONS[playerFaction];
   state.ai = FACTIONS[aiKey];
   setupState.aiFactionOverride = null;

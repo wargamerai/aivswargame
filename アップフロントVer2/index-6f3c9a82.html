@@ -30,11 +30,11 @@
     flex: 0 0 auto;
     padding: 14px 20px;
     border-bottom: 2px solid #555;
-    display: flex; align-items: center; gap: 16px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px;
     background: #222;
   }
   #campaign-screen .head h2 { margin: 0; font-size: 20px; }
-  #campaign-screen .head .fac-pick { display: flex; gap: 6px; }
+  #campaign-screen .head .fac-pick { display: flex; flex-wrap: wrap; gap: 6px; }
   #campaign-screen .head .fac-pick button {
     background: #444; color: #eee;
     border: 1px solid #777; border-radius: 4px;
@@ -43,13 +43,44 @@
   #campaign-screen .head .fac-pick button.active { background: #c33; border-color: #fff; }
   #campaign-screen .head .info { margin-left: auto; font-size: 14px; }
   #campaign-screen .head .info .count { color: #ffeb3b; font-weight: bold; }
-  #campaign-screen .head .actions { display: flex; gap: 8px; }
+  #campaign-screen .head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   #campaign-screen .head .actions button {
     background: #3a3; color: #fff;
     border: 1px solid #6c6; border-radius: 4px;
     padding: 8px 16px; font-size: 13px; font-weight: bold; cursor: pointer;
   }
   #campaign-screen .head .actions button.cancel { background: #555; border-color: #777; }
+  #campaign-screen .head .actions button:disabled { opacity: .5; cursor: default; }
+  #camp-editor-status { flex-basis: 100%; margin: 0; color: #ffcc84; font-size: 14px; }
+  #camp-editor {
+    width: min(38rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem);
+    box-sizing: border-box; padding: 1.15rem;
+    background: #222622; color: #f1f0e7; border: 1px solid #696f5a; border-radius: 8px;
+    color-scheme: dark;
+  }
+  #camp-editor::backdrop { background: rgb(0 0 0 / 72%); }
+  #camp-editor h2 { margin: 0 0 1rem; font-size: 1.3rem; }
+  #camp-editor form { display: grid; gap: .85rem; }
+  #camp-editor fieldset {
+    min-inline-size: 0; margin: 0; padding: .65rem .8rem .8rem;
+    border: 1px solid #626a55; border-radius: 5px;
+  }
+  #camp-editor legend { padding: 0 .3rem; color: #e2e9c7; font-weight: 700; }
+  #camp-editor p { margin: .55rem 0 0; font-size: .87rem; color: #d9d9cd; }
+  #camp-editor .camp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .3rem 1rem; }
+  #camp-editor .camp-options label { display: flex; align-items: baseline; gap: .4rem; }
+  #camp-editor .camp-options input { flex-shrink: 0; margin: .2rem 0; accent-color: #afc58b; }
+  #camp-editor .camp-weights { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+  #camp-editor .camp-weights input { width: 4.5rem; margin-inline-start: .25rem; }
+  #camp-editor input[type="number"], #camp-editor select { font-size: 1rem; }
+  #camp-editor .camp-selection { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .55rem; }
+  #camp-editor .camp-editor-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+  #camp-editor button {
+    padding: .45rem .7rem; background: #41463d; color: inherit;
+    border: 1px solid #767e70; border-radius: 4px; cursor: pointer;
+  }
+  #camp-editor button[type="submit"] { background: #3b572d; border-color: #829a68; margin-inline-start: auto; }
+  #camp-editor #camp-editor-error { margin: 0; color: #ffcc84; }
   #campaign-screen .grid {
     flex: 1; overflow-y: auto;
     padding: 16px;
@@ -144,6 +175,10 @@
     font-size: 12px; color: #ccc; line-height: 1.4;
   }
   #setup-screen .head .info b { color: #ffeb3b; }
+  #setup-screen.campaign-setup .head { flex-wrap: wrap; gap: 8px 14px; }
+  #setup-screen.campaign-setup .head .info { flex-basis: 100%; }
+  #setup-screen.campaign-setup .head .actions { flex-wrap: wrap; margin-left: 0; }
+  #setup-campaign-match { margin: .3rem 0 0; color: #e2e9c7; font-size: .9rem; }
   #setup-screen .head .actions { margin-left: auto; display: flex; gap: 8px; }
   #setup-screen .head .actions button {
     padding: 8px 16px; font-size: 13px; font-weight: bold; cursor: pointer;
@@ -904,7 +939,8 @@
       <button data-faction="fin">🇫🇮 フィンランド</button>
     </div>
     <div class="actions">
-      <button id="camp-start-scenario">シナリオ開始</button>
+      <button id="camp-start-scenario" aria-describedby="camp-editor-status">シナリオ開始</button>
+      <button class="cancel" id="camp-editor-open" type="button" aria-haspopup="dialog" aria-controls="camp-editor">キャンペーンエディタ</button>
       <button class="cancel" id="camp-export">エクスポート</button>
       <button class="cancel" id="camp-import">インポート</button>
       <button class="cancel" id="camp-reset">リセット</button>
@@ -912,15 +948,59 @@
       <button class="lang-btn" onclick="toggleLang()" style="background:#2a4d7a; color:#fff; border:2px solid #6fa8e8; font-weight:bold;">🌐 English</button>
       <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px;"><button onclick="ufZoom(-10)" style="">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:13px;">100%</span><button onclick="ufZoom(10)" style="">＋</button></span>
     </div>
+    <p id="camp-editor-status" role="status" hidden></p>
     <input type="file" id="camp-import-file" style="display:none" accept="application/json">
   </div>
   <div class="grid" id="camp-grid"></div>
 </div>
+<dialog id="camp-editor" aria-labelledby="camp-editor-title">
+  <h2 id="camp-editor-title">キャンペーンエディタ</h2>
+  <form id="camp-editor-form" novalidate>
+    <fieldset>
+      <legend>対戦相手の国</legend>
+      <div class="camp-options" id="camp-editor-nations"></div>
+    </fieldset>
+    <fieldset>
+      <legend>抽選するシナリオ</legend>
+      <div class="camp-selection">
+        <button type="button" data-camp-scenarios="all">すべて選ぶ</button>
+        <button type="button" data-camp-scenarios="none">すべて外す</button>
+      </div>
+      <div class="camp-options" id="camp-editor-scenarios"></div>
+    </fieldset>
+    <fieldset>
+      <legend>年代</legend>
+      <div class="camp-weights">
+        <label>開始年 <select name="yearFrom" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
+        <label>終了年 <select name="yearTo" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
+      </div>
+      <p id="camp-year-help">範囲内で両軍のカードが登場できる年を戦闘ごとに抽選します。片方だけ選ぶとその年に固定されます。</p>
+    </fieldset>
+    <fieldset>
+      <legend>昼夜の割合</legend>
+      <div class="camp-weights">
+        <label>昼 <input id="camp-editor-day" name="day" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+        <label>夜 <input id="camp-editor-night" name="night" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+      </div>
+      <p id="camp-light-help">戦闘ごとに抽選します。昼1・夜9なら夜が90％。片方を0にすると時間帯が固定されます。</p>
+      <p><output id="camp-editor-ratio" for="camp-editor-day camp-editor-night"></output></p>
+    </fieldset>
+    <p id="camp-editor-error" role="alert" hidden></p>
+    <div class="camp-editor-actions">
+      <button id="camp-editor-defaults" type="button">標準に戻す</button>
+      <button id="camp-editor-cancel" type="button">キャンセル</button>
+      <button type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
 
 <!-- セットアップ画面 -->
 <div id="setup-screen">
   <div class="head">
-    <h2 id="setup-title">編成</h2>
+    <div>
+      <h2 id="setup-title">編成</h2>
+      <p id="setup-campaign-match" hidden></p>
+    </div>
     <p id="setup-scenario-note" hidden>守備側は3グループに編成します。</p>
     <div class="info">
       配置先グループ <b id="setup-target">A</b> を選択 → 未配置兵士をクリックで連続配置<br>
@@ -1160,8 +1240,8 @@
 <script src="cc.js"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
-<script src="uf_i18n.js?v=scenario-codes"></script>
-<script src="lang.js?v=scenario-codes"></script>
+<script src="uf_i18n.js?v=campaign-year-range"></script>
+<script src="lang.js?v=campaign-year-range"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
@@ -1181,9 +1261,9 @@ ufApplyZoom();
 <script src="uf_flank.js"></script>
 <script src="uf_desert_data.js"></script>
 <script src="uf_finland_data.js"></script>
-<script src="uf_setup.js?v=matchup-lobby"></script>
+<script src="uf_setup.js?v=campaign-year-range"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
-<script src="uf_report_save.js?v=jp-jpeg"></script>
+<script src="uf_report_save.js?v=campaign-editor"></script>
 <script src="uf_field.js?v=action-log"></script>
 <script src="uf_national_rules.js"></script>
 <script src="uf_actions.js?v=action-log"></script>
@@ -1194,7 +1274,7 @@ ufApplyZoom();
 <script src="uf_cardscore.js"></script>
 <script src="uf_vehicle_data.js"></script>
 <script src="uf_afv.js?v=challenge-formation"></script>
-<script src="uf_reinforcements.js?v=contributed-scenarios"></script>
+<script src="uf_reinforcements.js?v=campaign-editor"></script>
 <script src="uf_radio.js"></script>
 <script src="uf_ordnance.js"></script>
 <script src="uf_partisans.js"></script>
@@ -1202,6 +1282,7 @@ ufApplyZoom();
 <script src="uf_challenge.js?v=challenge-formation"></script>
 <script src="uf_scenario_book.js"></script>
 <script src="uf_scenario_editor.js?v=matchup-lobby"></script>
-<script src="uf_lobby.js?v=scenario-codes"></script>
+<script src="uf_campaign_editor.js?v=campaign-year-range"></script>
+<script src="uf_lobby.js?v=campaign-year-range"></script>
 </body>
 </html>
