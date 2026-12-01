@@ -116,13 +116,17 @@
       ger: { soldierList: [1, 2, 4, 5, 6, 7, 8, 9, 31] },
       us: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 31] },
       rus: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 23, 31] },
+      uk: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 33] },
+      jpn: { soldierList: [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 37] },
     },
     defenderFactions: {
       ger: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
       us: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
       rus: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+      uk: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+      jpn: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     },
-    onlyFactions: ['ger', 'rus', 'us'], // ドイツ・ソ連・アメリカだけ（ユーザーの指示 2026-11-04）
+    onlyFactions: ['ger', 'rus', 'us', 'uk', 'jpn'], // 2026-12-01 シナリオ表に合わせてイギリス・日本を追加（フランス・イタリアは未対応）
     firstPlayer: 'attacker', deckCycles: 3, handLimits: { ger: 5, us: 6, rus: 4, jpn: 4, uk: 5 }, initialTerrain: null,
     victory: { type: 'reachAndHold', minSoldiers: 4, maxRelativeRange: 4, requireProtectiveTerrain: true, requireNotInfiltrated: true },
     treatAsPlain: ['PILLBOX', 'MINEFIELD'],

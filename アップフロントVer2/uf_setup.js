@@ -218,7 +218,7 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
     } else if (scenario.defenderInitialBuildings) {
       alert(radioText('「奇襲」は日本軍とイギリス軍の対局です。', 'Surprise Attack is played by Japan and Britain.'));
     } else {
-      alert('シナリオEはドイツ・ソ連・アメリカだけです');
+      alert('シナリオEはドイツ・ソ連・アメリカ・イギリス・日本だけです');
     }
     return;
   }
