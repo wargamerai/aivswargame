@@ -15,6 +15,7 @@
     uk:  { withAction: 0, withoutAction: 2 },     // §44.1 Line: 未行動時2枚（アクション後は不可、独のみ唯一同時可）
     ita: { withAction: 0, withoutAction: 2 },
     fra: { withAction: 0, withoutAction: 1 },
+    fin: { withAction: 1, withoutAction: 1 },     // フィンランド軍ルール 6.2 ドイツ軍と同じ
   };
 
   let actionCount = 0;
@@ -37,7 +38,7 @@
     if (troopType === 'blackshirts') return Number(actions === 0);
     if (troopType === 'legionnaires') return Number(actions <= 1);
     if (global.isEditorEliteFaction?.(key)) {
-      if (key === 'ger' || key === 'rus' || key === 'jpn') return actions <= 1 ? 2 : 0;
+      if (key === 'ger' || key === 'rus' || key === 'jpn' || key === 'fin') return actions <= 1 ? 2 : 0;
       if (key === 'us' || key === 'uk') return actions === 0 ? 2 : Number(actions === 1);
     }
     const unitType = global.state?.britishUnitType ?? global.state?.scenario?.britishUnitType;

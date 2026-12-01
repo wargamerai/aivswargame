@@ -94,6 +94,11 @@
     st.aiActedThisTurn = false; st.aiActionCount = 0; st.aiEntrenchments = 0; st.aiDiscardedThisTurn = 0; st.aiDumpedThisTurn = false;
     global.checkWoundEndurance();
     if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
+    global.noteScenarioTurnStart('ai'); // R4
+    await global.runBanzaiAtTurnStart('ai'); // §45.422
+    if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
+    await global.aiRunBanzaiMoves(); // §45.42
+    if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
     await global.aiEnterReinforcements();
     if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
     const S = {
@@ -119,7 +124,7 @@
           if (!r) continue;
           n++;
           if ((k === 'rally' || k === 'heroWound') && r === 'hero') continue outer;
-          if (k === 'move' && key === 'jpn') continue outer;
+          if (k === 'move' && global.japaneseFreeMovement(key)) continue outer;
           if (st.aiActionCount === previousActions) global.markAIAction();
           continue outer;
         }

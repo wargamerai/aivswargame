@@ -214,6 +214,11 @@ async function aiTurn() {
   if (state.phase !== 'play' || settleDeckTimeLimit()) return;
   await runBerserkAtTurnStart('ai');
   if (state.phase !== 'play' || settleDeckTimeLimit()) return;
+  noteScenarioTurnStart('ai'); // R4
+  await runBanzaiAtTurnStart('ai'); // §45.422 自動の白兵戦
+  if (state.phase !== 'play' || settleDeckTimeLimit()) return;
+  await aiRunBanzaiMoves(); // §45.42 突撃グループの移動
+  if (state.phase !== 'play' || settleDeckTimeLimit()) return;
   if (await aiCheckRandomReinforcements()) return endAITurn();
   if (!await aiEnterRandomReinforcements()) await aiEnterReinforcements();
   if (state.phase !== 'play' || settleDeckTimeLimit()) return;
@@ -330,7 +335,7 @@ async function aiTurn() {
         if (r === 'detected') continue outer; // §38.2 索敵は失敗した時だけアクションになる
         // §10.4 ヒーローでの回復はアクションにしない。§45 日本軍の移動もアクションにしない
         if ((key === 'rally' || key === 'heroWound') && r === 'hero') continue outer;
-        if (key === 'move' && aiKeyT === 'jpn') continue outer;
+        if (key === 'move' && japaneseFreeMovement(aiKeyT)) continue outer;
         if (state.aiActionCount === previousActions) markAIAction();
         continue outer;
       }
@@ -739,6 +744,7 @@ function nightRetreatAllowed(group, side, newDistance) {
 }
 
 function aiRetreatCardIndex(newDistance) {
+  if (state.scenario?.freeRetreat) return aiActionCardIndex('MOVEMENT'); // X3 赤のRNCはいらない
   const red = aiActionCardIndex('MOVEMENT', face => face.rncColor === '赤');
   return red >= 0 || newDistance < 0 ? red : aiActionCardIndex('MOVEMENT');
 }
@@ -785,8 +791,8 @@ function aiFireCardEffectiveAt(c, ti) {
   const m = (c.terrain.sub || '').match(/FP(.)/);
   const need = circledToNum((m && m[1]) || '');
   if (!(need > 0)) return false;
-  const jpOpts = { japanBuildings: isJapanInGame() };
-  const japanMod = isJapanInGame() ? -1 : 0;
+  const jpOpts = { japanBuildings: jungleRulesActive() };
+  const japanMod = jungleFireMod(); // §47.3
   const raw = parseInt(c.terrain.type.replace('FIRE ', ''), 10) || 0;
   return state.groups.ai.some((src, si) => {
     if (!src || src.eliminated || !src.cards.some(x => R.isAlive(x))) return false;
@@ -1146,7 +1152,11 @@ async function aiFireAt(targetIdxList, opts) {
         const crewMap = buildCrewMapFromPairs(src);
         const srcMoving = isMovingIgnoringOverlays(src);
         const eliteBlackFire = aiKey === 'us' && isEditorEliteFaction(aiKey) && card.terrain.rncColor === '黒';
-        const fireOpts = { moving: srcMoving, crewMap, eliteBlackFire };
+        const fireOpts = { moving: srcMoving, crewMap, eliteBlackFire,
+          japanPistol: aiKey === 'jpn' && card.terrain.rncColor === '黒' }; // §45.5
+        // 拳銃の1火力を当てにする射撃では、追加の射撃カードも黒に限る
+        const pistolFire = fireOpts.japanPistol &&
+          R.calcGroupFirepower(src, aiKey, dist, fireOpts) > R.calcGroupFirepower(src, aiKey, dist, { ...fireOpts, japanPistol: false });
         const infiltration = window.CC_ACTION?.calcInfiltrationFPBonus(src, 'player', ti, aiKey, dist) || 0;
         let fp = R.calcGroupFirepower(src, aiKey, dist, fireOpts) + infiltration;
         const need = infantryFireNeed(aiKey, src, fc.need);
@@ -1176,7 +1186,7 @@ async function aiFireAt(targetIdxList, opts) {
         const movingFire = (srcMoving || transfers.length > 0) && !flameProvidesAll;
         adjBase = halvedFireStrength(rawBase, movingFire, _effNightJudge);
         if (_pbRelAI === 'half') adjBase = Math.floor(adjBase / 2); // §23.7
-        const jpOpts = { japanBuildings: isJapanInGame() };
+        const jpOpts = { japanBuildings: jungleRulesActive() };
         const _dt = aiFlameDefTerrain(firingGroup, tgt, dist); // §22.1
         const atkMod = R.calcTerrainMod(src.terrain, true, Object.assign({}, jpOpts, { otherStack: _dt }));
         const _isFlankFromAdjacent = si !== ti;
@@ -1201,7 +1211,7 @@ async function aiFireAt(targetIdxList, opts) {
         if (_turnedFPAi + need > effectiveFP) continue;
         _cands.push({ si, ti, fi, need, printedNeed: fc.need, fp: effectiveFP, dist, card, useHero, heroIdx, heroBonus, transfers,
           _mods: baseExp - adjBase, _moving: movingFire, _night: _effNightJudge, _half: _pbRelAI === 'half',
-          _alive: tgt.cards.filter(c => R.isAlive(c)).length, _tgtMoving: aiIsGroupMoving(tgt), _defMod: defMod, _turned: _turnedFPAi, eliteBlackFire, _flame: _flameCand, _pill: hasPillbox(tgt) });
+          _alive: tgt.cards.filter(c => R.isAlive(c)).length, _tgtMoving: aiIsGroupMoving(tgt), _defMod: defMod, _turned: _turnedFPAi, eliteBlackFire: eliteBlackFire || pistolFire, _flame: _flameCand, _pill: hasPillbox(tgt) });
       }
     }
   }
@@ -1319,7 +1329,7 @@ function aiPerformFireInProgress(plan) {
   const transfers = plan.transfers || [];
   const firingGroup = fireGroupWithTransfers(src, transfers);
 
-  const jpOpts = { japanBuildings: isJapanInGame() };
+  const jpOpts = { japanBuildings: jungleRulesActive() };
   const _isFlankFromAdjacent = plan.si !== plan.ti;
   const _flameDt = aiFlameDefTerrain(firingGroup, tgt, plan.dist); // §22.1 火炎放射器の攻撃は防御側の地形の修正を受けない
   const _defOpts = { ...jpOpts, isFlank: _isFlankFromAdjacent, otherStack: src.terrain,
@@ -1361,7 +1371,7 @@ function aiPerformFireInProgress(plan) {
     const label = x.type === 'MOVEMENT' ? '防御側移動カード' : `防御側 ${x.type}`;
     mods.push(`${label} ${_sgn(x.mod)}`);
   });
-  if (japanRuleMod) mods.push(`${state.scenario?.jungleMode ? 'ジャングル' : '日本ルール'} ${_sgn(japanRuleMod)}`);
+  if (japanRuleMod) mods.push(`ジャングル ${_sgn(japanRuleMod)}`);
   const armorSupport = Number(window.AFV?.adjacentArmorSupport(tgt) || 0);
   const unConcealedStrength = baseStrength + atkMod + defMod + japanRuleMod - armorSupport;
   const smokeChange = trackFireSmoke(src, tgt);
@@ -2101,6 +2111,7 @@ function aiGullyApproach(g, gi) {
 
 // 1: 用途に合う地形、0: 通常の評価、-1: 味方への配置を見送る地形。
 function aiOwnTerrainPreference(type, g, gi) {
+  if (g?.banzai) return -1; // §45.421 バンザイ突撃グループには自軍の地形カードを使えない
   if (type !== 'GULLY' && type !== 'HILL') return 0;
   const afv = window.AFV && window.AFV.isAfvGroup(g);
   const fire = aiFiringGroup(g, getFactionKey(state.ai));
@@ -2134,7 +2145,7 @@ function aiProtectedGroup(group) {
 function aiCoverFits(card, group, index) {
   return aiCanUseOwnTerrain(card) && aiOwnTerrainPreference(card.terrain.type, group, index) >= 0 &&
     infantryGunCanEnter(group, card.terrain.type, 'ai') && jungleTerrainAllowed(group, card, 'ai') &&
-    window.INFANTRY_RULES.calcTerrainMod([card], false, { japanBuildings: isJapanInGame() }) < 0;
+    window.INFANTRY_RULES.calcTerrainMod([card], false, { japanBuildings: jungleRulesActive() }) < 0;
 }
 
 // 先に動いたA・Bの地形を確保し、同じカードを別のグループの移動に使わない。
@@ -3479,7 +3490,7 @@ async function chartTurn0(nat) {
         if (r) {
           inc(`${label}#${k + 1}`);
           if (r !== 'detected' && r !== 'hero') {
-            if (!(nat === 'jpn' && label.indexOf('移動') >= 0) && state.aiActionCount === previousActions) markAIAction();
+            if (!(japaneseFreeMovement(nat) && label.indexOf('移動') >= 0) && state.aiActionCount === previousActions) markAIAction();
             acted++;
           }
           did = true;

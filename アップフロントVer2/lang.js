@@ -47,6 +47,7 @@ const LANG_EXACT = {
   'イギリス': 'Britain',
   'イタリア': 'Italy',
   'フランス': 'France',
+  'フィンランド': 'Finland',
   '🇩🇪 ドイツ': '🇩🇪 Germany',
   '🇷🇺 ソ連': '🇷🇺 Soviet Union',
   '🇺🇸 アメリカ': '🇺🇸 USA',

@@ -3,7 +3,7 @@ const refreshCampaignEditorStatus = (() => {
   const defaults = { nations: null, scenarios: null, yearRange: null, day: 2, night: 1 };
   const firstYear = 1936;
   const lastYear = 1945;
-  const nations = Object.keys(FACTIONS).filter(key => !FACTIONS[key].editorOnly);
+  const nations = Object.keys(FACTIONS);
   const noMatch = 'この設定で対戦できる組み合わせがありません。';
   const dialog = document.getElementById('camp-editor');
   const form = document.getElementById('camp-editor-form');

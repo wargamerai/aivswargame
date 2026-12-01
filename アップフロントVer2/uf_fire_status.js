@@ -191,6 +191,8 @@ function canUseConcealment(grp, forOrdnance = false) {
   const R = window.INFANTRY_RULES;
   if (!grp || !R) return true;
   if (R.currentTerrainType(grp) === 'PILLBOX' || window.AFV?.isAfvGroup(grp)) return false;
+  if (grp.banzai) return false; // §45.44 バンザイ突撃グループは隠ぺいカードを使えない
+  if (parachuteConcealmentBlocked(grp)) return false; // R4
   const side = _groupSideIdx(grp)?.side;
   if (!side) return true;
   const defenders = attackTargetsOf(grp).filter(R.isAlive);
@@ -379,6 +381,10 @@ function berserkTargets(group, side) {
 
 function berserkFireResult(resolution, group, card, def, side, rpc) {
   const result = resolution.result;
+  // §45.45 バンザイ突撃グループはピンにならない。ピンの結果は「7W」の数字がモラル値と同じなら負傷、それ以外はKIA
+  if (group?.banzai && result === 'PIN' && def && !def.afv) {
+    return resolution.woundRPN != null && resolution.woundRPN === Number(def.printedMorale ?? def.morale) ? 'WOUND' : 'KIA';
+  }
   const panic = resolution.replaced || result;
   if (card.berserk && (panic === 'PANIC_KIA' || panic === 'PANIC_ROUT')) {
     card.berserk = false;
@@ -871,6 +877,8 @@ function breakLossLimit(side) {
   if (!initial) return 0;
   const faction = getFactionKey(state[side]);
   if (faction === 'fra') return Math.ceil(initial / 2);
+  if (faction === 'jpn') return Math.ceil(initial * 0.75); // §45.31 日本軍は75%の損害で崩壊
+  if (faction === 'fin') return Math.ceil(initial * 0.6); // フィンランド軍ルール 6.12 損失60%で崩壊
   if (faction === 'ita' && !italianFacingSoviets()) return Math.floor(initial * 2 / 5) + 1;
   const breakLevel = state[side]?.breakLvl;
   if (state.scenario?.victoryPresets?.includes('V') && breakLevel > 0.51) {
@@ -1018,7 +1026,7 @@ function checkScenarioDVictory() {
   // 条件A
   for (const grp of state.groups[_atk]) {
     if (grp.eliminated) continue;
-    if ((grp.distance || 0) < 5) continue;
+    if ((grp.distance || 0) < 5 || grp.banzai) continue; // §45.48
     const aliveNotPinned = grp.cards.filter(c => R.isAlive(c) && !R.isPinned(c)).length;
     if (aliveNotPinned < 5) continue;
     state.phase = 'gameover';
@@ -1093,7 +1101,7 @@ function checkScenarioAVictory() {
     const ourGroups = state.groups[side].filter(g => !g.eliminated);
     let eTotal = 0; const eGroups = [];
     for (const grp of ourGroups) {
-      if ((grp.distance || 0) < 4) continue;
+      if ((grp.distance || 0) < 4 || grp.banzai) continue; // §45.48
       const aliveNotPinned = countOf(grp);
       if (!isE && aliveNotPinned < 4) continue;
       if (isE && aliveNotPinned < 1) continue;
@@ -1102,7 +1110,7 @@ function checkScenarioAVictory() {
       // 地形カード（MOVEMENT 以外）が配置されている必要がある。§16.421 煙幕は永続的でないので数えない
       const terrainCards = (grp.terrain || []).filter(c => c && c.terrain && c.terrain.type !== 'MOVEMENT' && c.terrain.type !== 'SMOKE');
       if (terrainCards.length === 0) continue;
-      const jpOpts = { japanBuildings: isJapanInGame() };
+      const jpOpts = { japanBuildings: jungleRulesActive() };
       const defMod = R.calcTerrainMod(terrainCards, false, jpOpts);
       if (defMod >= 0) continue;
       // §16.423 涸れ谷は、そこを射撃できる敵グループがいない時だけ条件を満たす
@@ -1195,13 +1203,44 @@ function jungleFireMod() {
 }
 
 function infantryTerrainFireMod(flameOnly) {
-  return state.scenario?.jungleMode ? (flameOnly ? 0 : -1) : (isJapanInGame() ? -1 : 0);
+  // §47.3 ジャングルでは火炎放射器以外の射撃力を1減らす。ジャングル以外では日本軍がいても修正しない
+  return state.scenario?.jungleMode && !flameOnly ? -1 : 0;
 }
 
 function jungleTerrainAllowed(group, card, side) {
   if (!state.scenario?.jungleMode) return true;
   if (card.terrain?.denseJungle && window.AFV?.isAfvGroup(group)) return false;
   return card.terrain?.type !== 'MARSH' || (!window.AFV?.isAfvGroup(group) && !groupHasInfantryGun(group, side));
+}
+
+// シナリオR: 攻撃側の手番の終わりに、距離チット3・4・5の侵入されていない1グループで、分隊長か副分隊長を含む
+// ピン状態でない兵5人以上が、守りになる地形にいれば攻撃側の勝ち
+function checkParachuteVictory(side) {
+  const sc = state.scenario;
+  if (state.phase !== 'play' || !sc?.victoryPresets?.includes('R')) return false;
+  const attacker = state.playerRole === 'defender' ? 'ai' : 'player';
+  if (side !== attacker) return false;
+  const R = window.INFANTRY_RULES;
+  const faction = getFactionKey(state[attacker]);
+  const enemy = _enemySide(attacker);
+  const winner = state.groups[attacker].find((group, index) => {
+    if (!group || group.eliminated || group.forming || group.banzai || ![3, 4, 5].includes(group.distance) ||
+        isMovingIgnoringOverlays(group)) return false;
+    const terrain = group.terrain.filter(card => !['SMOKE', 'MOVEMENT'].includes(card.terrain?.type));
+    if (R.calcTerrainMod(terrain, false, { japanBuildings: jungleRulesActive() }) >= 0) return false;
+    if (state.groups[enemy].some(other => other && !other.eliminated && other.cards.some(card => R.isAlive(card) &&
+        card.infiltrating && card.infiltratedGroupSide === attacker && card.infiltratedGroupIdx === index))) return false;
+    const ready = group.cards.filter(card => R.isAlive(card) && !R.isPinned(card) && !card.transfer && !card.infiltrating &&
+      !window.AFV?.isAfvCard(card));
+    return ready.length >= 5 && ready.some(card => ['分隊長', '副分隊長'].includes(R.lookupSoldier(card, faction)?.leader));
+  });
+  if (!winner) return false;
+  state.phase = 'gameover';
+  if (state.terrainDeck) state.terrainDeck.gameOver = true;
+  state._ufEndText = `${sc.name} — ${state[attacker].name}の勝利（R GROUP ${winner.name}）`;
+  alert(state._ufEndText);
+  endCampaignScenario(attacker);
+  return true;
 }
 
 function checkEditorVictory(atTimeLimit = false) {
@@ -1214,9 +1253,9 @@ function checkEditorVictory(atTimeLimit = false) {
   const ready = card => R.isAlive(card) && !R.isPinned(card) && !card.transfer && !card.infiltrating;
   const active = group => group && !group.eliminated && !group.forming && group.cards.some(R.isAlive);
   const qualifyingCover = (group, side, index) => {
-    if (!active(group) || isMovingIgnoringOverlays(group)) return false;
+    if (!active(group) || isMovingIgnoringOverlays(group) || group.banzai) return false; // §45.48
     const terrain = group.terrain.filter(card => !['SMOKE', 'MOVEMENT'].includes(card.terrain?.type));
-    if (R.calcTerrainMod(terrain, false, { japanBuildings: isJapanInGame() }) >= 0) return false;
+    if (R.calcTerrainMod(terrain, false, { japanBuildings: jungleRulesActive() }) >= 0) return false;
     return !state.groups[_enemySide(side)].some(other => active(other) && other.cards.some(card =>
       R.isAlive(card) && card.infiltrating && card.infiltratedGroupSide === side && card.infiltratedGroupIdx === index));
   };
@@ -1299,7 +1338,7 @@ function checkEditorVictory(atTimeLimit = false) {
   if (results.size) return finish(results.size === 1 ? [...results.keys()][0] : null, scored);
   if (enabled('B') || enabled('N')) return finish(null, scored);
 
-  const hold = sc.victoryPresets.filter(id => 'CDEFGHILOPQSTUVW'.includes(id));
+  const hold = sc.victoryPresets.filter(id => 'CDEFGHILOPQRSTUVW'.includes(id));
   if (hold.length) return finish(defender, hold);
   const a = calcVictoryPoints(attacker);
   const b = calcVictoryPoints(defender);

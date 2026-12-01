@@ -114,7 +114,7 @@
   }
   for (const [key, country] of countries) {
     countryColumns.append(countryHeading('uf-lobby-defender-' + key, 'col', country.name));
-    if (!country.editorOnly) campaignFaction.append(new Option(country.name, key));
+    campaignFaction.append(new Option(country.name, key));
   }
   campaignFaction.value = campState.faction;
   document.getElementById('camp-back').addEventListener('click', () => {

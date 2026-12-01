@@ -63,6 +63,12 @@ const ACTION_CARD_NATIONALITY = { ger: '独', rus: 'ソ', jpn: '日', uk: '英',
 // §2.21 斜線の両側は別の用途。判定カードの原表と盤面に出した面は切り替えない。
 function nationalActionFaces(printed, faction, game = state) {
   if (!printed.rightType) return null;
+  // フィンランド軍ルール 6.21 隠蔽か移動が載っていれば国籍マークに関係なくどちらの面も使える。どちらもなければ非機能
+  if (faction === 'fin') {
+    const right = { ...printed, type: printed.rightType, modifier: printed.rightModifier, nationalFace: 1 };
+    const left = { ...printed, nationalFace: 0 };
+    return [left, right].some(face => ['CONCEALED', 'MOVEMENT'].includes(face.type)) ? [left, right] : [];
+  }
   const troop = troopTypeOf(faction, game);
   if (faction === 'ita' && troop !== 'bersaglieri' || troop === 'reservists') return [];
   const mark = faction === 'ita' ? '独' : ACTION_CARD_NATIONALITY[faction];
@@ -110,6 +116,9 @@ function useHandActionFace(card, face) {
 }
 
 function handActionCardIndex(side, type, accepts = () => true) {
+  // §45.42 バンザイ突撃グループが先に移動カードを使うまで、他のグループは移動カードを使えない
+  if (type === 'MOVEMENT' && !state._banzaiMoving && typeof banzaiMovementLocked === 'function' &&
+      getFactionKey(state[side]) === 'jpn' && banzaiMovementLocked(side)) return -1;
   return state[side + 'Hand'].findIndex(card => {
     const face = handActionFace(card, type, side);
     return face && accepts(face, card) && useHandActionFace(card, face);
@@ -156,9 +165,9 @@ function abandonUnsupportedHeavyWeapons(group, usingMovementCard = true) {
     if (!(weapon?.fac === 'jpn' || italian && usingMovementCard) ||
         !/^(中機関銃|対戦車ライフル)/.test(weapon.weaponCat)) continue;
     const assistant = group.cards.find(other => other.num === Number(group.crewPairs?.[card.num]));
-    const eligible = ready(card) && ready(assistant) && (!italian ||
-      (!card.wounded && !assistant.wounded && !secondaryWeaponOn(card, faction) && !secondaryWeaponOn(assistant, faction) &&
-       !weaponOfCard(assistant, faction)?.needsCrew));
+    // §45.6 クルーの兵士は、全力発揮にクルーを必要とする他の兵器を持てない
+    const eligible = ready(card) && ready(assistant) && !weaponOfCard(assistant, faction)?.needsCrew && (!italian ||
+      (!card.wounded && !assistant.wounded && !secondaryWeaponOn(card, faction) && !secondaryWeaponOn(assistant, faction)));
     if (eligible) continue;
     installAcquiredWeapon(group, card, UNARMED_WEAPON);
     const section = italian ? '§50.7' : '§45.6';
@@ -180,6 +189,7 @@ function pushTerrainWithFaction(grp, card) {
     if (state.phase === 'play') abandonUnsupportedHeavyWeapons(grp, type === 'MOVEMENT');
   }
   if (type === 'MOVEMENT' || type === 'WIRE') clearOutgoingFlanks(grp); // §17.41
+  if (type === 'MOVEMENT' && grp.banzai) grp.banzai.movedTurn = state.turnCount || 0; // §45.42
   if (!['MOVEMENT','SMOKE','WIRE'].includes(card.terrain?.type)) delete grp._overrunTargets;
   // §24.6 グループに置かれた地雷原カードは二度とデッキに戻らない（印を付け、捨て札にせずゲームから除く）
   if (card.terrain && card.terrain.type === 'MINEFIELD') card._minefieldPlaced = true;
@@ -593,7 +603,12 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
   if (rncVal === 5) {
     const candidates = firing.filter(card => xOf(card, defOf(card)).includes(5));
     if (!candidates.length) return 0;
-    const chosen = candidates.length === 1 ? candidates[0] : positionCheck(candidates);
+    // §45.52 日本軍の軽機関銃は赤5で位置を判定せずに故障する（同じグループに軽機関銃が他にもあれば通常の判定）
+    const isLmg = card => /^軽機関銃/.test(defOf(card)?.weaponCat || '');
+    const japaneseLmg = factionKey === 'jpn' &&
+      firingGroup.cards.filter(card => R.isAlive(card) && !card.destroyed && isLmg(card)).length === 1 &&
+      candidates.find(isLmg);
+    const chosen = candidates.length === 1 ? candidates[0] : japaneseLmg || positionCheck(candidates);
     if (!chosen) return 0;
     const fp = soldierFP(chosen);
     breakWeapon(chosen, defOf(chosen), '赤5');

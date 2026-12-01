@@ -32,6 +32,10 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierRange: [1, 12] },
       jpn: { soldierRange: [1, 13] },
       uk:  { soldierRange: [1, 10] },
+      // images/シナリオ/Scenario A.gif のとおり
+      fra: { soldierRange: [1, 12] },
+      ita: { soldierRange: [1, 18] },
+      fin: { soldierRange: [1, 9] },
     },
     // §3.6 / §4.1 先攻陣営
     firstPlayer: 'ger',
@@ -78,6 +82,10 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierList: [1,2,3,4,5,6,7,8,9,11,21,22], dc: true },
       jpn: { soldierList: [1,2,3,4,5,6,7,8,9,10,18,19,20], dc: true },
       uk:  { soldierList: [1,2,3,4,5,6,7,16,17,18], dc: true },
+      // images/シナリオ/Scenario B.gif のとおり
+      fra: { soldierList: [2,3,4,5,6,7,8,9,11,12,18,20,21], dc: true },
+      ita: { soldierList: [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,23,24], dc: true },
+      fin: { soldierList: [1,2,3,4,5,6,7,17,22], dc: true },
     },
     firstPlayer: 'ger',
     deckCycles: 3,
@@ -112,6 +120,10 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierList: [1,2,3,4,5,6,7,8,9,12,16,25], dc: true },
       jpn: { soldierList: [1,2,4,5,6,7,8,9,10,12,16,17,18], dc: true },
       uk:  { soldierList: [1,3,4,5,6,9,10,14,17,22], dc: true },
+      // images/シナリオ/Scenario C.gif のとおり
+      fra: { soldierList: [1,2,3,4,5,6,7,8,9,10,11,12,14,17], dc: true },
+      ita: { soldierList: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,26], dc: true },
+      fin: { soldierList: [1,2,3,4,5,6,9,14,22], dc: true },
     },
     defenderFactions: {
       ger: { soldierList: [3,4,5,8,9,10,23,24] },
@@ -119,6 +131,9 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierList: [1,2,3,4,5,6,7,8,10,12] },
       jpn: { soldierList: [4,5,6,7,8,11,12,13,21,25,27] },
       uk:  { soldierList: [1,4,5,6,7,9,12,22] },
+      fra: { soldierList: [1,3,4,5,6,8,9,10,19,22] },
+      ita: { soldierList: [1,3,5,6,7,9,10,11,12,13,14,15,16,19,22] },
+      fin: { soldierList: [2,5,8,10,12,23,26] },
     },
     firstPlayer: 'attacker',
     deckCycles: 3,
@@ -156,6 +171,10 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierList: [1,2,4,5,6,7,8,9,10,11,12,17,19,24,28] },
       jpn: { soldierList: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,23] },
       uk:  { soldierList: [1,3,4,5,6,7,9,10,15,19,22,23,25] },
+      // images/シナリオ/Scenario D.gif のとおり
+      fra: { soldierList: [2,3,4,5,6,7,8,9,10,11,12,19,20,21,23,25] },
+      ita: { soldierList: [2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,23,24,25] },
+      fin: { soldierList: [2,3,4,5,8,10,19,21,22,23,25] },
     },
     defenderFactions: {
       ger: { soldierList: [2,4,6,8,9,10,12,23] },
@@ -163,6 +182,9 @@ function ufUsesVictory(scenario, id) {
       us:  { soldierList: [3,4,6,7,8,9,17,18,20,27] },
       jpn: { soldierList: [1,2,3,4,5,6,7,8,10,18,20] },
       uk:  { soldierList: [3,4,5,9,15,17,21,22] },
+      fra: { soldierList: [2,3,4,6,7,8,9,10,20,21] },
+      ita: { soldierList: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18] },
+      fin: { soldierList: [3,9,10,15,23,24,26] },
     },
     firstPlayer: 'attacker',
     deckCycles: 3,
@@ -779,6 +801,11 @@ function ufUsesVictory(scenario, id) {
     const enriched = _enrichUnits(units, factionKey);
     const maneuverGoal = maneuverGoalSize(scenario, role, enriched.length);
     const isEditor = Boolean(scenario?.victoryPreset || scenario?.challenge);
+    // R2 パラシュート部隊は4人以下の4グループ
+    if (role === 'attacker' && scenario?.parachuteDrop && enriched.length >= 4 && enriched.length <= 16) {
+      const sizes = Array.from({ length: 4 }, (_, i) => Math.floor(enriched.length / 4) + Number(i < enriched.length % 4));
+      return _forcedSplit(enriched, factionKey, sizes);
+    }
     const fixedDefense = role === 'defender' && (scenario?.evacuationSetup || scenario?.defenderPillbox || ufUsesVictory(scenario, 'C'));
     if (!fixedDefense && !global.__forceSplit) {
       const requiredGroups = role === 'defender' ? scenario?.defenderInitialBuildings : 0;

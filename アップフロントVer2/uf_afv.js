@@ -38,7 +38,7 @@
   }
   const stats = global.__afvStats = { fire: 0, overrun: 0, overrunKills: 0, gun: 0, gunHits: 0, boxed: 0, killed: 0, buttoned: 0, ck: 0, bog: 0, cc: 0 };
 
-  const factionByPrefix = { Ger:'ger', US:'us', Rus:'rus', russian:'rus', Brit:'uk', Jap:'jpn', It:'ita', French:'fra' };
+  const factionByPrefix = { Ger:'ger', US:'us', Rus:'rus', russian:'rus', Brit:'uk', Jap:'jpn', It:'ita', French:'fra', Finn:'fin' };
   function factionOfCard(c) { return factionByPrefix[String(c?.id || '').split(/[ _]/, 1)[0]]; }
   function numOf(c) { const m = String(c && c.id).match(/(\d+)\s*$/); return m ? +m[1] : 0; }
   function defOf(c) {
@@ -118,6 +118,9 @@
       rus: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 23, 31] },
       uk: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 33] },
       jpn: { soldierList: [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 13, 37] },
+      fra: { soldierList: [1, 2, 4, 5, 6, 8, 9, 10, 35] },
+      ita: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 35] },
+      fin: { soldierList: [2, 4, 5, 7, 9, 12, 23, 34] },
     },
     defenderFactions: {
       ger: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
@@ -125,8 +128,11 @@
       rus: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
       uk: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
       jpn: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+      fra: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+      ita: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
+      fin: { soldierList: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
     },
-    onlyFactions: ['ger', 'rus', 'us', 'uk', 'jpn'], // 2026-12-01 シナリオ表に合わせてイギリス・日本を追加（フランス・イタリアは未対応）
+    onlyFactions: ['ger', 'rus', 'us', 'uk', 'jpn', 'fra', 'ita', 'fin'], // images/シナリオ/Scenario E.gif のとおり
     firstPlayer: 'attacker', deckCycles: 3, handLimits: { ger: 5, us: 6, rus: 4, jpn: 4, uk: 5 }, initialTerrain: null,
     victory: { type: 'reachAndHold', minSoldiers: 4, maxRelativeRange: 4, requireProtectiveTerrain: true, requireNotInfiltrated: true },
     treatAsPlain: ['PILLBOX', 'MINEFIELD'],
@@ -240,8 +246,19 @@
     card.pinned = true;
     return commanderKilled ? 'COMMANDER_KILLED' : 'PIN';
   }
+  // §44.7 ワスプ(#33)とブレン・キャリア(#34)は、ピン状態の時に歩兵と同じくパニックで除去される（潰走でもゲームから除く）
+  function panicsLikeInfantry(card) {
+    return factionOfCard(card) === 'uk' && [33, 34].includes(defOf(card)?.number);
+  }
   function applyExposedCrewHit(card, strength) {
     const face = sideOf(card);
+    if (panicsLikeInfantry(card) && R().isPinned(card) && R().isAlive(card) &&
+        Number.isFinite(face.morale) && strength >= face.morale) {
+      R().killSoldier(card);
+      stats.killed++;
+      log(`AFV ${defOf(card).name} パニックで除去（§44.7）`);
+      return 'KIA';
+    }
     if (isButtoned(card) || R().isPinned(card) || !R().isAlive(card) ||
         !Number.isFinite(face.morale) || strength < face.morale) return 'NONE';
     return applySniperHit(card, strength >= face.ceVal);
@@ -515,16 +532,17 @@
         hasMagneticMine(card, side) || carriesScenarioSecondary(card, faction, 'panzerfaustHolders'));
   }
 
-  async function resolveVehicleCloseCombat(source, target, side, berserkAttacker = null) {
-    return withDeckAttack(() => resolveVehicleCloseCombatInProgress(source, target, side, berserkAttacker));
+  async function resolveVehicleCloseCombat(source, target, side, berserkAttacker = null, banzaiAttackers = null) {
+    return withDeckAttack(() => resolveVehicleCloseCombatInProgress(source, target, side, berserkAttacker, banzaiAttackers));
   }
 
-  async function resolveVehicleCloseCombatInProgress(source, target, side, berserkAttacker) {
+  async function resolveVehicleCloseCombatInProgress(source, target, side, berserkAttacker, banzaiAttackers) {
     const c = afvCard(target), model = defOf(c);
     if (!model || !R().isAlive(c)) return [];
     const slot = _groupSideIdx(target);
     if (!slot) return [];
-    const attackers = berserkAttacker ? [berserkAttacker] : source.cards.filter(card => card.infiltrating && card.infiltratedThisTurn &&
+    // §45.46 バンザイ突撃は侵入せずにAFVへ白兵戦を行う
+    const attackers = banzaiAttackers ? [...banzaiAttackers] : berserkAttacker ? [berserkAttacker] : source.cards.filter(card => card.infiltrating && card.infiltratedThisTurn &&
       card.infiltratedGroupSide === slot.side && card.infiltratedGroupIdx === slot.idx);
     const troops = [...attackers];
     const results = [];
@@ -560,7 +578,7 @@
       target._vehicleCc.attacks++;
       if (getFactionKey(state[side]) === 'jpn') strength++;
       if (R().isWoundActive(attacker)) strength -= 2;
-      if (attacker.berserk) strength -= 3;
+      if (attacker.berserk || banzaiAttackers) strength -= 3; // §45.46 バンザイ突撃は狂暴兵と同じ−3
       if (hasMagneticMine(attacker, side) &&
           (side === 'ai' || confirm(`${nameOf(attacker)} の対戦車磁気地雷を使いますか？`))) {
         strength += 4;

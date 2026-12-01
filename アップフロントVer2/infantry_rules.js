@@ -31,6 +31,7 @@
     rus: 4,
     ita: 4,
     fra: 6,
+    fin: 5,
   };
 
   // §4.3 国籍別 1ターンに捨てられる未使用手札の上限
@@ -43,6 +44,7 @@
     rus: { withAction: 0, withoutAction: Infinity },
     ita: { withAction: 0, withoutAction: 2 },
     fra: { withAction: 0, withoutAction: 1 },
+    fin: { withAction: 1, withoutAction: 1 },
   };
 
   // §3.2 グループ編成の上下限 (歩兵)
@@ -277,8 +279,11 @@
       if (card._noFire) return;
       const def = lookupSoldier(card, factionKey);
       const unarmed = !def?.weaponCat || def.weaponCat === '非武装' || card.destroyed || card.malfunctioned;
-      const elitePistol = idx === 5 && global.isEditorEliteFaction?.(factionKey) &&
-        ((factionKey === 'us' && opts.eliteBlackFire) || (factionKey === 'jpn' && unarmed));
+      // §45.5 日本軍の空挺兵（精鋭）と下士官（分隊長・副分隊長）は拳銃を持つ。非武装でも、黒のRNCの射撃カードなら相対距離5で1火力
+      const japanesePistol = factionKey === 'jpn' && unarmed && opts.japanPistol &&
+        (global.japaneseParatroopers?.() || ['分隊長', '副分隊長'].includes(def?.leader));
+      const elitePistol = idx === 5 && (japanesePistol ||
+        (factionKey === 'us' && opts.eliteBlackFire && global.isEditorEliteFaction?.(factionKey)));
       if ((card.malfunctioned || card.destroyed) && !elitePistol) return;
       if (!def) return;
 
@@ -309,10 +314,6 @@
       if (isArtillery(def.weaponCat)) {
         const mfp = String((def.range && def.range[idx]) || '').match(/NA\s*\/\s*(\d+)\s*FP/);
         fp = mfp ? parseInt(mfp[1], 10) : 0;
-      }
-      // §45.5 日本軍 SL/精鋭は非武装時 RR5 で 1 FP
-      if (factionKey === 'jpn' && def.leader === '分隊長' && (!def.weaponCat || def.weaponCat === '非武装') && idx === 5) {
-        fp = Math.max(fp, 1);
       }
 
       // §8.41・§8.52・§13.32 は、クルーが揃っていても括弧内の値を使う。
@@ -476,6 +477,8 @@
   function resolveFireOnSoldier(finalFP, rnc, soldier, wasPinned, rncRPC, moraleMod, panicMod, kiaMod, woundRPN, boxedDefense = false) {
     soldier = fireDefenseProfile(soldier, boxedDefense);
     const res = _resolveFireOnSoldierCore(finalFP, rnc, soldier, wasPinned, rncRPC, moraleMod, panicMod, kiaMod);
+    // §45.45 バンザイ突撃の負傷判定に使う（その RNC の「7W」の列の数字）
+    if (woundRPN != null) res.woundRPN = woundRPN;
     // §33.1 負傷: 敗走、または最終攻撃値が KIA の最低値と等しいとき。パニックによる戦死は除く。
     //   その RNC の「7w」列のランダム位置番号が兵士の印刷された士気値と等しければ、代わりに負傷
     if (soldier && !soldier.afv && !soldier.isInfantryGun && woundRPN != null) {
