@@ -55,6 +55,7 @@ const LANG_EXACT = {
   '🇬🇧 イギリス': '🇬🇧 Britain',
   '🇮🇹 イタリア': '🇮🇹 Italy',
   '🇫🇷 フランス': '🇫🇷 France',
+  '🇫🇮 フィンランド': '🇫🇮 Finland',
   'キャンペーン編成': 'Campaign Roster',
   // キャンペーン編成
   'シナリオ開始': 'Start Scenario',

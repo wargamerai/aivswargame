@@ -207,7 +207,7 @@
     G: {
       name: "BLOCK CLEARING",
       player: {"faction": "us", "soldiers": [3, 4, 5, 6, 7, 8, 9, 18, 20, 25, 34], "reserves": [], "equipment": [], "pointLimit": null},
-      opponent: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 7, 9, 10, 17, 18, 20], "reserves": [], "equipment": ["panzerfaustHolders"], "pointLimit": null},
+      opponent: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 7, 9, 10, 17, 18], "reserves": [], "equipment": ["panzerfaustHolders"], "pointLimit": null},
       formationYear: null,
       deckCycles: 3,
       timeOfDay: "day",
@@ -220,7 +220,7 @@
     H: {
       name: "ARMORED ADVANCE",
       player: {"faction": "us", "soldiers": [3, 4, 5, 7, 8, 9, 11, 12, 18, 20, 23, 25, 41], "reserves": [], "equipment": [], "pointLimit": null},
-      opponent: {"faction": "ger", "soldiers": [3, 5, 8, 9, 10, 23, 28], "reserves": [2, 6, 16, 17], "equipment": ["panzerfaustHolders"], "pointLimit": null, "reserveDeck": 2},
+      opponent: {"faction": "ger", "soldiers": [3, 5, 8, 9, 10, 23, 28], "reserves": [2, 4, 6, 17], "equipment": ["panzerfaustHolders"], "pointLimit": null, "reserveDeck": 2},
       formationYear: null,
       deckCycles: 3,
       timeOfDay: "day",
@@ -246,7 +246,7 @@
     L: {
       name: "OUTPOST LINE US vs GE",
       player: {"faction": "us", "soldiers": [3, 4, 5, 6, 7, 8, 10, 11, 12, 18, 19, 20, 21, 22, 23, 40], "reserves": [], "equipment": [], "pointLimit": null},
-      opponent: {"faction": "ger", "soldiers": [4, 9, 10, 13, 23, 25], "reserves": [], "equipment": [], "pointLimit": null},
+      opponent: {"faction": "ger", "soldiers": [4, 9, 10, 13, 23, 24, 25], "reserves": [], "equipment": [], "pointLimit": null},
       formationYear: null,
       deckCycles: 3,
       timeOfDay: "day",
@@ -507,9 +507,7 @@
   // 表の読み取りや既存設定との食い違いが未確認の組み合わせは、確認が取れるまで開放しない（米対独の既存設定は除く）
   function unsureMatchups(id, attacker, defender) {
     if (attacker === 'us' && defender === 'ger') return false;
-    if (['G', 'H', 'L'].includes(id) && defender === 'ger') return true; // ドイツ守備側の番号が既存設定と食い違う
     if (id === 'H' && ['rus', 'jpn'].includes(defender)) return true; // ATMMの数が不明
-    if (id === 'F' && attacker === 'ger') return true; // ドイツ車両31番の対応が未確認
     return false;
   }
   for (const id of Object.keys(sheetForces)) {
