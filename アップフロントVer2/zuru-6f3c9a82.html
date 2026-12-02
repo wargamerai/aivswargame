@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script defer src="../board-zoom.js"></script>
+<script src="../nobrowserback.js"></script>
+<meta charset="UTF-8">
+<title>Up Front（ずる版）</title>
+<link rel="stylesheet" href="uf_bid_dyo.css">
+<link rel="stylesheet" href="uf_online.css?v=online-guide-20261202">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #2b2b2b; color: #eee;
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+    user-select: none;
+  }
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  /* 画面全体のズーム（ufZoom）: 高さは倍率で割り戻して画面に収める */
+  body.uf-zoomed { zoom: var(--uf-zoom); height: calc(100vh / var(--uf-zoom)); }
+  body.uf-zoomed #game { height: calc(100vh / var(--uf-zoom)); }
+
+  /* ===== キャンペーン編成画面 ===== */
+  #campaign-screen {
+    position: fixed; inset: 0;
+    background: #1a1a1a;
+    display: none; flex-direction: column;
+    z-index: 900;
+  }
+  #campaign-screen.active { display: flex; }
+  #campaign-screen .head {
+    flex: 0 0 auto;
+    padding: 14px 20px;
+    border-bottom: 2px solid #555;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px;
+    background: #222;
+  }
+  #campaign-screen .head h2 { margin: 0; font-size: 20px; }
+  #campaign-screen .head .fac-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+  #campaign-screen .head .fac-pick button {
+    background: #444; color: #eee;
+    border: 1px solid #777; border-radius: 4px;
+    padding: 6px 12px; font-size: 13px; cursor: pointer;
+  }
+  #campaign-screen .head .fac-pick button.active { background: #c33; border-color: #fff; }
+  #campaign-screen .head .info { margin-left: auto; font-size: 14px; }
+  #campaign-screen .head .info .count { color: #ffeb3b; font-weight: bold; }
+  #campaign-screen .head .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  #campaign-screen .head .actions button {
+    background: #3a3; color: #fff;
+    border: 1px solid #6c6; border-radius: 4px;
+    padding: 8px 16px; font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  #campaign-screen .head .actions button.cancel { background: #555; border-color: #777; }
+  #campaign-screen .head .actions button:disabled { opacity: .5; cursor: default; }
+  #camp-editor-status { flex-basis: 100%; margin: 0; color: #ffcc84; font-size: 14px; }
+  #camp-editor {
+    width: min(38rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem);
+    box-sizing: border-box; padding: 1.15rem;
+    background: #222622; color: #f1f0e7; border: 1px solid #696f5a; border-radius: 8px;
+    color-scheme: dark;
+  }
+  #camp-editor::backdrop { background: rgb(0 0 0 / 72%); }
+  #camp-editor h2 { margin: 0 0 1rem; font-size: 1.3rem; }
+  #camp-editor form { display: grid; gap: .85rem; }
+  #camp-editor fieldset {
+    min-inline-size: 0; margin: 0; padding: .65rem .8rem .8rem;
+    border: 1px solid #626a55; border-radius: 5px;
+  }
+  #camp-editor legend { padding: 0 .3rem; color: #e2e9c7; font-weight: 700; }
+  #camp-editor p { margin: .55rem 0 0; font-size: .87rem; color: #d9d9cd; }
+  #camp-editor .camp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .3rem 1rem; }
+  #camp-editor .camp-options label { display: flex; align-items: baseline; gap: .4rem; }
+  #camp-editor .camp-options input { flex-shrink: 0; margin: .2rem 0; accent-color: #afc58b; }
+  #camp-editor .camp-weights { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+  #camp-editor .camp-weights input { width: 4.5rem; margin-inline-start: .25rem; }
+  #camp-editor input[type="number"], #camp-editor select { font-size: 1rem; }
+  #camp-editor .camp-selection { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .55rem; }
+  #camp-editor .camp-editor-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+  #camp-editor button {
+    padding: .45rem .7rem; background: #41463d; color: inherit;
+    border: 1px solid #767e70; border-radius: 4px; cursor: pointer;
+  }
+  #camp-editor button[type="submit"] { background: #3b572d; border-color: #829a68; margin-inline-start: auto; }
+  #camp-editor #camp-editor-error { margin: 0; color: #ffcc84; }
+  #campaign-screen .grid {
+    flex: 1; overflow-y: auto;
+    padding: 16px;
+    display: block;
+  }
+  #campaign-screen .grid table { width: 100%; }
+  #campaign-screen .grid th, #campaign-screen .grid td { padding: 6px 10px; }
+  #campaign-screen .soldier {
+    background: #333; border: 2px solid #555;
+    border-radius: 6px; padding: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  #campaign-screen .soldier:hover { border-color: #aaa; }
+  #campaign-screen .soldier.selected {
+    border-color: #ffeb3b;
+    background: #443;
+    transform: translateY(-3px);
+  }
+  #campaign-screen .soldier img { width: 100%; display: block; border-radius: 3px; }
+  #campaign-screen .soldier .id {
+    text-align: center; font-size: 10px; color: #aaa;
+    margin-top: 2px;
+  }
+  #campaign-screen .soldier .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 4px;
+    font-size: 9px;
+    color: #ccc;
+    margin-top: 3px;
+    padding: 2px 4px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 3px;
+  }
+  #campaign-screen .soldier .stats span b { color: #ffeb3b; }
+  #campaign-screen .soldier .status {
+    text-align: center; font-size: 10px;
+    margin-top: 2px; padding: 1px;
+    border-radius: 3px; font-weight: bold;
+  }
+  #campaign-screen .soldier .status.active   { background: #263; color: #cfc; }
+  #campaign-screen .soldier .status.wounded  { background: #762; color: #fda; }
+  #campaign-screen .soldier .status.killed   { background: #622; color: #fcc; }
+  #campaign-screen .soldier .status.retired  { background: #555; color: #ddd; }
+  #campaign-screen .soldier.killed   { opacity: 0.55; }
+  #campaign-screen .soldier.retired  { opacity: 0.65; }
+
+  /* ===== 地形配置フェーズ バナー ===== */
+  #phase-banner {
+    position: fixed;
+    top: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20,20,20,0.95);
+    border: 2px solid #fa6;
+    border-radius: 6px;
+    padding: 10px 20px;
+    font-size: 14px;
+    color: #fff;
+    z-index: 1500;
+    display: none;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+  }
+  #phase-banner.active { display: flex; align-items: center; gap: 14px; }
+  #phase-banner b { color: #ffeb3b; }
+  #phase-banner button {
+    background: #555; color: #fff;
+    border: 1px solid #888; border-radius: 4px;
+    padding: 5px 12px; font-size: 12px; cursor: pointer;
+  }
+  #phase-banner button:hover { background: #777; }
+  .group-target-hint { box-shadow: inset 0 0 0 3px #fa6; }
+  .hand-card.terrain-pickable { box-shadow: 0 0 0 2px #fa6; }
+  .hand-card.terrain-disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ===== セットアップ(編成)画面 ===== */
+  #setup-screen {
+    position: fixed; inset: 0;
+    background: #1a1a1a;
+    display: none; flex-direction: column;
+    z-index: 850;
+  }
+  #setup-screen.active { display: flex; }
+  #setup-screen .head {
+    flex: 0 0 auto; padding: 12px 18px;
+    border-bottom: 2px solid #555;
+    display: flex; align-items: center; gap: 14px;
+    background: #222;
+  }
+  #setup-screen .head h2 { margin: 0; font-size: 18px; }
+  #setup-screen .head .info {
+    font-size: 12px; color: #ccc; line-height: 1.4;
+  }
+  #setup-screen .head .info b { color: #ffeb3b; }
+  #setup-screen.campaign-setup .head { flex-wrap: wrap; gap: 8px 14px; }
+  #setup-screen.campaign-setup .head .info { flex-basis: 100%; }
+  #setup-screen.campaign-setup .head .actions { flex-wrap: wrap; margin-left: 0; }
+  #setup-campaign-match { margin: .3rem 0 0; color: #e2e9c7; font-size: .9rem; }
+  #setup-screen .head .actions { margin-left: auto; display: flex; gap: 8px; }
+  #setup-screen .head .actions button {
+    padding: 8px 16px; font-size: 13px; font-weight: bold; cursor: pointer;
+    border: 1px solid #6c6; border-radius: 4px;
+    background: #3a3; color: #fff;
+  }
+  #setup-screen .head .actions button.cancel { background: #555; border-color: #777; }
+  #setup-screen .head .actions button.crew { background: #c83; border-color: #fa6; }
+  #setup-screen .head .actions button.crew.active { background: #fa6; color: #000; }
+  #setup-screen .head .actions button:disabled { background: #333; color: #666; border-color: #555; cursor: not-allowed; }
+  #setup-scenario-info {
+    background: #292929; color: #eee; border: 1px solid #777; border-radius: 8px;
+    width: min(580px, calc(100% - 40px)); max-height: 80vh; overflow: auto;
+  }
+  #setup-scenario-info::backdrop { background: rgba(0,0,0,.7); }
+  #setup-scenario-info h2 { margin: 0 0 0.4em; }
+  #setup-scenario-info h3 { margin: 1em 0 0.3em; font-size: 1em; color: #dceabb; }
+  #setup-scenario-info ul { margin: 0 0 0.75em; padding-inline-start: 1.4em; }
+  #setup-scenario-info li { margin-block: 0.25em; }
+  #setup-equipment:not([hidden]) {
+    display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
+    padding: 8px 18px; background: #222; border-bottom: 1px solid #555;
+  }
+  #setup-equipment label { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  #setup-equipment img { width: 24px; height: 24px; object-fit: contain; }
+
+  #setup-screen .stage {
+    flex: 1 1 0; min-height: 0;
+    display: flex; flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+    overflow: hidden;
+  }
+  #setup-screen .pool-row {
+    flex: 0 0 auto;
+    background: rgba(255,255,255,0.04);
+    border: 2px dashed #666;
+    border-radius: 6px;
+    padding: 8px;
+    min-height: 130px;
+  }
+  #setup-screen .pool-row .label {
+    font-size: 12px; color: #aaa; margin-bottom: 6px;
+  }
+  #setup-screen .groups-row {
+    flex: 1 1 0; min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  #setup-screen .grp {
+    background: rgba(0,0,0,0.3);
+    border: 2px dashed #666;
+    border-radius: 6px;
+    padding: 8px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  #setup-screen .grp .grp-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; flex: 0 0 auto;
+  }
+  #setup-screen .grp .grp-head .gname {
+    font-size: 16px; font-weight: bold; color: #ffeb3b;
+  }
+  #setup-screen .grp .grp-head .gcount {
+    font-size: 11px; color: #ccc;
+  }
+  #setup-screen .grp .grp-cards {
+    flex: 1 1 0; min-height: 0;
+    display: flex; flex-wrap: wrap; gap: 6px;
+    align-content: flex-start;
+    overflow-y: auto;
+  }
+  #setup-screen .pool-row .pool-cards {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  #setup-screen .scard {
+    width: 78px;
+    background: #333;
+    border: 2px solid #555;
+    border-radius: 4px;
+    padding: 2px;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.12s;
+  }
+  #setup-screen .scard:hover { border-color: #aaa; transform: translateY(-2px); }
+  #setup-screen .scard.selected {
+    border-color: #ffeb3b;
+    background: #443;
+  }
+  #setup-screen .scard.crew-target {
+    border-color: #fa6;
+    background: #432;
+  }
+  #setup-screen .scard img { width: 100%; display: block; border-radius: 2px; }
+  #setup-screen .scard .nm {
+    font-size: 9px; color: #ddd; text-align: center;
+    margin-top: 2px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #setup-screen .scard .wp {
+    font-size: 8px; color: #aac; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #setup-screen .scard .leader {
+    position: absolute; top: 1px; left: 1px;
+    background: #c33; color: #fff;
+    font-size: 8px; font-weight: bold;
+    padding: 1px 3px; border-radius: 2px;
+  }
+  #setup-screen .scard .crewIcon {
+    position: absolute; top: 1px; right: 1px;
+    background: #fa6; color: #000;
+    font-size: 9px; font-weight: bold;
+    padding: 1px 3px; border-radius: 2px;
+    border: 1px solid #fff;
+  }
+  #setup-screen .scard .crewIcon.assistant {
+    background: #6af;
+    color: #000;
+  }
+  #setup-screen .scard .crewLink {
+    position: absolute; bottom: 1px; right: 1px;
+    background: #222; color: #fa6;
+    font-size: 8px;
+    padding: 0 3px; border-radius: 2px;
+    border: 1px solid #fa6;
+  }
+
+  /* ===== メイン画面 ===== */
+  #game { display: none; flex-direction: row; height: 100vh; }
+  #game.active { display: flex; }
+  /* 左: 戦場と手札（縦に並ぶ） */
+  #game-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+  /* 右: アクションボタンの別枠（3列: アクション外 / アクション / あまり使わない） */
+  #action-pane {
+    flex: 0 0 auto; width: 274px; height: 100%;
+    background: #1c1c1c; border-left: 2px solid #555;
+    display: flex; flex-direction: column;
+    padding: 6px; box-sizing: border-box; overflow: hidden;
+  }
+  .ap-controls {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column;
+  }
+  .ap-controls > * { flex-shrink: 0; }
+  #uf-save-controls { gap: 4px; margin-top: 4px; }
+  #uf-save-controls:not([hidden]) { display: flex; }
+  .ap-action-log {
+    flex: 0 0 clamp(88px, 19vh, 155px); min-height: 0; margin-top: 6px;
+    display: flex; flex-direction: column; background: #222; border: 1px solid #555; border-radius: 4px;
+    color: #eee; font-size: 12px;
+  }
+  .ap-action-log header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #555; }
+  .ap-action-log h2 { margin: 0; margin-right: auto; font-size: 12px; }
+  #uf-action-log-list { user-select: text; -webkit-user-select: text; }
+  #uf-action-log-text { display: block; width: min(70ch, 75vw); height: 45vh; user-select: text; -webkit-user-select: text; }
+  #uf-action-log-dialog::backdrop { background: #0008; }
+  #uf-action-log-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0 6px; list-style: none; }
+  #uf-action-log-list li { padding: 4px 0; border-bottom: 1px solid #3d3d3d; overflow-wrap: anywhere; }
+  #uf-action-log-list li b { display: block; color: #bbb; font-size: 11px; }
+  #uf-action-log-list li[data-kind="cancel"] { color: #ffdb8c; }
+  .ap-action-log-empty { margin: 4px 6px; color: #bbb; }
+  #uf-action-log-list:not(:empty) + .ap-action-log-empty { display: none; }
+  .dropped-weapon-chits { margin-left: 8px; display: inline-flex; gap: 2px; color: #fc6; font-size: 11px; }
+  .dropped-weapon-chits img {
+    width: 18px; height: 18px; border: 1px solid #fc6; border-radius: 2px; background: #000; cursor: zoom-in;
+  }
+  /* margin-top:auto で中身を枠の下にそろえる（入りきらない時は枠の中でスクロール） */
+  #ap-info { font-size: 12px; line-height: 1.45; color: #ddd; }
+  #ap-info .ap-info-h { font-weight: bold; color: #ffeb3b; border-bottom: 1px solid #555; margin: 0 0 3px; padding-bottom: 2px; }
+  #ap-info .ap-info-sec { margin-bottom: 8px; }
+  #ap-info table { width: 100%; border-collapse: collapse; }
+  #ap-info td { padding: 1px 2px; }
+  #ap-info td.num { text-align: right; font-weight: bold; }
+  #ap-info .warn { color: #f66; }
+  #action-pane .ap-cols { display: flex; gap: 4px; align-items: flex-start; }
+  /* 1・2列目は 4〜5文字、3列目は 7文字（狙撃兵チェック）まで 1行に収まる幅 */
+  #action-pane .ap-col { flex: 0 0 76px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  #action-pane .ap-col.wide { flex: 1 1 auto; }
+  #action-pane .ap-head {
+    font-size: 11px; color: #bbb; text-align: center; font-weight: bold;
+    border-bottom: 1px solid #555; padding-bottom: 3px; margin-bottom: 2px; white-space: nowrap;
+  }
+  #action-pane .action-btn {
+    width: 100%; height: 34px; font-size: 12px;
+    white-space: normal; line-height: 1.15; padding: 2px 1px; /* 日本語は幅で 1行に収まる。英語の長い名前は 2行 */
+  }
+  /* 山札・捨て札・判定結果をアクションボタンの下に表示 */
+  #action-pane .ai-deck-area {
+    margin: 8px 0 0; padding: 8px 0 0; border-left: none; border-top: 1px solid #555;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  }
+  #action-pane .ai-deck-area > * { flex: none; width: auto; height: 72px; box-sizing: border-box; min-width: 0; }
+  #action-pane .ai-deck-area .cycle-box .value { font-size: 18px; }
+  /* 確定・終了: 1列目の捨て札の下に、大きめに */
+  #action-pane .action-btn.ap-big { height: 44px; font-size: 15px; font-weight: bold; margin-top: 4px; }
+  #action-pane .ap-option {
+    display: flex; flex: 0 0 auto; align-items: center; gap: 6px;
+    margin: auto 0 6px; font-size: 12px; white-space: nowrap;
+  }
+  #end-turn-refill { font: inherit; }
+
+  /* 手札バー */
+  .hand-bar {
+    flex: 0 0 110px;
+    background: #1c1c1c;
+    border-top: 2px solid #555;
+    border-bottom: 2px solid #555;
+    display: flex; align-items: center;
+    padding: 6px 10px; gap: 8px;
+    overflow-x: auto;
+  }
+  .hand-bar.ai { border-top: none; }
+  .hand-info {
+    flex: 0 0 auto; min-width: 130px;
+    white-space: nowrap; /* 陣営名・手札の枚数は改行しない（幅は中身に合わせて広がる） */
+    font-size: 12px; line-height: 1.5;
+    border-right: 1px solid #555;
+    padding-right: 8px;
+  }
+  .hand-info .name { font-size: 14px; font-weight: bold; margin-bottom: 4px; }
+  .hand-cards { display: flex; gap: 3px; }
+  /* 捕虜の箱（捕まえているグループの右の列、Action in Play の下 §32） */
+  .prison-in-group { width: 90px; border: 1px solid #795548; border-radius: 4px; background: #2a201c; padding: 2px 3px 3px; }
+  .prison-in-group .pg-title { font-size: 10px; color: #d7b8a8; text-align: center; margin-bottom: 2px; }
+  .prison-in-group .pg-cards { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
+  .prison-in-group img { width: 26px; height: auto; border-radius: 2px; filter: grayscale(.6) brightness(.85); }
+  .hand-card {
+    width: 52px; height: 78px;
+    background: #555; border: 1px solid #888;
+    border-radius: 3px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: #ccc;
+    position: relative;
+  }
+  .hand-card.selected {
+    border: 3px solid #ffeb3b;
+    transform: translateY(-6px);
+  }
+  .hand-card.national-action-ready { outline: 2px solid #79dea0; }
+  .national-card-face {
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 19 / 30;
+    position: relative;
+    overflow: hidden;
+    border-radius: 3px;
+  }
+  .national-card-mask {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 90%) 0 2px, rgb(0 0 0 / 54%) 2px 5px);
+  }
+
+  /* アクションメニュー (2段グリッド) */
+  .action-menu {
+    margin-left: auto;
+    display: grid;
+    grid-template-columns: repeat(8, 54px);
+    grid-auto-rows: auto;
+    gap: 2px;
+    align-items: center;
+    padding-left: 8px;
+    border-left: 1px solid #555;
+    flex-shrink: 0;
+  }
+  .action-btn {
+    background: #444; color: #eee;
+    border: 1px solid #666; border-radius: 3px;
+    padding: 3px 2px; font-size: 10px;
+    cursor: pointer;
+    width: 58px;
+    height: 30px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .action-btn.end { background: #553; border-color: #886; }
+  .action-btn.end:hover { background: #775; }
+  .action-btn.discard { background: #533; border-color: #866; }
+  .action-btn.discard:hover { background: #755; }
+  .action-btn:hover { background: #555; }
+  .action-btn.active { background: #c33; border-color: #fff; }
+  .action-btn.row3 { grid-row: 3; }
+  .action-btn.row3-c1 { grid-row: 3; grid-column: 1; }
+  .action-btn.row3-c2 { grid-row: 3; grid-column: 2; }
+  .action-btn.row3-c3 { grid-row: 3; grid-column: 3; }
+  .decide-btn {
+    background: #3a3; color: #fff;
+    border: 1px solid #6c6; border-radius: 4px;
+    padding: 8px 12px; font-size: 13px;
+    font-weight: bold; cursor: pointer;
+    margin-left: 6px;
+  }
+  .decide-btn:hover { background: #4c4; }
+  .decide-btn:disabled { background: #333; color: #666; border-color: #444; cursor: not-allowed; }
+
+  .judge-slot {
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    background: #222;
+    border: 2px dashed #666;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: bold; color: #888;
+    overflow: hidden;
+    cursor: not-allowed;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .judge-slot img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .judge-slot.armed {
+    background: #2a3;
+    border: 2px solid #6c6;
+    color: #fff;
+    cursor: pointer;
+  }
+  .judge-slot.armed:hover { background: #4c4; }
+  .judge-result {
+    flex: 0 0 70px;
+    height: 96px;
+    background: #111;
+    border: 1px solid #555;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .judge-result img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  /* 場 */
+  .battlefield {
+    flex: 1 1 0;
+    display: flex;
+    padding: 8px;
+    gap: 6px;
+    overflow-x: auto;
+    min-height: 0;
+  }
+  .battlefield.ai     { background: #3a2a2a; }
+  .battlefield.player { background: #2a3a2a; }
+
+  /* Transfer group (両端) */
+  .transfer-group {
+    flex: 0 0 70px;
+    background: rgba(0,0,0,0.3);
+    border: 2px dashed #666;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .transfer-group .label {
+    writing-mode: vertical-rl;
+    font-size: 11px; color: #aaa;
+    letter-spacing: 4px;
+  }
+
+  /* AI 手札バーの右端 (山札・判定エリア) */
+  .ai-deck-area {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 10px;
+    border-left: 1px solid #555;
+    flex-shrink: 0;
+  }
+  .ai-deck-area .cycle-box {
+    flex: 0 0 70px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 4px;
+    padding: 4px;
+    text-align: center;
+    height: 96px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .ai-deck-area .cycle-box .label { font-size: 9px; color: #aaa; }
+  .ai-deck-area .cycle-box .value { font-size: 22px; font-weight: bold; color: #ffeb3b; }
+  .ai-deck-area .cycle-box .max { font-size: 11px; color: #aaa; }
+
+  /* メイングループ (ボタン化: クリックで対象選択) */
+  .main-group {
+    flex: 0 0 240px;
+    background: rgba(0,0,0,0.25);
+    border: 2px dashed #666;
+    border-radius: 6px;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto 1fr;
+    gap: 4px;
+    min-height: 0;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .main-group:hover { border-color: #aaa; }
+  .main-group.target-source { border-color: #6c6; background: rgba(60,140,60,0.18); border-style: solid; }
+  .main-group.target-enemy  { border-color: #c33; background: rgba(160,40,40,0.18); border-style: solid; }
+  /* 撃たれる時の予告: 撃つ敵のグループ（橙）と撃たれる自分のグループ（赤） */
+  .main-group.incoming-src { border-color: #f90; border-style: solid; box-shadow: 0 0 12px #f90; }
+  .main-group.incoming-tgt { border-color: #f33; border-style: solid; box-shadow: 0 0 16px #f33; background: rgba(160,40,40,0.22); }
+  #incoming-banner { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 2700; display: none;
+    background: rgba(45,12,12,0.96); border: 2px solid #f55; border-radius: 6px; padding: 8px 14px; color: #fff;
+    font-size: 14px; max-width: 92vw; text-align: center; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,0.7); }
+  #incoming-banner .ib-title { font-weight: bold; color: #ffcf6e; font-size: 15px; margin-bottom: 4px; }
+  #incoming-banner .ib-cards { display: flex; gap: 4px; justify-content: center; margin: 4px 0; }
+  #incoming-banner .ib-cards img { width: 54px; border-radius: 3px; }
+  .main-group .group-header { grid-column: 1 / 3; }
+  .main-group .cards-area   { grid-column: 1; grid-row: 2; }
+  .main-group .work-row     { grid-column: 2; grid-row: 2; flex-direction: column; width: 90px; }
+  .battlefield.player .main-group { /* グリッドのまま; column-reverse は不要 */ }
+
+  .group-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: #ccc;
+    padding: 0 2px 4px;
+  }
+  .battlefield.player .main-group .group-header { padding: 4px 2px 0; }
+  .group-header .gname { font-weight: bold; font-size: 13px; }
+
+  .distance-ctrl {
+    display: flex; align-items: center; gap: 2px;
+    background: #000; border-radius: 3px; padding: 1px 3px;
+  }
+  .distance-ctrl button {
+    width: 16px; height: 16px; padding: 0;
+    background: #555; color: #fff;
+    border: none; border-radius: 2px; cursor: pointer;
+    font-size: 11px; line-height: 1;
+  }
+  .distance-ctrl button:hover { background: #777; }
+  .distance-ctrl .dist { min-width: 14px; text-align: center; font-weight: bold; font-size: 12px; }
+  .distance-ctrl .dist.win { color: #ffeb3b; }
+
+  /* 兵士カードスタックエリア */
+  .cards-area {
+    flex: 1 1 0;
+    position: relative;
+    min-height: 150px;
+    overflow: hidden;
+  }
+  .cards-area .card {
+    position: absolute; left: 50%;
+    width: 110px;
+    transform: translateX(-50%);
+    cursor: pointer;
+    border-radius: 4px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    transition: transform 0.15s;
+  }
+  .cards-area .card:hover { transform: translateX(-50%) translateY(-4px) scale(1.05); z-index: 100; }
+  .cards-area .card img { width: 100%; display: block; border-radius: 4px; }
+
+  /* ワークロウ: Terrain / counters / Action (グループ右側に縦並び) */
+  .work-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .terrain-box, .action-box {
+    flex: 0 0 auto;
+    width: 90px;
+    height: 100px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid #555;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; color: #888;
+    overflow: hidden;
+    position: relative;
+  }
+  .terrain-box img,
+  .action-box img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto; height: auto;
+    object-fit: contain;
+    display: block;
+  }
+
+  .counter-col {
+    flex: 0 0 28px;
+    display: flex; flex-direction: column;
+    gap: 2px;
+  }
+  .counter-col .ctr {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid #555;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 7px; color: #888;
+  }
+
+  /* 中央 デッキエリア */
+  .center-zone {
+    flex: 0 0 120px;
+    background: #111;
+    border-top: 2px solid #555;
+    border-bottom: 2px solid #555;
+    display: flex; align-items: center;
+    padding: 6px 10px; gap: 8px;
+    overflow-x: auto;
+  }
+  .cycle-box {
+    flex: 0 0 90px;
+    background: #333; border: 1px solid #666;
+    border-radius: 4px; padding: 6px;
+    text-align: center;
+    height: 90px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .cycle-box .label { font-size: 10px; color: #aaa; }
+  .cycle-box .value { font-size: 26px; font-weight: bold; color: #ffeb3b; }
+  .cycle-box .max { font-size: 12px; color: #aaa; }
+
+  .pile {
+    flex: 0 0 70px;
+    height: 100px;
+    background: #444;
+    border: 2px solid #777;
+    border-radius: 4px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    font-size: 9px;
+    text-align: center; padding: 3px;
+    line-height: 1.2;
+    position: relative;
+    overflow: hidden;
+  }
+  .pile .count {
+    font-size: 14px; font-weight: bold;
+    position: absolute; bottom: 2px; right: 4px;
+    color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000;
+  }
+  .pile .pile-label {
+    font-size: 10px;
+    position: absolute; top: 2px; left: 4px;
+    color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000;
+  }
+  .pile .pile-img {
+    max-width: 100%; max-height: 100%;
+    object-fit: contain;
+  }
+
+  .mini-counters {
+    flex: 0 0 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    height: 100px;
+  }
+  .mini-counters .mc {
+    background: #333; border: 1px solid #666;
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8px; color: #aaa;
+  }
+
+  .center-spacer { flex: 1; }
+
+  /* 右クリックメニュー */
+  #ctx-menu {
+    position: fixed;
+    background: #222;
+    border: 1px solid #777;
+    border-radius: 4px;
+    padding: 4px 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    display: none;
+    z-index: 3000;
+    min-width: 160px;
+  }
+  #ctx-menu.active { display: block; }
+  #ctx-menu .ctx-title {
+    padding: 4px 12px;
+    font-size: 11px; color: #999;
+    border-bottom: 1px solid #444;
+    margin-bottom: 4px;
+  }
+  #ctx-menu .ctx-item {
+    padding: 6px 14px;
+    font-size: 13px; color: #eee;
+    cursor: pointer;
+  }
+  #ctx-menu .ctx-item:hover { background: #555; }
+  #ctx-menu .ctx-item.disabled { color: #666; cursor: default; }
+  #ctx-menu .ctx-item.disabled:hover { background: transparent; }
+  #ctx-menu .ctx-sep {
+    height: 1px; background: #444; margin: 4px 0;
+  }
+  #ctx-menu .ctx-item.new { color: #ffeb3b; }
+
+  /* オーバーレイ拡大 */
+  #card-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 2000; cursor: pointer;
+  }
+  #card-overlay.active { display: flex; }
+  #card-overlay img.single {
+    max-width: 80vw; max-height: 90vh;
+    box-shadow: 0 0 30px #000;
+    border-radius: 8px;
+  }
+  #card-overlay.enlarged {
+    align-items: flex-start; justify-content: flex-start;
+    overflow: auto; padding: 20px; z-index: 5000;
+  }
+  #card-overlay.enlarged img.single {
+    flex: none; height: max(825px, 112.5vh); max-width: none; max-height: none;
+    margin-inline: auto;
+  }
+  #card-overlay .group-view {
+    background: #222; border-radius: 8px;
+    padding: 20px; max-width: 92vw; max-height: 92vh;
+    overflow-y: auto; cursor: default;
+  }
+  #card-overlay .group-view h2 {
+    margin: 0 0 12px; font-size: 20px; color: #eee;
+    text-align: center; letter-spacing: 2px;
+  }
+  #card-overlay .group-view .toolbar {
+    display: flex; gap: 8px; justify-content: center;
+    margin-bottom: 14px;
+  }
+  #card-overlay .group-view .toolbar button {
+    background: #444; color: #eee;
+    border: 1px solid #777; border-radius: 4px;
+    padding: 6px 14px; font-size: 13px; cursor: pointer;
+  }
+  #card-overlay .group-view .toolbar button:hover { background: #666; }
+  #card-overlay .group-view .grid {
+    display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;
+  }
+  #card-overlay .group-view .grid img {
+    height: 260px; border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.7);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  #card-overlay .group-view .grid img:hover { transform: scale(1.05); }
+  /* 捨て札・terrain/action スタック拡大時のみ横一列 (一部重なり) */
+  #card-overlay .group-view .grid.discard-row {
+    flex-wrap: nowrap; gap: 0; overflow-x: auto; max-width: 95vw;
+  }
+  #card-overlay .group-view .grid.discard-row img {
+    margin-left: -100px;
+    position: relative;
+  }
+  #card-overlay .group-view .grid.discard-row img:first-child { margin-left: 0; }
+  #card-overlay .group-view .grid.discard-row img:hover { transform: scale(1.05); z-index: 10; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<link rel="stylesheet" href="uf_lobby.css?v=scenario-codes">
+<script defer src="../peasant/banner.js" data-peasant-before="#faction-select &gt; h1"></script>
+</head>
+<body>
+
+<!-- 陣営選択 -->
+<input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
+<div id="faction-select">
+  <h1>Up Front（ずる版）</h1>
+  <main class="uf-lobby">
+    <div class="uf-lobby-toolbar">
+      <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
+      <button onclick="ufPickLoad('lobby')" type="button" title="対局セーブを再開、またはシナリオファイルを開く">Load</button>
+    </div>
+    <div class="uf-lobby-tabs" role="tablist" aria-label="ゲームモード">
+      <button id="uf-lobby-tab-scenario" role="tab" type="button" aria-selected="true" aria-controls="uf-lobby-panel-scenario">シナリオ</button>
+      <button id="uf-lobby-tab-dyo" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-dyo" tabindex="-1">入札型DYO</button>
+      <button id="uf-lobby-tab-challenge" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-challenge" tabindex="-1">チャレンジ</button>
+      <button id="uf-lobby-tab-online" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-online" tabindex="-1">オンライン対戦</button>
+      <button id="uf-lobby-tab-campaign" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-campaign" tabindex="-1">キャンペーン</button>
+    </div>
+    <section id="uf-lobby-panel-scenario" role="tabpanel" aria-labelledby="uf-lobby-tab-scenario">
+      <div id="uf-lobby-scenarios" class="uf-lobby-scenarios" role="tablist" aria-label="シナリオを選ぶ"></div>
+      <select id="scenario-pick" hidden>
+      <option value="A">A: パトロール（遭遇戦）</option>
+      <option value="B">B: 市街戦</option>
+      <option value="C">C: 要塞強襲（非対称）</option>
+      <option value="D">D: 後衛戦（非対称）</option>
+      <option value="E">E: 機甲偵察（AFV、非対称）</option>
+      <option value="F">F: INFANTRY'S IRON FIST</option>
+      <option value="G">G: BLOCK CLEARING</option>
+      <option value="H">H: ARMORED ADVANCE</option>
+      <option value="I">I: PARTISANS</option>
+      <option value="K">K: ELITE TROOP ON THE ATTACK</option>
+      <option value="L">L: OUTPOST LINE</option>
+      <option value="M">M: PATROL US vs GE</option>
+      <option value="N">N: JUNGLE MEETING ENGAGEMENT US vs JAP</option>
+      <option value="O">O: ASSAULTING A PILBOX US vs JAP JUNGLE RULES</option>
+      <option value="P">P: EVACUATION US vs GE</option>
+      <option value="Q">Q: DELAYING ACTION US vs GE</option>
+      <option value="R">R: PARACHUTE DROP RUS vs GE</option>
+      <option value="S">S: JUNGLE ASSAULT US vs JAP JUNGLE RULES</option>
+      <option value="T">T: ARMOR PATROL US vs GE</option>
+      <option value="U">U: ARMOR US vs GE</option>
+      <option value="V">V: AMBUSH US vs GE</option>
+      <option value="W">W: SURPRISE ATTACK US vs GE</option>
+      </select>
+      <div id="uf-lobby-matchup-panel" class="uf-lobby-scenario" role="tabpanel">
+        <h2 id="uf-lobby-scenario-title"></h2>
+        <table class="uf-lobby-matchups" aria-label="国別対戦表">
+          <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>攻撃 ↓</span><span>防御 →</span></th></tr></thead>
+          <tbody id="uf-lobby-country-rows"></tbody>
+        </table>
+        <div class="uf-lobby-settings">
+          <label for="uf-lobby-player-side">
+            <span>操作する側</span>
+            <select id="uf-lobby-player-side">
+              <option value="attacker">攻撃側</option>
+              <option value="defender">防御側</option>
+            </select>
+          </label>
+          <select id="first-player-pick" hidden>
+            <option value="player">player</option>
+            <option value="ai">ai</option>
+          </select>
+          <label for="time-of-day-pick">
+            <span>時間帯:</span>
+            <select id="time-of-day-pick">
+              <option value="day">昼</option>
+              <option value="night">夜</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section id="uf-lobby-panel-dyo" role="tabpanel" aria-labelledby="uf-lobby-tab-dyo" hidden>
+      <p>守備隊を決め、AIと攻撃側を入札で争います。</p>
+    </section>
+    <section id="uf-lobby-panel-challenge" role="tabpanel" aria-labelledby="uf-lobby-tab-challenge" hidden>
+      <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
+    </section>
+    <section id="uf-lobby-panel-online" role="tabpanel" aria-labelledby="uf-lobby-tab-online" hidden></section>
+    <section id="uf-lobby-panel-campaign" role="tabpanel" aria-labelledby="uf-lobby-tab-campaign" hidden>
+      <label for="uf-lobby-campaign-faction">自軍
+        <select id="uf-lobby-campaign-faction"></select>
+      </label>
+    </section>
+    <footer class="uf-lobby-footer">
+      <button id="uf-lobby-start" type="button">スタート</button>
+    </footer>
+  </main>
+</div>
+
+<!-- キャンペーン編成画面 -->
+<div id="campaign-screen">
+  <div class="head">
+    <h2>キャンペーン編成</h2>
+    <div class="fac-pick" id="camp-fac-pick">
+      <button data-faction="ger">🇩🇪 ドイツ</button>
+      <button data-faction="rus">🇷🇺 ソ連</button>
+      <button data-faction="us">🇺🇸 アメリカ</button>
+      <button data-faction="jpn">🇯🇵 日本</button>
+      <button data-faction="uk">🇬🇧 イギリス</button>
+      <button data-faction="ita">🇮🇹 イタリア</button>
+      <button data-faction="fra">🇫🇷 フランス</button>
+      <button data-faction="fin">🇫🇮 フィンランド</button>
+    </div>
+    <div class="actions">
+      <button id="camp-start-scenario" aria-describedby="camp-editor-status">シナリオ開始</button>
+      <button class="cancel" id="camp-editor-open" type="button" aria-haspopup="dialog" aria-controls="camp-editor">キャンペーンエディタ</button>
+      <button class="cancel" id="camp-export">エクスポート</button>
+      <button class="cancel" id="camp-import">インポート</button>
+      <button class="cancel" id="camp-reset">リセット</button>
+      <button class="cancel" id="camp-back">戻る</button>
+      <button class="lang-btn" onclick="toggleLang()" style="background:#2a4d7a; color:#fff; border:2px solid #6fa8e8; font-weight:bold;">🌐 English</button>
+      <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px;"><button onclick="ufZoom(-10)" style="">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:13px;">100%</span><button onclick="ufZoom(10)" style="">＋</button></span>
+    </div>
+    <p id="camp-editor-status" role="status" hidden></p>
+    <input type="file" id="camp-import-file" style="display:none" accept="application/json">
+  </div>
+  <div class="grid" id="camp-grid"></div>
+</div>
+<dialog id="camp-editor" aria-labelledby="camp-editor-title">
+  <h2 id="camp-editor-title">キャンペーンエディタ</h2>
+  <form id="camp-editor-form" novalidate>
+    <fieldset>
+      <legend>対戦相手の国</legend>
+      <div class="camp-options" id="camp-editor-nations"></div>
+    </fieldset>
+    <fieldset>
+      <legend>抽選するシナリオ</legend>
+      <div class="camp-selection">
+        <button type="button" data-camp-scenarios="all">すべて選ぶ</button>
+        <button type="button" data-camp-scenarios="none">すべて外す</button>
+      </div>
+      <div class="camp-options" id="camp-editor-scenarios"></div>
+    </fieldset>
+    <fieldset>
+      <legend>年代</legend>
+      <div class="camp-weights">
+        <label>開始年 <select name="yearFrom" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
+        <label>終了年 <select name="yearTo" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
+      </div>
+      <p id="camp-year-help">範囲内で両軍のカードが登場できる年を戦闘ごとに抽選します。片方だけ選ぶとその年に固定されます。</p>
+    </fieldset>
+    <fieldset>
+      <legend>昼夜の割合</legend>
+      <div class="camp-weights">
+        <label>昼 <input id="camp-editor-day" name="day" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+        <label>夜 <input id="camp-editor-night" name="night" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+      </div>
+      <p id="camp-light-help">戦闘ごとに抽選します。昼1・夜9なら夜が90％。片方を0にすると時間帯が固定されます。</p>
+      <p><output id="camp-editor-ratio" for="camp-editor-day camp-editor-night"></output></p>
+    </fieldset>
+    <p id="camp-editor-error" role="alert" hidden></p>
+    <div class="camp-editor-actions">
+      <button id="camp-editor-defaults" type="button">標準に戻す</button>
+      <button id="camp-editor-cancel" type="button">キャンセル</button>
+      <button type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- セットアップ画面 -->
+<div id="setup-screen">
+  <div class="head">
+    <div>
+      <h2 id="setup-title">編成</h2>
+      <p id="setup-campaign-match" hidden></p>
+    </div>
+    <p id="setup-scenario-note" hidden>守備側は3グループに編成します。</p>
+    <div class="info">
+      配置先グループ <b id="setup-target">A</b> を選択 → 未配置兵士をクリックで連続配置<br>
+      グループ内兵士をクリック→選択 → 別グループクリックで移動 ／ クルー設定: クルー兵器持ちを選択 → <b>クルー設定</b>ボタン → 同じグループの別兵士をアシスタント指定
+    </div>
+    <div class="actions">
+      <button class="cancel" id="setup-back">戻る</button>
+      <button class="cancel" id="setup-scenario-info-open" type="button" aria-haspopup="dialog" aria-controls="setup-scenario-info">シナリオ情報</button>
+      <button class="cancel" id="setup-reset">リセット</button>
+      <button class="cancel" id="setup-sort">モラル順 ↓</button>
+      <button class="crew" id="setup-crew">クルー設定</button>
+      <button class="crew" id="setup-demo" style="background:#a44;border-color:#f66;">爆薬</button>
+      <label id="setup-british-type" hidden><span>イギリス軍の部隊</span>
+        <select id="british-unit-type">
+          <option value="line">戦列部隊</option>
+          <option value="airborne">空挺部隊</option>
+          <option value="home-guard">本土防衛部隊</option>
+        </select>
+      </label>
+      <label id="setup-troop-type" hidden><span>兵種</span>
+        <select id="troop-type-pick"></select>
+      </label>
+      <label id="setup-panzerfaust" hidden><span>ドイツ軍のパンツァーファウスト</span>
+        <select id="setup-panzerfaust-count">
+          <option value="1">1</option>
+          <option value="2">2</option>
+        </select>
+      </label>
+      <button id="setup-start" disabled>ゲーム開始</button>
+      <button class="lang-btn" onclick="toggleLang()" style="background:#2a4d7a; color:#fff; border:2px solid #6fa8e8; font-weight:bold;">🌐 English</button>
+      <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px;"><button onclick="ufZoom(-10)" style="">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:13px;">100%</span><button onclick="ufZoom(10)" style="">＋</button></span>
+    </div>
+  </div>
+  <div id="setup-equipment" hidden></div>
+  <div class="stage">
+    <div class="pool-row">
+      <div class="label">未配置の兵士 (<span id="pool-count">0</span>名)</div>
+      <div class="pool-cards" id="pool-cards"></div>
+    </div>
+    <div class="groups-row" id="setup-groups"></div>
+  </div>
+</div>
+
+<dialog id="setup-scenario-info" aria-labelledby="setup-scenario-info-title">
+  <h2 id="setup-scenario-info-title"></h2>
+  <div data-scenario-info-body></div>
+  <form method="dialog"><button type="submit" autofocus>閉じる</button></form>
+</dialog>
+
+<!-- メインゲーム画面 -->
+<div id="game">
+  <div id="game-main">
+  <!-- AI 手札 -->
+  <div class="hand-bar ai">
+    <div class="hand-info">
+      <div class="name" id="ai-name">敵</div>
+      <div>手札: <span id="ai-hand-max">-</span> 枚 / 補充 <span id="ai-hand-draw">-</span></div>
+    </div>
+    <div class="hand-cards" id="ai-hand"></div>
+  </div>
+
+  <!-- AI 場 -->
+  <div class="battlefield ai" id="ai-field"></div>
+
+
+  <!-- プレイヤー 場 -->
+  <div class="battlefield player" id="player-field"></div>
+
+  <!-- プレイヤー 手札 -->
+  <div class="hand-bar">
+    <div class="hand-info">
+      <div class="name" id="player-name">自軍</div>
+      <div>手札: <span id="player-hand-max">-</span> 枚 / 補充 <span id="player-hand-draw">-</span></div>
+      <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; width:100%; justify-content:space-between;"><button onclick="ufZoom(-10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:1px 8px; font-size:13px; font-weight:bold; cursor:pointer;">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:12px;">100%</span><button onclick="ufZoom(10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:1px 8px; font-size:13px; font-weight:bold; cursor:pointer;">＋</button></span>
+    </div>
+    <div class="hand-cards" id="player-hand"></div>
+  </div>
+  </div><!-- /#game-main -->
+  <!-- アクションボタン（画面右側の別枠・3列） -->
+  <div id="action-pane">
+    <div class="ap-controls">
+    <!-- 勝利条件・勝利点・損害（画面の描き直しのたびに updateInfoPanel で更新） -->
+    <div id="ap-info"></div>
+    <label class="ap-option">手札補充 <select id="end-turn-refill"><option value="">上限まで</option></select></label>
+    <label class="ap-option"><input type="checkbox" id="show-ai-discard-front" checked>相手の捨て札を表向きに表示</label>
+    <div class="ap-cols">
+      <div class="ap-col">
+        <div class="ap-head">アクション外</div>
+        <button class="action-btn" data-act="scout">索敵</button>
+        <button class="action-btn" data-act="snipe">狙撃</button>
+        <button class="action-btn" data-act="terrain">地形配置</button>
+        <button class="action-btn discard" id="btn-discard" data-act="discard">捨て札</button>
+        <button class="action-btn ap-big" id="btn-confirm" disabled>確定</button>
+        <button type="button" class="action-btn" id="btn-place-open-ground" hidden>平地として置く</button>
+        <button class="action-btn end ap-big" id="btn-end-turn">終了</button>
+        <!-- セーブ・ロード（ゲームの途中の状態をファイルに保存・読み込み） -->
+        <div id="uf-save-controls">
+          <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufSaveGame()" title="ここまでの状態をファイルに保存する">Save</button>
+          <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufPickLoad()" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
+        </div>
+        <button type="button" class="judge-slot" id="judge-slot" title="判定 (有効化されたら押す)" disabled>判定</button>
+      </div>
+      <div class="ap-col">
+        <div class="ap-head">アクション</div>
+        <button class="action-btn" data-act="fire">射撃</button>
+        <button class="action-btn" data-act="move">移動</button>
+        <button class="action-btn" data-act="recover">回復</button>
+        <button class="action-btn" data-act="mortar">迫撃砲</button>
+        <button class="action-btn" id="btn-ordnance" data-act="ordnance" hidden>砲兵器射撃</button>
+        <button class="action-btn" id="btn-afv-smoke" data-act="afv-smoke" hidden>戦車の煙幕射撃</button>
+        <button class="action-btn" id="btn-radio" data-act="radio" hidden>無線支援</button>
+        <button class="action-btn" id="btn-radio-repair" data-act="radio-repair" hidden>無線機修理</button>
+        <button class="action-btn" data-act="infiltrate">侵入</button>
+        <button class="action-btn" data-act="cc">白兵戦</button>
+        <button class="action-btn" id="btn-banzai" data-act="banzai" hidden>バンザイ突撃</button>
+        <button class="action-btn" data-act="flank">側面</button>
+        <button class="action-btn" data-act="encircle">包囲</button>
+        <button class="action-btn" data-act="wire-remove">鉄条網除去</button>
+        <button class="action-btn" data-act="trench">塹壕</button>
+        <button class="action-btn" id="btn-reinforcements" onclick="playerReinforcements()" hidden disabled>増援</button>
+        <button class="action-btn" data-act="flare">照明弾</button>
+      </div>
+      <div class="ap-col wide">
+        <div class="ap-head">あまり使わない</div>
+        <button class="action-btn" data-act="snipercheck" title="直前の相手ターンに狙撃された時、グループの1アクションで狙撃兵を探す（§14.4）">狙撃兵チェック</button>
+        <button class="action-btn" data-act="repair">修理</button>
+        <button class="action-btn" data-act="mine-remove">地雷原排除</button>
+        <button class="action-btn" data-act="guard">監視役交代</button>
+        <button class="action-btn" data-act="voluntary-panic" title="ピン状態の兵士を盤上から退かせる（§10.3）">自発的パニック</button>
+        <button class="action-btn" data-act="demo">爆薬</button>
+        <button class="action-btn" data-act="transfer">個人移送</button>
+        <button class="action-btn" data-act="receive" title="前のターン以降に移送してきた兵士を、このグループの1アクションで受け取る（§17.8）">移送受け取り</button>
+        <button class="action-btn" data-act="uninfiltrate" title="侵入兵が自分で侵入状態を解く（グループの1アクション §20.56）">侵入解除</button>
+        <button class="action-btn" data-act="weapon" title="グループに残った兵器を、ピン状態でない兵士が1アクションで拾う（黒のRNCで成功 §18.2）">兵器を拾う</button>
+        <button class="action-btn" data-act="groupshift" title="横向きの移動カードで、隣の空いた位置へ移る／隣のグループと入れ替わる（§17.7）">側方移送</button>
+        <button class="action-btn" data-act="crew">クルー</button>
+        <button class="action-btn" data-act="exchange" title="同じグループの兵士同士で兵器を受け渡す（§18.21）">兵器の受け渡し</button>
+        <button class="action-btn" data-act="reorder" title="グループ内で兵士の位置を変える（§3.3）">隊列変更</button>
+      </div>
+    </div>
+    <!-- 山札・捨て札・判定結果 -->
+      <div class="ai-deck-area">
+        <div class="cycle-box">
+          <div class="label">サイクル</div>
+          <div><span class="value" id="cycle-cur">1</span><span class="max" id="cycle-max"> / 3</span></div>
+        </div>
+        <div class="pile" id="deck-draw">
+          <img class="pile-img" alt="">
+          <div class="pile-label">山札</div>
+        </div>
+        <div class="pile" id="deck-discard">
+          <div class="pile-label">捨て札</div>
+          <div class="count">0</div>
+        </div>
+        <div class="pile" id="deck-removed">
+          <div class="pile-label">除去</div>
+          <div class="count">0</div>
+        </div>
+        <div class="judge-result" id="judge-result"></div>
+      <!-- 投了: 間違えて押さないように、一番下に離して置く -->
+    <div style="margin-top:14px;padding-top:8px;border-top:1px solid #555;text-align:right;">
+      <button id="uf-resign" class="action-btn" style="width:auto;padding:2px 12px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+    </div>
+    </div>
+    </div><!-- /.ap-controls -->
+    <section class="ap-action-log" aria-labelledby="uf-action-log-title">
+      <header>
+        <h2 id="uf-action-log-title">行動ログ</h2>
+        <span id="uf-action-log-copy-status" role="status"></span>
+        <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
+      </header>
+      <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
+      <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
+    </section>
+  </div>
+</div>
+
+<dialog id="uf-action-log-dialog" aria-labelledby="uf-action-log-copy-label">
+  <p id="uf-action-log-copy-label">行動ログを選択しました。コピーしてください。</p>
+  <textarea id="uf-action-log-text" aria-labelledby="uf-action-log-title" readonly></textarea>
+  <form method="dialog"><button type="submit">閉じる</button></form>
+</dialog>
+
+<!-- 前進/後退選択モーダル -->
+<div id="move-dir-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2600; flex-direction:column; align-items:center; justify-content:center;">
+  <div style="background:#333; border:2px solid #aaa; border-radius:8px; padding:20px; text-align:center;">
+    <div style="font-size:18px; font-weight:bold; color:#ffeb3b; margin-bottom:16px;">移動方向を選択</div>
+    <div style="display:flex; gap:16px; justify-content:center;">
+      <button id="move-advance" style="background:#3a3; color:#fff; border:1px solid #6c6; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">▲ 前進</button>
+      <button id="move-lateral" style="background:#c80; color:#fff; border:1px solid #fa0; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">◀▶ 横移動</button>
+      <button id="move-retreat" style="background:#c33; color:#fff; border:1px solid #f66; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">▼ 後退</button>
+      <button id="move-cancel" style="background:#555; color:#fff; border:1px solid #888; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- 地形拒否選択モーダル -->
+<div id="terrain-refuse-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2600; flex-direction:column; align-items:center; justify-content:center;">
+  <div style="background:#333; border:2px solid #aaa; border-radius:8px; padding:20px; text-align:center; max-width:500px;">
+    <div id="terrain-refuse-title" style="font-size:18px; font-weight:bold; color:#ffeb3b; margin-bottom:12px;"></div>
+    <div id="terrain-refuse-info" style="font-size:14px; color:#ccc; margin-bottom:16px;"></div>
+    <div style="display:flex; gap:16px; justify-content:center;">
+      <button id="terrain-accept" style="background:#3a3; color:#fff; border:1px solid #6c6; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">受け入れ</button>
+      <button id="terrain-refuse" style="background:#c33; color:#fff; border:1px solid #f66; border-radius:6px; padding:12px 32px; font-size:16px; font-weight:bold; cursor:pointer;">拒否（横移動）</button>
+    </div>
+  </div>
+</div>
+
+<!-- 隠蔽カード選択モーダル -->
+<div id="conceal-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:2600; flex-direction:column; align-items:center; justify-content:center;">
+  <div style="background:#333; border:2px solid #aaa; border-radius:8px; padding:20px; max-width:600px; width:90%;">
+    <h3 id="conceal-title" style="margin:0 0 12px; font-size:18px; color:#ffeb3b;">隠蔽カードを使用しますか？</h3>
+    <div id="conceal-cards" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;"></div>
+    <div style="display:flex; gap:10px; justify-content:flex-end;">
+      <button id="conceal-use" style="background:#3a3; color:#fff; border:1px solid #6c6; border-radius:4px; padding:8px 20px; font-size:14px; cursor:pointer;">使う</button>
+      <button id="conceal-skip" style="background:#555; color:#fff; border:1px solid #777; border-radius:4px; padding:8px 20px; font-size:14px; cursor:pointer;">使わない</button>
+    </div>
+  </div>
+</div>
+
+<!-- フェーズバナー (地形配置等) -->
+<div id="uf-online-game-status" class="uf-online-game-status" role="status" hidden></div>
+<div id="phase-banner">
+  <span id="phase-msg"></span>
+  <button id="phase-skip">配置を終える</button>
+</div>
+
+<!-- 右クリックメニュー -->
+<div id="ctx-menu"></div>
+
+<!-- カード拡大オーバーレイ -->
+<div id="card-overlay">
+  <img id="card-overlay-img" class="single" src="" alt="">
+  <div id="card-overlay-group" class="group-view" style="display:none;">
+    <h2 id="group-view-title"></h2>
+    <div class="toolbar">
+      <button id="flip-all-front">全部表</button>
+      <button id="flip-all-back">全部裏</button>
+    </div>
+    <div class="grid" id="group-view-grid"></div>
+  </div>
+</div>
+
+<script src="infantry_rules.js?v=challenge-formation"></script>
+<script src="scenarios.js?v=research-20261202"></script>
+<script src="discard.js"></script>
+<script src="embedded_csv.js"></script>
+<script src="cc.js?v=online-20261202"></script>
+<script src="mortar.js"></script>
+<script src="campaign.js"></script>
+<script src="uf_i18n.js?v=campaign-year-range"></script>
+<script src="lang.js?v=online-20261202"></script>
+<script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script>
+// 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
+let ufZoomPct = 100; // 開いた時は毎回 100%（前回の倍率は読み込まない）
+function ufApplyZoom(){
+  document.body.style.setProperty('--uf-zoom', ufZoomPct / 100);
+  document.body.classList.toggle('uf-zoomed', ufZoomPct !== 100);
+  document.querySelectorAll('.zoom-label').forEach(el => { el.textContent = ufZoomPct + '%'; });
+}
+function ufZoom(delta){
+  ufZoomPct = Math.max(50, Math.min(200, ufZoomPct + delta));
+  ufApplyZoom();
+}
+ufApplyZoom();
+</script>
+<script src="uf_data.js?v=online-20261202"></script>
+<script src="uf_flank.js"></script>
+<script src="uf_desert_data.js"></script>
+<script src="uf_finland_data.js"></script>
+<script src="uf_setup.js?v=online-20261202"></script>
+<script src="../report-image.js?v=jp-jpeg"></script>
+<script src="uf_report_save.js?v=action-log-copy"></script>
+<script src="uf_field.js?v=online-20261202"></script>
+<script src="uf_national_rules.js"></script>
+<script src="uf_actions.js?v=online-20261202"></script>
+<script src="uf_fire_status.js?v=online-20261202"></script>
+<script src="uf_campaign.js?v=online-20261202"></script>
+<script src="uf_phases_ui.js?v=online-20261202"></script>
+<script src="uf_ai.js?v=online-20261202"></script>
+<script src="uf_cardscore.js"></script>
+<script src="uf_vehicle_data.js"></script>
+<script src="uf_afv.js?v=online-20261202"></script>
+<script src="uf_reinforcements.js?v=bid-dyo"></script>
+<script src="uf_radio.js?v=online-20261202"></script>
+<script src="uf_ordnance.js?v=online-20261202"></script>
+<script src="uf_partisans.js?v=online-20261202"></script>
+<script src="uf_ai3.js?v=cheat-20261203"></script>
+<script src="uf_cheat.js?v=cheat-20261203"></script>
+<script src="uf_challenge.js?v=challenge-formation"></script>
+<script src="uf_scenario_book.js"></script>
+<script src="uf_scenario_editor.js?v=bid-dyo"></script>
+<script src="uf_campaign_editor.js?v=campaign-year-range"></script>
+<script src="uf_bid_dyo.js?v=bid-dyo"></script>
+<script src="uf_bid_dyo_ui.js?v=bid-dyo"></script>
+<script src="uf_online_transport.js?v=online-20261202"></script>
+<script src="uf_online_reactions.js?v=online-20261202"></script>
+<script src="uf_online_lobby.js?v=online-guide-20261202"></script>
+<script src="uf_online.js?v=online-20261202"></script>
+<script src="uf_lobby.js?v=online-20261202"></script>
+</body>
+</html>
