@@ -255,9 +255,6 @@ async function aiTurn() {
     const _pin = (state.groups.ai || []).some(g => g && !g.eliminated && g.cards.some(c => _Rn.isAlive(c) && _Rn.isPinned(c)));
     if (!_lit && !_pin) discardTurn = true;
   }
-  // 作り直し版フローチャート（uf_ai_flow.js）: 行動せずに捨て札で手札を回す手番か
-  const flow = !!(window.AI_FLOW && window.AI_FLOW.sideOn());
-  if (!discardTurn && flow && window.AI_FLOW.preferDiscard()) discardTurn = true;
   state.aiDiscardTurn = discardTurn;
   if (!discardTurn && state.phase === 'play') {
     await aiUseRadio();
@@ -361,15 +358,8 @@ async function aiTurn() {
   }
   const dumpedCards = [];
   const count = Math.min(state.aiHand.length, aiRemainingDiscard());
-  if (flow) {
-    // 手札の型に合わない札から捨てる。枚数は山札の上を読んで決める（uf_ai_flow.js）
-    window.AI_FLOW.chooseDiscards(count, state.aiActedThisTurn).forEach(card => {
-      const i = state.aiHand.indexOf(card);
-      if (i >= 0) dumpedCards.push(state.aiHand.splice(i, 1)[0]);
-    });
-  }
   const pickDiscard = aiDiscardChooser();
-  for (let i = 0; i < (flow ? 0 : count); i++) {
+  for (let i = 0; i < count; i++) {
     const pick = pickDiscard();
     if (pick.idx < 0 || (aiNightFocusFire() && !pick.junk)) break;
     dumpedCards.push(state.aiHand.splice(pick.idx, 1)[0]);
@@ -3355,19 +3345,9 @@ async function chartTurn0(nat) {
     const firstMove = hand().findIndex(c => handActionFace(c, 'MOVEMENT', 'ai'));
     const reservedCover = aiReservedCover();
     const cand = hand().map((c, i) => ({ c, i })).filter(x => !isHero(x.c) && !reservedCover.has(x.c) && !(keepMove && x.i === firstMove));
-    let n = Math.min(cand.length, aiRemainingDiscard());
+    const n = Math.min(cand.length, aiRemainingDiscard());
     if (!n) return false;
-    let pick = [];
-    if (window.AI_FLOW && window.AI_FLOW.sideOn()) {
-      // 作り直し版フローチャート: 手札の型に合わない札から、山札の上を読んで枚数を決めて捨てる（uf_ai_flow.js）
-      const allowed = new Set(cand.map(x => x.c));
-      pick = window.AI_FLOW.chooseDiscards(n, state.aiActedThisTurn).filter(c => allowed.has(c))
-        .map(c => cand.find(x => x.c === c));
-      n = pick.length;
-      if (!n) return false;
-    } else {
-      for (let k = 0; k < n; k++) { const j = Math.floor(Math.random() * cand.length); pick.push(cand.splice(j, 1)[0]); }
-    }
+    const pick = []; for (let k = 0; k < n; k++) { const j = Math.floor(Math.random() * cand.length); pick.push(cand.splice(j, 1)[0]); }
     pick.sort((a, b) => b.i - a.i);
     const dumpedCards = pick.map(({ i }) => hand().splice(i, 1)[0]);
     dumpedCards.forEach(pushTerrainToDiscard);

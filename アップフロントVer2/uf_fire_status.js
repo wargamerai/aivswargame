@@ -200,12 +200,7 @@ function canUseConcealment(grp, forOrdnance = false) {
     defenders.some(card => !ignoresConcealment(card, side));
 }
 
-function aiUseConcealment(group, fire) {
-  // 作り直し版フローチャート: 判定札を読んで、結果が変わる時だけ隠蔽を出す（uf_ai_flow.js）
-  if (group && fire && window.AI_FLOW && window.AI_FLOW.sideOn()) {
-    const picked = window.AI_FLOW.chooseConceal('ai', group, fire.fp, fire.flank);
-    if (picked) return picked;
-  }
+function aiUseConcealment() {
   const idx = aiActionCardIndex('CONCEALED');
   if (idx < 0) return [];
   const card = state.aiHand[idx];

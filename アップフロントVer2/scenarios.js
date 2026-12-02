@@ -829,75 +829,10 @@ function ufUsesVictory(scenario, id) {
     _assignCrew(groups, units);
     return groups;
   }
-  // ===== 調べた定番編成（ユーザーの指示 2026-12-02「取り込んで採用して」） =====
-  // 出典: Relative Range 8号・9号「Opening Setups Revisited」（Andrew Maly）、1号「The Deadly French?!」（Don Hawthorne）
-  //   番号つきはその兵をそのグループに。人数だけのものは、火力群=分隊長・クルー兵器・士気の高い兵、
-  //   主力（勝利を取りに行く群）=副分隊長と次に士気の高い兵、手札回し=士気の低い兵 で埋める。
-  //   役割: main=主力 / fire=火力群 / cycle=手札回し（cycle は士気の低い順）
-  const RESEARCH_FORMATIONS = {
-    A: {
-      ger: [{ role: 'main', nums: [5, 8, 7, 2] }, { role: 'fire', nums: [10, 9, 4, 6, 3, 1] }],
-      us: [{ role: 'main', nums: [12, 8, 10, 6, 2] }, { role: 'fire', nums: [11, 5, 7, 4, 9, 3, 1] }],
-      uk: [{ role: 'main', nums: [9, 10, 7, 2] }, { role: 'fire', nums: [4, 6, 8, 5, 3, 1] }],
-      rus: [{ role: 'cycle', size: 3 }, { role: 'fire', size: 7 }, { role: 'main', size: 5 }],
-      jpn: [{ role: 'cycle', size: 2 }, { role: 'fire', size: 6 }, { role: 'main', size: 5 }],
-      ita: [{ role: 'main', size: 6 }, { role: 'fire', size: 6 }, { role: 'fire', size: 6 }],
-      fra: [{ role: 'cycle', size: 2, leader: true }, { role: 'fire', size: 8 }, { role: 'cycle', size: 2 }],
-    },
-    B: {
-      ger: [{ role: 'main', size: 4 }, { role: 'fire', size: 6 }],
-      us: [{ role: 'cycle', size: 3 }, { role: 'main', size: 4 }, { role: 'fire', size: 5 }],
-      rus: [{ role: 'cycle', size: 3 }, { role: 'fire', size: 7 }, { role: 'main', size: 5 }],
-      fra: [{ role: 'cycle', size: 3 }, { role: 'fire', size: 6 }, { role: 'main', size: 4 }],
-    },
-  };
-  function researchFormation(scenario, factionKey, role, enriched) {
-    if (global.__noResearchFormation || !scenario || scenario.victoryPreset || scenario.victoryPresets ||
-        scenario.dyo || scenario.challenge || role) return null;
-    const spec = (RESEARCH_FORMATIONS[scenario.id] || {})[factionKey];
-    if (!spec) return null;
-    const total = spec.reduce((t, g) => t + (g.nums ? g.nums.length : g.size), 0);
-    if (total !== enriched.length) return null; // 兵員表が違う時は使わない
-    const pool = enriched.slice();
-    const take = (g, e) => { pool.splice(pool.indexOf(e), 1); addCard(g, e); };
-    const groups = spec.map((x, i) => { const g = _newGroup('ABCD'[i], factionKey); g._role = x.role; g._strategy = 'research'; return g; });
-    // 番号つきのグループ
-    for (let i = 0; i < spec.length; i++) {
-      if (!spec[i].nums) continue;
-      for (const n of spec[i].nums) {
-        const e = pool.find(u => u.num === n);
-        if (!e) return null;
-        take(groups[i], e);
-      }
-    }
-    const room = i => spec[i].size - groups[i].cards.length;
-    const byRole = r => spec.map((x, i) => (x.role === r && !x.nums ? i : -1)).filter(i => i >= 0);
-    const high = () => pool.slice().sort((a, b) => b.morale - a.morale);
-    const sl = () => pool.find(e => e.def && e.def.leader === '分隊長');
-    const asl = () => pool.find(e => e.def && e.def.leader === '副分隊長') || pool.find(e => e.leader);
-    // 指揮官: 分隊長は火力群（仏は捨て駒として手札回しの群に）、副分隊長は主力
-    const leaderCycle = spec.findIndex(x => x.leader && !x.nums);
-    if (leaderCycle >= 0 && sl()) take(groups[leaderCycle], sl());
-    const fires = byRole('fire'), mains = byRole('main'), cycles = byRole('cycle');
-    if (fires.length && sl()) take(groups[fires[0]], sl());
-    if (mains.length && asl()) take(groups[mains[0]], asl());
-    // クルー兵器は火力群へ（1群に1挺ずつ）
-    pool.filter(e => e.crew).forEach((e, k) => { const i = fires[k % Math.max(1, fires.length)]; if (i != null && room(i) > 0) take(groups[i], e); });
-    // 手札回しの群は士気の低い兵から
-    cycles.forEach(i => { pool.slice().sort((a, b) => a.morale - b.morale).forEach(e => { if (room(i) > 0) take(groups[i], e); }); });
-    // 火力群、主力の順に士気の高い兵から
-    [...fires, ...mains].forEach(i => { high().forEach(e => { if (room(i) > 0) take(groups[i], e); }); });
-    if (pool.length) return null;
-    _assignCrew(groups, enriched);
-    return groups;
-  }
-
   function buildAIGroupsSmart0(scenario, factionKey, role, style, equipmentHolders) {
     const units = buildUnitCards(scenario, factionKey, role);
     if (!units.length) return [];
     const enriched = _enrichUnits(units, factionKey);
-    const research = researchFormation(scenario, factionKey, role, enriched);
-    if (research) return research;
     const maneuverGoal = maneuverGoalSize(scenario, role, enriched.length);
     const isEditor = Boolean(scenario?.victoryPreset || scenario?.challenge);
     // R2 パラシュート部隊は4人以下の4グループ
