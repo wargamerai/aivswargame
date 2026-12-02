@@ -320,7 +320,7 @@ function spInit(){
   // ON 115: 燃料不足(最初からいる護衛が攻撃区域・船団区域の外にいると、D20で1なら帰投)
   if(S.fuel)G.E.filter(e=>!e.air&&!e.fixed&&e.arr==0&&alive(e)&&e.z!='AZ'&&e.z!='CZ').forEach(e=>{const r=d(20);
     if(r==1){away(e,'は燃料が足りなくなり、基地へ引き返していった。',' runs short of fuel and turns for base.');log(()=>[tr('　(燃料判定 D20=1)','  (fuel check D20=1)'),tr('　'+e.n+' 燃料判定 D20=1 → 離脱','  '+e.n+' fuel check D20=1 -> leaves')])}
-    else log(()=>[tr('　'+e.n+'の燃料は、まだもちそうだ。','  '+e.n+' still has fuel enough.'),tr('　'+e.n+' 燃料判定 D20='+r+' → 残る','  '+e.n+' fuel check D20='+r+' -> stays')])});
+    else log(()=>[tr('　'+e.n+'の燃料は、まだもちそうだ。','  '+e.n+' still has enough fuel.'),tr('　'+e.n+' 燃料判定 D20='+r+' → 残る','  '+e.n+' fuel check D20='+r+' -> stays')])});
   // SC 48: 米艦が魚雷で損傷したら、次のターンに別の米艦2隻が付き添って離脱
   if(S.usn&&G.usn){const n=G.usn,who=G.usnS.join('・');G.usn=0;G.usnS=[];
     const L=shuf(G.E.filter(e=>!e.air&&alive(e)&&/USN/.test(e.tye||''))).slice(0,2*n);
@@ -394,7 +394,7 @@ function loseAir(e,sd){
 }
 function airEngage(u,grp,cont){
   grp.forEach(e=>{e.used=1;if(cont)e.z=u.z});u.pa=G.t;
-  log(()=>[tr('◆ 副官「'+grp.map(e=>e.n).join('・')+'機が'+ZN[u.z]+'の'+u.nm+'に向かいます'+(cont?'。対空砲火を撃ってきたやつです':'')+'」','◆ XO: "'+grp.map(e=>e.n).join(' & ')+' heading for '+u.nm+' in the '+ZN[u.z]+(cont?' — the one that fired flak at us':'')+'."'),tr('◆ '+(cont?'航空機の継続攻撃: ':'航空攻撃: ')+u.nm+'('+ZN[u.z]+') ← '+grp.map(e=>e.n).join('・'),'◆ '+(cont?'Air continuation attack: ':'Air attack: ')+u.nm+' ('+ZN[u.z]+') <- '+grp.map(e=>e.n).join(', '))]);
+  log(()=>[tr('◆ 副官「'+grp.map(e=>e.n).join('・')+'機が'+ZN[u.z]+'の'+u.nm+'に向かいます'+(cont?'。対空砲火を撃ってきたやつです':'')+'」','◆ XO: "'+grp.map(e=>e.n).join(' & ')+' are heading for '+u.nm+' in the '+ZN[u.z]+(cont?' — the one that fired flak at us':'')+'."'),tr('◆ '+(cont?'航空機の継続攻撃: ':'航空攻撃: ')+u.nm+'('+ZN[u.z]+') ← '+grp.map(e=>e.n).join('・'),'◆ '+(cont?'Air continuation attack: ':'Air attack: ')+u.nm+' ('+ZN[u.z]+') <- '+grp.map(e=>e.n).join(', '))]);
   const R=SC.RA||[null,10,7,4],rr=d(20),fl=rr<=R[grp.length];
   log(()=>[tr('　'+u.nm+(fl?'は浮上したまま、対空砲火で迎え撃つ構えだ。':'は急速潜航で逃れようとしている。'),'  '+u.nm+(fl?' stays up and readies her flak.':' crash-dives to get away.')),tr('　'+u.nm+' 反応 D20='+rr+' → '+(fl?'対空射撃':'回避'),'  '+u.nm+' reaction D20='+rr+' -> '+(fl?'flak':'evade'))]);
   if(!fl){u.ev=1;u.out=1;u.eva=G.t}
@@ -406,9 +406,9 @@ function airEngage(u,grp,cont){
     if(fl){const F=FLK(u);fr=d(20);fk=fr<=fin(F/2)?2:fr<=F?1:0;
       log(()=>[tr('　'+u.nm+'の対空砲火が'+a.n+'へ!','  '+u.nm+'\'s flak reaches for '+a.n+'!'),tr('　'+u.nm+' 対空射撃 → '+a.n+' D20='+fr+'(撃墜≤'+fin(F/2)+' 損傷≤'+F+') → '+(fk==2?'撃墜':fk==1?'損傷':'外れ'),'  '+u.nm+' flak -> '+a.n+' D20='+fr+' (down<='+fin(F/2)+' damage<='+F+') -> '+(fk==2?'shot down':fk==1?'damaged':'miss'))])}
     const r=d(20),A=a.at,k=r<=fin(A/2)?2:r<=A?3:0;
-    log(()=>[tr('　'+a.n+'が爆雷を投下!'+(k==2?'水柱のあと、油と破片が広がっていく。':k==3?'至近弾。敵艦は傷ついたようだ。':'しかし手応えはない。'),'  '+a.n+' drops her charges! '+(k==2?'After the plume, oil and wreckage spread.':k==3?'A near miss — the boat is hurt.':'But nothing to show for it.')),tr('　'+a.n+' → '+u.nm+' 攻撃 D20='+r+'(撃沈≤'+fin(A/2)+' 損傷≤'+A+') → '+(k==2?'撃沈':k==3?'損傷':'失敗'),'  '+a.n+' -> '+u.nm+' attack D20='+r+' (sink<='+fin(A/2)+' damage<='+A+') -> '+(k==2?'sunk':k==3?'damaged':'failed'))]);
+    log(()=>[tr('　'+a.n+'が爆雷を投下!'+(k==2?'水柱のあと、油と破片が広がっていく。':k==3?'至近弾。敵艦は傷ついたようだ。':'しかし手応えはない。'),'  '+a.n+' drops its depth charges! '+(k==2?'After the plume, oil and wreckage spread.':k==3?'A near miss — the boat is hurt.':'But nothing to show for it.')),tr('　'+a.n+' → '+u.nm+' 攻撃 D20='+r+'(撃沈≤'+fin(A/2)+' 損傷≤'+A+') → '+(k==2?'撃沈':k==3?'損傷':'失敗'),'  '+a.n+' -> '+u.nm+' attack D20='+r+' (sink<='+fin(A/2)+' damage<='+A+') -> '+(k==2?'sunk':k==3?'damaged':'failed'))]);
     if(k==2)hitU(u,1);else if(k==3)hitU(u,0);
-    if(a.dp!=null&&r>=a.dp){a.dep=1;log(()=>[tr('　副官「'+a.n+'機、爆雷を使い切りました」','  XO: "'+a.n+' has used up her charges."'),tr('　'+a.n+' 弾切れ (D20='+r+' ≥ '+a.dp+')','  '+a.n+' out of charges (D20='+r+' >= '+a.dp+')')])}
+    if(a.dp!=null&&r>=a.dp){a.dep=1;log(()=>[tr('　副官「'+a.n+'機、爆雷を使い切りました」','  XO: "'+a.n+' has used up its depth charges."'),tr('　'+a.n+' 弾切れ (D20='+r+' ≥ '+a.dp+')','  '+a.n+' out of charges (D20='+r+' >= '+a.dp+')')])}
     if(fk)loseAir(a,fk==2);
   }
   if(fl&&u.z!='X'){u.out=1;if(u.z=='IZ'&&!u.dm)u.fl1=G.t}
@@ -425,7 +425,7 @@ function airAttacks(){
 }
 function airInit(){
   const dayT=DAYH.includes(hr(G.t));
-  G.E.filter(e=>e.air&&alive(e)).forEach(e=>{e.left--;if(e.left<=0||!dayT){e.z=null;e.s=null;log(()=>[tr(e.n+'機は燃料が尽きる前に、基地へ帰っていった。',e.n+' heads back to base before her fuel runs out.'),tr(e.n+' 帰投',e.n+' returns to base')])}});
+  G.E.filter(e=>e.air&&alive(e)).forEach(e=>{e.left--;if(e.left<=0||!dayT){e.z=null;e.s=null;log(()=>[tr(e.n+'機は燃料が尽きる前に、基地へ帰っていった。',e.n+' heads back to base before its fuel runs out.'),tr(e.n+' 帰投',e.n+' returns to base')])}});
   if(!dayT)return;
   const arrive=(e,r)=>{const z=$('#az'+e.k);e.z=z?z.value:'IZ';e.s=null;e.left=e.mode=='o'?1:2;e.pend=0;log(()=>[tr('上空に'+e.n+'機('+e.ty+')が現れ、'+ZN[e.z]+'の哨戒に就いた。',e.n+' ('+e.tye+') appears overhead and patrols the '+ZN[e.z]+'.'),tr(e.n+' 到着: '+ZN[e.z]+(r?' (D20='+r+' ≤10)':''),e.n+' arrives: '+ZN[e.z]+(r?' (D20='+r+' <=10)':''))])};
   G.E.filter(e=>e.air&&!e.gone&&!e.z&&e.sch.includes(G.t)).forEach(e=>{if(e.mode=='o')arrive(e);else e.pend=day(G.t)});
@@ -719,12 +719,12 @@ const SCI=[
  row:['1940/10',['低速','Slow'],35,15,'6/15','3 / 2','0','0','0',['なし','None'],'7 / 15',['−','−'],['連合18','Allies 18']],
  tags:[['低速','Slow'],['レーダーなし','No radar',1],['HF/DFなし','No HF/DF',1],['航空機なし','No aircraft',1],['救助艦なし','No rescue ship',1],['Uボート攻撃値15','U-boat attack 15']],
  histJ:'1940年秋、Uボート側が「幸福な時」と呼んだ時期の戦いです。カナダから英国へ向かう低速船団SC 7は、少数のスループとコルベットだけに守られていました。護衛にはレーダーもHF/DFもなく、航空機の支援もほとんどありません。Uボートは夜に浮上したまま船団に入り込み、商船20隻を沈めて、1隻も失いませんでした。U-99(クレッチマー)もこの攻撃に加わっています。',
- histE:'Autumn 1940, the period the U-boat men called the "Happy Time". Slow convoy SC 7, bound from Canada to Britain, was guarded by only a handful of sloops and corvettes, with no radar, no HF/DF and almost no air cover. Attacking surfaced at night from inside the convoy, the U-boats sank 20 merchantmen without loss. U-99 (Kretschmer) was among them.',
+ histE:'Autumn 1940, the period the U-boat men called the "Happy Time". Slow convoy SC 7, bound from Canada to Britain, was guarded by only a handful of sloops and corvettes, with no radar, no HF/DF and almost no air cover. Attacking surfaced at night from inside the convoy, the U-boats sank 20 merchantmen without loss. Kretschmer\'s U-99 took part in the attack.',
  playJ:['護衛は最初3隻、2日目0800に2隻が加わるだけで、全シナリオで最も少ない。','レーダー・HF/DF・航空機がないので、Uボートを探せるのは攻撃区域と船団区域に来てからだけ。内周・外周区域のUボートには手が出せない。','Uボートの攻撃値は15(U-99は16)と全シナリオで最も高く、魚雷1本で75%の確率で商船が沈む。','低速船団のため、Uボートの移動に+1がかかる。','連合軍は18点の持ち点から始まる。Uボートを沈めて点を稼ぐのはほぼ無理なので、取られる点を減らす戦いになる。救助艦を出すと、商船1隻で取られる点が2点から1点になる。','内周・外周区域で継続攻撃をした護衛は、D20で5以下なら船団へ戻れず離脱する。'],
  playE:['Only 3 escorts at the start and 2 more at 0800 on Day 2: the fewest of any scenario.','With no radar, HF/DF or aircraft, U-boats can only be found once they reach the Attack or Convoy Zone. Boats in the Inner and Outer Zones are out of reach.','U-boat attack value 15 (U-99: 16), the highest of all: each torpedo sinks a ship 75% of the time.','Slow convoy: U-boat movement +1.','The Allies start with 18 points. Sinking U-boats is very hard, so the battle is about limiting the points you give away. A rescue ship cuts the points per merchant sunk from 2 to 1.','An escort making a continuation attack in the Inner or Outer Zone fails to rejoin and leaves on a D20 roll of 5 or less.']},
 {k:'sc48',nm:'Slow Convoy 48',cv:'SC 48',dj:'1941年10月15日',de:'15 October 1941',
  row:['1941/10',['低速','Slow'],53,20,'10/20','4 / 16','0','0','4',['あり(3日目)','Yes (Day 3)'],'9 / 13',['−','−'],['連合15','Allies 15']],
- tags:[['低速','Slow'],['レーダーなし','No radar',1],['HF/DFなし','No HF/DF',1],['航空機','Aircraft'],['救助艦(3日目から)','Rescue ship (from Day 3)'],['米海軍の参加','US Navy joins'],['護衛の入れ替わり','Escorts change']],
+ tags:[['低速','Slow'],['レーダーなし','No radar',1],['HF/DFなし','No HF/DF',1],['航空機','Aircraft'],['救助艦(3日目から)','Rescue ship (from Day 3)'],['米海軍の参加','US Navy joins'],['護衛の入れ替わり','Changing escorts']],
  histJ:'米国の参戦前ですが、米海軍の駆逐艦が船団護衛に加わり始めた時期です。船団には多くの艦が入れ替わりで付きましたが、救助作業に手を取られ、米艦は夜の水上攻撃への対応に慣れていませんでした。護衛の顔ぶれが何度も変わり、指揮官も替わって混乱が続きます。Uボートは商船9隻と、コルベットGladiolus・駆逐艦Broadwaterを沈めました。米艦Kearnyが雷撃で損傷し、船団護衛中の米艦が雷撃を受けた最初の例になりました。',
  histE:'Before the US entered the war, US Navy destroyers had begun to join convoy escorts. Many ships escorted SC 48 in turn, but they were distracted by rescue work, the US destroyers were new to night surface attacks, and the constant changes of escort brought confusion in command. The U-boats sank 9 merchantmen plus Gladiolus and Broadwater. USS Kearny was torpedoed and damaged, the first US warship hit while escorting a convoy.',
  playJ:['護衛は最初4隻だが、1日目1600から3日目0800まで次々と増援が来て、合計20隻と全シナリオで最も多い。','ただし3日目1200に、3日目0800に着いた6隻以外の水上護衛はすべて離脱する。後半は顔ぶれががらりと変わる。','米艦が魚雷で損傷すると、次のターンに別の米艦2隻が付き添って離脱する。','レーダーとHF/DFはなく、内周区域で戦えるのはサンダーランドとカタリナの航空機(昼だけ)。','Uボートは9隻と少ないが、攻撃値は13と高い。','落伍船が2D6隻と多い状態で始まり、連合軍は15点の持ち点から始まる。'],
@@ -769,8 +769,8 @@ const SCI=[
  tags:[['高速','Fast'],['全艦レーダー','Radar on all'],['HF/DF','HF/DF'],['航空機多数','Many aircraft'],['救助艦','Rescue ship'],['霧','Fog'],['Uボート対空6','U-boat flak 6']],
  histJ:'Uボート側が「暗黒の5月」と呼んだ1943年5月の戦いです。カナダの護衛群C-2が守りました。よく訓練され装備も整った護衛に、途切れない航空支援と、音で目標を追う航空魚雷(FIDO)などの新兵器が加わりました。Uボートは落伍船3隻を沈めただけで、航空機と水上艦の攻撃で3隻を失いました。',
  histE:'May 1943, "Black May" for the U-boat arm. Canadian Escort Group C-2 escorted HX 237. Well-trained, well-equipped escorts, continuous air cover and new weapons such as FIDO, an acoustic homing torpedo dropped from aircraft, made life very hard for the U-boats. They sank only 3 stragglers and lost three boats to air and surface attack.',
- playJ:['護衛は全艦がレーダーを持つ。HF/DFはLagan、4日目に来るPathfinder・Opportune。','航空機が8機。811飛行隊のソードフィッシュ4機は護衛空母の艦載機で、2・3日目に判定なしで来るが1ターンだけ。リベレーターとサンダーランドは4・5日目に来る。','Uボートの対空値が6と高く、航空機が撃ち落とされやすい。','2日目1200と3日目1600は濃霧で低視界。','救助艦Vizalmaが付いている。','枢軸15点という大きな持ち点から始まる。Uボートは攻撃値9と弱めなので、それを守り切れるかの戦いになる。'],
- playE:['Every escort has radar. HF/DF on Lagan, plus Pathfinder and Opportune arriving Day 4.','8 aircraft. The four Swordfish of 811 Squadron fly from an escort carrier: they come on Days 2-3 with no roll, for one turn each. Liberators and Sunderlands come on Days 4-5.','U-boat flak value 6: aircraft are easily shot down.','Fog at 1200 Day 2 and 1600 Day 3 brings low visibility.','The rescue ship Vizalma sails with the convoy.','The Axis starts with 15 points. The U-boats are weaker (attack 9), so the question is whether you can hold that lead down.']}
+ playJ:['護衛は全艦がレーダーを持つ。HF/DFはLagan、4日目に来るPathfinder・Opportune。','航空機が8機。811飛行隊のソードフィッシュ4機は護衛空母の艦載機で、2・3日目に判定なしで来るが1ターンだけ。リベレーターとサンダーランドは4・5日目に来る。','Uボートの対空値が6と高く、航空機が撃ち落とされやすい。','2日目1200と3日目1600は濃霧で低視界。','救助艦Vizalmaが付いている。','枢軸が15点の持ち点から始まる。Uボートは攻撃値9と弱めなので、被害を抑えながらUボートを沈め、この差を逆転できるかの戦いになる。'],
+ playE:['Every escort has radar. HF/DF on Lagan, plus Pathfinder and Opportune arriving Day 4.','8 aircraft. The four Swordfish of 811 Squadron fly from an escort carrier: they come on Days 2-3 with no roll, for one turn each. Liberators and Sunderlands come on Days 4-5.','U-boat flak value 6: aircraft are easily shot down.','Fog at 1200 Day 2 and 1600 Day 3 brings low visibility.','The rescue ship Vizalma sails with the convoy.','The Axis starts with 15 points. The U-boats are weaker (attack 9), so the task is to keep your losses low and sink enough U-boats to overturn that lead.']}
 ];
 function showPick(){
   document.body.classList.add('picking');
