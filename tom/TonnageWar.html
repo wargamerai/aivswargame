@@ -635,7 +635,8 @@ const RG={
 const RGN={'AZ:B':'前方','AZ:S':'右舷正横','AZ:T':'後方','AZ:P':'左舷正横'};
 function targets(e){
   const z0=e.p0.z,s0=e.p0.s,T=[{z:z0,s:s0,st:1}];
-  (e.air?['OZ','IZ']:ADJ[z0]).forEach(z=>{if(z==z0)return;if(z=='AZ')SECS.forEach(s=>T.push({z:'AZ',s}));else T.push({z,s:null})});
+  // 1回の移動で内側か外側へ1区域。攻撃区域の中は、どの区画・境目へも移れる
+  (e.air?['OZ','IZ']:ADJ[z0]).forEach(z=>{if(z=='AZ')SECS.forEach(s=>{if(!(z0=='AZ'&&s==s0))T.push({z:'AZ',s})});else if(z!=z0)T.push({z,s:null})});
   return T;
 }
 function hlSvg(){
