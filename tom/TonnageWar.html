@@ -449,7 +449,7 @@ function p2(){
     u.z='AZ';u.s=s;u.mo=1;u.ch.forEach(e=>{e.z='AZ';e.s=s});
   });
   G.U.filter(u=>u.z=='IZ'&&!u.out&&!u.ev&&!u.mo&&!u.dm).forEach(u=>{
-    if(u===G.cb&&G.U.some(x=>x!==u&&!x.out&&(x.z=='E'||x.z=='OZ'))){log(()=>[tr(u.nm+'は触接艇として、船団の周りに留まり見張りを続けている。',u.nm+' stays on as the shadower, keeping watch on the convoy.'),tr('　'+u.nm+' 触接艇として内周区域に留まる','  '+u.nm+' stays in Inner Zone as shadower')]);return}
+    if(u===G.cb&&G.U.some(x=>x!==u&&!x.out&&(x.z=='E'||x.z=='OZ'))){log(()=>[tr(u.nm+'は触接艇として、船団の周りに留まり見張りを続けている。',u.nm+' stays on as the shadower, keeping watch on the convoy.'),tr('　'+u.nm+' 触接艇として内周区域に留まる','  '+u.nm+' stays in Inner Zone as shadower')]);G.soft=(G.soft||0)+1;return}
     const v=thr(FAST?8:10,'az'),r=d(20);
     if(r<=v){const rr=d(20)+(hv(G.t)?2:0),s=secOf(rr);u.z='AZ';u.s=s;log(()=>[tr('副官「艦長、'+u.nm+'が船団の'+SEC[s]+'から接近中です!」','XO: "Captain, '+u.nm+' is closing on the convoy\'s '+SEC[s].toLowerCase()+'!"'),tr('　'+u.nm+' 攻撃区域へ D20='+r+' ≤ '+v+' → '+SEC[s]+' (D20='+rr+')','  '+u.nm+' -> Attack Zone D20='+r+' <= '+v+' -> '+SEC[s]+' (D20='+rr+')')])}
   });
@@ -495,6 +495,7 @@ function report(){
 }
 function saveRep(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report()],{type:'text/plain'}));a.download='TonnageWar_'+SCID+'_log.txt';a.click()}
 function endTurn(){
+  G.skip=0;
   G.E.forEach(e=>{if(e.role=='DC')e.role='';e.used=0});
   G.decoy=0;G.illum=0;G.evade=0;
   {const t=G.tt,bad=t.sh>=3||t.es>0||t.ad>0,q=!(t.sh||t.us||t.ud||t.es||t.ed||t.ad),tn=G.t,A=G.a,X=G.x;
@@ -522,6 +523,12 @@ function endTurn(){
 const NOEV=[['見張り員は双眼鏡で海面をなめるように見渡し、ソナー員は息を詰めて耳を澄ませている。副官「艦長、敵の気配はありません」','Lookouts sweep the sea with binoculars while the sonar operator holds his breath. XO: "Captain, no sign of the enemy."'],['全艦が警戒を怠らず海面を探るが、潜望鏡も雷跡も見当たらない。副官「このフェイズ、我々の出番はなさそうです」','Every ship scans the water — no periscope, no wake. XO: "Looks like we have nothing to do this phase."'],['ソナーに反応はなく、水平線にも敵影はない。副官「艦長、護衛は待機のままです」','Nothing on sonar, nothing on the horizon. XO: "Captain, the escorts stand by."']];
 const NOEV2=[['副官「艦長、動ける護衛はもういません。すでに全艦が手を尽くしました」','XO: "Captain, no escort is left that can act. Every ship has done all she can."'],['護衛はいずれも持ち場を離れられず、ただ海を見守るしかない。','None of the escorts can leave station; they can only watch the sea.']];
 const NOEV3=[['海は静かだ。副官「艦長、これといった動きはありません」','The sea is calm. XO: "Captain, nothing to report."'],['見張り員からの報告はない。聞こえるのは波の音だけだ。','No word from the lookouts. Only the sound of the waves.'],['敵にも味方にも、動きは見られない。','No movement on either side.']];
+// 何も起きないフェイズを飛ばす: 押したターンのあいだだけ有効。初期フェイズと護衛移動(プレイヤーが操作する)では止まる
+function go(){
+  step();
+  while(G.skip&&!G.over&&G.quiet&&G.st!=0&&G.st!=2&&!(G.st==8&&G.uq&&G.uq.length))step();
+}
+function skipOn(){G.skip=1;go()}
 function step(){
   if(G.over)return;
   G.sn++;
@@ -529,7 +536,7 @@ function step(){
   if(s==-1){G.E.filter(e=>!e.air&&e.arr==0&&!e.fixed).forEach(place);log(()=>[tr('副官「艦長、全艦、配置につきました」','XO: "Captain, all ships are on station."'),tr('全艦配置完了','All ships placed')]);G.st=0;render();return}
   if(s==0)log(()=>[tr('━━ '+day(G.t)+'日目 '+hh(G.t)+'(ターン'+(G.t+1)+'/'+TURNS+')'+(hv(G.t)?' 視界良好':' 視界不良')+(storm(G.t)?'・嵐':'')+' ━━','━━ Day '+day(G.t)+' '+hh(G.t)+' (Turn '+(G.t+1)+'/'+TURNS+')'+(hv(G.t)?' Good visibility':' Poor visibility')+(storm(G.t)?', storm':'')+' ━━')]);
   if(!(s==8&&G.uq))log(()=>[tr('▼ '+ST[s],'▼ '+ST[s])]);
-  const n0=G.nlog;
+  const n0=G.nlog,sf0=G.soft||0;
   if(s==0){G.arr=[];G.tt={us:0,ud:0,es:0,ed:0,sh:0,ad:0};G.a0=G.a;G.x0=G.x}
   const P0=posMap(layout()),E0=items('E',null).map(o=>o.k);
   const U0=new Set(G.E.filter(e=>e.used).map(e=>e.n));G.did=[];G.didRun=0;G.det={};
@@ -537,6 +544,7 @@ function step(){
   if([3,5,7].includes(s)){G.did=G.E.filter(e=>e.used&&!U0.has(e.n)).map(e=>e.n);G.didRun=1}
   if(s==1){G.E.forEach(e=>{e.p0=e.z?{z:e.z,s:e.s}:null});G.mvStart={};G.sel=null}
   addArrows(P0,E0);
+  G.quiet=s>0&&s<9&&G.nlog-n0==(G.soft||0)-sf0;
   if(s<9&&G.nlog==n0){
     const at=[3,5,7].includes(s);
     const has=G.E.some(ok);
@@ -699,7 +707,7 @@ function render(){
     if(G.did&&G.did.length)p+='<div>'+tr('直前の護衛攻撃で出動した護衛(赤い枠)','Escorts that acted in the last attack phase (red frame)')+': '+G.did.join(tr('、',', '))+'</div>';
     else if(G.didRun)p+='<div>'+tr('直前の護衛攻撃: 出動した護衛はいません。','Last attack phase: no escort acted.')+'</div>';
     if(G.didRun)p+='<div>'+tr('Uボートの枠: 水色=探知成功、白い点線=探知できず','U-boat frames: cyan = detected, dashed white = not detected')+'</div>';
-    bt='<button onclick="step()">'+(G.st<0?tr('ゲーム開始','Start game'):G.st==8&&G.uq&&G.uq.length?tr(G.uq[0].nm+' の攻撃を見る(残り'+G.uq.length+'隻)','Watch '+G.uq[0].nm+' attack ('+G.uq.length+' left)'):tr(ST[G.st]+'を実行','Run: '+ST[G.st]))+'</button>';
+    bt='<button onclick="go()">'+(G.st<0?tr('ゲーム開始','Start game'):G.st==8&&G.uq&&G.uq.length?tr(G.uq[0].nm+' の攻撃を見る(残り'+G.uq.length+'隻)','Watch '+G.uq[0].nm+' attack ('+G.uq.length+' left)'):tr(ST[G.st]+'を実行','Run: '+ST[G.st]))+'</button>'+(G.st>0&&G.st!=2&&G.st<9&&!(G.st==8&&G.uq&&G.uq.length)?(G.skip?' <span class="m">'+tr('(このターンは、何も起きないフェイズを飛ばします)','(skipping phases where nothing happens this turn)')+'</span>':' <button onclick="skipOn()" style="background:transparent;color:var(--ac)">'+tr('何も起きないフェイズを飛ばす','Skip quiet phases')+'</button>'):'');
   }
   $('#panel').innerHTML=p;$('#btnbar').innerHTML=bt;
   $('#zls').innerHTML=LB.map(l=>'<div class="zl" style="left:'+l[2]*100+'%;top:'+l[3]*100+'%">'+tr(l[0],l[1])+'</div>').join('');
