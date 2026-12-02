@@ -67,7 +67,6 @@
     if (role === 'attacker' && uses(['D', 'H', 'Q'])) return { dist: 5, need: 5 };
     if (role === 'attacker' && uses(['L', 'S', 'P'])) return { dist: 5, need: 4 };
     if (role === 'attacker' && uses(['I'])) return { dist: 5, need: 4 };
-    if (role === 'attacker' && uses(['R'])) return { dist: 3, need: 5 }; // R: 距離チット3〜5の1グループに指揮官を含む5人
     return null;
   }
   function mainGroup() {
@@ -145,8 +144,7 @@
       pinned: (st().groups.ai || []).some(g => alive(g) && g.cards.some(c => r.isAlive(c) && r.isPinned(c))),
       ownMoving: (st().groups.ai || []).some(g => alive(g) && global.aiIsGroupMoving(g)),
       enemyMoving: (st().groups.player || []).some(g => alive(g) && global.aiIsGroupMoving(g)),
-      // 得点・勝利に使う地形札は捨てない: B・G・W・Pは建物、Nは森林（ジャングルでは建物も森林になる）
-      keepType: uses(['N']) ? 'WOODS' : uses(['B', 'G', 'W', 'P']) ? 'BUILDINGS' : null,
+      buildingsCount: uses(['B', 'G', 'N']),
       reserved: global.aiReservedCover(),
     };
   }
@@ -168,7 +166,7 @@
       const role = roleOf(c);
       let s;
       if (role === 'hero' || ctx.reserved.has(c) || (st().aiHand === hand && global.aiProtectRally(i, k)) ||
-          (ctx.keepType && type(c) === ctx.keepType)) s = 100;
+          (ctx.buildingsCount && type(c) === 'BUILDINGS')) s = 100;
       else if (role === 'dead') s = 0;
       else if (role === 'fire' && needOf(c) > ctx.maxFP) s = 1;
       else s = null;

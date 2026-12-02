@@ -1823,8 +1823,7 @@ function aiGroupWantsAdvance(g, i) {
 function aiMovementPolicy() {
   const scenario = state.scenario;
   if (scenario?.dyo) return UF_BID_DYO.aiPolicy(scenario.dyo.goal);
-  // シナリオの方針（死守・後退）は守備側のAIの方針。AIが攻撃側の時は使わない（M〜W版フローチャート 2026-12-02）
-  if (scenario?.aiPolicy && state.aiRole !== 'attacker') return scenario.aiPolicy;
+  if (scenario?.aiPolicy) return scenario.aiPolicy;
   if (state.aiRole === 'defender' && scenario?.defenderInitialBuildings) return 'hold';
   if (state.aiRole === 'defender' && (scenario?.id === 'D' || scenario?.id === 'E')) return 'retreat';
 }
