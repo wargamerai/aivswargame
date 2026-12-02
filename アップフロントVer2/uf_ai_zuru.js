@@ -1,18 +1,21 @@
-// uf_ai_zuru.js — ずる版だけの AI（ユーザーの指示 2026-12-03「根本みなおせ」）
-//   段階は火力ではなく勝利条件で決める。前に出ないと勝てない
-//   ・主力は勝利地点（シナリオAなら距離4）に届くまで、撃てる時でも前進する。届いたら防御地形で止まって守る
-//   ・ほかのグループは、前進の機会（正面の敵にピン・敵が移動中・敵が直前に射撃・ずる①）なら射撃より前進を先にする
-//     撃てなければ前進する（時間切れの点数は 距離×ピンでない兵）
-//   ・止まる地形カードが手札になくても、前進の機会なら前進する（機会がない時は地形カードがある時だけ）。
-//     AI同士の対戦で、いつでも前進は31%、機会の時だけは46%（相手はこれまでの AI、48局ずつ）
-//   ・移動カードと回復カードはぎりぎりまで手札に残す（自分からは捨てない）
+// uf_ai_zuru.js — ずる版だけの AI（ユーザーの指示 2026-12-03）
+//   段階は勝利条件で決める。前に出ないと勝てない。主力は勝利地点（シナリオAなら自分の距離チット4）まで前進する
+//   グループごとに、相手の火力を見て「移動モード」と「射撃モード」を切り替える
+//     移動モード: 相手が直前の手番で射撃した / 相手の火力がピン・移動中などで4分の3以下 / 相手の火力が4以下
+//     射撃モード: それ以外。前進せずに撃ってピンを取りにいく
+//   移動モードでも、移動カードと止まるための守りの地形カードがそろってから前進する
+//     （相手の火力が4以下なら地形カードはなくてよい）。ずる①は射撃モードでも前進できる（地形カードは必要）
+//   線はAI同士の対戦（相手はこれまでの AI、32局ずつ）で決めた: 半分・2 は41%、4分の3・4 は47%
+//   距離4に届いたグループは前進しない。守りの地形にいなければ横移動だけする
+//   移動カード2枚・回復カード1枚（主力にピンがあれば2枚）・守りの地形カード2枚までは自分から捨てない
+//   （それより多い分は、手札が埋まって撃てなくなるので捨ててよい）
 //   守備・退却のシナリオ、夜間、シナリオE はこれまでの AI のまま
 (function (global) {
   'use strict';
   const AI3 = global.AI3;
   if (!AI3) return;
   const ai3Turn = global.aiTurn, ai3Wants = global.aiGroupWantsAdvance, oldCover = global.aiHasCoverToMove;
-  const Z = global.UF_ZURU = { enemyFired: false };
+  const Z = global.UF_ZURU = { enemyFired: false, stats: global.UF_ZURU_STATS ? {} : null };
   const R = () => global.INFANTRY_RULES;
   const st = () => global.state;
   const type = c => (c && c.terrain && String(c.terrain.type)) || '';
@@ -20,7 +23,7 @@
   const pinnedIn = g => g.cards.some(c => R().isAlive(c) && R().isPinned(c));
   const isCower = c => { const SH = global.SCENARIO_HELPERS; return !!(SH && SH.isCardDisabledAsTerrain && SH.isCardDisabledAsTerrain(st().scenario, c, st().aiRole === 'attacker')); };
 
-  const P = Z.P = Object.assign({ cover: 'opp' }, global.UF_ZURU_P || {}); // cover: always=地形なしでも前進 / opp=前進の機会の時だけ / never=地形がある時だけ
+  const P = Z.P = Object.assign({ weak: 4, half: 0.75, keepMove: 2, keepCover: 2 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
   function sideOn() {
     const s = global.UF_ZURU_SIDE !== undefined ? global.UF_ZURU_SIDE : global.UF_AI3_SIDE;
     if (s === undefined) return true;
@@ -63,23 +66,42 @@
   const isMain = i => mainIndexes().indexOf(i) >= 0;
   const mainPinned = () => mainIndexes().some(i => pinnedIn(st().groups.ai[i]));
 
-  // ---------- 前進の機会（盤面から分かること）
-  function threatOf(i) {
-    const enemies = (st().groups.player || []).map((e, ei) => ({ e, ei })).filter(x => alive(x.e));
-    if (!enemies.length) return null;
-    const opp = enemies.find(x => x.ei === i);
-    if (opp) return opp.e;
-    const g = st().groups.ai[i];
-    enemies.sort((a, b) => R().relativeRange(g.distance, a.e.distance) - R().relativeRange(g.distance, b.e.distance));
-    return enemies[0].e;
+  // ---------- 移動モードと射撃モード
+  /** グループ i を撃てる相手全体の、今の火力と全員が健在な時の火力 */
+  function fireAgainst(i) {
+    const g = st().groups.ai[i], key = global.getFactionKey(st().player);
+    let cur = 0, full = 0;
+    (st().groups.player || []).forEach((e, ei) => {
+      if (!alive(e)) return;
+      try { if (global.pillboxRelation && global.pillboxRelation('player', ei, i) === 'blocked') return; } catch (err) { /* 判定できなければ数える */ }
+      const base = R().relativeRange(e.distance, g.distance);
+      const dist = Math.abs(ei - i) <= 1 ? base : Math.max(0, base - 1);
+      const crewMap = global.buildCrewMapFromPairs(e);
+      cur += R().calcGroupFirepower(e, key, dist, { moving: global.isMovingIgnoringOverlays(e), crewMap });
+      const fresh = Object.assign({}, e, { cards: e.cards.map(c => (R().isAlive(c) ? Object.assign({}, c, { pinned: false }) : c)) });
+      full += R().calcGroupFirepower(fresh, key, dist, { moving: false, crewMap });
+    });
+    return { cur, full };
   }
-  function opportunity(i) {
-    if (Z.enemyFired) return '相手が射撃した直後';
-    const t = threatOf(i);
-    if (!t) return '正面に敵がいない';
-    if (global.isMovingIgnoringOverlays(t)) return '正面の敵が移動中';
-    if (pinnedIn(t)) return '正面の敵にピン';
-    return null;
+  function mode(i) {
+    const f = fireAgainst(i);
+    if (f.cur <= P.weak) return { move: true, weak: true, why: '相手の火力がほとんどない（' + f.cur + '）' };
+    if (Z.enemyFired) return { move: true, why: '相手が射撃した直後' };
+    if (f.cur <= f.full * P.half) return { move: true, why: '相手の火力が落ちている（' + f.cur + '/' + f.full + '）' };
+    return { move: false, why: '射撃モード（相手の火力 ' + f.cur + '）' };
+  }
+  const coverCard = c => { try { return global.aiCanUseOwnTerrain(c) && R().calcTerrainMod([c], false, { japanBuildings: global.jungleRulesActive() }) < 0; } catch (e) { return false; } };
+  /** 止まるための守りの地形カードが手札にあるか（前進した先で置けるもの） */
+  function hasCover(g, i) {
+    const projected = Object.assign({}, g, { distance: (g.distance || 0) + 1 });
+    const reserved = global.aiReservedCover();
+    return st().aiHand.some(c => (!reserved.has(c) || reserved.get(c) === g) && global.aiCoverFits(c, projected, i));
+  }
+  /** 前進してよいか */
+  function mayAdvance(g, i) {
+    if (Z.cheatGroup === i) return hasCover(g, i);
+    const m = mode(i);
+    return m.move && (m.weak || hasCover(g, i));
   }
   // 相手が射撃したかは、相手の手番の終わりに覚えておく（手番の終わりで射撃の記録が消えるため）
   const oldEndPlayer = global.endPlayerTurn;
@@ -87,6 +109,14 @@
     global.endPlayerTurn = function () {
       try { Z.enemyFired = (st().groups.player || []).some(g => g && (g.firedFPThisTurn || 0) > 0); } catch (e) { Z.enemyFired = false; }
       return oldEndPlayer.apply(this, arguments);
+    };
+  }
+  // AI 同士の検証（sim）では相手も endAITurn で手番を終えるので、こちらでも覚える
+  const oldEndAI = global.endAITurn;
+  if (typeof oldEndAI === 'function') {
+    global.endAITurn = function () {
+      try { if (!sideOn()) Z.enemyFired = (st().groups.ai || []).some(g => g && (g.firedFPThisTurn || 0) > 0); } catch (e) { /* 記録だけ */ }
+      return oldEndAI.apply(this, arguments);
     };
   }
 
@@ -97,18 +127,22 @@
     if (global.aiStrikeNeedsPillbox(g, i) || global.aiGroupHasUsableFlame(g) || global.aiGroupHasDemo(g)) return true;
     return !atGoal(g);
   };
-  // 止まるための地形カードが今なくても前進する（止まる地形は補充で引く）
+  // 前進は移動モードで、移動カードと守りの地形カードがそろってから（横移動は今までどおり）
   global.aiHasCoverToMove = function (g, i, advance) {
-    if (!applies() || oldCover(g, i, advance)) return oldCover(g, i, advance) || false;
-    return P.cover === 'always' || (P.cover === 'opp' && !!opportunity(i));
+    if (!applies() || !advance) return oldCover(g, i, advance);
+    return mayAdvance(g, i);
   };
 
   // ---------- 手札の残し方
   function keepValue(c, ss) {
     const ty = type(c);
     if (ty === 'HERO') return 10;
-    if (ty === 'MOVEMENT') return 9;
-    if (ty.indexOf('RALLY') === 0) return mainPinned() ? 9.5 : 8.5;
+    // 同じ種類の何枚目か（手札が移動・回復だけで埋まって撃てなくならないように、残す枚数に上限を置く）
+    const nth = pred => st().aiHand.filter(pred).indexOf(c);
+    if (ty === 'MOVEMENT') return nth(k => type(k) === 'MOVEMENT') < P.keepMove ? 9 : 2;
+    if (ty.indexOf('RALLY') === 0) return nth(k => type(k).indexOf('RALLY') === 0) < (mainPinned() ? 2 : 1) ? (mainPinned() ? 9.5 : 8.5) : 2;
+    // 前進に使う守りの地形カード: 勝利地点に届いていないグループがあれば残す
+    if (coverCard(c) && (st().groups.ai || []).some(g => alive(g) && !atGoal(g)) && nth(coverCard) < P.keepCover) return 7;
     return AI3.value(c, ss);
   }
   const KEEP = 8; // これ以上の札（移動・回復・英雄）は自分からは捨てない
@@ -178,37 +212,43 @@
       // 1. 前に出られない理由をつぶす（回復・鉄条網・川・地雷原など）
       await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine']);
       if (over()) return;
-      // 2. 主力: 勝利地点まで前進。届いたら防御地形で止まる
-      for (const i of mainIndexes()) {
-        if (over() || !free(i)) continue;
-        const g = s.groups.ai[i];
+      // 2. 前進: 主力が先。移動モードで、移動カードと守りの地形カードがそろったグループだけ
+      const say = t => { if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', t, 'ai'); };
+      const gs = s.groups.ai || [];
+      const order = mainIndexes().concat(gs.map((g, i) => i).filter(i => !isMain(i)));
+      for (const i of order) {
+        const g = gs[i];
+        if (over() || !free(i) || g._role === 'cycle') continue;
         const moving = global.isMovingIgnoringOverlays(g);
         if (atGoal(g)) {
+          // 距離4: 前進しない。移動中なら地形で止まり、平地なら守りの地形に入るために横移動
           if (moving) await act(() => global.aiTryPlaceOwnTerrain(i));
-          else if (R().currentTerrainType(g) === 'PLAIN' && hasMove()) await act(() => global.aiTryMove({ only: new Set([i]), lateral: true }));
+          else if (isMain(i) && R().currentTerrainType(g) === 'PLAIN' && hasMove()) {
+            if (await act(() => global.aiTryMove({ only: new Set([i]), lateral: true }))) say('距離4なので横移動で守りの地形へ（GROUP ' + g.name + '）');
+          }
           continue;
         }
-        if (hasMove()) { if (await act(() => global.aiTryMove(only(i)))) continue; }
-        if (moving && free(i)) await act(() => global.aiTryPlaceOwnTerrain(i));
-      }
-      if (over()) return;
-      // 3. ほかのグループ: 前進の機会なら射撃より先に前進
-      const gs = s.groups.ai || [];
-      for (let i = 0; i < gs.length; i++) {
-        if (over() || isMain(i) || !free(i) || !hasMove() || gs[i]._role === 'cycle' || atGoal(gs[i])) continue;
-        const why = opportunity(i);
-        const cheat = !why && global.UF_CHEAT && global.UF_CHEAT.on && global.UF_CHEAT.advanceAllowed && global.UF_CHEAT.advanceAllowed();
-        if (!why && !cheat) continue;
-        if (await act(() => global.aiTryMove(only(i)))) {
-          if (cheat) global.UF_CHEAT.noteAdvance();
-          else if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', '前進の機会: ' + why + '（GROUP ' + gs[i].name + '）', 'ai');
+        // 移動中のグループは、守りの地形で止まる
+        if (moving && await act(() => global.aiTryPlaceOwnTerrain(i))) continue;
+        if (Z.stats && isMain(i)) { const m0 = mode(i), k = [hasMove() ? 'M' : 'm', m0.move ? 'V' : 'f', hasCover(g, i) ? 'C' : 'c'].join(''); Z.stats[k] = (Z.stats[k] || 0) + 1; }
+        if (!hasMove()) continue;
+        const m = mode(i);
+        if (m.move) {
+          if (await act(() => global.aiTryMove(only(i)))) say('移動モード: ' + m.why + '（GROUP ' + g.name + '）');
+          continue;
+        }
+        // 射撃モードでも、ずる①（相手の手札に射撃カードがない）なら前進
+        const C = global.UF_CHEAT;
+        if (C && C.on && C.advanceAllowed && C.advanceAllowed()) {
+          Z.cheatGroup = i;
+          try { if (await act(() => global.aiTryMove(only(i)))) C.noteAdvance(); } finally { Z.cheatGroup = null; }
         }
       }
       if (over()) return;
       // 4. 撃てるグループは撃つ。移動中のグループは地形で止める
       await run(['fireMoving', 'flank', 'mortar', 'fireAny']);
       await run(['ownTerrain']);
-      // 5. 撃てなかったグループは前に出る（時間切れの点数のため）。残りの行動
+      // 5. 残りの行動（前進は2と同じ条件がそろったグループだけ）
       await run(['smoke', 'shift', 'move', 'ownTerrain', 'cycleFire', 'cycle', 'guard', 'repair', 'crew']);
     }
     if (over()) return;
@@ -260,5 +300,5 @@
     if (!R() || !applies()) return ai3Turn();
     return turnZ();
   };
-  Z.goalDistance = goalDistance; Z.mainIndexes = mainIndexes; Z.opportunity = opportunity; Z.keepValue = keepValue;
+  Z.goalDistance = goalDistance; Z.mainIndexes = mainIndexes; Z.mode = mode; Z.fireAgainst = fireAgainst; Z.keepValue = keepValue;
 })(typeof window !== 'undefined' ? window : this);
