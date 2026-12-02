@@ -56,6 +56,28 @@ function renderUFActionLog() {
   list.replaceChildren(rows);
   list.scrollTop = list.scrollHeight;
 }
+async function ufCopyActionLog() {
+  const status = document.getElementById('uf-action-log-copy-status');
+  const text = UF_REPORT.events.map(entry => {
+    const row = ufActionLogRow(entry);
+    return `${row.firstChild.textContent}  ${entry.text}`;
+  }).join('\n');
+  if (!text) {
+    status.textContent = radioText('まだ記録はありません', 'No actions recorded');
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    status.textContent = radioText('コピー済み', 'Copied');
+  } catch {
+    status.textContent = '';
+    const dialog = document.getElementById('uf-action-log-dialog');
+    const field = document.getElementById('uf-action-log-text');
+    field.value = text;
+    dialog.showModal();
+    field.select();
+  }
+}
 /** 出来事を記録し、右下の行動ログにも表示する。 */
 function ufReportLog(kind, text, side) {
   if (typeof state === 'undefined' || !state || (state.phase !== 'play' && state.phase !== 'gameover')) return;

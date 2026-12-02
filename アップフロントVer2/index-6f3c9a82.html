@@ -336,7 +336,11 @@
     display: flex; flex-direction: column; background: #222; border: 1px solid #555; border-radius: 4px;
     color: #eee; font-size: 12px;
   }
-  .ap-action-log h2 { margin: 0; padding: 4px 6px; font-size: 12px; border-bottom: 1px solid #555; }
+  .ap-action-log header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #555; }
+  .ap-action-log h2 { margin: 0; margin-right: auto; font-size: 12px; }
+  #uf-action-log-list { user-select: text; -webkit-user-select: text; }
+  #uf-action-log-text { display: block; width: min(70ch, 75vw); height: 45vh; user-select: text; -webkit-user-select: text; }
+  #uf-action-log-dialog::backdrop { background: #0008; }
   #uf-action-log-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0 6px; list-style: none; }
   #uf-action-log-list li { padding: 4px 0; border-bottom: 1px solid #3d3d3d; overflow-wrap: anywhere; }
   #uf-action-log-list li b { display: block; color: #bbb; font-size: 11px; }
@@ -1174,12 +1178,22 @@
     </div>
     </div><!-- /.ap-controls -->
     <section class="ap-action-log" aria-labelledby="uf-action-log-title">
-      <h2 id="uf-action-log-title">行動ログ</h2>
+      <header>
+        <h2 id="uf-action-log-title">行動ログ</h2>
+        <span id="uf-action-log-copy-status" role="status"></span>
+        <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
+      </header>
       <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
       <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
     </section>
   </div>
 </div>
+
+<dialog id="uf-action-log-dialog" aria-labelledby="uf-action-log-copy-label">
+  <p id="uf-action-log-copy-label">行動ログを選択しました。コピーしてください。</p>
+  <textarea id="uf-action-log-text" aria-labelledby="uf-action-log-title" readonly></textarea>
+  <form method="dialog"><button type="submit">閉じる</button></form>
+</dialog>
 
 <!-- 前進/後退選択モーダル -->
 <div id="move-dir-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:2600; flex-direction:column; align-items:center; justify-content:center;">
@@ -1271,7 +1285,7 @@ ufApplyZoom();
 <script src="uf_finland_data.js"></script>
 <script src="uf_setup.js?v=online-20261202"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
-<script src="uf_report_save.js?v=online-20261202"></script>
+<script src="uf_report_save.js?v=action-log-copy"></script>
 <script src="uf_field.js?v=online-20261202"></script>
 <script src="uf_national_rules.js"></script>
 <script src="uf_actions.js?v=online-20261202"></script>
