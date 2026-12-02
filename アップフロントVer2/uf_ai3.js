@@ -132,7 +132,10 @@
       }
       return n;
     };
-    if (!global.aiVehicleGullyAvailable() || key === 'ger') {
+    // 作り直し版フローチャート（uf_ai_flow.js）: 行動せずに捨て札で手札を回す手番か
+    const flow = !!(global.AI_FLOW && global.AI_FLOW.sideOn());
+    const skipActions = flow && global.AI_FLOW.preferDiscard();
+    if (!skipActions && (!global.aiVehicleGullyAvailable() || key === 'ger')) {
       await global.aiUseRadio();
       if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
       await global.aiUseOrdnance();
@@ -140,7 +143,9 @@
       await global.aiTrySniperCheck();
       if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
       // まず、札の揃い具合に関係なくやること
-      await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine', 'fireMoving', 'ownTerrain']);
+      // 敵が崩壊まであと2人以内なら射撃を先にする（uf_ai_flow.js）
+      const first = flow && global.AI_FLOW.fireFirst() ? ['fireMoving', 'fireAny'] : [];
+      await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', ...first, 'rally', 'cross', 'wire', 'mine', 'fireMoving', 'ownTerrain']);
       const ss = stages(), rd = ready(ss);
       // 撃てるなら撃ち、動ける札が揃っていれば動く。どちらもできなければ、このターンは捨てて手札を入れ替える
       const anyFireStage = ss.some(x => x.stage !== 'move');
@@ -163,7 +168,14 @@
       }
     }
     const ss2 = stages(), dumped = [];
-    while (global.aiRemainingDiscard() - dumped.length > 0 && st.aiHand.length > 0) {
+    if (flow) {
+      // 手札の型に合わない札から捨てる。枚数は山札の上を読んで決める（uf_ai_flow.js）
+      global.AI_FLOW.chooseDiscards(global.aiRemainingDiscard(), st.aiActedThisTurn).forEach(c => {
+        const i = st.aiHand.indexOf(c);
+        if (i >= 0) dumped.push(st.aiHand.splice(i, 1)[0]);
+      });
+    }
+    while (!flow && global.aiRemainingDiscard() - dumped.length > 0 && st.aiHand.length > 0) {
       const reservedCover = global.aiReservedCover();
       let bi = -1, bv = Infinity;
       st.aiHand.forEach((c, i) => {
