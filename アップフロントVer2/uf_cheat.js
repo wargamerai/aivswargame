@@ -35,6 +35,15 @@
     // turnCount は両軍の手番ごとに1つ進む。AI の前の手番（2つ前）で使っていれば今回は使わない
     return !(C.lastAdvanceTurn != null && t - C.lastAdvanceTurn <= 2);
   }
+  C.advanceAllowed = advanceAllowed;
+  /** ずるで判断が変わって前進した時に数える */
+  C.noteAdvance = function () {
+    const c = cycle();
+    C.advanceUsed[c] = (C.advanceUsed[c] || 0) + 1;
+    C.lastAdvanceTurn = st().turnCount || 0;
+    C.count.advance++;
+    note('ずる①: 相手に射撃札がないので前進（この巡 ' + C.advanceUsed[c] + '/' + C.advanceMax + '）');
+  };
   /** uf_ai3.js の手番から呼ぶ。rd = いつもの判断、runMove = 前進を実行する関数 */
   C.tryAdvance = async function (rd, runMove) {
     if (!advanceAllowed()) return false;
@@ -44,11 +53,7 @@
     const before = st().aiActionCount;
     const n = await runMove();
     if (!n && st().aiActionCount === before) return false;
-    const c = cycle();
-    C.advanceUsed[c] = (C.advanceUsed[c] || 0) + 1;
-    C.lastAdvanceTurn = st().turnCount || 0;
-    C.count.advance++;
-    note('ずる①: 相手に射撃札がないので前進（この巡 ' + C.advanceUsed[c] + '/' + C.advanceMax + '）');
+    C.noteAdvance();
     return true;
   };
 
