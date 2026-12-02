@@ -680,7 +680,7 @@ function render(){
   let p='',bt='';
   if(G.over){p='<div><b>'+tr('公開日誌','Public Log')+'</b></div><pre style="white-space:pre-wrap;font-size:12px;margin:4px 0">'+report().replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>';bt='<button onclick="saveRep()">'+tr('テキストで保存','Save as text')+'</button> <button onclick="init()">'+tr('もう一度','Play again')+'</button>'}
   else{
-    if(G.st==-1)p='<div><b>'+tr('シナリオ','Scenario')+'</b> '+sel('scn',Object.keys(SCN).map(k=>[k,tr(SCN[k].name,SCN[k].en)]),SCID,'init(this.value)')+'</div><div><b>'+tr('初期配置','Initial placement')+'</b> '+tr('開始時の護衛を置いてください','Place the starting escorts.')+'</div>'+placeForm(G.E.filter(e=>!e.air&&e.arr==0&&!e.fixed));
+    if(G.st==-1)p='<div><b>'+tr('シナリオ','Scenario')+'</b> '+sel('scn',Object.keys(SCN).map(k=>[k,tr(SCN[k].name,SCN[k].en)]),SCID,'init(this.value)')+' <a href="scenarios.html'+(EN?'?lang=en':'')+'">'+tr('シナリオの説明を見て選ぶ','Read the scenarios and choose')+'</a></div><div><b>'+tr('初期配置','Initial placement')+'</b> '+tr('開始時の護衛を置いてください','Place the starting escorts.')+'</div>'+placeForm(G.E.filter(e=>!e.air&&e.arr==0&&!e.fixed));
     else if(G.st==0)p=initForm();
     else if(G.st==2)p=moveForm();
     if([3,5,7].includes(G.st)){const c=G.E.filter(e=>ok(e)&&(!e.air||G.st==3));p+='<div><b>'+ST[G.st]+'</b> '+tr('攻撃できる護衛(緑の枠)','Escorts able to attack (green frame)')+': '+(c.length?c.map(e=>e.n).join(tr('、',', ')):tr('なし','none'))+'</div>'}
@@ -702,5 +702,5 @@ function render(){
   const blocks=[];lines.forEach(x=>{if(x.t[0]=='━'||x.t[0]=='▼'||!blocks.length)blocks.push([]);blocks[blocks.length-1].push(x)});
   const Lg=$('#log');Lg.innerHTML=blocks.reverse().map(b=>b.map(x=>{const h=x.t[0]=='━'?'<b>'+x.t+'</b>':x.t[0]=='▼'?'<span class="m">'+x.t+'</span>':x.t;return x.n?'<span class="nw">'+h+'</span>':h}).join('<br>')).join('<br>');Lg.scrollTop=0;
 }
-init();
+{const q=new URLSearchParams(location.search).get('scn');init(q&&SCN[q]?q:undefined)}
 </script></body></html>
