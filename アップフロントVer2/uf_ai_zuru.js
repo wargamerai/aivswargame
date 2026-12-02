@@ -1,7 +1,7 @@
 // uf_ai_zuru.js — ずる版だけの AI（ユーザーの指示 2026-12-03）
 //   段階は勝利条件で決める。前に出ないと勝てない。主力は勝利地点（シナリオAなら自分の距離チット4）まで前進する
 //   グループごとに、相手の火力を見て「移動モード」と「射撃モード」を切り替える
-//     移動モード: 相手が直前の手番で射撃した / 相手の火力がピン・移動中などで4分の3以下 / 相手の火力が4以下
+//     移動モード: 相手が直前の手番で射撃した / 相手の火力がピン・移動中などで半分以下（ユーザーの指示） / 相手の火力が4以下
 //     射撃モード: それ以外。前進せずに撃ってピンを取りにいく
 //   移動モードでも、移動カードと止まるための守りの地形カードがそろってから前進する
 //     （相手の火力が4以下なら地形カードはなくてよい）。ずる①は射撃モードでも前進できる（地形カードは必要）
@@ -23,7 +23,7 @@
   const pinnedIn = g => g.cards.some(c => R().isAlive(c) && R().isPinned(c));
   const isCower = c => { const SH = global.SCENARIO_HELPERS; return !!(SH && SH.isCardDisabledAsTerrain && SH.isCardDisabledAsTerrain(st().scenario, c, st().aiRole === 'attacker')); };
 
-  const P = Z.P = Object.assign({ weak: 4, half: 0.75, keepMove: 2, keepCover: 2 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
+  const P = Z.P = Object.assign({ weak: 4, half: 0.5, keepMove: 2, keepCover: 2 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
   function sideOn() {
     const s = global.UF_ZURU_SIDE !== undefined ? global.UF_ZURU_SIDE : global.UF_AI3_SIDE;
     if (s === undefined) return true;
