@@ -1,5 +1,5 @@
 'use strict';
-// API版（index-llm.html）用の app.js の写し。違いは保存先と、連合軍の移動の案を Claude に聞くところだけ
+// API版（index-llm.html）用の app.js の写し。違いは保存先と、連合軍の判断を Claude に聞くところ（llm.js）だけ
 
 (() => {
   const R = BulgeRules, D = BulgeData, AI = BulgeAI;
@@ -77,6 +77,15 @@
     const opponents = R.onMap(state, R.enemy(R.actor(state)));
     const distance = hex => Math.min(...opponents.map(unit => R.distance(unit.hex, hex)), Infinity);
     eventDraft = R.eventOptions(state, card).sort((a, b) => distance(a) - distance(b))[0] ?? null;
+    // API版: イベントの対象を Claude に聞き、返ってきたら差し替える
+    const asked = state, askedCard = card;
+    BulgeLLM.event(asked, askedCard, R.eventOptions(state, card), hex => {
+      if (state !== asked || card !== askedCard) return;
+      eventDraft = hex;
+      eventEffect = R.chit(card).event === 'air' &&
+        R.at(state, hex).some(unit => unit.side === 'german' && !unit.marker && unit.disrupted) ? 'pile' : 'disrupt';
+      render();
+    });
     eventEffect = eventDraft && R.chit(card).event === 'air' &&
       R.at(state, eventDraft).some(unit => unit.side === 'german' && !unit.marker && unit.disrupted) ? 'pile' : 'disrupt';
   }
@@ -725,7 +734,23 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
       const corrected = R.apply(state, {type: 'correct-initial-bridge', side: R.actor(state)});
       if (corrected.ok) state = corrected.state;
     }
-    if (automate && ['setup', 'support'].includes(state.phase) && !assigningSupport()) prepareSupport();
+    if (automate && ['setup', 'support'].includes(state.phase) && !assigningSupport()) {
+      // API版: 連合軍の支援チットは、Claude が決めた配属を先に行い、残りはこれまでの AI
+      const asked = state;
+      const llm = R.actor(state) === 'allied' && !(state.phase === 'setup' ? state.setupConfirmed : state.supportConfirmed) &&
+        BulgeLLM.support(asked, list => {
+          if (state !== asked) return;
+          for (const a of list) {
+            const result = R.apply(state, {type: 'assign', unit: a.unit, chit: a.chit, side: 'allied'});
+            if (result.ok) state = result.state;
+          }
+          prepareSupport();
+          save();
+          prepare(false);
+          render();
+        });
+      if (!llm) prepareSupport();
+    }
     if (automate && (moving() || planning()) && !germanTurn()) {
       const side = R.actor(state);
       for (const unit of R.onMap(state, side)) {
@@ -737,25 +762,48 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     }
     if (automate && aiMovement()) {
       movePlan = AI.moves(state);
-      // API版: Claude に移動の案を聞き、返ってきたら差し替える（llm.js）
-      if (typeof BulgeLLM !== 'undefined') {
-        const asked = state;
-        BulgeLLM.request(asked, plan => {
-          if (state !== asked || !aiMovement()) return;
-          movePlan = R.previewMoves(state, plan).valid;
-          render();
-        });
-      }
+      // API版: Claude に移動の案を聞き、返ってきたら差し替える（それまではこれまでの AI の案）
+      const asked = state;
+      BulgeLLM.moves(asked, plan => {
+        if (state !== asked || !aiMovement()) return;
+        movePlan = R.previewMoves(state, plan).valid;
+        render();
+      });
     }
     if (automate && !practice && planning() && !germanTurn()) {
-      const attacks = AI.attacks(state);
-      if (attacks.length) {
+      const applyAttacks = attacks => {
+        if (!attacks.length) return;
         const result = R.apply(state, {type: 'attacks', side: 'allied', attacks, revision: state.revision});
         if (result.ok) state = result.state;
         else message = {text: result.error, error: true};
-      }
+      };
+      // API版: 攻撃は Claude の答えを待ってから決める。失敗したらこれまでの AI の攻撃
+      const asked = state;
+      const fallback = AI.attacks(state);
+      const llm = BulgeLLM.attacks(asked, fallback, attacks => {
+        if (state !== asked) return;
+        applyAttacks(attacks);
+        save();
+        prepare(false);
+        render();
+      });
+      if (!llm) applyAttacks(fallback);
     }
     if (state !== beforeAdmin) save();
+    // API版: 補給ポイント・増援と再登場の配置・混乱からの回復も Claude が決める
+    if (automate && !practice && !germanTurn() && ['supply', 'reinforce', 'reentry', 'recovery'].includes(state.phase)) {
+      const asked = state, askedPhase = state.phase;
+      BulgeLLM.admin(asked, actions => {
+        if (state !== asked) return;
+        for (const action of actions) {
+          const result = R.apply(state, action);
+          if (result.ok) state = result.state;
+        }
+        save();
+        prepare(state.phase !== askedPhase);
+        render();
+      });
+    }
     proposeEvent();
     if (moving() && ['attack', 'second'].includes(state.peiper?.stage)) {
       selected = state.peiper.unit;
@@ -2320,6 +2368,7 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     if (!dialog.open) dialog.showModal();
   }
 
+  window.__bulgeRender = () => render();
   function render() {
     if (hasPendingEvent() && !manualEvent() && card !== state.events[0]) proposeEvent();
     projection = moving() ? R.previewMoves(state, movePlan) : {state};
