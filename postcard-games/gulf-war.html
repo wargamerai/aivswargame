@@ -330,6 +330,9 @@
 .turn-panel .turn-alert { margin: 0 13px 9px; }
 .turn-panel .panel-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .turn-panel #turn-report-status { flex: none; white-space: nowrap; }
+.final-timeline { padding: .8rem 1rem; border-bottom: 1px solid var(--line, #425365); }
+.final-timeline h3 { margin: 0 0 .45rem; font-size: .95rem; }
+.final-timeline pre { max-height: 22rem; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.65; }
 .turn-income {
   display: grid;
   grid-template: "leader oil" 17px "roll roll" 17px / max-content minmax(0, 1fr);
@@ -446,6 +449,10 @@
       </section>
       <section class="panel log-panel" aria-labelledby="log-title">
         <div class="panel-head"><h2 id="log-title">対局記録</h2><span class="note" id="deck-status"></span><button type="button" id="download-timeline" disabled>年表を保存</button></div>
+        <section class="final-timeline" id="final-timeline" aria-labelledby="final-timeline-title" hidden>
+          <h3 id="final-timeline-title">湾岸戦争　対局年表</h3>
+          <pre id="final-timeline-text" tabindex="0"></pre>
+        </section>
         <p class="note history-empty" id="log-empty">対局が始まると、出目と結果が表示されます。</p>
         <ol class="log" id="log"></ol>
       </section>
@@ -612,6 +619,24 @@ const Gulf = (() => {
   function log(s,msg){
     s.log.unshift({round:round(s),turn:s.turn,actor:current(s),text:msg});
   }
+  function recordTimelineEvent(s,text){
+    const entry={round:round(s),text};
+    s.timeline.push(entry);
+    return entry;
+  }
+  function finalTimeline(s){
+    const year=number=>'XX'+String((90+number)%100).padStart(2,'0');
+    const lines=s.timeline.map(entry=>year(entry.round)+' '+entry.text);
+    if(s.winner){
+      const prestige=s.states[s.winner].score;
+      const tied=s.deckLeaders.length>1;
+      const result=tied ? s.deckLeaders.map(name).join('、')+'が威信'+prestige+'で並び、引き分け。'
+        : s.deckLeaders.length ? name(s.winner)+'が威信'+prestige+'で、山札2巡終了時に勝利！'
+        : name(s.winner)+'が威信'+prestige+'に到達。'+name(s.winner)+'の勝利！';
+      lines.push(year(round(s))+' '+result);
+    }
+    return lines;
+  }
   function protectedPrestige(s,id){
     const nuclear=s.states[id].facility?.type==='nuke'?nuclearPrestige:0;
     return minors.reduce((total,minor)=>{
@@ -642,9 +667,13 @@ const Gulf = (() => {
     area.prestige={owner:id,points:(area.prestige?.points??0)+points};
     score(s,id,points);
   }
-  function loseLeader(s,id){
+  function loseLeader(s,id,cause='illness'){
     const c=s.states[id];
     const retained=protectedPrestige(s,id);
+    const outgoing=name(id)+'の'+leader(s,id).name;
+    const change=cause==='revolution' ? name(id)+'に革命政権が樹立。'
+      : outgoing+(cause==='assassination'?'が暗殺された。':'が病死した。');
+    c.successionEvent=recordTimelineEvent(s,change);
     log(s,name(id)+'の'+leader(s,id).name+'が死亡。威信'+(c.score-retained)+'を失った。'+
       (retained?'中小国・核兵器の威信 '+retained+' は維持。':''));
     const replacement=drawLeader(s);
@@ -726,6 +755,10 @@ const Gulf = (() => {
   function appoint(s,id,key){
     if(!selectLeader(s,id,key))return false;
     const c=s.states[id],retained=protectedPrestige(s,id);
+    if(c.successionEvent){
+      c.successionEvent.text+=leader(s,id).name+'が就任した。';
+      delete c.successionEvent;
+    }
     log(s,name(id)+'の'+leader(s,id).name+'が就任。初期威信 '+(c.score-retained)+'。'+
       (retained?'引き継いだ威信 ＋'+retained+'。':''));
     return true;
@@ -749,7 +782,7 @@ const Gulf = (() => {
     const s={
       player, rng:(seed>>>0)||73939133, order:[...ids.slice(index),...ids.slice(0,index)],
       index:0, turn:0, left:2, used:[], phase:'setup', winner:null, pending:null,
-      succession:null, closingTurn:false, reviewTurns, skipTurnReview:false, turnReport:null, refills:[], lastCard:null, log:[],
+      succession:null, closingTurn:false, reviewTurns, skipTurnReview:false, turnReport:null, refills:[], lastCard:null, log:[], timeline:[],
       states:{}, territory:{}, deck:[], discard:[], deckPass:1, deckLeaders:[], leaderDeck:[], leaderDiscard:[],
     };
     s.leaderDeck=shuffle(s,leaders.map(l=>l.id));
@@ -936,6 +969,7 @@ const Gulf = (() => {
       removeMinorPrestige(s,p.target);
       release(t);
       t.army=board[p.target].army;
+      recordTimelineEvent(s,'多国籍軍が'+name(p.target)+'を解放した。');
       log(s,name(p.target)+'は中立に戻った。');
     }else log(s,'多国籍軍は'+name(p.target)+'を解放できなかった。');
   }
@@ -969,6 +1003,7 @@ const Gulf = (() => {
     ussr:{type:'suAid',card:'ussr',units:2,label:'ソ連の援軍（戦力 +2）'},
   };
   function startAttack(s,actor,target){
+    recordTimelineEvent(s,name(actor)+'が'+name(target)+'を攻撃。');
     const attackers=[actor];
     if(target==='israel'||s.states[target]){
       const queue=after(s,actor).filter(id=>id!==target&&neighbors(s,id,target)&&
@@ -1202,7 +1237,7 @@ const Gulf = (() => {
         prompt(s);
         return true;
       case 'assassinate':
-        if(check(s,target===id?4:3,'元首暗殺'))loseLeader(s,target);
+        if(check(s,target===id?4:3,'元首暗殺'))loseLeader(s,target,'assassination');
         break;
       case 'israeliTerror':
         if(check(s,4,'イスラエルへのテロ'))score(s,id,1);
@@ -1214,22 +1249,25 @@ const Gulf = (() => {
         }
         break;
       case 'revolt':
-        if(check(s,target===id?4:Math.abs(c.score-s.states[target].score),'革命'))loseLeader(s,target);
+        if(check(s,target===id?4:Math.abs(c.score-s.states[target].score),'革命'))loseLeader(s,target,'revolution');
         break;
       case 'annex':
         if(check(s,4,'同盟国への革命')){
           const t=s.territory[target];
           release(t);
           t.annexed=id;
+          recordTimelineEvent(s,name(id)+'が'+name(target)+'を併合。');
           log(s,name(id)+'が'+name(target)+'を併合。威信 +4。');
           scoreMinorPrestige(s,id,target,minorAnnexPrestige);
         }
         break;
       case 'raid':
         s.states[target].facility=null;
+        recordTimelineEvent(s,name(target)+'の原子力発電所が破壊された。');
         log(s,name(target)+'の原子力発電所が破壊された。');
         break;
       case 'firstStrike':
+        recordTimelineEvent(s,'イスラエルが'+name(target)+'を攻撃。');
         prepareCombat(s,'firstStrike',{actor:id,target});
         return true;
       case 'incite':
@@ -1237,10 +1275,12 @@ const Gulf = (() => {
         break;
       case 'plant':
         c.facility={type:'plant',ready:s.turn+ids.length};
+        recordTimelineEvent(s,name(id)+'が原子力発電所を建設。');
         log(s,name(id)+'が原子力発電所を建設。');
         break;
       case 'nuke':
         c.facility={type:'nuke'};
+        recordTimelineEvent(s,name(id)+'が原子力発電所を核兵器へ転換。');
         log(s,name(id)+'が原子力発電所を核兵器へ転換。核兵器保有の威信 ＋'+nuclearPrestige+'。');
         score(s,id,nuclearPrestige);
         break;
@@ -1248,6 +1288,7 @@ const Gulf = (() => {
         if(check(s,diplomacyLimit(s,id,target),'外交')){
           log(s,name(id)+'の威信 +2。'+(s.territory[target]?name(target)+'と同盟。':''));
           if(s.territory[target]){
+            if(s.territory[target].ally!==id)recordTimelineEvent(s,name(id)+'と'+name(target)+'の同盟が発表された。');
             s.territory[target].ally=id;
             scoreMinorPrestige(s,id,target,2);
           }else score(s,id,2);
@@ -1338,7 +1379,7 @@ const Gulf = (() => {
   }
   return {nations,minors,nodes,board,links,figure,cards,routes,labels,cardActions,markers,limit,
     create,candidates,setup,succeed,current,round,leader,incomeTarget,oil,strength,defendingNation,defenseStrength,
-    israelAirStrength,playerAttackPrestige,israelAttackPrestige,minorAnnexPrestige,options,description,act,responses,react,ai,nextPlayer};
+    israelAirStrength,playerAttackPrestige,israelAttackPrestige,minorAnnexPrestige,options,description,act,responses,react,ai,nextPlayer,finalTimeline};
 })();
 if(typeof module!=='undefined')module.exports=Gulf;
 
@@ -1867,17 +1908,20 @@ const GulfMap = (() => {
   function downloadTimeline(){
     if(!s?.log.length)return;
     const lines=['湾岸戦争　対局年表'];
-    let previousTurn=null;
-    for(const entry of [...s.log].reverse()){
-      if(entry.turn!==previousTurn){
-        lines.push('', '第'+entry.round+'ラウンド ｜ '+G.board[entry.actor].name+' ｜ 手番 '+(entry.turn+1));
-        previousTurn=entry.turn;
+    if(s.winner)lines.push(...G.finalTimeline(s));
+    else {
+      let previousTurn=null;
+      for(const entry of [...s.log].reverse()){
+        if(entry.turn!==previousTurn){
+          lines.push('', '第'+entry.round+'ラウンド ｜ '+G.board[entry.actor].name+' ｜ 手番 '+(entry.turn+1));
+          previousTurn=entry.turn;
+        }
+        lines.push('・'+entry.text);
       }
-      lines.push('・'+entry.text);
-    }
-    lines.push('', s.winner?'最終威信':'現時点の威信');
-    for(const [id,nation] of Object.entries(G.board)){
-      if(s.states[id])lines.push(nation.name+' '+s.states[id].score);
+      lines.push('', '現時点の威信');
+      for(const [id,nation] of Object.entries(G.board)){
+        if(s.states[id])lines.push(nation.name+' '+s.states[id].score);
+      }
     }
     const file=new Blob(['\ufeff',lines.join('\r\n'),'\r\n'],{type:'text/plain;charset=utf-8'});
     const url=URL.createObjectURL(file);
@@ -1890,6 +1934,8 @@ const GulfMap = (() => {
   function renderLog(){
     const log=byId('log');
     log.replaceChildren();
+    byId('final-timeline').hidden=!s?.winner;
+    byId('final-timeline-text').textContent=s?.winner?G.finalTimeline(s).join('\n'):'';
     byId('log-empty').hidden=Boolean(s?.log.length);
     byId('deck-status').textContent=s?'山札 '+s.deck.length+'枚 · 捨て札 '+s.discard.length+'枚':'';
     byId('download-timeline').disabled=!s?.log.length;
