@@ -435,13 +435,8 @@ async function pursue(u,extra){
   const det=P.filter(e=>detect(e,u,1));
   if(!det.length){log(()=>[tr('　'+u.nm+'は音もなく闇に消えた。追跡はここまでだ。','  '+u.nm+' vanishes without a sound. The chase ends here.'),tr('　'+u.nm+' 見失う(追跡終了)','  '+u.nm+' lost (pursuit ends)')]);u.ch=[];return}
   u.ch=det;
-  const armed=(OPT.share?P:det).filter(e=>!e.gone&&!e.dep);
-  const attackers=OPT.manual?await chooseAttack(u,armed,det):armed;
-  for(const e of attackers){
-    if(u.z=='X')break;
-    escAtk(e,u,1);
-    if(u.z!='X'&&!u.ch.includes(e))u.ch.push(e);
-  }
+  const attackers=OPT.manual?await chooseAttack(u,det.filter(e=>!e.gone&&!e.dep),det):det;
+  attackers.forEach(e=>{if(!e.gone&&u.z!='X'&&!e.dep)escAtk(e,u,1)});
   if(SP().rejoin&&u.z!='X'&&(u.z=='IZ'||u.z=='OZ'))P.forEach(e=>{
     if(e.gone)return;const r=d(20);
     if(r<=5){e.gone=1;e.away=1;u.ch=u.ch.filter(x=>x!==e);log(()=>[tr('　'+e.n+'は追撃に深入りし、船団へ戻れなくなった。戦列から外れる。','  '+e.n+' has chased too far and cannot rejoin the convoy. She drops out of the line.'),tr('　'+e.n+' 復帰判定 D20='+r+' ≤5 → 戻れず離脱','  '+e.n+' rejoin check D20='+r+' <=5 -> cannot rejoin')])}
@@ -897,7 +892,7 @@ function applyStatic(){
   $('#legend').innerHTML=tr('f=攻撃済み / EV=回避・緊急潜航 / 損=損傷 / 追=追跡中 / d=弾切れ / DC=おとり / RS=救助艦<br>赤い矢印=Uボートの動き / 黄色い矢印=護衛の動き / ✕=除去(このターンの分)','f=has attacked / EV=evading or crash-dived / DMG=damaged / PUR=pursuing / d=depth charges spent / DC=decoy / RS=rescue ship<br>Red arrow=U-boat movement / Yellow arrow=escort movement / ✕=removed (this turn)');
   $('#tb').innerHTML='<button onclick="fz(-1)" title="'+tr('文字を小さく','Smaller text')+'">A−</button> <button onclick="fz(1)" title="'+tr('文字を大きく','Larger text')+'">A+</button> <button onclick="toggleLang()">'+(EN?'日本語':'English')+'</button>';
   $('#opt').innerHTML='<label><input type="checkbox" id="manual-combat"'+(OPT.manual?' checked':'')+' onchange="setManual(this.checked)"> '+tr('護衛の索敵・攻撃を手動で選ぶ','Choose escort searches and attacks manually')+'</label><br>'
-    +'<label><input type="checkbox" id="osh"'+(OPT.share?' checked':'')+' onchange="OPT.share=this.checked?1:0"> '+tr('同じ索敵隊・追跡隊で探知を共有する','Share detection within the search or pursuit group')+'</label><br>'+tr('日誌の表示','Log style')+': '+sel('ost',[['0',tr('物語調(副官の報告)','Narrative (XO reports)')],['1',tr('判定だけ表示','Judgments only')]],OPT.plain?'1':'0','OPT.plain=this.value==\'1\'?1:0;render()');
+    +'<label><input type="checkbox" id="osh"'+(OPT.share?' checked':'')+' onchange="OPT.share=this.checked?1:0"> '+tr('探知を味方で共有する(ルール通り)','Share detection with allies (as per rules)')+'</label><br>'+tr('日誌の表示','Log style')+': '+sel('ost',[['0',tr('物語調(副官の報告)','Narrative (XO reports)')],['1',tr('判定だけ表示','Judgments only')]],OPT.plain?'1':'0','OPT.plain=this.value==\'1\'?1:0;render()');
   $('#opt').style.display=G.st==-1?'':'none';
   {const zz=[1,1.15,1.3,1.5,1.75][OPT.z]||1;document.body.style.zoom=zz;document.documentElement.style.setProperty('--z',zz)}
 }
