@@ -3,10 +3,19 @@
 <head>
 <script src="../nobrowserback.js"></script>
 <script src="../nv_i18n.js"></script>
+<script>
+try {
+  const fleet = JSON.parse(localStorage.getItem('campaignFleet') || 'null');
+  if (localStorage.getItem('scenarioMode') === 'savo' && fleet?.battleName === 'サボ島沖海戦') {
+    document.documentElement.setAttribute('data-savo-battle', '');
+  }
+} catch (e) { /* A saved battle is not available. */ }
+</script>
 <script src="../nv_lang.js"></script>
 <meta charset="UTF-8">
 <title>決戦連合艦隊 ハブ</title>
 <style>
+html[data-savo-battle] #nvLangBox { display: none; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: #0a0a1a; color: #222; font-family: monospace; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
