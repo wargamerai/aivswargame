@@ -162,6 +162,8 @@ async function aiTryInfiltrate(opts) {
       const tgt = state.groups.player[ti];
       if (!tgt.cards.some(c => R.isAlive(c))) continue;
       if (opts && opts.noAfv && window.AFV && window.AFV.isAfvGroup(tgt)) continue; // チャート: 対人への侵入（AFV のグループは肉薄の行で）
+      // ずる版から渡される条件（渡されない時は今までどおり）
+      if (!_demoHere && opts && opts.targetOk && !opts.targetOk(gi, ti)) continue;
       if (!_demoHere && !tgt.italianSurrender) {
         if (window.__inChart) {
           const playerKey = getFactionKey(state.player);
