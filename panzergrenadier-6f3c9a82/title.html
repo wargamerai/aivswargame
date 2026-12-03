@@ -452,10 +452,13 @@ function startGame() {
     side: selectedSide,
     mode: selectedMode,
   });
+  if (new URLSearchParams(window.location.search).get('llm') === '1') params.set('llm', '1'); // API版
   window.location.href = 'hub.html?' + params.toString();
 }
 
 init();
+// API版の時は見出しに表示する
+if (new URLSearchParams(window.location.search).get('llm') === '1') { const h = document.querySelector('h1'); if (h) h.textContent += '（API版）'; }
 </script>
 </body>
 </html>
