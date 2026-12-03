@@ -64,6 +64,39 @@
     return best >= 0 ? [best] : [];
   }
   const isMain = i => mainIndexes().indexOf(i) >= 0;
+
+  // ---------- 車両（ユーザーの指示 2026-12-03）
+  //   車両は相手の一番大きなグループを撃ってピンにし、その隙に主力が前に出る。
+  //   狙うのは一番大きなグループだけ。前進は、そのグループとの相対距離4まで
+  const isAfvG = g => !!(g && global.AFV && global.AFV.isAfvGroup && global.AFV.isAfvGroup(g));
+  /** 車両がある攻め側の流れを使うか（AI 側に生きている車両がいる時） */
+  const hasAfv = () => (st().groups.ai || []).some(g => alive(g) && isAfvG(g));
+  /** 相手の一番大きなグループ（生きている兵が一番多い。同じならピンでない兵が多い方） */
+  function biggestTarget() {
+    let best = -1, bn = -1, bu = -1;
+    (st().groups.player || []).forEach((g, i) => {
+      if (!alive(g) || isAfvG(g)) return;
+      const n = g.cards.filter(c => R().isAlive(c)).length;
+      const u = g.cards.filter(c => R().isAlive(c) && !R().isPinned(c)).length;
+      if (n > bn || (n === bn && u > bu)) { best = i; bn = n; bu = u; }
+    });
+    return best;
+  }
+  function rangeToBiggest(g) {
+    const b = biggestTarget();
+    return b < 0 ? null : R().relativeRange(g.distance, st().groups.player[b].distance);
+  }
+  // 車両の射撃（主砲は aiUseOrdnance、機関銃は aiFireAt）は、一番大きなグループ（と相手の車両）だけにする
+  function afvTargetSkip(si, ti) {
+    try {
+      if (!applies()) return false;
+      const g = st().groups.ai[si];
+      if (!isAfvG(g) || isAfvG(st().groups.player[ti])) return false;
+      const b = biggestTarget();
+      return b >= 0 && ti !== b;
+    } catch (e) { return false; }
+  }
+  global.__aiFireSkip = afvTargetSkip; // 機関銃（uf_ai.js の aiFireAt が見る）
   const mainPinned = () => mainIndexes().some(i => pinnedIn(st().groups.ai[i]));
 
   // ---------- 移動モードと射撃モード
@@ -100,6 +133,7 @@
   /** 前進してよいか */
   function mayAdvance(g, i) {
     if (Z.cheatGroup === i) return hasCover(g, i);
+    if (Z.afvMove === i) return true; // 車両の前進は守りの地形を待たない
     const m = mode(i);
     return m.move && (m.weak || hasCover(g, i));
   }
@@ -124,6 +158,7 @@
   global.aiGroupWantsAdvance = function (g, i) {
     if (!applies() || g._role === 'cycle') return ai3Wants(g, i);
     if (g._role === 'hold') return false;
+    if (isAfvG(g)) { const rr = rangeToBiggest(g); return rr != null && rr < 4; } // 車両は一番大きなグループとの相対距離4まで
     if (global.aiStrikeNeedsPillbox(g, i) || global.aiGroupHasUsableFlame(g) || global.aiGroupHasDemo(g)) return true;
     return !atGoal(g);
   };
@@ -170,6 +205,11 @@
       cc: async () => await global.aiTryBanzai() || global.aiTryCC(), infiltrate: () => global.aiTryInfiltrate({ targetOk: infilOk }), ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
       flameFire: global.aiTryFlameFire, demoInfil: () => global.aiTryInfiltrate({ demoOnly: true }),
       fireAny: global.aiTryFireAny, flank: global.aiTryFlankEncircle, smoke: global.aiTryPlaceOwnSmoke, move: global.aiTryMove,
+      // 車両がある攻め側の煙幕: 移動中か平地にいるグループにだけ（ユーザーの指示 2026-12-03）。車両がなければ今までどおり
+      // 通常版の AI にあってずる版の流れになかった行動（ユーザーの指示 2026-12-03）
+      afvOverrun: async () => global.AFV ? global.AFV.aiTryOverrun() : false, afvCC: async () => global.AFV ? global.AFV.aiTryCCAfv() : false,
+      streamExit: global.aiTryStreamExit, trench: global.aiTryTrench,
+      smokeV: () => (hasAfv() ? global.aiTryPlaceOwnSmoke({ movingOrPlain: true }) : global.aiTryPlaceOwnSmoke()),
       cycleFire: global.aiTryCycleFire, cycle: global.aiTryCycleMove,
       guard: global.aiTryGuardChange, heroWound: global.aiTryHeroWound, shift: global.aiTryGroupShift,
     };
@@ -202,10 +242,14 @@
     const free = i => !s.aiActedGroups.has(i) && !s.aiFiredGroups.has(i) && alive(s.groups.ai[i]);
     const only = i => ({ only: new Set([i]) });
 
-    if (!global.aiVehicleGullyAvailable() || key === 'ger') {
+    if (!global.aiVehicleGullyAvailable() || key === 'ger') acts: {
       await global.aiUseRadio();
       if (over()) return;
-      await global.aiUseOrdnance();
+      // 車両の射撃: 主力が動く前に、相手の一番大きなグループ（と相手の車両）だけを狙って撃ち、ピンにする（ユーザーの指示 2026-12-03）
+      await global.aiUseOrdnance(plan => !(isAfvG(s.groups.ai[plan.source]) && afvTargetSkip(plan.source, plan.targetIndex)));
+      if (over()) return;
+      // 車両の発煙弾。撃った手番は、ほかの行動をしない（通常版の AI と同じ）
+      if (await global.aiTryAfvSmoke()) break acts;
       if (over()) return;
       await global.aiTrySniperCheck();
       if (over()) return;
@@ -221,8 +265,20 @@
         }
       }
       if (over()) return;
+      // 0b. 車両: 主砲で撃てなかった時は、主力が動く前に機関銃で一番大きなグループを撃つ（ユーザーの指示 2026-12-03）
+      //     効果の見込みが低い射撃（攻撃の値3未満）は、今までどおり撃たない
+      for (let vi = 0; vi < (s.groups.ai || []).length; vi++) {
+        if (over()) return;
+        const b = biggestTarget();
+        if (b < 0 || !isAfvG(s.groups.ai[vi]) || !free(vi)) continue;
+        await act(() => global.aiFireAt([b], { onlyGroup: vi }));
+      }
+      if (over()) return;
+      // 撃たなかった車両は、オーバーラン・車両の白兵戦（相手の条件は通常版の AI と同じ）
+      await run(['afvOverrun', 'afvCC']);
+      if (over()) return;
       // 1. 前に出られない理由をつぶす（回復・鉄条網・川・地雷原など）
-      await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine']);
+      await run(['weapon', 'receive', 'loner', 'ccRetreat', 'streamExit', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine']);
       if (over()) return;
       // 2. 前進: 主力が先。移動モードで、移動カードと守りの地形カードがそろったグループだけ
       const say = t => { if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', t, 'ai'); };
@@ -230,7 +286,7 @@
       const order = mainIndexes().concat(gs.map((g, i) => i).filter(i => !isMain(i)));
       for (const i of order) {
         const g = gs[i];
-        if (over() || !free(i) || g._role === 'cycle') continue;
+        if (over() || !free(i) || g._role === 'cycle' || isAfvG(g)) continue; // 車両はこの後で
         const moving = global.isMovingIgnoringOverlays(g);
         if (atGoal(g)) {
           // 距離4: 前進しない。移動中なら地形で止まり、平地なら守りの地形に入るために横移動
@@ -256,12 +312,22 @@
           try { if (await act(() => global.aiTryMove(only(i)))) C.noteAdvance(); } finally { Z.cheatGroup = null; }
         }
       }
+      // 3. 車両: 撃たなかった車両は、一番大きなグループとの相対距離4まで前に出る（ユーザーの指示 2026-12-03）
+      for (let vi = 0; vi < gs.length; vi++) {
+        if (over()) return;
+        const g = gs[vi];
+        if (!isAfvG(g) || !free(vi) || !hasMove() || global.isMovingIgnoringOverlays(g)) continue;
+        const rr = rangeToBiggest(g);
+        if (rr == null || rr >= 4) continue;
+        Z.afvMove = vi;
+        try { if (await act(() => global.aiTryMove(only(vi)))) say('車両が前進（相対距離 ' + rr + '、GROUP ' + g.name + '）'); } finally { Z.afvMove = null; }
+      }
       if (over()) return;
       // 4. 撃てるグループは撃つ。移動中のグループは地形で止める
       await run(['fireMoving', 'flank', 'mortar', 'fireAny']);
       await run(['ownTerrain']);
       // 5. 残りの行動（前進は2と同じ条件がそろったグループだけ）
-      await run(['smoke', 'shift', 'move', 'ownTerrain', 'cycleFire', 'cycle', 'guard', 'repair', 'crew']);
+      await run(['smokeV', 'shift', 'move', 'ownTerrain', 'cycleFire', 'cycle', 'guard', 'repair', 'crew', 'trench']);
     }
     if (over()) return;
     s.aiDiscardTurn = !s.aiActedThisTurn;
@@ -414,6 +480,9 @@
       weapon: global.aiTryPickupWeapon, receive: global.aiTryReceiveTransfer, loner: global.aiTryTransferLoner,
       cc: async () => await global.aiTryBanzai() || global.aiTryCC(), ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
       flameFire: global.aiTryFlameFire, heroWound: global.aiTryHeroWound,
+      // 通常版の AI にあってずる版の流れになかった行動（ユーザーの指示 2026-12-03）
+      afvOverrun: async () => global.AFV ? global.AFV.aiTryOverrun() : false, afvCC: async () => global.AFV ? global.AFV.aiTryCCAfv() : false,
+      streamExit: global.aiTryStreamExit, trench: global.aiTryTrench, guard: global.aiTryGuardChange,
     };
     const run = async keys => {
       let n = 0, safety = 30;
@@ -443,6 +512,10 @@
     if (over()) return;
     await global.aiUseOrdnance();
     if (over()) return;
+    // 車両の発煙弾。撃った手番は、ほかの行動をしない（通常版の AI と同じ）
+    const firedSmoke = await global.aiTryAfvSmoke();
+    if (over()) return;
+    if (!firedSmoke) hold: {
     await global.aiTrySniperCheck();
     if (over()) return;
     // H1. まず地形: 移動中のグループは、白兵戦などより先に地形で止まる（ユーザーの指示 2026-12-03）
@@ -454,7 +527,9 @@
     }
     if (over()) return;
     // H2. 困っていることを片づける（回復・白兵戦・鉄条網など）
-    await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'heroWound', 'cc', 'rally', 'cross', 'wire', 'mine']);
+    await run(['weapon', 'receive', 'loner', 'ccRetreat', 'streamExit', 'uninfiltrate', 'flameFire', 'heroWound', 'cc', 'rally', 'cross', 'wire', 'mine']);
+    if (over()) return;
+    await run(['afvOverrun', 'afvCC']);
     if (over()) return;
     // H2b. 地形にいないグループは横移動で入る。地形にいても、手札に今より守りの修正がよい地形があれば横移動で移る
     const gs = s.groups.ai || [];
@@ -495,8 +570,9 @@
       say(`守り: 撃たずに捨て札${discardGain}枚（射撃なら${fireGain}枚）`);
     }
     if (over()) return;
-    await run(['repair', 'crew']);
+    await run(['repair', 'crew', 'guard', 'trench']);
     if (over()) return;
+    }
     // H4. 捨て札は上限まで。残すのは使える射撃・回復1・隠蔽1・英雄（地形にいないグループがあれば地形と移動を1枚ずつ）
     s.aiDiscardTurn = !s.aiActedThisTurn;
     const attackDiscards = global.planAiDiscardAttacks();

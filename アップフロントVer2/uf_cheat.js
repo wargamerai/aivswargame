@@ -15,7 +15,15 @@
     lastAdvanceTurn: null,
     count: { advance: 0, terrain: 0, rally: 0 },
   }, global.UF_CHEAT || {});
-  const COVER = ['WOODS', 'BUILDINGS', 'BRUSH', 'HILL', 'WALL', 'GULLY'];
+  // 英語の画面では、行動ログに「ずる」の記録を出さない（ユーザーの指示 2026-12-03）
+  {
+    let logOn = C.logOn;
+    Object.defineProperty(C, 'logOn', {
+      get: () => logOn && (typeof LANG === 'undefined' || LANG === 'ja'),
+      set: v => { logOn = v; }, enumerable: true, configurable: true,
+    });
+  }
+  const COVER =['WOODS', 'BUILDINGS', 'BRUSH', 'HILL', 'WALL', 'GULLY'];
   const R = () => global.INFANTRY_RULES;
   const st = () => global.state;
   const type = c => (c && c.terrain && String(c.terrain.type)) || '';
