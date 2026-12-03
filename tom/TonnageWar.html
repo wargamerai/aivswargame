@@ -80,8 +80,8 @@ const fin=x=>x>0&&x<1?1:Math.floor(x);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuf=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
 let EN=0,RV=0;
-const OPT={share:1,plain:0,en:0,z:0};
-try{const sv=JSON.parse(localStorage.getItem('twopt')||'{}');if(sv.en)OPT.en=1;if(sv.z)OPT.z=sv.z}catch(e){}
+const OPT={share:1,plain:0,en:0,z:0,manual:0};
+try{const sv=JSON.parse(localStorage.getItem('twopt')||'{}');if(sv.en)OPT.en=1;if(sv.z)OPT.z=sv.z;if(sv.manual===1)OPT.manual=1}catch(e){}
 const requestedLanguage = new URLSearchParams(window.location.search).get('lang');
 if (requestedLanguage === 'en' || requestedLanguage === 'ja') {
   OPT.en = requestedLanguage === 'en' ? 1 : 0;
@@ -228,16 +228,23 @@ function lose(e,sk){
 const DCM=[['爆雷が投下されたが、海面が盛り上がっただけで、反応はない。','The charges go down, but the sea merely heaves. Nothing.'],['爆雷が炸裂し、泡と水柱が上がった。だが手応えはない。','The charges burst in foam and spray, yet there is no sign of a kill.'],['ソナーを頼りに爆雷を落とす。しかし敵の位置はずれていたようだ。','Charges dropped on the sonar contact — but the target was not where we thought.']];
 const DCK=[['爆雷が至近で炸裂。重油と破片が浮かび上がり、敵艦は海中で圧壊した。','A charge bursts at point-blank range. Oil and wreckage rise; the boat is crushed below.'],['爆雷が直撃した。巨大な水柱のあと、大量の油と気泡が浮かんでくる。','A direct hit. After the great column of water, oil and bubbles flood the surface.']];
 const DCD=[['爆雷が近くで炸裂した。油が浮いてくる。敵艦は深手を負ったようだ。','A close burst. Oil is rising — the boat is badly hurt.'],['爆雷が至近で炸裂。敵艦は傷つき、浮上を試みている。','A near miss that bites: the boat is damaged and trying to surface.']];
+const firstSurfaceAttack=(e,u)=>!e.fa&&!hv(G.t)&&!u.ev;
+const canSurfaceAttack=(e,u)=>!e.gone&&(!e.dep||firstSurfaceAttack(e,u));
 function escAtk(e,u,pur){
-  const A=e.at,r=d(20),first=!e.fa&&!pur&&!hv(G.t)&&!u.ev;e.fa=1;let k=0,sp=0;
+  const A=e.at,r=d(20),first=!pur&&firstSurfaceAttack(e,u);e.fa=1;let k=0,sp=0;
   if(first&&r==1){sp=1;k=1}
   else if(first&&r==2){sp=2;k=2}
-  else if(r<=fin(A/2))k=2;
-  else if(r<=A)k=3;
+  else if(!e.dep&&r<=fin(A/2))k=2;
+  else if(!e.dep&&r<=A)k=3;
+  if(e.dep&&!sp){
+    log(()=>[tr('　'+e.n+'は砲撃・体当たりの機会を逃しました。','  '+e.n+' misses the chance to fire or ram.'),tr('　'+e.n+' → '+u.nm+' 砲撃・体当たり D20='+r+' → 失敗','  '+e.n+' -> '+u.nm+' gunfire/ramming D20='+r+' -> failed')]);
+    return;
+  }
   log(()=>{const m=sp==1?tr('浮上中の敵を発見、全速で突進し体当たりしました!敵艦は真っ二つです。ただし当艦も船首に大破の損害を受けています。','Caught her on the surface — full ahead and we ram! The boat is cut in two, though our own bow is wrecked.'):sp==2?tr('浮上中の敵を発見、砲撃を浴びせました。敵艦は炎に包まれ、艦首から沈んでいきます。','Caught on the surface — the guns open up. The boat burns and slides under by the bow.'):k==2?tr(...pv(DCK)):k==3?tr(...pv(DCD)):tr(...pv(DCM));
-    return [tr('　'+e.n+'が'+u.nm+'へ攻撃に移る。'+m,'  '+e.n+' attacks '+u.nm+'. '+m),tr('　'+e.n+' → '+u.nm+' 攻撃 D20='+r+'(撃沈≤'+fin(A/2)+' 損傷≤'+A+') → '+(k==1?'体当たりで撃沈(自艦損傷)':k==2?'撃沈':k==3?'損傷':'失敗'),'  '+e.n+' -> '+u.nm+' attack D20='+r+' (sink<='+fin(A/2)+' damage<='+A+') -> '+(k==1?'rammed, sunk (own damage)':k==2?'sunk':k==3?'damaged':'failed'))]});
+    const limits=e.dep?tr('（体当たり・砲撃は1～2）',' (gunfire/ramming on 1–2)'):tr('(撃沈≤'+fin(A/2)+' 損傷≤'+A+')',' (sink<='+fin(A/2)+' damage<='+A+')');
+    return [tr('　'+e.n+'が'+u.nm+'へ攻撃に移る。'+m,'  '+e.n+' attacks '+u.nm+'. '+m),tr('　'+e.n+' → '+u.nm+' 攻撃 D20='+r+limits+' → '+(k==1?'体当たりで撃沈(自艦損傷)':k==2?'撃沈':k==3?'損傷':'失敗'),'  '+e.n+' -> '+u.nm+' attack D20='+r+limits+' -> '+(k==1?'rammed, sunk (own damage)':k==2?'sunk':k==3?'damaged':'failed'))]});
   if(k==1){hitU(u,1);lose(e,0)}else if(k==2)hitU(u,1);else if(k==3)hitU(u,0);
-  if(r>=e.dp){e.dep=1;log(()=>[tr('　副官「'+e.n+'、爆雷を撃ち尽くしました」','  XO: "'+e.n+' has expended her depth charges."'),tr('　'+e.n+' 弾切れ (D20='+r+' ≥ '+e.dp+')','  '+e.n+' out of charges (D20='+r+' >= '+e.dp+')')])}
+  if(!e.dep&&r>=e.dp){e.dep=1;log(()=>[tr('　副官「'+e.n+'、爆雷を撃ち尽くしました」','  XO: "'+e.n+' has expended her depth charges."'),tr('　'+e.n+' 弾切れ (D20='+r+' ≥ '+e.dp+')','  '+e.n+' out of charges (D20='+r+' >= '+e.dp+')')])}
 }
 const TOK=[['魚雷は艦の船尾をかすめて外れました。','The torpedo grazes her stern and misses.'],['雷跡を見つけ、回避しました。','The track is spotted and she evades.']];
 function escDef(u,grp,det){
@@ -257,27 +264,169 @@ function detect(e,u,pur,hf,cont){
   return r<=v;
 }
 const RC=[{ev:'回避',atk:'船団を攻撃',cz:'船団区域へ接近',esc:'護衛を攻撃'},{ev:'evade',atk:'attack convoy',cz:'close on convoy zone',esc:'attack escort'}];
-function engage(u,grp){
+function chooseEscorts({title, detail, candidates, max=3, label=e=>e.n, emptyLabel=tr('見送る','Pass')}){
+  const units=[...new Set(candidates)];
+  if(!units.length)return Promise.resolve([]);
+  const limit=Math.min(max,units.length);
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='escort-choice';
+    dialog.setAttribute('aria-labelledby','escort-choice-title');
+    const styles=document.createElement('style');
+    styles.textContent=`
+      .escort-choice{box-sizing:border-box;width:min(34rem,calc(100% - 2rem));max-height:85vh;overflow:auto;background:var(--pn);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:1rem;font:inherit}
+      .escort-choice::backdrop{background:#09131c99}
+      .escort-choice h2{margin:0 0 .35rem}
+      .escort-choice p{margin:.35rem 0}
+      .escort-choice fieldset{margin:.7rem 0;padding:.25rem .55rem .55rem;border:1px solid var(--bd);border-radius:5px}
+      .escort-choice legend{padding:0 .3rem}
+      .escort-choice label{display:flex;align-items:center;gap:.65rem;min-height:44px;padding:0 .4rem;cursor:pointer}
+      .escort-choice label:has(input:checked){background:var(--bg)}
+      .escort-choice input{margin:0;accent-color:var(--ac)}
+      .escort-choice button:disabled{opacity:.5;cursor:default}
+      .escort-choice-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+      .escort-choice-pass{background:transparent;color:var(--ac)}
+    `;
+    const heading=document.createElement('h2');
+    heading.id='escort-choice-title';
+    heading.textContent=title;
+    const intro=document.createElement('p');
+    intro.id='escort-choice-detail';
+    intro.textContent=detail||'';
+    intro.hidden=!detail;
+    if(detail)dialog.setAttribute('aria-describedby',intro.id);
+    const options=document.createElement('fieldset');
+    const optionsTitle=document.createElement('legend');
+    optionsTitle.textContent=tr('参加できる護衛','Eligible escorts');
+    options.append(optionsTitle);
+    const inputs=units.map(unit=>{
+      const row=document.createElement('label');
+      const input=document.createElement('input');
+      input.type=limit===1?'radio':'checkbox';
+      input.name='escort-choice-unit';
+      const name=document.createElement('span');
+      name.textContent=label(unit);
+      row.append(input,name);
+      options.append(row);
+      return input;
+    });
+    const count=document.createElement('p');
+    count.className='m';
+    count.setAttribute('aria-live','polite');
+    const actions=document.createElement('div');
+    actions.className='escort-choice-actions';
+    const confirm=document.createElement('button');
+    confirm.type='button';
+    confirm.textContent=tr('確定','Confirm');
+    const pass=document.createElement('button');
+    pass.type='button';
+    pass.className='escort-choice-pass';
+    pass.textContent=emptyLabel;
+    actions.append(confirm,pass);
+    const selected=()=>units.filter((_,i)=>inputs[i].checked);
+    function update(){
+      const n=selected().length;
+      if(limit>1)inputs.forEach(input=>{input.disabled=!input.checked&&n>=limit});
+      confirm.disabled=n===0;
+      count.textContent=tr('選択 '+n+'（最大'+limit+'）',n+' selected (maximum '+limit+')');
+    }
+    function finish(selection){
+      dialog.close();
+      dialog.remove();
+      resolve(selection);
+    }
+    options.addEventListener('change',update);
+    confirm.addEventListener('click',()=>{const selection=selected();if(selection.length)finish(selection)});
+    pass.addEventListener('click',()=>finish([]));
+    dialog.addEventListener('cancel',event=>event.preventDefault());
+    dialog.append(styles,heading,intro,options,count,actions);
+    document.body.append(dialog);
+    update();
+    dialog.showModal();
+  });
+}
+
+function escortLabel(e){
+  return e.n+' · '+TY(e)+' · '+(e.dep?tr('爆雷なし','No depth charges'):tr('攻撃値 ','Attack ')+e.at);
+}
+function searchEscorts(title,detail,candidates,max=3){
+  return chooseEscorts({title,detail,candidates,max,label:escortLabel});
+}
+function chooseAttack(u,candidates,detected,max=candidates.length){
+  const air=candidates[0]?.air;
+  return chooseEscorts({
+    title:air?tr('攻撃する航空機を選ぶ','Choose the attacking aircraft')
+      :tr('攻撃に出す護衛艦を選ぶ','Choose attacking escorts'),
+    detail:tr(u.nm+'を発見しました。攻撃する部隊を選んでください。',
+      'Contact with '+u.nm+'. Select which units will attack.'),
+    candidates,max,label:e=>escortLabel(e)+(e.dep?tr(' · 砲撃・体当たり',' · gunfire/ramming'):'')+(detected.includes(e)?tr(' · 発見成功',' · detected'):''),
+  });
+}
+async function resolveSurfaceAttack(u,grp,det,counterattack){
+  const candidates=det.length?(OPT.share?grp:det):[];
+  const attackers=OPT.manual&&candidates.length
+    ?await chooseAttack(u,candidates.filter(e=>canSurfaceAttack(e,u)),det):candidates;
+  if(counterattack){escDef(u,grp,det.length>0);u.f=1;u.out=1}
+  let attacked=false;
+  attackers.forEach(e=>{
+    if(u.z!='X'&&canSurfaceAttack(e,u)){attacked=true;escAtk(e,u,0)}
+  });
+  if(det.length&&u.z!='X'){
+    if(!OPT.manual||attacked){u.ev=1;u.out=1}
+    if(!OPT.manual)u.ch=OPT.share?grp.filter(e=>!e.gone&&(det.includes(e)||!e.dep)):det.filter(e=>!e.gone);
+    else if(u.out)u.ch=grp.filter(e=>!e.gone&&(det.includes(e)||attackers.includes(e)));
+  }
+}
+const withdrawingFromConvoy=u=>u.z=='AZ'&&u.out&&u.mo&&u.f;
+async function engage(u,grp){
   grp.forEach(e=>e.used=1);
   log(()=>[tr('◆ 副官「艦長、'+u.nm+'が'+(u.z=='AZ'?'船団の'+SEC[u.s]+'側':ZN[u.z])+'にいます。'+grp.map(e=>e.n).join('・')+'が捜索に向かいます」','◆ XO: "Captain, '+u.nm+' is '+(u.z=='AZ'?'off the convoy\'s '+SEC[u.s].toLowerCase():'in the '+ZN[u.z])+'. '+grp.map(e=>e.n).join(' & ')+' are going in to search."'),tr('◆ '+u.nm+'('+ZN[u.z]+(u.z=='AZ'?' '+SEC[u.s]:'')+') 捜索: '+grp.map(e=>e.n).join('・'),'◆ '+u.nm+' ('+ZN[u.z]+(u.z=='AZ'?' '+SEC[u.s]:'')+') search: '+grp.map(e=>e.n).join(', '))]);
-  const rr=d(20),t=RT[grp.length],rc=rr<=t[0]?'ev':rr<=t[1]?'atk':rr<=t[2]?'cz':'esc';
+  const rr=d(20),t=RT[grp.length],reaction=rr<=t[0]?'ev':rr<=t[1]?'atk':rr<=t[2]?'cz':'esc';
+  const rc=withdrawingFromConvoy(u)&&(reaction=='atk'||reaction=='cz'||u.dm)?'ev':reaction;
   u.react=rc;log(()=>[tr('　'+u.nm+RM[0][rc],'  '+u.nm+RM[1][rc]),tr('　'+u.nm+' 反応 D20='+rr+' → '+RC[0][rc],'  '+u.nm+' reaction D20='+rr+' -> '+RC[1][rc])]);
   if(rc=='ev'){u.ev=1;u.out=1}
   const det=grp.filter(e=>detect(e,u,0));
-  if(rc=='esc'){escDef(u,grp,det.length>0);u.f=1;u.out=1}
-  if(det.length){
-    (OPT.share?grp:det).forEach(e=>{if(!e.gone&&u.z!='X'&&!e.dep)escAtk(e,u,0)});
-    if(u.z!='X'){u.ev=1;u.out=1;u.ch=OPT.share?grp.filter(e=>!e.gone&&(det.includes(e)||!e.dep)):det.filter(e=>!e.gone)}
-  }
+  await resolveSurfaceAttack(u,grp,det,rc=='esc');
 }
-function assignAtt(T){
+async function assignAtt(T){
+  if(OPT.manual){
+    for(const sector of new Set(T.map(u=>u.s))){
+      const targets=T.filter(u=>u.s===sector);
+      while(targets.length){
+        const candidates=G.E.filter(e=>ok(e)&&!e.air&&cov(e,targets[0]));
+        if(!candidates.length)break;
+        const area=sector?ZN.AZ+' · '+SEC[sector]:ZN.CZ;
+        const group=await searchEscorts(tr('索敵に出す護衛艦を選ぶ','Choose escorts to search'),
+          area+'　'+tr('最大3隻。同じ区画に複数のUボートがいる場合は無作為に1隻を捜索します。',
+          'Up to 3 escorts. If several U-boats are in this sector, one is selected at random.'),candidates);
+        if(!group.length)break;
+        const target=targets.length===1?targets[0]:pick(targets);
+        targets.splice(targets.indexOf(target),1);
+        await engage(target,group);
+      }
+    }
+    return;
+  }
   const gr=new Map(T.map(u=>[u,[]]));
   shuf(G.E.filter(ok)).forEach(e=>{const c=T.filter(u=>cov(e,u)&&gr.get(u).length<3);if(c.length)gr.get(pick(c)).push(e)});
-  shuf(T).forEach(u=>{const g=gr.get(u).filter(e=>!e.gone);if(g.length&&u.z!='X')engage(u,g)});
+  for(const u of shuf(T)){
+    const g=gr.get(u).filter(e=>!e.gone);
+    if(g.length&&u.z!='X')await engage(u,g);
+  }
 }
-function pursue(u,extra){
+async function pursue(u,extra){
   let P=u.ch.filter(alive);
-  if(extra)shuf(G.E.filter(e=>ok(e)&&(e.z=='AZ'||e.z=='CZ')&&!P.includes(e))).forEach(e=>{if(P.length<3)P.push(e)});
+  if(extra){
+    const available=G.E.filter(e=>ok(e)&&(e.z=='AZ'||e.z=='CZ')&&!P.includes(e));
+    if(!OPT.manual)shuf(available).forEach(e=>{if(P.length<3)P.push(e)});
+    else if(P.length&&P.length<3&&available.length){
+      const joining=await searchEscorts(tr('継続攻撃に加える護衛艦','Reinforce the continuing attack'),
+        tr(u.nm+'を追跡中。応援を加えなければ、追跡中の艦だけで索敵します。',
+        'Pursuing '+u.nm+'. Pass to keep the current pursuit group.'),
+        available,3-P.length);
+      P.push(...joining);
+    }
+  }
   P=P.slice(0,3);if(!P.length){u.ch=[];return}
   u.pa=G.t;
   P.forEach(e=>{e.used=1;e.z=u.z;e.s=u.z=='AZ'?u.s:null});
@@ -286,7 +435,13 @@ function pursue(u,extra){
   const det=P.filter(e=>detect(e,u,1));
   if(!det.length){log(()=>[tr('　'+u.nm+'は音もなく闇に消えた。追跡はここまでだ。','  '+u.nm+' vanishes without a sound. The chase ends here.'),tr('　'+u.nm+' 見失う(追跡終了)','  '+u.nm+' lost (pursuit ends)')]);u.ch=[];return}
   u.ch=det;
-  det.forEach(e=>{if(!e.gone&&u.z!='X'&&!e.dep)escAtk(e,u,1)});
+  const armed=(OPT.share?P:det).filter(e=>!e.gone&&!e.dep);
+  const attackers=OPT.manual?await chooseAttack(u,armed,det):armed;
+  for(const e of attackers){
+    if(u.z=='X')break;
+    escAtk(e,u,1);
+    if(u.z!='X'&&!u.ch.includes(e))u.ch.push(e);
+  }
   if(SP().rejoin&&u.z!='X'&&(u.z=='IZ'||u.z=='OZ'))P.forEach(e=>{
     if(e.gone)return;const r=d(20);
     if(r<=5){e.gone=1;e.away=1;u.ch=u.ch.filter(x=>x!==e);log(()=>[tr('　'+e.n+'は追撃に深入りし、船団へ戻れなくなった。戦列から外れる。','  '+e.n+' has chased too far and cannot rejoin the convoy. She drops out of the line.'),tr('　'+e.n+' 復帰判定 D20='+r+' ≤5 → 戻れず離脱','  '+e.n+' rejoin check D20='+r+' <=5 -> cannot rejoin')])}
@@ -361,7 +516,7 @@ function runMove(){
 }
 const RH={ig:['は護衛艦に構わず、船団へ向かっている。','は海中へ潜り、逃れようとしているようだ。','が護衛艦に向かって反撃してきた!'],en:[' ignores the escort and keeps heading for the convoy.',' dives, trying to slip away.',' turns on the escort!']};
 const RHL=[{ig:'無視',ev:'回避',esc:'護衛を攻撃'},{ig:'ignore',ev:'evade',esc:'attack escort'}];
-function hfEngage(u,grp,md){
+async function hfEngage(u,grp,md){
   md=md||1;grp.forEach(e=>e.used=1);u.pa=G.t;
   if(md==2)log(()=>[tr('◆ 副官「'+u.nm+'の位置は航空機が押さえています。'+grp.map(e=>e.n).join('・')+'が急行します」','◆ XO: "The aircraft has '+u.nm+' pinned. '+grp.map(e=>e.n).join(' & ')+' are racing in."'),tr('◆ 協同攻撃: '+u.nm+'(内周区域) ← '+grp.map(e=>e.n).join('・'),'◆ Air co-op attack: '+u.nm+' (Inner Zone) <- '+grp.map(e=>e.n).join(', '))]);
   else log(()=>[tr('◆ 副官「艦長、HF/DFがUボートの無線を捉えました。'+u.nm+'です。'+grp.map(e=>e.n).join('・')+'が方位に沿って向かいます」','◆ XO: "Captain, HF/DF has a U-boat transmitting — it is '+u.nm+'. '+grp.map(e=>e.n).join(' & ')+' are running down the bearing."'),tr('◆ HF/DF攻撃: '+u.nm+'(内周区域) ← '+grp.map(e=>e.n).join('・'),'◆ HF/DF attack: '+u.nm+' (Inner Zone) <- '+grp.map(e=>e.n).join(', '))]);
@@ -369,20 +524,28 @@ function hfEngage(u,grp,md){
   log(()=>[tr('　'+u.nm+RH.ig[ix],'  '+u.nm+RH.en[ix]),tr('　'+u.nm+' 反応 D20='+rr+' → '+RHL[0][rc],'  '+u.nm+' reaction D20='+rr+' -> '+RHL[1][rc])]);
   if(rc=='ev'){u.ev=1;u.out=1}
   const det=grp.filter(e=>detect(e,u,0,md));
-  if(rc=='esc'){escDef(u,grp,det.length>0);u.f=1;u.out=1}
-  if(det.length){
-    (OPT.share?grp:det).forEach(e=>{if(!e.gone&&u.z!='X'&&!e.dep)escAtk(e,u,0)});
-    if(u.z!='X'){u.ev=1;u.out=1;u.ch=OPT.share?grp.filter(e=>!e.gone&&(det.includes(e)||!e.dep)):det.filter(e=>!e.gone)}
-  }
+  await resolveSurfaceAttack(u,grp,det,rc=='esc');
 }
-function hfdf(){
+async function hfdf(){
   // HF/DF装備艦1隻につき1隻のUボート(内周区域)へ、内周区域の護衛を最大3隻まで誘導する
   const n=G.E.filter(e=>alive(e)&&e.hd).length;if(!n)return;
   const T=shuf(G.U.filter(u=>u.z=='IZ'&&u.pa!==G.t&&!u.ch.length)).slice(0,n);if(!T.length)return;
-  const Es=shuf(G.E.filter(e=>ok(e)&&!e.air&&e.z=='IZ'&&!pursued(e)));
+  const ready=()=>G.E.filter(e=>ok(e)&&!e.air&&e.z=='IZ'&&!pursued(e));
+  const Es=OPT.manual?ready():shuf(ready());
   if(!Es.length){log(()=>[tr('副官「HF/DFがUボートの無線を捉えています。ですが、内周区域に向かわせられる艦がいません」','XO: "HF/DF is picking up U-boat transmissions, but we have no ship in the Inner Zone to send."'),tr('HF/DF: 内周区域に護衛なし(攻撃なし)','HF/DF: no escort in Inner Zone (no attack)')]);return}
+  if(OPT.manual){
+    for(const u of T){
+      const candidates=ready();
+      if(!candidates.length)break;
+      const group=await searchEscorts(tr('HF/DFで誘導する護衛艦','Choose escorts for HF/DF'),
+        tr('内周区域。無線方位を頼りに索敵します。','Inner Zone. Escorts search along the radio bearing.'),candidates);
+      if(!group.length)break;
+      await hfEngage(u,group);
+    }
+    return;
+  }
   const gr=T.map(()=>[]);Es.forEach((e,i)=>{const g=gr[i%T.length];if(g.length<3)g.push(e)});
-  T.forEach((u,i)=>{if(gr[i].length&&u.z=='IZ')hfEngage(u,gr[i])});
+  for(const [i,u] of T.entries())if(gr[i].length&&u.z=='IZ')await hfEngage(u,gr[i]);
 }
 
 // ===== 航空機 =====
@@ -392,7 +555,7 @@ function loseAir(e,sd){
   G.tt.ad++;e.gone=1;e.z=null;G.x+=sd?2:1;
   log(()=>[tr('　'+e.n+(sd?'が対空砲火を浴び、炎を引いて海へ落ちていく……(枢軸+2点)':'が被弾した。機体を傷めて基地へ引き返していく。(枢軸+1点)'),'  '+e.n+(sd?' is hit by flak and goes down trailing flame... (Axis +2)':' is hit and turns for home, damaged. (Axis +1)')),tr('　'+e.n+(sd?' 撃墜 (枢軸+2点)':' 損傷・帰投 (枢軸+1点)'),'  '+e.n+(sd?' shot down (Axis +2)':' damaged, returns to base (Axis +1)'))]);
 }
-function airEngage(u,grp,cont){
+async function airEngage(u,grp,cont){
   grp.forEach(e=>{e.used=1;if(cont)e.z=u.z});u.pa=G.t;
   log(()=>[tr('◆ 副官「'+grp.map(e=>e.n).join('・')+'機が'+ZN[u.z]+'の'+u.nm+'に向かいます'+(cont?'。対空砲火を撃ってきたやつです':'')+'」','◆ XO: "'+grp.map(e=>e.n).join(' & ')+' are heading for '+u.nm+' in the '+ZN[u.z]+(cont?' — the one that fired flak at us':'')+'."'),tr('◆ '+(cont?'航空機の継続攻撃: ':'航空攻撃: ')+u.nm+'('+ZN[u.z]+') ← '+grp.map(e=>e.n).join('・'),'◆ '+(cont?'Air continuation attack: ':'Air attack: ')+u.nm+' ('+ZN[u.z]+') <- '+grp.map(e=>e.n).join(', '))]);
   const R=SC.RA||[null,10,7,4],rr=d(20),fl=rr<=R[grp.length];
@@ -400,7 +563,10 @@ function airEngage(u,grp,cont){
   if(!fl){u.ev=1;u.out=1;u.eva=G.t}
   const det=grp.filter(e=>detect(e,u,0,0,cont));
   if(!det.length)return;
-  const a=det.filter(e=>!e.dep).sort((p,q)=>q.at-p.at)[0];
+  const armed=grp.filter(e=>!e.dep);
+  const a=OPT.manual
+    ?(await chooseAttack(u,armed,det,1))[0]
+    :armed.sort((p,q)=>q.at-p.at)[0];
   if(a){
     let fr=0,fk=0;
     if(fl){const F=FLK(u);fr=d(20);fk=fr<=fin(F/2)?2:fr<=F?1:0;
@@ -412,16 +578,42 @@ function airEngage(u,grp,cont){
     if(fk)loseAir(a,fk==2);
   }
   if(fl&&u.z!='X'){u.out=1;if(u.z=='IZ'&&!u.dm)u.fl1=G.t}
-  if(u.z=='IZ'){const Es=shuf(G.E.filter(e=>ok(e)&&!e.air&&e.z=='IZ'&&!pursued(e))).slice(0,3);if(Es.length)hfEngage(u,Es,2)}
+  if(u.z=='IZ'){
+    const candidates=G.E.filter(e=>ok(e)&&!e.air&&e.z=='IZ'&&!pursued(e));
+    const Es=OPT.manual?await searchEscorts(tr('航空機との協同攻撃','Aircraft coordination'),
+      tr('航空機が'+u.nm+'を発見。内周区域から向かう護衛艦を選びます。',
+      'Aircraft found '+u.nm+'. Select escorts in the Inner Zone.'),candidates):shuf(candidates).slice(0,3);
+    if(Es.length)await hfEngage(u,Es,2);
+  }
 }
-function airAttacks(){
+async function airAttacks(){
   const AV=()=>G.E.filter(e=>e.air&&alive(e)&&!e.used);
   // 継続攻撃: 前のターンに内周区域で対空射撃をし、損傷していないUボート(いまは外周区域)
-  G.U.filter(u=>u.z=='OZ'&&u.fl1===G.t-1&&!u.dm).forEach(u=>{const g=shuf(AV()).slice(0,3);if(g.length&&u.z=='OZ')airEngage(u,g,1)});
+  for(const u of G.U.filter(u=>u.z=='OZ'&&u.fl1===G.t-1&&!u.dm)){
+    const g=OPT.manual?await searchEscorts(tr('航空機の継続索敵','Continue searching by air'),
+      tr(u.nm+'の再発見を試みる航空機を選びます。','Select aircraft to reacquire '+u.nm+'.'),AV()):shuf(AV()).slice(0,3);
+    if(g.length&&u.z=='OZ')await airEngage(u,g,1);
+  }
   // 通常の航空攻撃: 同じ区域のUボートへ、1隻につき最大3機
+  if(OPT.manual){
+    for(const area of ['IZ','OZ']){
+      const targets=G.U.filter(u=>u.z===area&&u.pa!==G.t&&!u.ch.length);
+      while(targets.length){
+        const candidates=AV().filter(e=>e.z===area);
+        if(!candidates.length)break;
+        const group=await searchEscorts(tr('索敵に出す航空機を選ぶ','Choose aircraft to search'),
+          ZN[area]+'　'+tr('最大3機。発見後に攻撃する1機を選びます。','Up to 3 aircraft. Choose one to attack after detection.'),candidates);
+        if(!group.length)break;
+        const target=targets.length===1?targets[0]:pick(targets);
+        targets.splice(targets.indexOf(target),1);
+        await airEngage(target,group,0);
+      }
+    }
+    return;
+  }
   const gr=new Map();
   shuf(AV()).forEach(e=>{const c=G.U.filter(u=>u.z==e.z&&u.pa!==G.t&&!u.ch.length&&(gr.get(u)||[]).length<3);if(c.length){const u=pick(c);if(!gr.has(u))gr.set(u,[]);gr.get(u).push(e)}});
-  [...gr.keys()].forEach(u=>{if(u.z!='X')airEngage(u,gr.get(u),0)});
+  for(const [u,group] of gr)if(u.z!='X')await airEngage(u,group,0);
 }
 function airInit(){
   const dayT=DAYH.includes(hr(G.t));
@@ -441,7 +633,11 @@ function airForm(){
   const L=G.E.filter(airDue);if(!L.length)return '';
   return '<div><b>'+tr('航空機','Aircraft')+'</b></div>'+L.map(e=>'<div class="r"><b>'+e.n+'</b> '+TY(e)+' '+sel('az'+e.k,[['IZ',ZN.IZ],['OZ',ZN.OZ]],'IZ')+(e.mode=='r'?' <label><input type="checkbox" id="ar'+e.k+'" checked> '+tr('このターンに到着判定をする(D20で1〜10なら到着)','Roll for arrival this turn (arrives on D20 1-10)')+'</label>':' '+tr('(このターンだけ)','(this turn only)'))+'</div>').join('')+'<div class="m">'+tr('航空機は0800・1200・1600のターンだけ飛べます。到着判定は、その日のうちなら後のターンに延ばせます。判定に失敗すると、その日は来ません。到着した航空機は最大2ターン(このターンだけと書いた機は1ターン)とどまります。','Aircraft can only fly in the 0800, 1200 and 1600 turns. You may delay the arrival roll to a later turn of the same day; if the roll fails, the aircraft does not come that day. An arriving aircraft stays up to 2 turns (1 turn if marked "this turn only").')+'</div>';
 }
-function a1(){airAttacks();G.U.filter(u=>u.ch.length&&(u.z=='IZ'||u.z=='OZ')).forEach(u=>pursue(u,0));hfdf()}
+async function a1(){
+  await airAttacks();
+  for(const u of G.U.filter(u=>u.ch.length&&(u.z=='IZ'||u.z=='OZ')))await pursue(u,0);
+  await hfdf();
+}
 function p2(){
   G.U.filter(u=>u.z=='CZ'&&u.out&&!u.mo).forEach(u=>{
     const r=d(20);let s=secOf(r);if(s=='G')s='T';
@@ -454,9 +650,12 @@ function p2(){
     if(r<=v){const rr=d(20)+(hv(G.t)?2:0),s=secOf(rr);u.z='AZ';u.s=s;log(()=>[tr('副官「艦長、'+u.nm+'が船団の'+SEC[s]+'から接近中です!」','XO: "Captain, '+u.nm+' is closing on the convoy\'s '+SEC[s].toLowerCase()+'!"'),tr('　'+u.nm+' 攻撃区域へ D20='+r+' ≤ '+v+' → '+SEC[s]+' (D20='+rr+')','  '+u.nm+' -> Attack Zone D20='+r+' <= '+v+' -> '+SEC[s]+' (D20='+rr+')')])}
   });
 }
-function a2(){
-  G.U.filter(u=>u.ch.length&&u.z=='AZ').forEach(u=>pursue(u,1));
-  assignAtt(G.U.filter(u=>u.z=='AZ'&&!u.out&&!u.ev&&!u.mo&&!u.dm));
+async function a2(){
+  for(const u of G.U.filter(u=>u.ch.length&&u.z=='AZ'))await pursue(u,1);
+  const targets=G.U.filter(u=>u.z=='AZ'&&(
+    (!u.out&&!u.ev&&!u.mo&&!u.dm)||(withdrawingFromConvoy(u)&&u.pa!==G.t)
+  ));
+  await assignAtt(targets);
 }
 function p3(){
   G.U.filter(u=>u.z=='AZ'&&!u.out&&!u.ev&&!u.mo&&!u.dm&&!u.f&&['B','P','S'].includes(u.s)).forEach(u=>{
@@ -468,7 +667,7 @@ function p3(){
     if(go){u.z='CZ';u.s=null;log(()=>[tr('副官「'+u.nm+'が船団の只中に突入してきました!」','XO: "'+u.nm+' is charging into the heart of the convoy!"'),tr('　'+u.nm+' 船団区域へ突入','  '+u.nm+' enters Convoy Zone')])}
   });
 }
-function a3(){assignAtt(G.U.filter(u=>u.z=='CZ'&&!u.out&&!u.ev&&!u.mo&&!u.dm&&!u.f))}
+function a3(){return assignAtt(G.U.filter(u=>u.z=='CZ'&&!u.out&&!u.ev&&!u.mo&&!u.dm&&!u.f))}
 function convAtk(u){
   const k=u.z=='CZ'?'C':u.s,n=AT[k],b=AB[k]||0,rs=G.E.find(e=>alive(e)&&e.role=='RS'&&e.z=='CZ');
   log(()=>[tr('◆ '+u.nm+'が'+(u.z=='CZ'?'船団の只中':'船団の'+SEC[u.s]+'側')+'から、船団へ魚雷を放った!','◆ '+u.nm+' fires on the convoy from '+(u.z=='CZ'?'the heart of the convoy':'its '+SEC[u.s].toLowerCase())+'!'),tr('◆ '+u.nm+' 魚雷攻撃 ('+(u.z=='CZ'?'船団区域':'攻撃区域 '+SEC[u.s])+')','◆ '+u.nm+' torpedo attack ('+(u.z=='CZ'?'Convoy Zone':'Attack Zone '+SEC[u.s])+')')]);
@@ -524,12 +723,19 @@ const NOEV=[['見張り員は双眼鏡で海面をなめるように見渡し、
 const NOEV2=[['副官「艦長、動ける護衛はもういません。すでに全艦が手を尽くしました」','XO: "Captain, no escort is left that can act. Every ship has done all she can."'],['護衛はいずれも持ち場を離れられず、ただ海を見守るしかない。','None of the escorts can leave station; they can only watch the sea.']];
 const NOEV3=[['海は静かだ。副官「艦長、これといった動きはありません」','The sea is calm. XO: "Captain, nothing to report."'],['見張り員からの報告はない。聞こえるのは波の音だけだ。','No word from the lookouts. Only the sound of the waves.'],['敵にも味方にも、動きは見られない。','No movement on either side.']];
 // 何も起きないフェイズを飛ばす: 押したターンのあいだだけ有効。初期フェイズと護衛移動(プレイヤーが操作する)では止まる
-function go(){
-  step();
-  while(G.skip&&!G.over&&G.quiet&&G.st!=0&&G.st!=2&&!(G.st==8&&G.uq&&G.uq.length))step();
+let phaseRunning=false;
+async function go(){
+  if(phaseRunning)return;
+  phaseRunning=true;
+  try{
+    await step();
+    while(G.skip&&!G.over&&G.quiet&&G.st!=0&&G.st!=2&&!(G.st==8&&G.uq&&G.uq.length))await step();
+  }finally{
+    phaseRunning=false;
+  }
 }
-function skipOn(){G.skip=1;go()}
-function step(){
+function skipOn(){if(!phaseRunning){G.skip=1;return go()}}
+async function step(){
   if(G.over)return;
   G.sn++;
   const s=G.st;
@@ -540,7 +746,7 @@ function step(){
   if(s==0){G.arr=[];G.tt={us:0,ud:0,es:0,ed:0,sh:0,ad:0};G.a0=G.a;G.x0=G.x}
   const P0=posMap(layout()),E0=items('E',null).map(o=>o.k);
   const U0=new Set(G.E.filter(e=>e.used).map(e=>e.n));G.did=[];G.didRun=0;G.det={};
-  [runInit,p1,runMove,a1,p2,a2,p3,a3,ua,endTurn][s]();
+  await [runInit,p1,runMove,a1,p2,a2,p3,a3,ua,endTurn][s]();
   if([3,5,7].includes(s)){G.did=G.E.filter(e=>e.used&&!U0.has(e.n)).map(e=>e.n);G.didRun=1}
   if(s==1){G.E.forEach(e=>{e.p0=e.z?{z:e.z,s:e.s}:null});G.mvStart={};G.sel=null}
   addArrows(P0,E0);
@@ -674,7 +880,11 @@ function setBrk(n,v){G.E.find(x=>x.n==n).brk=v}
 $('#map').style.backgroundImage='url('+IMG.map+')';
 $('#map').insertAdjacentHTML('afterbegin','<svg id="hl" viewBox="0 0 100 100" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1"><g id="hlg"></g></svg>');
 $('#map').insertAdjacentHTML('afterbegin','<svg id="ar" viewBox="0 0 100 100" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1"><defs><marker id="ahu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff4d4d"/></marker><marker id="ahe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffe14d"/></marker></defs><g id="arg"></g></svg>');
-function saveOpt(){try{localStorage.setItem('twopt',JSON.stringify({en:OPT.en,z:OPT.z}))}catch(e){}}
+function saveOpt(){try{localStorage.setItem('twopt',JSON.stringify({en:OPT.en,z:OPT.z,manual:OPT.manual}))}catch(e){}}
+function setManual(value){
+  OPT.manual=value?1:0;
+  saveOpt();
+}
 function fz(v){OPT.z=Math.max(0,Math.min(4,OPT.z+v));saveOpt();render();if(document.body.classList.contains('picking'))showPick()}
 function toggleLang(){OPT.en=OPT.en?0:1;EN=OPT.en;saveOpt();if(document.body.classList.contains('picking'))showPick();else render()}
 function applyStatic(){
@@ -686,7 +896,8 @@ function applyStatic(){
   $('#h-board').textContent=tr('盤面','Board');$('#h-log').textContent=tr('航海日誌','Ship\'s Log');$('#h-esc').textContent=tr('護衛のステータス','Escort Status');
   $('#legend').innerHTML=tr('f=攻撃済み / EV=回避・緊急潜航 / 損=損傷 / 追=追跡中 / d=弾切れ / DC=おとり / RS=救助艦<br>赤い矢印=Uボートの動き / 黄色い矢印=護衛の動き / ✕=除去(このターンの分)','f=has attacked / EV=evading or crash-dived / DMG=damaged / PUR=pursuing / d=depth charges spent / DC=decoy / RS=rescue ship<br>Red arrow=U-boat movement / Yellow arrow=escort movement / ✕=removed (this turn)');
   $('#tb').innerHTML='<button onclick="fz(-1)" title="'+tr('文字を小さく','Smaller text')+'">A−</button> <button onclick="fz(1)" title="'+tr('文字を大きく','Larger text')+'">A+</button> <button onclick="toggleLang()">'+(EN?'日本語':'English')+'</button>';
-  $('#opt').innerHTML='<label><input type="checkbox" id="osh"'+(OPT.share?' checked':'')+' onchange="OPT.share=this.checked?1:0"> '+tr('探知を味方で共有する(ルール通り)','Share detection with allies (as per rules)')+'</label><br>'+tr('日誌の表示','Log style')+': '+sel('ost',[['0',tr('物語調(副官の報告)','Narrative (XO reports)')],['1',tr('判定だけ表示','Judgments only')]],OPT.plain?'1':'0','OPT.plain=this.value==\'1\'?1:0;render()');
+  $('#opt').innerHTML='<label><input type="checkbox" id="manual-combat"'+(OPT.manual?' checked':'')+' onchange="setManual(this.checked)"> '+tr('護衛の索敵・攻撃を手動で選ぶ','Choose escort searches and attacks manually')+'</label><br>'
+    +'<label><input type="checkbox" id="osh"'+(OPT.share?' checked':'')+' onchange="OPT.share=this.checked?1:0"> '+tr('同じ索敵隊・追跡隊で探知を共有する','Share detection within the search or pursuit group')+'</label><br>'+tr('日誌の表示','Log style')+': '+sel('ost',[['0',tr('物語調(副官の報告)','Narrative (XO reports)')],['1',tr('判定だけ表示','Judgments only')]],OPT.plain?'1':'0','OPT.plain=this.value==\'1\'?1:0;render()');
   $('#opt').style.display=G.st==-1?'':'none';
   {const zz=[1,1.15,1.3,1.5,1.75][OPT.z]||1;document.body.style.zoom=zz;document.documentElement.style.setProperty('--z',zz)}
 }
