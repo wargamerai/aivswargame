@@ -668,7 +668,69 @@ function ufUsesVictory(scenario, id) {
   /** AI のグループを作る（作戦を選び、各グループに役割 _role と作戦 _strategy を付ける）。style: AI の性格 */
   function buildAIGroupsSmart(scenario, factionKey, role, style, equipmentHolders = new Set()) {
     const _g = buildAIGroupsSmart0(scenario, factionKey, role, style, equipmentHolders);
-    return _pillboxFix(scenario, role, _g, factionKey);
+    return _placeSpecialGroups(_pillboxFix(scenario, role, _g, factionKey), factionKey, scenario, role);
+  }
+  /** ずる版の「車両がある攻め側の流れ」の編成（ユーザーの指示 2026-12-03）
+   *  1. 攻める側は、車両を含めて3グループにする（歩兵は前に出る主力6人と、残りのグループ）
+   *  2. 車両は、端の D では相手に届きにくいので、B か C に置く。
+   *     開始時（相対距離0）の火力で、歩兵の B より車両が強ければ B、そうでなければ C（歩兵の B はそのまま） */
+  function _placeSpecialGroups(groups, factionKey, scenario, role) {
+    try {
+      if (!global.UF_ZURU || role === 'defender') return groups; // 通常版と守る側は今までどおり
+      if (!groups || groups.length < 3 || groups.some(g => 'ABCD'.indexOf(g.name) < 0)) return groups;
+      const defOfCard = c => getSoldierDefByNum(factionKey, c.num);
+      const special = g => g.cards.length > 0 && g.cards.every(c => { const d = defOfCard(c); return d && d.afv; });
+      const sp = groups.filter(special);
+      let inf = groups.filter(g => !special(g));
+      if (!sp.length || inf.length < 2) return groups;
+      {
+        // 歩兵は2グループ: 前に出る主力6人（勝利条件の4人に余裕2人）と、残りのグループ（ユーザーの指示 2026-12-03）
+        const GROUP_MAX = global.INFANTRY_RULES.GROUP_MAX || 10, GROUP_MIN = global.INFANTRY_RULES.GROUP_MIN || 2;
+        const main = inf[0];
+        const others = inf.slice(1).flatMap(g => g.cards);
+        const total = main.cards.length + others.length;
+        const target = Math.min(6, total - GROUP_MIN);
+        const morale = c => parseInt((defOfCard(c) || {}).morale, 10) || 0;
+        const crewKeep = c => { const d = defOfCard(c); return !!(d && (isLeaderDef(d) || isCrewWeaponDef(d))); };
+        if (target >= GROUP_MIN) {
+          // 主力が足りなければ、士気の高い兵から主力へ（指揮官・クルー兵器は、ほかにいなければ動かす）
+          while (main.cards.length < target && others.length) {
+            const list = others.filter(c => !crewKeep(c)).length ? others.filter(c => !crewKeep(c)) : others;
+            const c = list.slice().sort((x, y) => morale(y) - morale(x))[0];
+            others.splice(others.indexOf(c), 1); main.cards.push(c);
+          }
+          // 主力が多すぎれば、士気の低い兵からもう1つのグループへ（指揮官は主力に残す）
+          while (main.cards.length > target) {
+            const list = main.cards.filter(c => !isLeaderDef(defOfCard(c))).length ? main.cards.filter(c => !isLeaderDef(defOfCard(c))) : main.cards;
+            const c = list.slice().sort((x, y) => morale(x) - morale(y))[0];
+            main.cards.splice(main.cards.indexOf(c), 1); others.push(c);
+          }
+        }
+        if (others.length < GROUP_MIN || others.length > GROUP_MAX) return groups;
+        const second = inf[1];
+        second.cards = others;
+        if (second._role === 'cycle' || second._role === 'flank') second._role = 'fire'; // もう1つは射撃のグループ
+        inf = [main, second];
+        inf.forEach(g => { g.crewPairs = {}; });
+        _assignCrew(inf, _enrichUnits(buildUnitCards(scenario, factionKey, role), factionKey));
+      }
+      const R = global.INFANTRY_RULES;
+      const fp0 = g => {
+        const afv = global.AFV && g.cards.map(c => global.AFV.defOf(c)).find(Boolean);
+        if (afv && afv.ce && afv.ce.fp) return afv.ce.fp[0] || 0;
+        const crewMap = typeof global.buildCrewMapFromPairs === 'function' ? global.buildCrewMapFromPairs(g) : undefined;
+        return R.calcGroupFirepower(g, factionKey, 0, { moving: false, crewMap }) || 0;
+      };
+      const first = sp[0];
+      const order = fp0(first) > fp0(inf[1])
+        ? [inf[0], first, ...inf.slice(1)]
+        : [inf[0], inf[1], first, ...inf.slice(2)];
+      sp.slice(1).forEach(g => order.push(g));
+      order.forEach((g, i) => { g.name = 'ABCD'[i]; });
+      return order;
+    } catch (e) {
+      return groups;
+    }
   }
   // テスト用（2026-11-08）: §23.3 トーチカ（C の守備側の B）は3人まで、迫撃砲・擲弾筒・バズーカ・パンツァーシュレックは入れない
   function _pillboxFix(scenario, role, groups, factionKey) {

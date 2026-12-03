@@ -1146,6 +1146,7 @@ async function aiFireAt(targetIdxList, opts) {
         if (!tgt) continue;
         if (tgt.cards.every(c => !R.isAlive(c))) continue;
         if (!preview && !aiCanTargetRecognized(si, ti)) continue; // 夜間: 未認知は射撃不可
+        if (typeof window.__aiFireSkip === 'function' && window.__aiFireSkip(si, ti)) continue; // ずる版から渡される条件（なければ今までどおり）
         const adjacent = Math.abs(si - ti) <= 1;
         const baseDist = R.relativeRange(src.distance, tgt.distance);
         const dist = adjacent ? baseDist : Math.max(0, baseDist - 1);
@@ -2275,7 +2276,7 @@ async function aiTryPlaceOwnPlain(onlyGi) {
 }
 
 // 自グループに煙幕を重ねる
-async function aiTryPlaceOwnSmoke() {
+async function aiTryPlaceOwnSmoke(opts) {
   const sIdx = aiActionCardIndex('SMOKE', (face, card) => isTerrainHandCard({ ...card, terrain: face }, 'ai'));
   if (sIdx < 0) return false;
   const acted = state.aiActedGroups || new Set();
@@ -2291,6 +2292,9 @@ async function aiTryPlaceOwnSmoke() {
     if (topType === 'SMOKE') continue;
     // §13.2 指揮官のいるグループのみ・湿地不可・風のターン不可
     if (smokeBlockReason(g, 'ai')) continue;
+    // ずる版の車両がある攻め側: 移動中か平地にいるグループにだけ張る（ユーザーの指示 2026-12-03。渡されない時は今までどおり）
+    if (opts && opts.movingOrPlain && !isMovingIgnoringOverlays(g) &&
+        window.INFANTRY_RULES.currentTerrainType(g) !== 'PLAIN' && (g.terrain || []).length > 0) continue;
     // AI方針: 相対距離3〜4（侵入の準備・撃ち合いの守り）で使う。5では相手にも侵入されやすくなるので使わない
     const Rs = window.INFANTRY_RULES;
     const near = (state.groups.player || []).reduce((m, e, ei) => {
