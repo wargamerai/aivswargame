@@ -140,16 +140,24 @@
     '答えは指示された形の JSON だけで返してください。reason は日本語で3行以内です。候補にないものは指定できません。';
   // カーンの逆襲の作戦の手引き（シナリオ2のデータから）
   const GUIDE = {
-    german: 'カーンの逆襲でのあなた（ドイツ軍）の作戦: 戦車と装甲車13ユニットが東端の道路ヘクス5(3106)から入り、' +
-      '6ターンのうちに7ユニット以上を地図の南端（突破地点の印のヘクス）から出せば勝ち。突破したユニットは盤から消えて数えられる。' +
+    german: 'カーンの逆襲でのあなた（ドイツ軍）の作戦: 戦車と装甲車13ユニットが北端（画面の右端）の道路ヘクス5(3106)から入り、' +
+      '6ターンのうちに7ユニット以上を地図の南端（画面の左端。突破地点の印のヘクス）から出せば勝ち。突破したユニットは盤から消えて数えられる。' +
       '時間が足りないので、止まって撃ち合うより道路を使って速く進むことが大事。イギリス軍の6ポンド対戦車砲（射程5）と、' +
       '第1ターンに来るイギリス戦車（M4・A27、射程4）の射線を避け、林・森林の陰を通って回り込む。' +
       'スタックをばらばらにせず、まとまって押し通す。進路をふさぐ敵だけを撃つ。',
-    allied: 'カーンの逆襲でのあなた（イギリス軍）の作戦: ドイツ軍の戦車・装甲車13ユニットが東端の道路ヘクス5(3106)から入り、' +
-      '地図の南端（突破地点）へ抜けようとする。抜けるのを5ユニット以下に抑えれば勝ち（6なら引き分け）。' +
-      'ドイツ戦車は射程5で、こちらの M4・A27（射程4）より長い。開けた所で撃ち合わず、ドイツ軍が通る道路と南端への出口を、' +
-      '林・森林など遮蔽地形から射線で押さえる。出口の前に厚い壁を作り、時間を稼ぐ。対戦車砲は動けない。' +
-      '第4ターンに A22 戦車と歩兵が来る。部隊を1つずつ前に出して各個に撃破されない。',
+    // イギリス軍の作戦はユーザーの考え方（2026-12-03）
+    allied: 'カーンの逆襲でのあなた（イギリス軍）の作戦: ドイツ軍の戦車・装甲車13ユニットが北端（画面の右端）の道路ヘクス5(3106)から入り、' +
+      '南端（画面の左端）へ抜けようとする。抜けるのを5ユニット以下に抑えれば勝ち（6なら引き分け）。\n' +
+      '・一番の目的は、ドイツ軍の東西（画面の上下）の行き来を邪魔すること。いち早く地図の中央に出て、画面の上下の幅を射程に収め、ドイツ軍の横移動を射撃で邪魔する。\n' +
+      '・移動は、ドイツ軍の行き先に先回りし、ドイツ軍と南端（画面の左端）の間に割り込むこと。\n' +
+      '・できる限り見渡しのよい地形に入る。撃てる回数が増え、隣接されるまでの時間が稼げる。なるべく距離を取って撃てる位置を取る。' +
+      '近距離で撃たれてオーバーランされるのが一番の愚策。混乱した部隊の逃げ場がなくなるのも問題になる。\n' +
+      '・早く遮蔽地形に入れば、ダミーを置けてサプライズアタックができる。これを一番の動機にする。ドイツ軍と南端の間に割り込み、ダミーを早く積む。\n' +
+      '・火力で劣るイギリス軍は集中運用が基本。分散するのは愚の骨頂。\n' +
+      '・悠長に増援を待つ時間はイギリス軍にはない。\n' +
+      '・丘の上は見渡しがよいが、ドイツ軍はたいていそちらへ行かないので、陣取っても無駄に近い。\n' +
+      '・混乱した部隊はいち早く後方に下げて回復させ、早く戦線に戻す。\n' +
+      '候補の「見渡し」は、そのヘクスから5ヘクス以内（イギリス軍の一番長い射程）で視線が通るヘクスの数、「上下」はそのうち画面の上下方向に何行分（全10行）を見渡せるかです。',
   };
   async function call(text) {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -193,6 +201,23 @@
       n++; fp += (e.fpSoft || 0) + (e.fpAT || 0);
     }
     return { n, fp };
+  }
+  /** そのヘクスから range 以内で視線が通るヘクスの数と、見渡せる行（画面の上下）の数（イギリス軍の見渡し。2026-12-03）
+   *  地形の見渡しを比べるため、ユニットの射程ではなくイギリス軍の一番長い射程（6ポンド対戦車砲の5）で数える */
+  const VIEW_RANGE = 5;
+  function viewFrom(range, col, row) {
+    let n = 0;
+    const rows = new Set();
+    if (range <= 0) return { n, rows: 0 };
+    for (let c = Math.max(0, col - range); c <= Math.min(MAP_CONFIG.cols - 1, col + range); c++) {
+      for (let r = 0; r < MAP_CONFIG.rows; r++) {
+        if ((c === col && r === row) || hexDistance(col, row, c, r) > range) continue;
+        let los = false; try { los = hasLOS(col, row, c, r); } catch (err) { los = true; }
+        if (!los) continue;
+        n++; rows.add(r);
+      }
+    }
+    return { n, rows: rows.size };
   }
   function header(side, phaseText) {
     const L = [];
@@ -275,10 +300,13 @@
         if (p && p.length) ref = toHexId(p[p.length - 1].col, p[p.length - 1].row);
       } catch (e) { /* 参考なし */ }
       options[h] = new Set(keys.map(k => { const v = r.visited[k]; return toHexId(v.col, v.row); }));
+      const rng = VIEW_RANGE;
       const cands = keys.map(k => r.visited[k]).map(v => {
         const id = toHexId(v.col, v.row), th = threatAt(side, v.col, v.row);
-        return { id, th, text: `${id}(${terrainName(id)}・敵${th.n}/火力${th.fp}${onRoad(id) ? '・道路' : ''}${side === 'german' && isExit(v.col, v.row, id) ? '・突破地点' : ''})` };
-      }).sort((a, b) => (side === 'german' && /突破/.test(b.text)) - (side === 'german' && /突破/.test(a.text)) || a.th.fp - b.th.fp).slice(0, 45);
+        const vw = side === 'allied' ? viewFrom(rng, v.col, v.row) : null;
+        return { id, th, vw, text: `${id}(${terrainName(id)}・敵${th.n}/火力${th.fp}${onRoad(id) ? '・道路' : ''}${side === 'german' && isExit(v.col, v.row, id) ? '・突破地点' : ''}${vw ? `・見渡し${vw.n}/上下${vw.rows}行` : ''})` };
+      }).sort((a, b) => (side === 'german' && /突破/.test(b.text)) - (side === 'german' && /突破/.test(a.text)) ||
+        (a.vw && b.vw ? (b.vw.rows - a.vw.rows) || (b.vw.n - a.vw.n) : 0) || a.th.fp - b.th.fp).slice(0, 45);
       L.push(`- スタック ${h}(${terrainName(h)}・今ここを撃てる敵${here.n}/火力${here.fp}) 移動力${mp}: ${stack.map(unitText).join('、')}${us.length > 4 ? `（ほか${us.length - 4}ユニットも同じ行き先）` : ''}`);
       L.push(`    候補: ${cands.length ? cands.map(c => c.text).join(' ') : 'なし'}${ref ? `　参考・これまでの AI の行き先: ${ref}` : ''}`);
     }

@@ -4476,7 +4476,7 @@ window.addEventListener('popstate', () => {
 </script>
 <script>
 // API版（title.html?llm=1 から入った時だけ）: AI 側の判断を Claude に考えさせる（pg_llm.js）
-if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=1"><\/script>');
+if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=2"><\/script>');
 </script>
 
 <script>
