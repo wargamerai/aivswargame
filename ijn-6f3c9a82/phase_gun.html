@@ -370,7 +370,6 @@ function getDefense(s) { return s.def || 0; }
 function canSee(firer, target) {
   if (target.onFire) return true;
   if (target.firedGun1) return true;
-  if (target.radarDetected) return true;
   const d = hexDist(firer.col, firer.row, target.col, target.row);
   if (d <= (state.spotRange || 0)) return true;
   if (firer.radar && d <= RADAR_RANGE) return true;
