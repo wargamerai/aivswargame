@@ -409,6 +409,7 @@ const UF_ONLINE = (() => {
       onClose() {
         if (room !== match) return;
         room.connected = false;
+        window.UF_CHOICES?.cancel();
         window.UF_ONLINE_REACTIONS?.cancelPending();
         if (room.started) {
           updateStatus(translate('接続が切れました。ページを開き直して招待を作り直してください。',

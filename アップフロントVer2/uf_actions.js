@@ -4,7 +4,8 @@
 function playerCanStartAction() {
   if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return false;
   return state.phase === 'play' && state.currentTurn === 'player' &&
-    !state.radioResolving && !state.resolvingPlayerDiscards && !deckAttackInProgress() && !settleDeckTimeLimit();
+    !UF_CHOICES.active && !state.radioResolving && !state.resolvingPlayerDiscards &&
+    !deckAttackInProgress() && !settleDeckTimeLimit();
 }
 
 state.fireSource = null; // {side:'player'|'ai', idx:int}
@@ -108,10 +109,10 @@ async function resolvePlayerDiscardAttacks() {
         const eligible = groups.map((group, i) => playerDiscardTargetEligible(entry, group) ? i : -1)
           .filter(i => i >= 0);
         if (eligible.length) {
-          const names = eligible.map((i, n) => `${n + 1}: GROUP ${groups[i].name}`);
-          const answer = prompt([radioText('元の目標が全滅しました。新しい目標を選んでください。0で捨て札。',
-            'The original target was eliminated. Choose a new target, or enter 0 to discard.'), ...names].join('\n'), '0');
-          index = eligible[Number(answer) - 1];
+          const names = eligible.map(i => `GROUP ${groups[i].name}`);
+          const answer = await UF_CHOICES.one(radioText('元の目標が全滅しました。新しい目標を選んでください。',
+            'The original target was eliminated. Choose a new target.'), names, radioText('捨て札にする', 'Discard'));
+          index = eligible[answer];
         }
       }
       const group = groups[index];
@@ -418,10 +419,7 @@ function updateConfirmBtn() {
     return;
   }
   if (act === 'ordnance') {
-    const cards = [...state.selectedHand].map(i => state.playerHand[i]);
-    const plans = ordnancePlans('player', state.fireSource?.idx, state.fireTarget?.idx);
-    btn.disabled = !cards.length || !cards.every(isOrdnanceFireCard) ||
-      cards.length > new Set(plans.map(p => p.card)).size;
+    btn.disabled = !playerOrdnanceSelection('ordnance');
     return;
   }
   if (act === 'radio' || act === 'radio-repair') {
@@ -598,7 +596,9 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (blocked) { alert(blocked); return; }
   }
   let playerDidRuleAction = false;
-  try { const _b = document.querySelector('.action-btn[data-act="' + act + '"]'); ufReportLog('player', '行動: ' + (_b ? _b.textContent : act), 'player'); } catch (e) {}
+  if (act !== 'ordnance') {
+    try { const _b = document.querySelector('.action-btn[data-act="' + act + '"]'); ufReportLog('player', '行動: ' + (_b ? _b.textContent : act), 'player'); } catch (e) {}
+  }
   // §4.3/§14.1 捨て札（狙撃・相手への地形配置を含む）をしたターンは、国籍によってはアクションできない
   {
     const _tTarget = state.fireSource || state.fireTarget;
@@ -641,27 +641,7 @@ async function confirmPlayerAction(asOpenGround = false) {
   }
 
   if (act === 'ordnance') {
-    const cards = [...state.selectedHand].map(i => state.playerHand[i]);
-    const plans = ordnancePlans('player', state.fireSource?.idx, state.fireTarget?.idx);
-    if (!plans.length) return;
-    let selected = plans.slice(0, 1);
-    if (plans.length > 1) {
-      const names = plans.map((p,i) => (i+1) + ': ' + ordnanceName(p));
-      const instruction = cards.length === 1
-        ? radioText('撃つ兵器の番号を入力してください。', 'Enter the number of the weapon to fire.')
-        : radioText(`撃つ兵器を${cards.length}門、順に番号で選んでください（例 1,2）。`,
-          `Enter ${cards.length} weapon numbers in firing order (e.g. 1,2).`);
-      const choice = prompt([instruction, ...names].join('\n'), cards.length === 1 ? '1' : '');
-      if (choice == null) return;
-      selected = choice.trim().split(/[,、，\s]+/).map(num => /^\d+$/.test(num) && plans[Number(num) - 1]);
-      if (selected.length !== cards.length || selected.some(p => !p) ||
-          new Set(selected.map(p => p.card)).size !== selected.length) {
-        alert(radioText('射撃カード1枚につき、異なる兵器を1門選んでください。',
-          'Choose a different weapon for each Fire card.'));
-        return;
-      }
-    }
-    if (!await resolveOrdnance(selected, cards)) return;
+    if (!await resolvePlayerOrdnance('ordnance')) return;
   }
 
   if (act === 'radio') {
@@ -722,14 +702,14 @@ async function confirmPlayerAction(asOpenGround = false) {
   if (act === 'exchange') {
     if (!state.fireSource || state.actedGroups?.has(state.fireSource.idx)) return;
     const group = state.groups.player[state.fireSource.idx];
-    if (!askWeaponExchange(group)) return;
+    if (!await askWeaponExchange(group)) return;
     playerDidRuleAction = true;
   }
 
   if (act === 'reorder') {
     if (!state.fireSource || state.actedGroups?.has(state.fireSource.idx)) return;
     const group = state.groups.player[state.fireSource.idx];
-    if (!askGroupOrder(group)) return;
+    if (!await askGroupOrder(group)) return;
     playerDidRuleAction = true;
   }
 
@@ -742,12 +722,13 @@ async function confirmPlayerAction(asOpenGround = false) {
       state.groups.player[srcIdx] === grp && !grp.eliminated && !state.actedGroups?.has(srcIdx) &&
       partisanActionRoom('player') && window.DISCARD_RULES.canStillAct();
     // §11.12–11.13 クルーの指定・解除は、確定したときにグループの唯一の行動を使う。
-    openCrewModal(grp, canDecide, () => {
-      askGroupOrder(grp, true);
+    const finishCrew = async () => {
+      await askGroupOrder(grp, true);
       if (window.DISCARD_RULES) window.DISCARD_RULES.markActed();
       if (!state.actedGroups) state.actedGroups = new Set();
       state.actedGroups.add(srcIdx);
-    });
+    };
+    openCrewModal(grp, canDecide, () => window.UF_ONLINE?.active ? UF_ONLINE.runAction(finishCrew) : finishCrew());
     state.selectedAction = null;
     state.selectedHand.clear();
     state.fireSource = null;
@@ -1069,11 +1050,10 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (!candidates.length) return;
     const R = window.INFANTRY_RULES;
     const faction = getFactionKey(state.player);
-    const names = candidates.map((card, index) =>
-      `${index + 1}: ${R.lookupSoldier(card, faction)?.name || card.id}`);
-    const answer = prompt([radioText('自発的にパニックさせる兵士を番号で選んでください。',
-      'Choose a pinned soldier for voluntary panic.'), ...names].join('\n'), '1');
-    const soldier = candidates[Number(answer) - 1];
+    const names = candidates.map(card => R.lookupSoldier(card, faction)?.name || card.id);
+    const answer = await UF_CHOICES.one(radioText('自発的にパニックさせる兵士を選んでください。',
+      'Choose a pinned soldier for voluntary panic.'), names);
+    const soldier = candidates[answer];
     if (!soldier) return;
     const judge = ccDrawCard('player');
     if (!judge) return;
@@ -1098,9 +1078,9 @@ async function confirmPlayerAction(asOpenGround = false) {
     const cands = guardCandidates(grp, 'player').filter(c => !R.isPinned(c) && !isCrewAssistant(grp, c)
       && !(guards.length === 1 && guards[0] === c));
     if (!cands.length) { alert('新しい監視役にできる兵士がいません（ピン状態・補助乗員は不可）'); return; }
-    const list = cands.map((c, i) => { const d = R.lookupSoldier(c, facKey); return `${i + 1}: #${c.num} ${d ? d.name : c.id}`; }).join('\n');
-    const sel = parseInt(prompt(`新しい監視役を選択（番号）:\n${list}`), 10) - 1;
-    if (isNaN(sel) || sel < 0 || sel >= cands.length) return;
+    const list = cands.map(c => `#${c.num} ${R.lookupSoldier(c, facKey)?.name || c.id}`);
+    const sel = await UF_CHOICES.one(radioText('新しい監視役を選んでください。', 'Choose the new prisoner guard.'), list);
+    if (sel === null) return;
     const ng = cands[sel];
     changePrisonerGuard(grp, guards, ng);
     if (!state.actedGroups) state.actedGroups = new Set();
@@ -1116,13 +1096,10 @@ async function confirmPlayerAction(asOpenGround = false) {
     const mineIdx = grp.terrain.findIndex(c => c.terrain?.type === 'MINEFIELD');
     const R = window.INFANTRY_RULES;
     const playerKey = getFactionKey(state.player);
-    const list = candidates.map((c, i) => {
-      const def = R.lookupSoldier(c, playerKey);
-      return `${i+1}: #${c.num} ${def ? def.name : c.id}`;
-    }).join('\n');
-    const sel = prompt(`地雷原排除を試みる兵士を選択（番号）:\n${list}`);
-    const selIdx = parseInt(sel, 10) - 1;
-    if (isNaN(selIdx) || selIdx < 0 || selIdx >= candidates.length) { alert('キャンセル'); return; }
+    const list = candidates.map(c => `#${c.num} ${R.lookupSoldier(c, playerKey)?.name || c.id}`);
+    const selIdx = await UF_CHOICES.one(radioText('地雷原排除を試みる兵士を選んでください。',
+      'Choose a soldier to clear the minefield.'), list);
+    if (selIdx === null) return;
     const target = candidates[selIdx];
     const def = R.lookupSoldier(target, playerKey);
     const mineCard = grp.terrain[mineIdx];
@@ -1164,9 +1141,9 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (!options.length) return;
     let repair = options[0];
     if (options.length > 1) {
-      const answer = prompt('修理する兵器を選んでください。\n' +
-        options.map((option, i) => `${i + 1}: ${option.name}`).join('\n'), '1');
-      repair = options[Number(answer) - 1];
+      const answer = await UF_CHOICES.one(radioText('修理する兵器を選んでください。', 'Choose a weapon to repair.'),
+        options.map(option => option.name));
+      repair = options[answer];
       if (!repair) return;
     }
     const { card, name } = repair;
@@ -1221,11 +1198,14 @@ async function confirmPlayerAction(asOpenGround = false) {
       const _w = grp.cards.filter(c => R.isAlive(c) && c.wounded && R.isWoundActive(c));
       if (_w.length) {
         const fk = getFactionKey(state.player);
-        const list = _w.map((c, i) => { const d = R.lookupSoldier(c, fk); return `${i + 1}: #${c.num} ${d ? d.name : c.id} の負傷の効果を止める`; }).join('\n');
-        const a = prompt(`ヒーローカードの使い方を番号で選んでください（§33.9）:\n0: ピン状態の兵士の回復に使う\n${list}`, '0');
-        if (a == null) return;
-        const k = parseInt(a, 10);
-        if (k >= 1 && k <= _w.length) _heroOnWound = _w[k - 1];
+        const wounded = _w.map(c => {
+          const name = `#${c.num} ${R.lookupSoldier(c, fk)?.name || c.id}`;
+          return radioText(`${name} の負傷の効果を止める`, `Suspend ${name}'s wound effects`);
+        });
+        const answer = await UF_CHOICES.one(radioText('ヒーローカードの使い方を選んでください（§33.9）。',
+          'Choose how to use the Hero (§33.9).'), [radioText('ピン状態の兵士を回復する', 'Rally a pinned soldier'), ...wounded]);
+        if (answer === null) return;
+        _heroOnWound = _w[answer - 1];
       }
     }
     if (_heroOnWound) {
@@ -1269,24 +1249,21 @@ async function confirmPlayerAction(asOpenGround = false) {
     let targets = pinnedIdx;
     if (rallyVal < pinnedIdx.length) {
       if (rallyVal <= 0) return;
-      const names = pinnedIdx.map((i, n) => {
+      const names = pinnedIdx.map(i => {
         const soldier = grp.cards[i];
         const name = R.lookupSoldier(soldier, playerKey)?.name || soldier.id;
-        return `${n + 1}: #${soldier.num} ${name}`;
+        return `#${soldier.num} ${name}`;
       });
-      const instruction = LANG === 'ja'
-        ? `回復する兵士を${rallyVal}人選んでください（番号を空白で区切る）`
-        : `Choose ${rallyVal} to rally. Separate the numbers with spaces.`;
-      const answer = prompt([instruction, ...names].join('\n'));
-      if (answer === null || !answer.trim()) return;
-      const chosen = answer.trim().split(/[\s,、]+/).map(Number);
-      if (chosen.length !== rallyVal || new Set(chosen).size !== rallyVal ||
-          chosen.some(n => !Number.isInteger(n) || n < 1 || n > pinnedIdx.length)) {
-        alert(LANG === 'ja' ? `一覧から異なる番号を${rallyVal}個入力してください。` :
-          `Enter ${rallyVal} different numbers from the list.`);
-        return;
+      const instruction = radioText(`回復する兵士を${rallyVal}人選んでください。`, `Choose ${rallyVal} to rally.`);
+      if (rallyVal === 1) {
+        const answer = await UF_CHOICES.one(instruction, names);
+        if (answer === null) return;
+        targets = [pinnedIdx[answer]];
+      } else {
+        const chosen = await UF_CHOICES.many(instruction, names, { min: rallyVal, max: rallyVal });
+        if (chosen === null) return;
+        targets = chosen.map(index => pinnedIdx[index]);
       }
-      targets = chosen.map(n => pinnedIdx[n - 1]);
     }
     const names = targets.map(i => {
       const soldier = grp.cards[i];
@@ -1331,12 +1308,11 @@ async function confirmPlayerAction(asOpenGround = false) {
     const infs = g.cards.filter(c => c.infiltrating && R.isAlive(c));
     if (infs.length === 0) { alert('このグループに侵入兵はいません'); return; }
     const fk = getFactionKey(state.player);
-    const lst = infs.map((c, k) => { const d = R.lookupSoldier(c, fk); return `${k + 1}: ${d ? d.name : c.id}`; }).join('\n');
+    const lst = infs.map(c => R.lookupSoldier(c, fk)?.name || c.id);
     const question = radioText('侵入を解除する兵士を1名選んでください（§20.56）。',
       'Choose one soldier to stop infiltrating (§20.56).');
-    const ans = prompt(`${question}\n${lst}`, '1');
-    if (ans == null) return;
-    const card = /^\d+$/.test(ans.trim()) && infs[Number(ans) - 1];
+    const ans = await UF_CHOICES.one(question, lst);
+    const card = infs[ans];
     if (!card) return;
     window.CC_ACTION.clearSoldierInfiltration(card);
     const name = R.lookupSoldier(card, fk)?.name || card.id;
@@ -1367,11 +1343,10 @@ async function confirmPlayerAction(asOpenGround = false) {
       });
     });
     if (opts.length === 0) { alert('このグループ（と侵入先）に拾える兵器はありません'); return; }
-    const wl = opts.map((o, k) => `${k + 1}: ${o.w.weaponName || o.w.weaponCat}（${o.w.weaponCat}${o.w.needsCrew ? '・クルー兵器' : ''}）${o.infOnly ? '［侵入先 GROUP ' + o.where.name + '・侵入兵のみ］' : ''}`).join('\n');
-    const a1 = prompt(`拾う兵器を番号で選んでください\n${wl}`, '1');
-    if (a1 == null) return;
-    const opt = opts[parseInt(a1, 10) - 1];
-    if (!opt) { alert('番号が正しくありません'); return; }
+    const wl = opts.map(o => `${o.w.weaponName || o.w.weaponCat}（${o.w.weaponCat}${o.w.needsCrew ? '・クルー兵器' : ''}）${o.infOnly ? '［侵入先 GROUP ' + o.where.name + '・侵入兵のみ］' : ''}`);
+    const a1 = await UF_CHOICES.one(radioText('拾う兵器を選んでください。', 'Choose a weapon to pick up.'), wl);
+    if (a1 === null) return;
+    const opt = opts[a1];
     const w = opt.w;
     const pool = opt.pool;
     const secondary = w.secondary || (w.isDemo ? { kind: 'demo' } : null);
@@ -1390,11 +1365,10 @@ async function confirmPlayerAction(asOpenGround = false) {
         .filter(c => !window.AFV.isAfvCard(c) && !infantryGunProfile(c, 'player') &&
           (!secondary || demoEligible(c, fk))); // 爆薬は §21.1・§33.6 で持てる兵士だけ
       if (cands.length === 0) { alert(w.isDemo ? '爆薬を持てる兵士がいません（§21.1 小銃・突撃銃・カービン・BAR・短機関銃か非武装で、爆薬を持っていない兵士。負傷兵は主兵器と両方は持てない §33.6）' : '兵器を拾えるピン状態でない兵士がいません'); return; }
-      const sl = cands.map((c, k) => `${k + 1}: ${nameOf(c)}`).join('\n');
-      const a2 = prompt(`兵器を拾う兵士を番号で選んでください\n${sl}`, '1');
-      if (a2 == null) return;
-      soldier = cands[parseInt(a2, 10) - 1];
-      if (!soldier) { alert('番号が正しくありません'); return; }
+      const sl = cands.map(c => `#${c.num} ${nameOf(c)}`);
+      const a2 = await UF_CHOICES.one(radioText('兵器を拾う兵士を選んでください。', 'Choose a soldier to pick up the weapon.'), sl);
+      if (a2 === null) return;
+      soldier = cands[a2];
     }
     let ok = auto;
     if (!auto) {
@@ -1418,7 +1392,7 @@ async function confirmPlayerAction(asOpenGround = false) {
     } else {
       alert('§18.2 赤のRNC — 兵器の所有に失敗しました（アクションは使いました）');
     }
-    if (ok) askGroupOrder(g, true);
+    if (ok) await askGroupOrder(g, true);
     playerDidRuleAction = true;
   }
 
@@ -1431,11 +1405,10 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (dst && dst.forming) { alert('設立中のグループは、地形カードを置くと設立が完了して兵士が入ります（§17.92）'); return; }
     const faction = getFactionKey(state.player);
     const name = card => window.INFANTRY_RULES.lookupSoldier(card, faction)?.name || card.id;
-    const n = receiveTransfers('player', toIdx, (card, formation) => {
-      const slots = formation.map((member, i) => `${i + 1}: ${name(member)}の前`);
-      slots.push(`${formation.length + 1}: 最後尾`);
-      const answer = prompt(`${name(card)}を入れる位置を選んでください。\n${slots.join('\n')}`, String(formation.length + 1));
-      return answer?.trim() ? Number(answer) - 1 : null;
+    const n = await receiveTransfers('player', toIdx, (card, formation) => {
+      const slots = formation.map(member => radioText(`${name(member)}の前`, `Before ${name(member)}`));
+      slots.push(radioText('最後尾', 'End of the line'));
+      return UF_CHOICES.one(radioText(`${name(card)}を入れる位置を選んでください。`, `Choose where to place ${name(card)}.`), slots);
     });
     if (n === null) return;
     if (n === 0) { alert('受け取れる移送中の兵士がいません（移送を始めたターンには受け取れません §17.8）'); return; }
@@ -1459,11 +1432,12 @@ async function confirmPlayerAction(asOpenGround = false) {
       if (isInitialGroupSlot(j) && o && !o.eliminated && o.cards.length > 0 && !o.forming) opts.push({ idx: j, swap: true });
     });
     if (opts.length === 0) { alert('移れる隣の位置がありません（§17.7）'); return; }
-    const lst = opts.map((o, k) => `${k + 1}: GROUP ${groupSlotName(o.idx)}${o.swap ? ' と入れ替わる（両方が横移動。移動カード2枚）' : '（空いた位置）'}`).join('\n');
-    const ans = prompt(`グループ側方移送の先を番号で選んでください\n${lst}`, '1');
-    if (ans == null) return;
-    const o = opts[parseInt(ans, 10) - 1];
-    if (!o) { alert('番号が正しくありません'); return; }
+    const lst = opts.map(o => `GROUP ${groupSlotName(o.idx)}${o.swap
+      ? radioText(' と入れ替わる（移動カード2枚）', ' (swap, two Movement cards)')
+      : radioText('（空いた位置）', ' (vacant)')}`);
+    const ans = await UF_CHOICES.one(radioText('グループ側方移送の先を選んでください。', 'Choose the lateral transfer destination.'), lst);
+    if (ans === null) return;
+    const o = opts[ans];
     const countsAsAction = getFactionKey(state.player) !== 'jpn';
     if (!o.swap) {
       const [card] = state.playerHand.splice(moveIdxs[0], 1);
@@ -1573,10 +1547,10 @@ async function confirmPlayerAction(asOpenGround = false) {
       'Counterattack the Banzai Charge group without infiltrating? (Cancel for normal close combat) (§45.47)')))) {
       let attacker = counter[0];
       if (counter.length > 1) {
-        const answer = prompt(radioText('反撃するグループを番号で選んでください。', 'Choose the group to counterattack.') + '\n' +
-          counter.map((group, i) => `${i + 1}: GROUP ${group.name}`).join('\n'), '1');
-        if (answer == null) return;
-        attacker = counter[Number(answer) - 1] || attacker;
+        const answer = await UF_CHOICES.one(radioText('反撃する相手を選んでください。', 'Choose the group to counterattack.'),
+          counter.map(group => `GROUP ${group.name}`));
+        if (answer === null) return;
+        attacker = counter[answer];
       }
       await banzaiCounterattack('player', srcIdx, attacker);
       state.selectedAction = null;
@@ -1631,22 +1605,27 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (state.fireTarget && state.fireTarget.side === 'player') dest = dests.find(d => d.idx === state.fireTarget.idx) || null;
     if (!dest) {
       if (dests.length === 0) { alert('移送できる隣のグループ・空いた位置がありません'); return; }
-      const lst = dests.map((d, k) => `${k + 1}: GROUP ${groupSlotName(d.idx)}${d.isNew ? '（空いた位置に新しいグループを作る・2名以上）' : ''}`).join('\n');
-      const a = prompt(`移送先を番号で選んでください\n${lst}`, '1');
-      if (a == null) return;
-      dest = dests[parseInt(a, 10) - 1];
-      if (!dest) { alert('番号が正しくありません'); return; }
+      const labels = dests.map(d => `GROUP ${groupSlotName(d.idx)}${d.isNew
+        ? radioText('（新グループ・2名以上）', ' (new group, at least two soldiers)') : ''}`);
+      const index = await UF_CHOICES.one(radioText('移送先を選んでください。', 'Choose the transfer destination.'), labels);
+      if (index === null) return;
+      dest = dests[index];
     }
     // 兵士を選ぶ（移動カードの枚数まで）
     const cands = srcGrp.cards.filter(c => R.isAlive(c) && !R.isPinned(c) && !c.infiltrating &&
       !c.transfer && !R.isDesignatedCrew(srcGrp, c));
     if (cands.length === 0) { alert('移送できる兵士がいません'); return; }
-    const lst2 = cands.map((c, k) => { const d = R.lookupSoldier(c, playerKey); return `${k + 1}: ${d ? d.name : c.id}`; }).join('\n');
-    const a2 = prompt(`移送する兵士を番号で選んでください（スペース区切り、${moveIdxs.length}名まで）\n${lst2}`, '1');
-    if (a2 == null) return;
-    const picks = [...new Set(a2.split(/[\s,]+/).map(x => parseInt(x, 10) - 1).filter(k => k >= 0 && k < cands.length))];
-    if (picks.length === 0) { alert('兵士が選ばれていません'); return; }
-    if (picks.length > moveIdxs.length) { alert(`移動カードが足りません（兵士 ${picks.length} 名に移動カード ${picks.length} 枚が必要）`); return; }
+    const max = Math.min(moveIdxs.length, cands.length);
+    const min = dest.isNew ? 2 : 1;
+    if (max < min) {
+      alert(radioText('新グループには移送できる兵士2名と移動カード2枚が必要です。',
+        'A new group requires two eligible soldiers and two Movement cards.'));
+      return;
+    }
+    const labels = cands.map(c => `#${c.num} ${R.lookupSoldier(c, playerKey)?.name || c.id}`);
+    const picks = await UF_CHOICES.many(radioText(`移送する兵士を選んでください（${min}〜${max}名）。`,
+      `Choose ${min === max ? min : `${min}–${max}`} soldiers to transfer.`), labels, { min, max });
+    if (picks === null) return;
     const soldiers = picks.map(k => cands[k]);
     const why = transferBlockReason('player', fromIdx, dest, soldiers);
     if (why) { alert(why); return; }
@@ -1749,7 +1728,9 @@ function updateDecideBtn() {
   if (!slot) return;
   const act = state.selectedAction;
   let ok = false;
-  if (state.phase === 'play' && state.currentTurn === 'player' && ACTIONS_NEED_JUDGE.includes(act)) {
+  if (act === 'mortar') {
+    ok = Boolean(playerOrdnanceSelection('mortar'));
+  } else if (state.phase === 'play' && state.currentTurn === 'player' && ACTIONS_NEED_JUDGE.includes(act)) {
     const needSrc = ACTIONS_NEED_SOURCE.indexOf(act) >= 0;
     const needTgt = ACTIONS_NEED_TARGET.indexOf(act) >= 0;
     const hasHand = state.selectedHand.size > 0;
@@ -1779,7 +1760,7 @@ document.getElementById('judge-slot').addEventListener('click', async () => {
   if (act === 'fire') {
     await resolveFireAction();
   } else if (act === 'mortar') {
-    await resolveMortarAction();
+    if (!await resolvePlayerOrdnance('mortar')) return;
   } else {
     // 他のアクションは判定カードのみ表示 (中身は順次実装)
     const indices = [...state.selectedHand].sort((a,b) => b-a);

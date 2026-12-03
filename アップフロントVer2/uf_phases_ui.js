@@ -118,15 +118,6 @@ function updateAcquisitions() {
   syncAcquisitionFlags();
 }
 
-function resolveMortarAction() {
-  const source = state.fireSource?.idx;
-  const target = state.fireTarget?.idx;
-  const plan = ordnancePlans('player', source, target).find(candidate => candidate.weapon.kind === 'mortar');
-  const fire = [...state.selectedHand].map(index => state.playerHand[index]).find(isOrdnanceFireCard);
-  if (!plan || !fire) return false;
-  return resolveOrdnance([plan], [fire], false);
-}
-
 /** §3.3 移送中の兵士を除き、ピン状態の兵士も隊列変更の対象にできる。 */
 function groupOrderCandidates(group, includePinned = false) {
   const R = window.INFANTRY_RULES;
@@ -134,23 +125,17 @@ function groupOrderCandidates(group, includePinned = false) {
     .map((card, index) => ({ card, index }))
     .filter(({ card }) => R.isAlive(card) && (includePinned || !R.isPinned(card)) && !card.transfer) || [];
 }
-function askGroupOrder(group, optional = false) {
+async function askGroupOrder(group, optional = false) {
   const candidates = groupOrderCandidates(group, true);
   if (candidates.length < 2) return false;
   const faction = getFactionKey(state.player);
   const R = window.INFANTRY_RULES;
-  const names = candidates.map(({ card }, index) => `${index + 1}: ${R.lookupSoldier(card, faction)?.name || card.id}`);
-  const title = radioText('兵士を左から並べる順に、番号を空白で区切って入力してください。',
-    'Enter the soldier numbers from left to right, separated by spaces.');
-  const instruction = optional ? title + radioText(' 空欄なら現在の隊列を保ちます。', ' Leave blank to keep the current order.') : title;
-  const answer = prompt([instruction, ...names].join('\n'), '');
-  if (!answer?.trim()) return false;
-  const order = answer.trim().split(/[\s,、]+/).map(n => Number(n) - 1);
-  if (order.length !== candidates.length || new Set(order).size !== candidates.length ||
-      order.some(index => !candidates[index])) {
-    alert(radioText('一覧の番号をそれぞれ1回入力してください。', 'Enter each listed number exactly once.'));
-    return false;
-  }
+  const names = candidates.map(({ card }) => `#${card.num} ${R.lookupSoldier(card, faction)?.name || card.id}`);
+  const title = radioText('兵士を左から並べる順に選んでください。', 'Select the soldiers in order from left to right.');
+  const cancelLabel = optional ? radioText('今の隊列を保つ', 'Keep current order') : undefined;
+  const order = await UF_CHOICES.many(title, names,
+    { min: candidates.length, max: candidates.length, ordered: true, cancelLabel });
+  if (!order) return false;
   if (order.every((index, position) => index === position)) return false;
   const reordered = group.cards.slice();
   candidates.forEach(({ index }, position) => { reordered[index] = candidates[order[position]].card; });
@@ -272,7 +257,7 @@ function openCrewModal(grp, canDecide, onDecide) {
     const btns = document.createElement('div');
     btns.style.cssText = 'margin-top:12px;display:flex;gap:10px;justify-content:center;';
     const mk = (t, fn, dis) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!dis; b.style.cssText = 'padding:6px 18px;font-size:14px;'; b.onclick = fn; btns.appendChild(b); };
-    mk('決定（1アクション）', () => {
+    mk('決定（1アクション）', async () => {
       if (!canDecide()) {
         close();
         return;
@@ -282,7 +267,7 @@ function openCrewModal(grp, canDecide, onDecide) {
       }
       grp.crewPairs = pairs;
       close();
-      if (onDecide) onDecide();
+      if (onDecide) await onDecide();
       renderField('player');
     }, !changed);
     mk('やり直す', () => { pairs = Object.assign({}, orig); changed = null; ownerSel = null; render(); }, !changed && !ownerSel);

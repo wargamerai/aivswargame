@@ -275,7 +275,7 @@ function abandonCapturedWeapon(card) {
 }
 
 /** §18.21 / §20.74: 武器の受け渡しと捕獲兵器の放棄。 */
-function askWeaponExchange(group) {
+async function askWeaponExchange(group) {
   const faction = getFactionKey(state.player);
   const R = window.INFANTRY_RULES;
   const cards = groupOrderCandidates(group).map(entry => entry.card)
@@ -334,9 +334,9 @@ function askWeaponExchange(group) {
     alert(radioText('受け渡しできる兵器と兵士の組み合わせがありません。', 'This group has no eligible weapon exchange.'));
     return false;
   }
-  const list = options.map((option, index) => `${index + 1}: ${option.label}`);
-  const answer = prompt([radioText('受け渡す組み合わせを番号で選んでください。', 'Choose a weapon exchange by number.'), ...list].join('\n'), '1');
-  const option = options[Number(answer) - 1];
+  const answer = await UF_CHOICES.one(radioText('受け渡す組み合わせを選んでください。', 'Choose a weapon exchange.'),
+    options.map(option => option.label));
+  const option = options[answer];
   if (!option) return false;
   option.apply();
   return true;
@@ -424,23 +424,16 @@ function transferFireCandidates(group, side, index, range, eliteBlackFire = fals
       { eliteBlackFire, japanPistol: eliteBlackFire }) > 0);
 }
 
-function chooseTransferFire(candidates, side) {
+async function chooseTransferFire(candidates, side) {
   if (!candidates.length) return [];
   const faction = getFactionKey(state[side]);
   const R = window.INFANTRY_RULES;
-  const names = candidates.map((card, i) => `${i + 1}. ${R.lookupSoldier(card, faction)?.name || card.id}`);
+  const names = candidates.map(card => R.lookupSoldier(card, faction)?.name || card.id);
   const question = radioText(
-    '射撃に加える移送中の兵士の番号（複数可・空欄で参加なし）。参加すると移動射撃になります。',
-    'Enter the numbers of men in transfer to include, or leave blank. Including them makes this Moving Fire.');
-  const answer = prompt([question, ...names].join('\n'), '');
-  if (answer == null) return null;
-  if (!answer.trim()) return [];
-  const selected = answer.trim().split(/[\s,、]+/).map(number => candidates[Number(number) - 1]);
-  if (selected.some(card => !card) || new Set(selected).size !== selected.length) {
-    alert(radioText('移送中の兵士を重複しない番号で指定してください。', 'Choose distinct numbers from the list.'));
-    return null;
-  }
-  return selected;
+    '射撃に加える移送中の兵士を選んでください。加えると移動射撃になります。',
+    'Choose which soldiers in transfer to include. Including them makes this Moving Fire.');
+  const answer = await UF_CHOICES.many(question, names, { min: 0 });
+  return answer === null ? null : answer.map(index => candidates[index]);
 }
 
 function markTransferFire(soldiers) {
@@ -600,18 +593,27 @@ function receiveTransfers(side, toIdx, choosePosition) {
     .map(card => ({ source, card })) || []);
   if (!transfers.length) return 0;
   const formation = destination.cards.slice();
-  for (const { card } of transfers) {
-    const position = choosePosition ? choosePosition(card, formation) : formation.length;
-    if (!Number.isInteger(position) || position < 0 || position > formation.length) return null;
-    formation.splice(position, 0, card);
+  const commit = () => {
+    for (const { source, card } of transfers) {
+      source.cards.splice(source.cards.indexOf(card), 1);
+      finishIndividualTransfer(card, source, destination);
+    }
+    destination.cards = formation;
+    delete destination.italianSurrender;
+    return transfers.length;
+  };
+  if (!choosePosition) {
+    formation.push(...transfers.map(({ card }) => card));
+    return commit();
   }
-  for (const { source, card } of transfers) {
-    source.cards.splice(source.cards.indexOf(card), 1);
-    finishIndividualTransfer(card, source, destination);
-  }
-  destination.cards = formation;
-  delete destination.italianSurrender;
-  return transfers.length;
+  return (async () => {
+    for (const { card } of transfers) {
+      const position = await choosePosition(card, formation);
+      if (!Number.isInteger(position) || position < 0 || position > formation.length) return null;
+      formation.splice(position, 0, card);
+    }
+    return commit();
+  })();
 }
 /** §17.92 地形を受け入れて新しいグループが成立。 */
 function completeFormingGroup(side, idx) {

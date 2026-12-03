@@ -330,15 +330,97 @@ function canUseOrdnanceFireCard(plan, card) {
     (card.fp ?? circledToNum((card.terrain.sub || '').match(/FP(.)/)?.[1] || '')) <= plan.firepower);
 }
 
+function canAssignOrdnanceCards(plans, cards) {
+  if (cards.length > new Set(plans.map(plan => plan.card)).size) return false;
+  const assigned = new Map();
+  const assign = (card, visited) => {
+    for (const plan of plans) {
+      const weaponCard = plan.card;
+      if (visited.has(weaponCard) || !canUseOrdnanceFireCard(plan, card)) continue;
+      visited.add(weaponCard);
+      if (!assigned.has(weaponCard) || assign(assigned.get(weaponCard), visited)) {
+        assigned.set(weaponCard, card);
+        return true;
+      }
+    }
+    return false;
+  };
+  return cards.every(card => assign(card, new Set()));
+}
+
+const isMortarOrdnance = plan => plan.weapon.kind === 'mortar';
+
+function playerOrdnanceSourceCanFire(source) {
+  const group = state.groups.player[source];
+  return Boolean(group && !group.italianSurrender && !group.banzai);
+}
+
+function playerOrdnancePlans(action, source, target, count) {
+  if (!playerOrdnanceSourceCanFire(source)) return [];
+  const plans = ordnancePlans('player', source, target);
+  if (action === 'mortar') return plans.filter(isMortarOrdnance);
+  const guns = plans.filter(plan => !isMortarOrdnance(plan));
+  // A multi-weapon salvo can still combine mortars and other weapons against one target.
+  return count > 1 && guns.length ? plans : guns;
+}
+
+function playerOrdnanceSelection(action) {
+  if (state.fireSource?.side !== 'player' || state.fireTarget?.side !== 'ai') return null;
+  const cards = [...state.selectedHand].map(index => state.playerHand[index]);
+  if (!cards.length || !cards.every(isOrdnanceFireCard)) return null;
+  const plans = playerOrdnancePlans(action, state.fireSource.idx, state.fireTarget.idx, cards.length);
+  return canAssignOrdnanceCards(plans, cards) ? { plans, cards } : null;
+}
+
+function playerOrdnanceName(plan) {
+  const { kind, hullGun } = plan.weapon;
+  const type = kind === 'mortar' ? radioText('迫撃砲', 'Mortar') :
+    kind === 'afv' ? (hullGun ? radioText('車体砲', 'Hull gun') : radioText('主砲', 'Main gun')) : '';
+  return [type, ordnanceName(plan)].filter(Boolean).join(' · ');
+}
+
+function playerOrdnanceReview(plan) {
+  const name = playerOrdnanceName(plan);
+  if (!plan.range) return name;
+  const { range: [low, high], blackOnly } = ordnanceHitProfile(plan, 0);
+  const range = low === high ? String(low) : `${low}–${high}`;
+  return `${name} · ${radioText(`命中 ${range}${blackOnly ? '（黒のみ）' : ''}（隠蔽・ヒーロー適用前）`,
+    `To hit ${range}${blackOnly ? ' (black only)' : ''} (before Concealment or Hero)`)}`;
+}
+
+async function resolvePlayerOrdnance(action) {
+  const selection = playerOrdnanceSelection(action);
+  if (!selection) return false;
+  let { plans } = selection;
+  const { cards } = selection;
+  const shots = [];
+  for (const [index, card] of cards.entries()) {
+    const remaining = cards.slice(index + 1);
+    const choices = plans.filter(plan => canUseOrdnanceFireCard(plan, card) &&
+      canAssignOrdnanceCards(plans.filter(other => other.card !== plan.card), remaining));
+    if (!choices.length) return false;
+    const picked = choices.length === 1 ? 0 : await UF_CHOICES.one(
+      radioText(`射撃カード ${card.id || index + 1} で撃つ兵器`, `Weapon for Fire card ${card.id || index + 1}`),
+      choices.map(playerOrdnanceName));
+    if (picked === null) return false;
+    const plan = choices[picked];
+    shots.push(plan);
+    plans = plans.filter(other => other.card !== plan.card);
+  }
+  return resolveOrdnance(shots, cards);
+}
+
 function sameOrdnance(a, b) {
   return a.card === b.card && a.weapon.kind === b.weapon.kind &&
     Boolean(a.weapon.hullGun) === Boolean(b.weapon.hullGun) && a.againstCrew === b.againstCrew;
 }
 
 // §25.2 同じ目標への射撃カードを一度に出し、兵器ごとに命中と効果を判定する。
-async function resolveOrdnance(plans, fireCards, confirmPlayer = true) {
+async function resolveOrdnance(plans, fireCards) {
   if (state.radioResolving || !plans.length || plans.length !== fireCards.length) return false;
   const { side, source, targetIndex } = plans[0];
+  if (side === 'player' && (!playerOrdnanceSourceCanFire(source) ||
+      (window.UF_ONLINE?.active && !window.UF_ONLINE.canAct()))) return false;
   const hand = state[side + 'Hand'];
   const available = ordnancePlans(side, source, targetIndex);
   if (new Set(plans.map(p => p.card)).size !== plans.length ||
@@ -346,10 +428,17 @@ async function resolveOrdnance(plans, fireCards, confirmPlayer = true) {
       plans.some(p => p.side !== side || p.source !== source || p.targetIndex !== targetIndex ||
         !available.some(candidate => sameOrdnance(candidate, p))) ||
       fireCards.some((card, i) => !hand.includes(card) || !canUseOrdnanceFireCard(plans[i], card))) return false;
+  if (side === 'player') {
+    const target = available.find(candidate => sameOrdnance(candidate, plans[0])).target.name;
+    const weapons = plans.map(playerOrdnanceReview).join('\n');
+    if (!confirm(radioText(`GROUP ${target} へ射撃しますか？\n${weapons}\n射撃カード ${fireCards.length}枚`,
+      `Fire at GROUP ${target}?\n${weapons}\n${fireCards.length} Fire card(s)`))) return false;
+  }
   state.radioResolving = true;
   try {
     return await withDeckAttack(async () => {
       radioActionUsed(side, source);
+      if (side === 'player') ufReportLog('player', '行動: ' + plans.map(playerOrdnanceName).join(' / '), side);
       for (const card of fireCards) {
         hand.splice(hand.indexOf(card), 1);
         pushTerrainToDiscard(card);
@@ -360,7 +449,7 @@ async function resolveOrdnance(plans, fireCards, confirmPlayer = true) {
         const plan = (i === 0 ? available : ordnancePlans(side, source, targetIndex, true))
           .find(candidate => sameOrdnance(candidate, selected));
         if (!plan) continue;
-        if (!await fireOrdnanceShot(plan, fireCards[i], side === 'player' && confirmPlayer)) break;
+        if (!await fireOrdnanceShot(plan, fireCards[i])) break;
       }
       return true;
     });
@@ -369,7 +458,7 @@ async function resolveOrdnance(plans, fireCards, confirmPlayer = true) {
   }
 }
 
-async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
+async function fireOrdnanceShot(plan, fireCard) {
   const { side, source, targetIndex, target, enemySide, weapon } = plan;
   const title = ordnanceName(plan) + ' → GROUP ' + target.name;
   if (side === 'ai') {
@@ -422,12 +511,6 @@ async function fireOrdnanceShot(plan, fireCard, confirmJudgement = false) {
     _useHeroFromHand(side, radioText('ヒーローカードでこの対戦車兵器の命中頻度を1上げますか？',
       'Use a Hero card to improve this weapon’s To Hit frequency by one?'));
   const profile = ordnanceHitProfile(plan, concealment, hero);
-  if (confirmJudgement) {
-    const [low, high] = profile.range;
-    const threshold = `${low === high ? low : low + '–' + high}${profile.blackOnly ? '（黒のみ）' : ''}`;
-    if (!confirm(radioText(`命中 ${threshold}。射撃を判定しますか？ 中止しても出した射撃カードと行動は消費します。`,
-      `To Hit: ${threshold}. Resolve the shot? The Fire cards played and the action are spent even if you cancel.`))) return false;
-  }
   if (weapon.kind === 'afv') window.AFV.stats.gun++;
   if (weapon.kind === 'faust') plan.card._panzerfaustSpent = true;
   if (weapon.kind === 'ig') plan.card._infantryGunUsed = true;
@@ -644,12 +727,39 @@ function hasOrdnance(side) {
     g && !g.eliminated && g.cards.some(c => window.INFANTRY_RULES.isAlive(c) && ordnanceWeapons(c,side).length));
 }
 
+function availablePlayerOrdnance() {
+  const result = { mortar: false, guns: false };
+  const fireCards = state.playerHand.filter(isOrdnanceFireCard);
+  if (state.phase !== 'play' || state.currentTurn !== 'player' || !fireCards.length) return result;
+  for (const [source] of state.groups.player.entries()) {
+    if (!playerOrdnanceSourceCanFire(source)) continue;
+    for (const [target] of state.groups.ai.entries()) {
+      for (const plan of ordnancePlans('player', source, target)) {
+        if (!fireCards.some(card => canUseOrdnanceFireCard(plan, card))) continue;
+        if (isMortarOrdnance(plan)) result.mortar = true;
+        else result.guns = true;
+      }
+      if (result.mortar && result.guns) return result;
+    }
+  }
+  return result;
+}
+
 function updateOrdnanceControls() {
+  const available = availablePlayerOrdnance();
+  const mortar = document.querySelector('[data-act="mortar"]');
+  mortar.disabled = !available.mortar;
+  mortar.title = available.mortar ? radioText('迫撃砲で撃つ。', 'Fire a mortar.') :
+    radioText('今は使用できる迫撃砲・目標・射撃カードの組み合わせがありません。',
+      'No mortar, target, and Fire card can be used together right now.');
   const button = document.getElementById('btn-ordnance');
   button.hidden = !state.scenario || !hasOrdnance('player');
-  button.textContent = radioText('砲兵器射撃', 'Ordnance fire');
-  button.title = radioText('主砲や大砲を撃つ。1門につき手札の射撃カード1枚。',
-    'Fire a main gun or towed gun. Play one Fire card per gun.');
+  button.disabled = !available.guns;
+  button.textContent = radioText('主砲・砲兵器', 'Main gun / ordnance');
+  button.title = available.guns ? radioText('主砲や大砲を撃つ。1門につき射撃カード1枚。',
+    'Fire a main gun or other ordnance. Use one Fire card per weapon.') :
+    radioText('今は使用できる主砲・砲兵器と目標・射撃カードの組み合わせがありません。',
+      'No main gun or other ordnance can be fired with the current targets and hand.');
   const smoke = document.getElementById('btn-afv-smoke');
   smoke.hidden = !state.groups.player.some(group => afvSmokeShooter(group, 'player'));
   smoke.disabled = state.phase !== 'play' || state.currentTurn !== 'player' ||

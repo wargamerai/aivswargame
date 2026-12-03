@@ -745,10 +745,13 @@ async function resolveFireActionInProgress() {
   const infs = (srcGroup && R) ? srcGroup.cards.filter(c => c.infiltrating && R.isAlive(c) && !R.isPinned(c)) : [];
   if (infs.length > 0) {
     const fk = getFactionKey(state.player);
-    const lst = infs.map((c, k) => { const d = R.lookupSoldier(c, fk); return `${k + 1}: ${d ? d.name : c.id}`; }).join('\n');
-    const ans = prompt(`侵入兵は射撃に参加するかを選べます（§20.531）。参加しない侵入兵の番号を入力してください（スペース区切り、空欄なら全員参加）\n参加すると、射撃のあと侵入状態でなくなります\n${lst}`, '');
-    if (ans == null) return;
-    ans.split(/[\s,]+/).map(x => parseInt(x, 10) - 1).filter(k => k >= 0 && k < infs.length).forEach(k => { infs[k]._noFire = true; });
+    const names = infs.map(c => R.lookupSoldier(c, fk)?.name || c.id);
+    const excluded = await UF_CHOICES.many(radioText(
+      '射撃に参加しない侵入兵を選んでください。参加した兵士は射撃後に侵入状態を解除します（§20.531）。',
+      'Select infiltrators to hold out of the attack. Soldiers who fire stop infiltrating after the attack (§20.531).'),
+      names, { min: 0 });
+    if (excluded === null) return;
+    excluded.forEach(index => { infs[index]._noFire = true; });
   }
   try {
     return await _resolveFireActionInner();
@@ -797,7 +800,7 @@ async function _resolveFireActionInner() {
   if (!fireCards.length) { alert('「射撃」カードを選択してください'); return; }
   const eliteBlackFire = fireCards.length > 0 && fireCards.every(c => c.terrain.rncColor === '黒');
   const candidates = transferFireCandidates(srcGroup, src.side, src.idx, distance, eliteBlackFire);
-  let transfers = chooseTransferFire(candidates, src.side);
+  let transfers = await chooseTransferFire(candidates, src.side);
   if (!transfers) return;
   const usableFlame = card => !card.malfunctioned && !card.destroyed && !card.flameDiscarded &&
     R.isAlive(card) && !R.isPinned(card) && !card._noFire &&
@@ -859,15 +862,14 @@ async function _resolveFireActionInner() {
     if (cands.length === 1) {
       _heroPicked = cands[0].card;
     } else {
-      const list = cands.map((x, i) => {
+      const list = cands.map(x => {
         const d = R.lookupSoldier(x.card, srcFacKey);
-        return `${i + 1}: ${d ? d.name : x.card.id}（火力 +${x.gain}）`;
-      }).join('\n');
-      const ans = prompt(`ヒーローカードで火力を上げる兵士を番号で選んでください\n${list}`, '1');
-      if (ans == null) return;
-      const k = parseInt(ans, 10) - 1;
-      if (!(k >= 0 && k < cands.length)) { alert('番号が正しくありません'); return; }
-      _heroPicked = cands[k].card;
+        return `${d ? d.name : x.card.id} ${radioText(`（火力 +${x.gain}）`, `(firepower +${x.gain})`)}`;
+      });
+      const ans = await UF_CHOICES.one(radioText('ヒーローで火力を上げる兵士を選んでください。',
+        'Choose a soldier for the Hero firepower bonus.'), list);
+      if (ans === null) return;
+      _heroPicked = cands[ans].card;
     }
     // 火力の判定のため一時的に効果を付けて再計算（射撃が確定したら下で正式に付ける）
     const _prevHero = _heroPicked._heroEnhanced;

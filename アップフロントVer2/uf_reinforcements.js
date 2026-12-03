@@ -105,36 +105,46 @@ function enterReinforcements(side, move, distance, concealed, terrain) {
   return true;
 }
 
-function chooseReinforcementCard(cards, promptText, type) {
-  const list = cards.map((card, i) => {
+async function chooseReinforcementCard(cards, title, type) {
+  const options = cards.map(card => {
     const face = type ? handActionFace(card, type, 'player') : card.terrain;
-    return (i + 1) + '. ' + face.type + (face.sub ? ' · ' + face.sub : '');
+    return {
+      label: [face.type, face.sub].filter(Boolean).join(' · '),
+      image: face.img,
+    };
   });
-  const result = prompt([promptText, ...list].join('\n'), '1');
-  return result?.trim() ? cards[Number(result) - 1] : undefined;
+  return cards[await UF_CHOICES.one(title, options)];
 }
 
-function playerReinforcements() {
+async function playerReinforcements() {
+  if (!playerCanStartAction()) return;
+  const deployment = window.UF_ONLINE?.active
+    ? await UF_ONLINE.runAction(chooseAndEnterReinforcements)
+    : await chooseAndEnterReinforcements();
+  if (deployment === 'terrain') document.getElementById('btn-end-turn').click();
+}
+
+async function chooseAndEnterReinforcements() {
   const opts = reinforcementOptions('player');
   if (!opts) return;
   const en = LANG !== 'ja';
-  const move = chooseReinforcementCard(opts.moves, en ? 'Choose a Movement card.' : '移動カードを選んでください。', 'MOVEMENT');
+  const move = await chooseReinforcementCard(opts.moves, en ? 'Choose a Movement card.' : '移動カードを選んでください。', 'MOVEMENT');
   if (!move) return;
   let distance = 0;
   const max = reinforcementEntryRange('player', move);
   if (max > 0) {
-    const answer = prompt(en ? `Entry range chit (0–${max})` : `登場する距離チット（0〜${max}）`, '0');
-    if (!answer?.trim()) return;
-    distance = Number(answer);
+    distance = await UF_CHOICES.one(en ? 'Entry range chit' : '登場する距離チット',
+      Array.from({ length: max + 1 }, (_, i) => String(i)));
+    if (distance === null) return;
   }
   let conceal, terrain;
   const concealment = opts.concealment.filter(card => card !== move);
   if (opts.terrain.length && concealment.length && confirm(en
     ? 'Enter with terrain and end the turn? This uses a Concealed card and a Terrain card.'
     : '隠蔽カードと地形カードも使って登場し、この手番を終了しますか？')) {
-    conceal = chooseReinforcementCard(concealment, en ? 'Choose a Concealed card.' : '隠蔽カードを選んでください。', 'CONCEALED');
+    conceal = await chooseReinforcementCard(concealment, en ? 'Choose a Concealed card.' : '隠蔽カードを選んでください。', 'CONCEALED');
     if (!conceal) return;
-    terrain = chooseReinforcementCard(opts.terrain, en ? 'Choose a Terrain card.' : '地形カードを選んでください。');
+    terrain = await chooseReinforcementCard(opts.terrain, en ? 'Choose a Terrain card.' : '地形カードを選んでください。');
     if (!terrain) return;
   }
   if (!enterReinforcements('player', move, distance, conceal, terrain)) return;
@@ -143,7 +153,7 @@ function playerReinforcements() {
   document.querySelectorAll('.action-btn.active').forEach(button => button.classList.remove('active'));
   renderHands();
   updateDecideBtn();
-  if (terrain) document.getElementById('btn-end-turn').click();
+  return terrain ? 'terrain' : 'open';
 }
 
 function updateReinforcementButton() {
