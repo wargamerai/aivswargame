@@ -167,7 +167,7 @@
       mine: async () => (await global.aiTryMineRemove()) || (await global.aiTryMineLateral()),
       cross: global.aiTryCrossStream, wire: global.aiTryRemoveWire, repair: global.aiTryRepair, crew: global.aiTryCrewSetup,
       weapon: global.aiTryPickupWeapon, receive: global.aiTryReceiveTransfer, loner: global.aiTryTransferLoner,
-      cc: async () => await global.aiTryBanzai() || global.aiTryCC(), infiltrate: global.aiTryInfiltrate, ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
+      cc: async () => await global.aiTryBanzai() || global.aiTryCC(), infiltrate: () => global.aiTryInfiltrate({ targetOk: infilOk }), ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
       flameFire: global.aiTryFlameFire, demoInfil: () => global.aiTryInfiltrate({ demoOnly: true }),
       fireAny: global.aiTryFireAny, flank: global.aiTryFlankEncircle, smoke: global.aiTryPlaceOwnSmoke, move: global.aiTryMove,
       cycleFire: global.aiTryCycleFire, cycle: global.aiTryCycleMove,
@@ -208,6 +208,18 @@
       await global.aiUseOrdnance();
       if (over()) return;
       await global.aiTrySniperCheck();
+      if (over()) return;
+      // 0. 移動中のグループは、侵入・白兵戦より先に守りの地形で止まる（ユーザーの指示 2026-12-03）
+      {
+        const gs0 = s.groups.ai || [];
+        const order0 = mainIndexes().concat(gs0.map((g, i) => i).filter(i => !isMain(i)));
+        for (const i of order0) {
+          if (over()) return;
+          const g = gs0[i];
+          if (!free(i) || g._role === 'cycle' || !global.isMovingIgnoringOverlays(g)) continue;
+          await act(() => global.aiTryPlaceOwnTerrain(i));
+        }
+      }
       if (over()) return;
       // 1. 前に出られない理由をつぶす（回復・鉄条網・川・地雷原など）
       await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine']);
@@ -263,12 +275,14 @@
     const ss2 = AI3.stages(), dumped = [];
     while (global.aiRemainingDiscard() - dumped.length > 0 && s.aiHand.length > 0) {
       const reservedCover = global.aiReservedCover();
-      let bi = -1, bv = Infinity;
+      let bi = -1, bv = Infinity, br = Infinity;
       s.aiHand.forEach((c, i) => {
         if (reservedCover.has(c) || global.aiProtectRally(i, key) || !global.DISCARD_RULES.discardCardAllowed(c, 'ai')) return;
         const v = keepValue(c, ss2);
         if (v >= KEEP) return; // 移動・回復・英雄は捨てない
-        if (v < bv) { bv = v; bi = i; }
+        // 相手に置く不利な地形は、ほかの捨ててよい札より後に捨てる（捨てる枚数は変えない）
+        const r = v >= AI3.P.keepValue ? 2 : (harassCard(c) ? 1 : 0);
+        if (r < br || (r === br && v < bv)) { br = r; bv = v; bi = i; }
       });
       if (bi < 0) break;
       if (bv >= AI3.P.keepValue && dumped.length >= AI3.P.minDiscard) break;
@@ -314,14 +328,16 @@
   function holdKeep(c) {
     const s = st(), ty = type(c), gs = (s.groups.ai || []).filter(alive);
     const nth = pred => s.aiHand.filter(pred).indexOf(c);
-    const needCover = gs.some(g => !inCover(g));
+    // 横移動中（よりよい地形へ移る途中を含む）のグループがあれば、地形と移動を残す
+    const needCover = gs.some(g => !inCover(g) || global.isMovingIgnoringOverlays(g));
     if (ty === 'HERO') return 10;
     if (usableFire(c)) return 9;
     if (ty.indexOf('RALLY') === 0) return nth(k => type(k).indexOf('RALLY') === 0) < 1 ? (gs.some(pinnedIn) ? 9.5 : 8.5) : 1;
     if (ty === 'CONCEALED') return nth(k => type(k) === 'CONCEALED') < 1 ? 8.3 : 1;
-    if (needCover && coverCardZ(c)) return nth(coverCardZ) < 1 ? 8.2 : 1;
+    if (needCover && coverCardZ(c)) return nth(coverCardZ) < 1 ? 8.2 : (harassCard(c) ? 1.5 : 1);
     if (needCover && ty === 'MOVEMENT') return nth(k => type(k) === 'MOVEMENT') < 1 ? 8.1 : 1;
     if (isCower(c)) return 0;
+    if (harassCard(c)) return 1.5; // 相手に置く不利な地形は、ほかの捨ててよい札より後に捨てる（ユーザーの指示 2026-12-03）
     return 1; // ほかは捨てて山札を回す
   }
   const coverCardZ = c => { try { return global.aiCanUseOwnTerrain(c) && R().calcTerrainMod([c], false, { japanBuildings: global.jungleRulesActive() }) < 0; } catch (e) { return false; } };
@@ -335,13 +351,46 @@
     });
   }
   /** グループ gi が敵グループ ti を撃つ時の、火力＋相手の地形の修正（これまでの AI の「今撃てる火力」と同じ計算） */
-  function effAgainst(g, gi, ti) {
+  function fireCalc(g, gi, ti) {
     const e = st().groups.player[ti], key = global.getFactionKey(st().ai);
     const base = R().relativeRange(g.distance, e.distance);
     const rr = Math.abs(gi - ti) > 1 ? Math.max(0, base - 1) : base;
     const fp = R().calcGroupFirepower(g, key, rr, { moving: false, crewMap: global.buildCrewMapFromPairs(g) });
     const mod = R().calcTerrainMod(e.terrain || [], false, { isFlank: gi !== ti, otherStack: g.terrain, encircled: !!e.encircled, attackRange: rr });
-    return fp + mod;
+    return { fp, mod };
+  }
+  function effAgainst(g, gi, ti) { const f = fireCalc(g, gi, ti); return f.fp + f.mod; }
+  /** 侵入してよい相手か（ユーザーの指示 2026-12-03）:
+   *  相手が守りの固い地形（地形の修正 -2 以上: 森・建物など）にいる時はする。
+   *  平地など射撃が効く地形にいる時は、撃てるなら射撃を優先して侵入しない。撃てない時はする */
+  function infilOk(gi, ti) {
+    try {
+      const g = st().groups.ai[gi];
+      const f = fireCalc(g, gi, ti);
+      if (f.mod <= -2) return true;
+      const eff = f.fp + f.mod;
+      return !st().aiHand.some(c => isFireCard(c) && fireNeed(c) > 0 && fireNeed(c) <= eff);
+    } catch (e) { return true; }
+  }
+  // 相手に置く不利な地形（捨て札を選ぶ時に、ほかの捨ててよい札より後に回す。ユーザーの指示 2026-12-03）
+  const HARASS = ['WIRE', 'STREAM', 'MARSH', 'MINEFIELD', 'GULLY', 'BRUSH', 'WALL'];
+  const harassCard = c => HARASS.indexOf(type(c)) >= 0 && !isCower(c);
+  const terrainModOf = g => {
+    const t = (g.terrain || []).filter(c => c && c.terrain && ['MOVEMENT', 'SMOKE'].indexOf(c.terrain.type) < 0);
+    try { return t.length ? R().calcTerrainMod(t, false, { japanBuildings: global.jungleRulesActive() }) : 0; } catch (e) { return 0; }
+  };
+  /** 地形を置く時に選ばれる札（今の地形の選び方と同じ順: 好み → 守りの修正） */
+  function nextCover(g, gi) {
+    let best = null;
+    st().aiHand.forEach(c => {
+      if (!coverCardZ(c)) return;
+      let pref = 0;
+      try { pref = global.aiOwnTerrainPreference ? global.aiOwnTerrainPreference(type(c), g, gi) : 0; } catch (e) { pref = 0; }
+      if (pref < 0) return;
+      const mod = R().calcTerrainMod([c], false, { japanBuildings: global.jungleRulesActive() });
+      if (!best || pref > best.pref || (pref === best.pref && mod < best.mod)) best = { c, pref, mod };
+    });
+    return best;
   }
   Z.usableFire = usableFire;
 
@@ -396,17 +445,32 @@
     if (over()) return;
     await global.aiTrySniperCheck();
     if (over()) return;
-    // H1. 困っていることを先に片づける（回復・白兵戦・鉄条網など）
+    // H1. まず地形: 移動中のグループは、白兵戦などより先に地形で止まる（ユーザーの指示 2026-12-03）
+    //     守りの修正が一番よい地形を選ぶ（よりよい地形へ横移動した後に、その地形を置くため）
+    {
+      const prevChart = global.__inChart;
+      global.__inChart = true;
+      try { await run(['ownTerrain']); } finally { global.__inChart = prevChart; }
+    }
+    if (over()) return;
+    // H2. 困っていることを片づける（回復・白兵戦・鉄条網など）
     await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'heroWound', 'cc', 'rally', 'cross', 'wire', 'mine']);
     if (over()) return;
-    // H2. 守りの地形: 移動中なら地形で止まる。地形にいないグループは横移動で入る
-    await run(['ownTerrain']);
+    // H2b. 地形にいないグループは横移動で入る。地形にいても、手札に今より守りの修正がよい地形があれば横移動で移る
     const gs = s.groups.ai || [];
     for (let i = 0; i < gs.length; i++) {
       const g = gs[i];
-      if (over() || !alive(g) || s.aiActedGroups.has(i) || s.aiFiredGroups.has(i) || inCover(g) || global.isMovingIgnoringOverlays(g)) continue;
+      if (over() || !alive(g) || s.aiActedGroups.has(i) || s.aiFiredGroups.has(i) || global.isMovingIgnoringOverlays(g)) continue;
       if (!s.aiHand.some(c => type(c) === 'MOVEMENT') || !s.aiHand.some(coverCardZ)) continue;
-      if (await act(() => global.aiTryMove({ only: new Set([i]), lateral: true }))) say(`守り: GROUP ${g.name} が守りの地形に入るため横移動`);
+      let why = '守りの地形に入るため';
+      const mv = { only: new Set([i]), lateral: true };
+      if (inCover(g)) {
+        const nc = nextCover(g, i), cur = terrainModOf(g);
+        if (!nc || !(nc.mod < cur)) continue;
+        why = `よりよい地形（修正 ${cur} → ${nc.mod}）に移るため`;
+        mv.cycle = true; // 平地でなくても横移動できる指定（地形札の有無は上で確かめ済み）
+      }
+      if (await act(() => global.aiTryMove(mv))) say(`守り: GROUP ${g.name} が${why}横移動`);
     }
     if (over()) return;
     // H3. 射撃で減る枚数と、何もしないで捨てる枚数を比べる
