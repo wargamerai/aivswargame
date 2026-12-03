@@ -51,6 +51,16 @@ body { background: #0a0a1a; color: #222; font-family: monospace; display: flex; 
 }
 #right h2 { color: #1a5a8a; font-size: 1.1em; padding: 8px 10px; border-bottom: 2px solid #bbc; }
 #subframe { flex: 1; border: none; background: #fafafa; width: 100%; }
+/* 戦闘終了: レポートを画面の真ん中に大きく出す（ユーザーの指示 2026-12-04） */
+#right.battle-end {
+  position: fixed; top: 4vh; left: 6vw; right: 6vw; bottom: 4vh; width: auto; min-width: 0;
+  z-index: 900; border: 3px solid #1a5a8a; border-radius: 8px; box-shadow: 0 0 0 100vmax rgba(0,0,0,0.55);
+}
+#right.battle-end h2 { font-size: 1.6em; text-align: center; position: relative; }
+#right.battle-end #gameLog { display: none !important; }
+#btnReportSize { display: none; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 0.55em; }
+#right.battle-end #btnReportSize, #right.report-small #btnReportSize { display: inline-block; }
+#right.report-small h2 { position: relative; }
 
 button {
   background: #dde4f0; color: #334; border: 1px solid #99a;
@@ -135,6 +145,8 @@ button:disabled { background: #e8e8e8; color: #999; cursor: default; }
 <div id="topbar">
   <h1>決戦連合艦隊</h1>
   <div id="turnInfo">第<span id="combatTurn">1</span>ターン</div>
+  <!-- 版（公開して直すたびに上げる） -->
+  <div id="gameVersion" style="font-size:0.75em;color:#889;white-space:nowrap;">Ver.1.1</div>
   <div id="initInfo"></div>
   <div id="phaseBar">
     <span class="ph" data-ph="init">①判定</span>
@@ -170,7 +182,7 @@ button:disabled { background: #e8e8e8; color: #999; cursor: default; }
   </div>
 
   <div id="right">
-    <h2 id="frameTitle">サブプログラム</h2>
+    <h2><span id="frameTitle">サブプログラム</span><button id="btnReportSize" onclick="toggleReportSize()">地図を見る</button></h2>
     <iframe id="subframe" src="about:blank"></iframe>
     <div id="gameLog" style="flex:0 0 auto;max-height:200px;overflow-y:auto;background:#1a1a24;color:#ccc;font-size:0.82em;font-family:monospace;padding:4px 8px;border-top:1px solid #555;line-height:1.5;display:none;"></div>
   </div>
@@ -1267,6 +1279,8 @@ function loadPhase(phase) {
   }
   // 砲撃フェーズ開始時: 現在firedGun1=trueの船名を記録（前ターンからの残り）
   if (phase === 'gun1a' || phase === 'gun2a') {
+    // 射撃フェイズの番号（発砲目標の期間を数えるため。ユーザーの指示 2026-12-04）
+    if (state.phase !== phase) state.gunPhaseNo = (state.gunPhaseNo || 0) + 1;
     state._staleFired = [...(state.jpFleet||[]), ...(state.usFleet||[])].filter(s => s.firedGun1).map(s => s.name);
     // レーダー探知フラグを更新
     [...(state.jpFleet||[]), ...(state.usFleet||[])].forEach(s => { s.radarDetected = false; });
@@ -1639,22 +1653,50 @@ function onPhaseDone(next) {
 function showTurnEndReport() {
   state.phase = 'report';
   saveState();
-  document.getElementById('frameTitle').textContent = '戦闘レポート';
-  showPhaseFlash(`第${state.combatTurn}ターン終了`);
+  document.getElementById('frameTitle').textContent = '戦闘終了 — 戦闘レポート';
+  showPhaseFlash('戦闘終了');
+  // レポートを画面の真ん中に大きく出す。「地図を見る」で右の欄に戻し、「レポートを大きく」でまた大きくする
+  const right = document.getElementById('right');
+  right.classList.remove('report-small');
+  right.classList.add('battle-end');
+  document.getElementById('btnReportSize').textContent = '地図を見る';
+  applyReportZoom();
   const iframe = document.getElementById('subframe');
   iframe.src = `phase_report.html?t=${Date.now()}`;
 }
 
+function toggleReportSize() {
+  const right = document.getElementById('right');
+  const big = right.classList.toggle('battle-end');
+  right.classList.toggle('report-small', !big);
+  document.getElementById('btnReportSize').textContent = big ? '地図を見る' : 'レポートを大きく';
+  applyReportZoom();
+  setTimeout(() => { if (typeof resizeCanvas === 'function') resizeCanvas(); draw(); }, 50);
+}
+// 大きく出している間は、レポートの文字も大きくする（読み込み後にも当てる）
+function applyReportZoom() {
+  const frame = document.getElementById('subframe');
+  const apply = () => {
+    try {
+      const big = document.getElementById('right').classList.contains('battle-end');
+      if (frame.contentDocument && frame.contentDocument.body) frame.contentDocument.body.style.zoom = big ? '1.5' : '';
+    } catch (e) { /* 読めない画面では何もしない */ }
+  };
+  apply();
+  frame.addEventListener('load', apply, { once: true });
+}
+
 // レポートから「次ターンへ」が呼ばれた
 function nextTurn() {
-  state.combatTurn++;
-  if (state.combatTurn > 10) {
+  // 10ターン目の終わりで戦闘終了（11ターンと表示しない。ユーザーの指示 2026-12-04）
+  if (state.combatTurn >= 10) {
     setInfo('戦闘終了！（10ターン経過）');
     showPhaseFlash('戦闘終了！');
     // 戦闘結果画面を表示（そこからキャンペーンへ遷移）
     showTurnEndReport();
     return;
   }
+  state.combatTurn++;
   document.getElementById('combatTurn').textContent = state.combatTurn;
 
   // torpedoFiredはリセットしない（ルール上、魚雷は1戦闘につき1回のみ）
@@ -1722,6 +1764,7 @@ function loadCampaign() {
     state.fogMode = localStorage.getItem('fogOfWar') === '1';
 
     // 表示リセット
+    document.getElementById('right').classList.remove('battle-end', 'report-small');
     document.getElementById('combatTurn').textContent = '1';
     document.getElementById('spotRange').textContent = '-';
     document.getElementById('initInfo').textContent = '';

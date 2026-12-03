@@ -369,7 +369,7 @@ function getDefense(s) { return s.def || 0; }
 // 視認条件: ①視認距離内 ②火災中 ③発砲艦 ④レーダー範囲内（レーダー搭載艦のみ）
 function canSee(firer, target) {
   if (target.onFire) return true;
-  if (target.firedGun1) return true;
+  if (captainIsFlash(target)) return true;
   const d = hexDist(firer.col, firer.row, target.col, target.row);
   if (d <= (state.spotRange || 0)) return true;
   if (firer.radar && d <= RADAR_RANGE) return true;
@@ -378,14 +378,14 @@ function canSee(firer, target) {
 
 // 味方の誰かから見えるか（目標リスト用のフィルタ）
 function isVisibleToJP(usShip) {
-  if (usShip.onFire || usShip.firedGun1 || usShip.revealed || usShip.radarDetected) return true;
+  if (usShip.onFire || captainIsFlash(usShip) || usShip.radarDetected) return true;
   return (state.jpFleet || []).some(f => {
     if (f.status === 'sunk' || f.col < 0) return false;
     return hexDist(usShip.col, usShip.row, f.col, f.row) <= (state.spotRange || 0);
   });
 }
 function isVisibleToUS(jpShip) {
-  if (jpShip.onFire || jpShip.firedGun1 || jpShip.revealed || jpShip.radarDetected) return true;
+  if (jpShip.onFire || captainIsFlash(jpShip) || jpShip.radarDetected) return true;
   return (state.usFleet || []).some(f => {
     if (f.status === 'sunk' || f.col < 0) return false;
     const d = hexDist(jpShip.col, jpShip.row, f.col, f.row);
@@ -396,6 +396,18 @@ function isVisibleToUS(jpShip) {
 }
 
 // 射程上限: 日米とも一律16hex（視認できれば撃てる）
+// 発砲目標（ルール 7-2 ⑦）: 撃った直後から、次の砲撃フェイズの終わりまで（captain.js の captainIsFlash。ユーザーの指示 2026-12-04）
+function isFlashTarget(t) { return captainIsFlash(t); }
+// 視認距離より遠い目標: レーダー+1 と 発砲目標+2 の両方に当たる時は、撃つ側に有利な方（数の小さい方）だけを使う
+function radarFlashMod(firer, target, dist) {
+  if (dist <= (state.spotRange || 5) || target.onFire) return null;
+  const opts = [];
+  if (firer.radar) opts.push({ v: 1, label: 'レーダー+1' });
+  if (isFlashTarget(target)) opts.push({ v: 2, label: '発砲目標+2' });
+  if (opts.length === 0) return null;
+  return opts.reduce((a, b) => (b.v < a.v ? b : a));
+}
+
 function getMaxRange(target, firer) {
   return 15;
 }
@@ -600,11 +612,9 @@ function calcModifiers(firer, target, dist) {
     mod -= 1; details.push('半速-1');
   }
 
-  // レーダー射撃 +1（視認距離外かつ火災・発砲で見えていない場合のみ）
-  if (firer.radar && dist > (state.spotRange || 5) && !target.onFire && !target.firedGun1 && !target.revealed) { mod += 1; details.push('レーダー+1'); }
-
-  // 発砲目標 +2（視認範囲外で、火災で見えていない場合。ルール 7-2 ⑦）
-  if (dist > (state.spotRange || 5) && !target.onFire && (target.firedGun1 || target.revealed)) { mod += 2; details.push('発砲目標+2'); }
+  // レーダー射撃 +1 / 発砲目標 +2（視認範囲外で、火災で見えていない場合。ルール 7-2 ⑦）。両方なら有利な方
+  const rf = radarFlashMod(firer, target, dist);
+  if (rf) { mod += rf.v; details.push(rf.label); }
 
   // DD目標 +1
   if (target.type === 'DD') { mod += 1; details.push('DD+1'); }
@@ -790,6 +800,7 @@ function doShoot() {
     parent.postMessage({type:'ACTION_DONE', shipIndex: origIdx >= 0 ? origIdx : selectedFirer}, '*');
 
     firer.firedGun1 = true;
+    firer.firedAt = state.gunPhaseNo || 0; // 発砲目標の期間（撃ったフェイズの番号）
 
     localStorage.setItem('hubState', JSON.stringify(state));
     targetShotCount[target.name] = (targetShotCount[target.name] || 0) + 1;
@@ -935,7 +946,8 @@ function autoJPShoot(title) {
     if (bestTarget.type === 'DD') { mod += 1; details.push('DD+1'); }
     if (bestTarget.dmgM >= bestTarget.capM && bestTarget.status !== 'sunk') { mod -= 2; details.push('停止-2'); }
     else if (bestTarget.dmgM >= bestTarget.capM / 2) { mod -= 1; details.push('半速-1'); }
-    if (bestDist > (state.spotRange || 5) && !bestTarget.onFire && (bestTarget.firedGun1 || bestTarget.revealed)) { mod += 2; details.push('発砲目標+2'); }
+    const rf = radarFlashMod(firer, bestTarget, bestDist);
+    if (rf) { mod += rf.v; details.push(rf.label); }
     if (firer.critHitMod) { mod += firer.critHitMod; details.push(`指揮所+${firer.critHitMod}`); }
     const prevShots = jpShotCount[bestTarget.name] || 0;
     if (prevShots > 0) { mod += prevShots; details.push(`合同+${prevShots}`); }
@@ -946,6 +958,7 @@ function autoJPShoot(title) {
     assignCount[bestTarget.name] = (assignCount[bestTarget.name] || 0) + 1;
     firer.revealed = true;
     firer.firedGun1 = true;
+    firer.firedAt = state.gunPhaseNo || 0; // 発砲目標の期間（撃ったフェイズの番号）
 
     const d1 = roll(), d2 = roll();
     const diceTotal = d1 + d2 + mod;
@@ -1188,7 +1201,7 @@ function autoUSShoot(title) {
       const d = hexDist(firer.col, firer.row, t.col, t.row);
       if (d > 15) continue;
       // 数的不利ならレーダー射撃を控える
-      if (suppressRadar && d > (state.spotRange || 0) && !t.onFire && !t.revealed && !t.firedGun1 && !t.radarDetected) continue;
+      if (suppressRadar && d > (state.spotRange || 0) && !t.onFire && !captainIsFlash(t) && !t.radarDetected) continue;
       const dmgRate = Math.max(t.dmgG / (t.capG || 1), t.dmgM / (t.capM || 1));
       // BBが撃つ場合のみ高価値艦の損傷ペナルティ免除
       const isHV = isBBFirer && HIGH_VALUE.includes(t.name);
@@ -1210,14 +1223,14 @@ function autoUSShoot(title) {
 
     let mod = 0;
     const details = [];
-    if (firer.radar && bestDist > (state.spotRange || 5) && !bestTarget.onFire && !bestTarget.firedGun1 && !bestTarget.revealed) { mod += 1; details.push('レーダー+1'); }
     if (bestTarget.onFire) { mod -= 2; details.push('火災-2'); }
     const tc = firer.turnCount || 0;
     if (tc > 0) { mod += tc; details.push(`転舵+${tc}`); }
     if (bestTarget.type === 'DD') { mod += 1; details.push('DD+1'); }
     if (bestTarget.dmgM >= bestTarget.capM && bestTarget.status !== 'sunk') { mod -= 2; details.push('停止-2'); }
     else if (bestTarget.dmgM >= bestTarget.capM / 2) { mod -= 1; details.push('半速-1'); }
-    if (bestDist > (state.spotRange || 5) && !bestTarget.onFire && (bestTarget.firedGun1 || bestTarget.revealed)) { mod += 2; details.push('発砲目標+2'); }
+    const rf = radarFlashMod(firer, bestTarget, bestDist);
+    if (rf) { mod += rf.v; details.push(rf.label); }
     if (firer.critHitMod) { mod += firer.critHitMod; details.push(`指揮所+${firer.critHitMod}`); }
     const prevShots = usShotCount[bestTarget.name] || 0;
     if (prevShots > 0) { mod += prevShots; details.push(`合同+${prevShots}`); }
@@ -1228,6 +1241,7 @@ function autoUSShoot(title) {
     assignCount[bestTarget.name] = (assignCount[bestTarget.name] || 0) + 1;
     firer.revealed = true;
     firer.firedGun1 = true;
+    firer.firedAt = state.gunPhaseNo || 0; // 発砲目標の期間（撃ったフェイズの番号）
 
     const d1 = roll(), d2 = roll();
     const diceTotal = d1 + d2 + mod;

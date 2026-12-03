@@ -880,7 +880,7 @@ function autoJPTorpedo(onDone) {
 
   const jp = (state.jpFleet||[]).filter(s =>
     (s.status==='ok'||s.status==='light'||s.status==='medium') &&
-    getTorpPower(s) > 0 && s.col >= 0
+    getTorpPower(s) > 0 && s.col >= 0 && !s.sharedHex
   );
   const us = (state.usFleet||[]).filter(s =>
     s.status !== 'sunk' && s.col >= 0 && isTorpTargetVisible(s, 'jp')
@@ -898,13 +898,14 @@ function autoJPTorpedo(onDone) {
     if (captainHoldsFire(firer)) continue; // 艦長の性格: 損害や位置によって雷撃を控える
     // 最寄りの舷側にいるUS艦を選択（広く浅く、損傷大ほど後回し）
     let bestTarget = null, bestScore = 999;
-    const allShips = [...jp, ...us];
+    const allShips = [...(state.jpFleet||[]), ...(state.usFleet||[])]; // 手動の雷撃と同じく全部の船（ユーザーの指示 2026-12-04）
     for (const t of us) {
       const d = hexDist(firer.col, firer.row, t.col, t.row);
       if (d > getTorpMaxRange(t, firer)) continue;
       if (d > captainTorpDist(firer)) continue; // 命中率の高い距離まで魚雷を温存
       if (!checkBroadside(firer, t)) continue;
       if (isLineBlocked(firer, t, allShips)) continue;
+      if (calcTorpHitChance(calcModifiers(firer, t).mod, d) === 0) continue; // 当たる見込みのある目標から選ぶ
       const dmgRate = Math.max(t.dmgG / (t.capG || 1), t.dmgM / (t.capM || 1));
       const dmgPenalty = dmgRate * 30;
       const score = d + dmgPenalty;
@@ -1065,6 +1066,7 @@ function autoUSTorpedo(onDone) {
       if (d > captainTorpDist(firer)) continue; // 命中率の高い距離まで魚雷を温存
       if (!checkBroadside(firer, t)) continue;
       if (isLineBlocked(firer, t, allShips)) continue;
+      if (calcTorpHitChance(calcModifiers(firer, t).mod, d) === 0) continue; // 当たる見込みのある目標から選ぶ
       const dmgRate = Math.max(t.dmgG / (t.capG || 1), t.dmgM / (t.capM || 1));
       const dmgPenalty = dmgRate * 30;
       const score = d + dmgPenalty;

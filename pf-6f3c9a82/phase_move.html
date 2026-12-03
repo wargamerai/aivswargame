@@ -771,7 +771,7 @@ function aiIsForward(dir, a) {
 }
 function aiCanHit(radar, col, row, e, d) {
   if (d > AI_GUN_MAX) return false;
-  if (e.onFire || e.firedGun1 || e.radarDetected) return true;
+  if (e.onFire || captainIsFlash(e) || e.radarDetected) return true;
   if (d <= (state.spotRange || 0)) return true;
   return !!radar && d <= AI_RADAR_RANGE;
 }
@@ -991,8 +991,9 @@ function aiGunValue(firer, col, row, dir, turns, target, tc, tr) {
   const eff = aiIsBroadside(dir, a) ? power : Math.ceil(power / 2);
   const sr = state.spotRange || 5;
   let mod = aiTargetMod(target) + turns + (firer.critHitMod || 0);
-  if (firer.radar && d > sr && !target.onFire && !target.firedGun1 && !target.revealed) mod += 1;
-  if (d > sr && !target.onFire && (target.firedGun1 || target.revealed)) mod += 2;
+  // レーダー+1 と 発砲目標+2 は有利な方だけ。次の砲撃フェイズで発砲目標になるのは、直前の砲撃フェイズ以降に撃った艦
+  const flash = captainIsFlash(target);
+  if (d > sr && !target.onFire && (firer.radar || flash)) mod += firer.radar ? 1 : 2;
   return aiExpected(AI_GUN_HIT, AI_GUN_DMG, aiGunCol(d), eff, target.def || 0, mod, false);
 }
 // 雷撃の見込み。視認の範囲（火災なら12まで）、舷側からだけ
@@ -1042,7 +1043,7 @@ function aiPlanScore(chains, enemies, plan, risk) {
   for (const e of foes) {
     let best = 0;
     for (const p of mine) {
-      const seen = { speed: p.ship.speed, onFire: p.ship.onFire, firedGun1: p.ship.firedGun1 || p.ship.revealed, radarDetected: p.ship.radarDetected, revealed: p.ship.revealed,
+      const seen = { speed: p.ship.speed, onFire: p.ship.onFire, firedGun1: p.ship.firedGun1 || p.ship.revealed, radarDetected: p.ship.radarDetected, revealed: p.ship.revealed, firedAt: p.ship.firedAt,
         def: p.ship.def, type: p.ship.type, dmgM: p.ship.dmgM, capM: p.ship.capM, status: p.ship.status };
       best = Math.max(best,
         aiGunValue(e, e.col, e.row, e.dir, 0, seen, p.col, p.row),

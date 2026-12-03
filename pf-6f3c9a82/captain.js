@@ -50,9 +50,17 @@ function captainEnemies(ship) {
   const list = ship.side === 'jp' ? (state.usFleet || []) : (state.jpFleet || []);
   return list.filter(e => e.status !== 'sunk' && e.col >= 0);
 }
+// 発砲目標か（ルール 7-2 ⑦）: 撃った直後から、次の砲撃フェイズの終わりまで（ユーザーの指示 2026-12-04）
+// 砲撃フェイズの中では「今か、すぐ前の砲撃フェイズで撃った」、砲撃フェイズの間（雷撃・移動など）では「直前の砲撃フェイズで撃った」
+function captainIsFlash(t) {
+  if (t.firedAt == null) return false;
+  const no = (typeof state !== 'undefined' && state && state.gunPhaseNo) || 0;
+  const inGun = typeof state !== 'undefined' && state && /^gun/.test(state.phase || '');
+  return t.firedAt >= no - (inGun ? 1 : 0);
+}
 // 相手の視認の外で、まだ位置を知られていないか
 function captainIsHidden(s) {
-  if (s.revealed || s.firedGun1 || s.onFire || s.radarDetected) return false;
+  if (captainIsFlash(s) || s.onFire || s.radarDetected) return false;
   const spot = state.spotRange || 0;
   return captainEnemies(s).every(e => hexDist(s.col, s.row, e.col, e.row) > spot);
 }
@@ -74,21 +82,64 @@ function captainTorpDist(s) {
   const base = s.side === 'jp' ? 4 : 3;
   return Math.max(1, base + (t === 'cautious' ? 1 : t === 'aggressive' ? -1 : 0));
 }
+// 雷撃の射線がさえぎられるか。雷撃フェイズの isLineBlocked（phase_torpedo.html）と同じ判定にそろえる
+// 射線がヘクスの境目を通る時は、両側のヘクスを調べ、どちらかに船がいればさえぎられる（ユーザーの指示 2026-12-04）
 function captainLineBlocked(a, b) {
   const dist = hexDist(a.col, a.row, b.col, b.row);
   if (dist <= 1) return false;
   const fa = toAxial(a.col, a.row), ta = toAxial(b.col, b.row);
+  const fc = { x: fa.q, y: -fa.q - fa.r, z: fa.r }, tc = { x: ta.q, y: -ta.q - ta.r, z: ta.r };
+  const toOff = (x, z) => ({ col: x + Math.floor((z - (z & 1)) / 2), row: z });
   const all = [...(state.jpFleet || []), ...(state.usFleet || [])].filter(x => x !== a && x !== b && x.status !== 'sunk' && x.col >= 0);
   for (let i = 1; i < dist; i++) {
-    const q = fa.q + (ta.q - fa.q) * i / dist, r = fa.r + (ta.r - fa.r) * i / dist;
-    if (all.some(x => { const o = toAxial(x.col, x.row); return Math.abs(o.q - q) < 0.5 && Math.abs(o.r - r) < 0.5; })) return true;
+    const t = i / dist;
+    const cx = fc.x + (tc.x - fc.x) * t, cy = fc.y + (tc.y - fc.y) * t, cz = fc.z + (tc.z - fc.z) * t;
+    const rx = Math.round(cx), ry = Math.round(cy), rz = Math.round(cz);
+    const dx = Math.abs(rx - cx), dy = Math.abs(ry - cy), dz = Math.abs(rz - cz);
+    const diffs = [dx, dy, dz].sort((p, q) => q - p);
+    // 丸め（いちばんずれの大きい軸を他の2軸から決め直す）
+    let ux = rx, uz = rz;
+    if (dx > dy && dx > dz) ux = -ry - rz; else if (dy > dz) { /* y を直すだけなので x,z はそのまま */ } else uz = -rx - ry;
+    const hexes = [toOff(ux, uz)];
+    if (diffs[0] > 0.01 && (diffs[0] - diffs[1]) < 0.05) {
+      let x2 = rx, z2 = rz;
+      if (dx === diffs[0]) x2 = -ry - rz;
+      else if (dy === diffs[0]) { /* y を直すだけ */ }
+      else z2 = -rx - ry;
+      hexes.push(toOff(x2, z2));
+    }
+    if (hexes.some(h => all.some(x => x.col === h.col && x.row === h.row))) return true;
   }
   return false;
 }
 // 第一砲撃で砲撃を控えて、雷撃に回すか（雷撃できるのは先攻だけ。第一砲撃で撃つと雷撃できない）
+// 雷撃フェイズの命中表（phase_torpedo.html の HIT_CHART と同じ）。命中の見込みが0の目標には温存しない
+const CAPTAIN_TORP_HIT = [
+  [7,6,5,5,4,4,3,2,2,1,1],[6,5,5,4,3,3,2,2,1,1,1],[5,5,4,4,3,2,2,1,1,1,0],[5,4,3,3,2,2,1,1,0,0,0],
+  [4,4,3,3,2,1,1,0,0,0,0],[4,3,3,2,1,1,0,0,0,0,0],[3,3,2,1,1,0,0,0,0,0,0],[3,2,2,1,0,0,0,0,0,0,0],
+  [2,2,1,0,0,0,0,0,0,0,0],[2,1,1,0,0,0,0,0,0,0,0],[1,1,0,0,0,0,0,0,0,0,0],[1,0,0,0,0,0,0,0,0,0,0],
+  [0,0,0,0,0,0,0,0,0,0,0],
+];
+// 雷撃フェイズの修正（phase_torpedo.html の calcModifiers と同じ）で、出目の最小(2)でも当たらないなら false
+function captainTorpCanHit(s, t, d) {
+  const fa = toAxial(s.col, s.row), ta = toAxial(t.col, t.row);
+  const dq = fa.q - ta.q, dr = fa.r - ta.r;           // 目標から見た発射艦の方向
+  let mod = 0;
+  if (!(dq === 0 && dr === 0) && !isBroadside(t.dir, dq, dr, -dq - dr)) mod += 2;
+  if (t.onFire) mod -= 1;
+  if (t.speed === 0 || (t.dmgM >= t.capM && t.status !== 'sunk')) mod -= 2;
+  else if (t.dmgM >= t.capM / 2) mod -= 1;
+  if (t.type === 'DD') mod += 1;
+  if (s.side === 'us') mod += 1;
+  const col = d<=1?0:d<=2?1:d<=3?2:d<=4?3:d<=5?4:d<=6?5:d<=7?6:d<=8?7:d<=9?8:d<=10?9:10;
+  const row = Math.max(0, Math.min(12, 2 + mod));
+  return (CAPTAIN_TORP_HIT[row][col] || 0) > 0;
+}
 function captainWantsTorpedo(s) {
   if (state.initiative !== s.side) return false;
   if (!s.torpedo || s.torpedo === '-' || s.torpedoFired || s.cannotTorpedo) return false;
+  // 雷撃フェイズで撃てる艦だけ（損害が大の艦・同じヘクスにいる艦は雷撃できない）
+  if (!(s.status === 'ok' || s.status === 'light' || s.status === 'medium') || s.sharedHex) return false;
   const max = captainTorpDist(s), spot = state.spotRange || 0;
   const fa = toAxial(s.col, s.row);
   return captainEnemies(s).some(t => {
@@ -96,7 +147,8 @@ function captainWantsTorpedo(s) {
     if (d > max || (d > spot && !t.onFire)) return false;
     const ta = toAxial(t.col, t.row);
     if (!isBroadside(s.dir, ta.q - fa.q, ta.r - fa.r, -(ta.q - fa.q) - (ta.r - fa.r))) return false;
-    return !captainLineBlocked(s, t);
+    if (captainLineBlocked(s, t)) return false;
+    return captainTorpCanHit(s, t, d);
   });
 }
 // 砲撃の目標の選び方（小さいほど優先）
