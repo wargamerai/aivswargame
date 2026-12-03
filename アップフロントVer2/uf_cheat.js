@@ -100,6 +100,11 @@
     if (groups.some(g => g.cards.some(c => R().isAlive(c) && R().isPinned(c))) && stack(k, isRally, protect)) {
       C.count.rally++; note('ずる③: ピンの兵がいるので回復札を引いた');
     }
+    // ずる④: 守り側（ひたすら守るシナリオ）は、引く範囲に使える射撃札がなければ山札の続きから1枚入れ替える（射撃で山札を減らすため）
+    const Z = global.UF_ZURU;
+    if (Z && Z.holding && Z.holding() && Z.usableFire && stack(k, Z.usableFire, protect)) {
+      C.count.fire = (C.count.fire || 0) + 1; note('ずる④: 守り側なので使える射撃札を引いた');
+    }
   }
   const oldRefill = global.refillTurnHand;
   if (typeof oldRefill === 'function') {

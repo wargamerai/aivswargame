@@ -23,7 +23,7 @@
   const pinnedIn = g => g.cards.some(c => R().isAlive(c) && R().isPinned(c));
   const isCower = c => { const SH = global.SCENARIO_HELPERS; return !!(SH && SH.isCardDisabledAsTerrain && SH.isCardDisabledAsTerrain(st().scenario, c, st().aiRole === 'attacker')); };
 
-  const P = Z.P = Object.assign({ weak: 4, half: 0.5, keepMove: 2, keepCover: 2 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
+  const P = Z.P = Object.assign({ weak: 4, half: 0.5, keepMove: 2, keepCover: 2, mgMinEff: 4 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
   function sideOn() {
     const s = global.UF_ZURU_SIDE !== undefined ? global.UF_ZURU_SIDE : global.UF_AI3_SIDE;
     if (s === undefined) return true;
@@ -294,11 +294,182 @@
     global.endAITurn();
   }
 
+  // ---------- 守り側（ひたすら守るシナリオ）: 山札を早く減らして時間切れを狙う（ユーザーの指示 2026-12-03）
+  //   前に出ない。守りの地形に入っていなければ横移動で入る。そのあとは毎手番
+  //   「射撃で減る枚数（射撃カード1枚＋狙ったグループの生きている兵の数）」と「何もしないで捨てられる枚数」を比べて多いほうを取る
+  //   射撃は人数の多いグループから狙う（判定カードが多く引かれる）
+  function holdApplies() {
+    const s = st();
+    if (!sideOn() || s.isNight || (s.scenario && s.scenario.id === 'E')) return false;
+    return global.aiMovementPolicy() === 'hold' || (s.groups.ai || []).some(g => g && g._role === 'hold');
+  }
+  const inCover = g => {
+    const t = (g.terrain || []).filter(c => c && c.terrain && ['MOVEMENT', 'SMOKE'].indexOf(c.terrain.type) < 0);
+    try { return t.length > 0 && R().calcTerrainMod(t, false, { japanBuildings: global.jungleRulesActive() }) < 0; } catch (e) { return t.length > 0; }
+  };
+  const isFireCard = c => type(c).indexOf('FIRE') === 0;
+  const fireNeed = c => { const m = ((c.terrain && c.terrain.sub) || '').match(/FP(.)/); return global.circledToNum((m && m[1]) || ''); };
+  function maxFP() { try { return Math.max(0, ...AI3.stages().map(x => x.fp)); } catch (e) { return 0; } }
+  const usableFire = c => isFireCard(c) && fireNeed(c) > 0 && fireNeed(c) <= maxFP();
+  function holdKeep(c) {
+    const s = st(), ty = type(c), gs = (s.groups.ai || []).filter(alive);
+    const nth = pred => s.aiHand.filter(pred).indexOf(c);
+    const needCover = gs.some(g => !inCover(g));
+    if (ty === 'HERO') return 10;
+    if (usableFire(c)) return 9;
+    if (ty.indexOf('RALLY') === 0) return nth(k => type(k).indexOf('RALLY') === 0) < 1 ? (gs.some(pinnedIn) ? 9.5 : 8.5) : 1;
+    if (ty === 'CONCEALED') return nth(k => type(k) === 'CONCEALED') < 1 ? 8.3 : 1;
+    if (needCover && coverCardZ(c)) return nth(coverCardZ) < 1 ? 8.2 : 1;
+    if (needCover && ty === 'MOVEMENT') return nth(k => type(k) === 'MOVEMENT') < 1 ? 8.1 : 1;
+    if (isCower(c)) return 0;
+    return 1; // ほかは捨てて山札を回す
+  }
+  const coverCardZ = c => { try { return global.aiCanUseOwnTerrain(c) && R().calcTerrainMod([c], false, { japanBuildings: global.jungleRulesActive() }) < 0; } catch (e) { return false; } };
+  Z.holding = () => { try { return holdApplies(); } catch (e) { return false; } };
+  function hasMG(g) {
+    const key = global.getFactionKey(st().ai);
+    return g.cards.some(c => {
+      if (!R().isAlive(c) || R().isPinned(c) || c.malfunctioned || c.destroyed) return false;
+      const d = R().lookupSoldier(c, key);
+      return !!(d && d.weaponCat && /^(軽機関銃|中機関銃|重機関銃)/.test(d.weaponCat));
+    });
+  }
+  /** グループ gi が敵グループ ti を撃つ時の、火力＋相手の地形の修正（これまでの AI の「今撃てる火力」と同じ計算） */
+  function effAgainst(g, gi, ti) {
+    const e = st().groups.player[ti], key = global.getFactionKey(st().ai);
+    const base = R().relativeRange(g.distance, e.distance);
+    const rr = Math.abs(gi - ti) > 1 ? Math.max(0, base - 1) : base;
+    const fp = R().calcGroupFirepower(g, key, rr, { moving: false, crewMap: global.buildCrewMapFromPairs(g) });
+    const mod = R().calcTerrainMod(e.terrain || [], false, { isFlank: gi !== ti, otherStack: g.terrain, encircled: !!e.encircled, attackRange: rr });
+    return fp + mod;
+  }
+  Z.usableFire = usableFire;
+
+  async function turnHold() {
+    const s = st(), key = global.getFactionKey(s.ai);
+    s.aiActedGroups = new Set(); s.aiFiredGroups = new Set();
+    s.aiActedThisTurn = false; s.aiActionCount = 0; s.aiEntrenchments = 0; s.aiDiscardedThisTurn = 0; s.aiDumpedThisTurn = false;
+    const over = () => s.phase !== 'play' || global.settleDeckTimeLimit();
+    global.checkWoundEndurance();
+    if (over()) return;
+    global.noteScenarioTurnStart('ai');
+    await global.runBanzaiAtTurnStart('ai');
+    if (over()) return;
+    await global.aiEnterReinforcements();
+    if (over()) return;
+    const say = t => { if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', t, 'ai'); };
+    const S = {
+      ownTerrain: async () => (await global.aiTryPlaceOwnTerrain()) || (await global.aiTryPlaceOwnPlain()),
+      rally: global.aiTryRally, wire: global.aiTryRemoveWire, cross: global.aiTryCrossStream, repair: global.aiTryRepair, crew: global.aiTryCrewSetup,
+      mine: async () => (await global.aiTryMineRemove()) || (await global.aiTryMineLateral()),
+      weapon: global.aiTryPickupWeapon, receive: global.aiTryReceiveTransfer, loner: global.aiTryTransferLoner,
+      cc: async () => await global.aiTryBanzai() || global.aiTryCC(), ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
+      flameFire: global.aiTryFlameFire, heroWound: global.aiTryHeroWound,
+    };
+    const run = async keys => {
+      let n = 0, safety = 30;
+      outer: while (!over() && safety-- > 0 && global.partisanActionRoom('ai')) {
+        for (const k of keys) {
+          if (over()) return n;
+          const prev = s.aiActionCount;
+          const r = await S[k]();
+          if (!r) continue;
+          n++;
+          if ((k === 'rally' || k === 'heroWound') && r === 'hero') continue outer;
+          if (s.aiActionCount === prev) global.markAIAction();
+          continue outer;
+        }
+        break;
+      }
+      return n;
+    };
+    const act = async fn => {
+      if (over() || !global.partisanActionRoom('ai')) return false;
+      const prev = s.aiActionCount;
+      const r = await fn();
+      if (r && s.aiActionCount === prev) global.markAIAction();
+      return !!r;
+    };
+    await global.aiUseRadio();
+    if (over()) return;
+    await global.aiUseOrdnance();
+    if (over()) return;
+    await global.aiTrySniperCheck();
+    if (over()) return;
+    // H1. 困っていることを先に片づける（回復・白兵戦・鉄条網など）
+    await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'heroWound', 'cc', 'rally', 'cross', 'wire', 'mine']);
+    if (over()) return;
+    // H2. 守りの地形: 移動中なら地形で止まる。地形にいないグループは横移動で入る
+    await run(['ownTerrain']);
+    const gs = s.groups.ai || [];
+    for (let i = 0; i < gs.length; i++) {
+      const g = gs[i];
+      if (over() || !alive(g) || s.aiActedGroups.has(i) || s.aiFiredGroups.has(i) || inCover(g) || global.isMovingIgnoringOverlays(g)) continue;
+      if (!s.aiHand.some(c => type(c) === 'MOVEMENT') || !s.aiHand.some(coverCardZ)) continue;
+      if (await act(() => global.aiTryMove({ only: new Set([i]), lateral: true }))) say(`守り: GROUP ${g.name} が守りの地形に入るため横移動`);
+    }
+    if (over()) return;
+    // H3. 射撃で減る枚数と、何もしないで捨てる枚数を比べる
+    const targets = (s.groups.player || []).map((e, ti) => ({ ti, n: alive(e) ? e.cards.filter(c => R().isAlive(c)).length : 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+    const canFire = global.aiHasFireOption();
+    const fireGain = canFire && targets.length ? 1 + targets[0].n : 0;
+    const dumpable = s.aiHand.filter(c => holdKeep(c) < KEEP).length;
+    const limitIdle = global.DISCARD_RULES.turnLimit(key, 0);
+    const discardGain = s.aiActedThisTurn ? 0 : Math.min(dumpable, limitIdle === Infinity ? dumpable : limitIdle);
+    if (canFire && (fireGain >= discardGain || s.aiActedThisTurn)) {
+      let shots = 0;
+      for (const t of targets) {
+        for (let gi = 0; gi < gs.length; gi++) {
+          if (over() || !alive(gs[gi]) || s.aiFiredGroups.has(gi) || s.aiActedGroups.has(gi)) continue;
+          // 機関銃のあるグループは、効果の薄い射撃をしない（故障すると面倒なため。ユーザーの指示 2026-12-03）
+          if (hasMG(gs[gi]) && effAgainst(gs[gi], gi, t.ti) < P.mgMinEff) continue;
+          if (await act(() => global.aiFireAt([t.ti], { onlyGroup: gi }))) shots++;
+        }
+      }
+      if (shots) say(`守り: 射撃${shots}回（山札を減らす。射撃で${fireGain}枚・捨て札なら${discardGain}枚）`);
+    } else if (discardGain) {
+      say(`守り: 撃たずに捨て札${discardGain}枚（射撃なら${fireGain}枚）`);
+    }
+    if (over()) return;
+    await run(['repair', 'crew']);
+    if (over()) return;
+    // H4. 捨て札は上限まで。残すのは使える射撃・回復1・隠蔽1・英雄（地形にいないグループがあれば地形と移動を1枚ずつ）
+    s.aiDiscardTurn = !s.aiActedThisTurn;
+    const attackDiscards = global.planAiDiscardAttacks();
+    const dumped = [];
+    while (global.aiRemainingDiscard() - dumped.length > 0 && s.aiHand.length > 0) {
+      const reserved = global.aiReservedCover();
+      let bi = -1, bv = Infinity;
+      s.aiHand.forEach((c, i) => {
+        if (reserved.has(c) || global.aiProtectRally(i, key) || !global.DISCARD_RULES.discardCardAllowed(c, 'ai')) return;
+        const v = holdKeep(c);
+        if (v >= KEEP) return;
+        if (v < bv) { bv = v; bi = i; }
+      });
+      if (bi < 0) break;
+      dumped.push(s.aiHand.splice(bi, 1)[0]);
+    }
+    s.aiHandCount = s.aiHand.length;
+    await global.resolveAiDiscardAttacks(attackDiscards);
+    if (over()) return;
+    dumped.forEach(card => { global.pushTerrainToDiscard(card); global.DISCARD_RULES.revealVolksDiscard('ai', card); });
+    if (dumped.length) s.aiDumpedThisTurn = true;
+    global.renderHands();
+    if (dumped.length) await global.showAIDiscard('AI: 捨て札 ' + dumped.length + '枚', dumped);
+    if (!s.aiActedThisTurn && !dumped.length && s.aiHand.length) {
+      let bi = -1, bv = Infinity;
+      s.aiHand.forEach((c, i) => { if (type(c) === 'HERO') return; const v = holdKeep(c); if (v < bv) { bv = v; bi = i; } });
+      if (bi > 0) s.aiHand.unshift(s.aiHand.splice(bi, 1)[0]);
+    }
+    global.endAITurn();
+  }
+
   global.aiTurn = async function () {
     const s = st();
     if (s.phase !== 'play' || s.currentTurn !== 'ai' || global.settleDeckTimeLimit()) return;
-    if (!R() || !applies()) return ai3Turn();
-    return turnZ();
+    if (R() && applies()) return turnZ();
+    if (R() && holdApplies()) return turnHold();
+    return ai3Turn();
   };
   Z.goalDistance = goalDistance; Z.mainIndexes = mainIndexes; Z.mode = mode; Z.fireAgainst = fireAgainst; Z.keepValue = keepValue;
 })(typeof window !== 'undefined' ? window : this);
