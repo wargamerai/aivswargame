@@ -119,16 +119,17 @@ const REINFORCEMENTS = {
 // ============================================================
 const CRT_COLUMNS = ['-2以下', '-1', '0', '+1', '+2', '+3', '+4', '+5', '+6以上'];
 
+// 戦闘結果表.JPG のとおり（ユーザーの確認 2026-12-05）
 const CRT = [
-  ['AR', 'AR', 'AR', 'AR', 'NE', 'NE', 'DR', 'DR', 'DR'],
-  ['AR', 'AR', 'AR', 'NE', 'NE', 'DR', 'DR', 'DR', 'DD'],
-  ['AR', 'AR', 'NE', 'NE', 'DR', 'DR', 'DR', 'DD', 'DD'],
+  ['AR', 'AR', 'AR', 'AR', 'AR', 'NE', 'NE', 'DR', 'DD'],
+  ['AR', 'AR', 'AR', 'AR', 'NE', 'NE', 'DR', 'DR', 'DD'],
+  ['AR', 'AR', 'NE', 'NE', 'NE', 'DR', 'DR', 'DD', 'DE'],
+  ['AR', 'AR', 'NE', 'NE', 'DR', 'DR', 'DR', 'DD', 'DE'],
   ['AR', 'NE', 'NE', 'DR', 'DR', 'DR', 'DD', 'DD', 'DE'],
-  ['NE', 'NE', 'DR', 'DR', 'DR', 'DD', 'DD', 'DE', 'DE'],
-  ['NE', 'NE', 'DR', 'DR', 'DD', 'DD', 'EX', 'DE', 'DE'],
-  ['NE', 'DR', 'DR', 'DD', 'DD', 'EX', 'DE', 'DE', 'DE'],
-  ['DR', 'DR', 'DD', 'DD', 'EX', 'DE', 'DE', 'DE', 'DE'],
-  ['DR', 'DD', 'DD', 'EX', 'DE', 'DE', 'DE', 'DE', 'DE'],
+  ['AR', 'NE', 'DR', 'DR', 'DD', 'DD', 'DD', 'DE', 'DE'],
+  ['AR', 'NE', 'DR', 'DD', 'DD', 'DD', 'DD', 'DE', 'DE'],
+  ['DR', 'DR', 'DD', 'EX', 'EX', 'EX', 'DE', 'DE', 'DE'],
+  ['DR', 'DR', 'EX', 'DE', 'DE', 'DE', 'DE', 'DE', 'DE'],
 ];
 
 function lookupCRT(differential, dieRoll) {
