@@ -307,13 +307,12 @@ source.addEventListener('change', async () => {
     if (!original.includes(queue) || !original.includes(batch)) {
       throw new Error('この版の英語HTMLでは電文の受信処理を確認できません。');
     }
-    const uniform = '<style>#crt, #title { background: #04120a; box-shadow: none; } #crt::after { display: none; }</style>';
     const translated = original
       .replace(queue, 'function say(line){ window.WA_jaReceived(line); Q.push(line); if(!printing) next(); }')
       .replace(batch, 'function sayAll(lines){ for(const l of lines){ window.WA_jaReceived(l); Q.push(l); } if(!printing) next(); }')
       .replace(render, 'const full=window.WA_jaPrinted(l.s,l.t);')
       .replace(/<script\b[^>]*\bsrc="https:\/\/static\.itch\.io\/htmlgame\.js"[^>]*><\/script>/i, '')
-      .replace('</head>', () => uniform + '<script>' + payload + '<' + '/script></head>');
+      .replace('</head>', () => '<script>' + payload + '<' + '/script></head>');
     frame.srcdoc = translated;
     frame.hidden = false;
     document.getElementById('chart').hidden = false;
