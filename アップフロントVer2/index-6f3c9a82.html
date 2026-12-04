@@ -354,6 +354,7 @@
   }
   /* margin-top:auto で中身を枠の下にそろえる（入りきらない時は枠の中でスクロール） */
   #ap-info { font-size: 12px; line-height: 1.45; color: #ddd; }
+  #ap-info-box > summary { cursor: pointer; font-size: 12px; font-weight: bold; color: #bbb; padding: 2px 0 4px; user-select: none; }
   #ap-info .ap-info-h { font-weight: bold; color: #ffeb3b; border-bottom: 1px solid #555; margin: 0 0 3px; padding-bottom: 2px; }
   #ap-info .ap-info-sec { margin-bottom: 8px; }
   #ap-info table { width: 100%; border-collapse: collapse; }
@@ -364,7 +365,7 @@
   #action-pane .ap-cols { display: flex; flex-direction: column; gap: 4px; }
   #action-pane .ap-fixed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
   #action-pane .ap-fixed > .ap-big { margin-top: 0; }
-  #action-pane .ap-fixed > #uf-save-controls { grid-column: span 2; margin-top: 0; }
+  #action-pane .ap-fixed > .judge-slot { grid-column: 1 / -1; }
   #action-pane .ap-fixed > #btn-place-open-ground { grid-column: 1 / -1; }
   #action-pane .ap-tabs { display: flex; gap: 2px; margin-top: 4px; border-bottom: 1px solid #555; }
   #action-pane .ap-tabs button {
@@ -869,7 +870,7 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-3</div>
+  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-4</div>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
@@ -1107,14 +1108,55 @@
       <span class="zoom-ctl" style="display:inline-flex; align-items:center; gap:4px; margin-top:4px; width:100%; justify-content:space-between;"><button onclick="ufZoom(-10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:1px 8px; font-size:13px; font-weight:bold; cursor:pointer;">−</button><span class="zoom-label" style="min-width:40px; text-align:center; color:#eee; font-size:12px;">100%</span><button onclick="ufZoom(10)" style="background:#444; color:#fff; border:1px solid #888; border-radius:4px; padding:1px 8px; font-size:13px; font-weight:bold; cursor:pointer;">＋</button></span>
     </div>
     <div class="hand-cards" id="player-hand"></div>
+    <!-- 山札・捨て札・判定結果: 手札の右の空いた所へ移した（ユーザーの指示 2026-12-04） -->
+    <div class="ai-deck-area">
+      <div class="cycle-box">
+        <div class="label">サイクル</div>
+        <div><span class="value" id="cycle-cur">1</span><span class="max" id="cycle-max"> / 3</span></div>
+      </div>
+      <div class="pile" id="deck-draw">
+        <img class="pile-img" alt="">
+        <div class="pile-label">山札</div>
+      </div>
+      <div class="pile" id="deck-discard">
+        <div class="pile-label">捨て札</div>
+        <div class="count">0</div>
+      </div>
+      <div class="pile" id="deck-removed">
+        <div class="pile-label">除去</div>
+        <div class="count">0</div>
+      </div>
+      <div class="judge-result" id="judge-result"></div>
+      <!-- 投了: 間違えて押さないように、境の線で離して置く -->
+      <div style="align-self:stretch;display:flex;align-items:center;margin-left:8px;padding-left:10px;border-left:1px solid #555;">
+        <button id="uf-resign" class="action-btn" style="width:auto;padding:2px 12px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+      </div>
+    </div>
   </div>
   </div><!-- /#game-main -->
   <!-- アクションボタン（画面右側の別枠・3列） -->
   <div id="action-pane">
     <div class="ap-controls">
     <!-- 勝利条件・勝利点・損害（画面の描き直しのたびに updateInfoPanel で更新） -->
-    <div id="ap-info"></div>
-    <label class="ap-option">手札補充 <select id="end-turn-refill"><option value="">上限まで</option></select></label>
+    <details id="ap-info-box" open>
+      <summary>シナリオ・得点</summary>
+      <div id="ap-info"></div>
+      <!-- セーブ・ロード: 折りたたみの中へ移した（ユーザーの指示 2026-12-04） -->
+      <!-- 手札補充: 折りたたみの中へ移した（ユーザーの指示 2026-12-04） -->
+      <label class="ap-option" style="margin:6px 0 0;">手札補充 <select id="end-turn-refill"><option value="">上限まで</option></select></label>
+      <div id="uf-save-controls">
+        <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufSaveGame()" title="ここまでの状態をファイルに保存する">Save</button>
+        <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufPickLoad()" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
+      </div>
+    </details>
+    <script>
+      // シナリオの説明と得点は、折りたたんで隠せる。開け閉めは覚えておく（ユーザーの指示 2026-12-04）
+      (function () {
+        const box = document.getElementById('ap-info-box');
+        try { if (localStorage.getItem('ufInfoOpen') === '0') box.open = false; } catch (e) {}
+        box.addEventListener('toggle', () => { try { localStorage.setItem('ufInfoOpen', box.open ? '1' : '0'); } catch (e) {} });
+      })();
+    </script>
     <label class="ap-option"><input type="checkbox" id="show-ai-discard-front" checked>相手の捨て札を表向きに表示</label>
     <div class="ap-cols">
       <div class="ap-fixed">
@@ -1122,27 +1164,19 @@
         <button class="action-btn ap-big" id="btn-confirm" disabled>確定</button>
         <button type="button" class="action-btn" id="btn-place-open-ground" hidden>平地として置く</button>
         <button class="action-btn end ap-big" id="btn-end-turn">終了</button>
-        <!-- セーブ・ロード（ゲームの途中の状態をファイルに保存・読み込み） -->
-        <div id="uf-save-controls">
-          <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufSaveGame()" title="ここまでの状態をファイルに保存する">Save</button>
-          <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufPickLoad()" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
-        </div>
         <button type="button" class="judge-slot" id="judge-slot" title="判定 (有効化されたら押す)" disabled>判定</button>
       </div>
       <div class="ap-tabs" role="tablist">
         <button type="button" data-ap-tab="ap-col-act" class="on" onclick="ufApTab(this)">アクション</button>
-        <button type="button" data-ap-tab="ap-col-nonact" onclick="ufApTab(this)">アクション外</button>
         <button type="button" data-ap-tab="ap-col-other" onclick="ufApTab(this)">あまり使わない</button>
         <button type="button" data-ap-tab="ap-col-vehicle" onclick="ufApTab(this)">車両・砲</button>
       </div>
-      <div class="ap-col" id="ap-col-nonact">
-        <div class="ap-head">アクション外</div>
+      <!-- アクション外の3つも、アクションのタブに一緒に出す（ユーザーの指示 2026-12-04） -->
+      <div class="ap-col on" id="ap-col-act">
+        <div class="ap-head">アクション</div>
         <button class="action-btn" data-act="scout">索敵</button>
         <button class="action-btn" data-act="snipe">狙撃</button>
         <button class="action-btn" data-act="terrain">地形配置</button>
-      </div>
-      <div class="ap-col on" id="ap-col-act">
-        <div class="ap-head">アクション</div>
         <button class="action-btn" data-act="fire">射撃</button>
         <button class="action-btn" data-act="move">移動</button>
         <button class="action-btn" data-act="recover">回復</button>
@@ -1190,30 +1224,6 @@
           document.querySelectorAll('#action-pane .ap-col').forEach(c => c.classList.toggle('on', c.id === btn.dataset.apTab));
         }
       </script>
-    </div>
-    <!-- 山札・捨て札・判定結果 -->
-      <div class="ai-deck-area">
-        <div class="cycle-box">
-          <div class="label">サイクル</div>
-          <div><span class="value" id="cycle-cur">1</span><span class="max" id="cycle-max"> / 3</span></div>
-        </div>
-        <div class="pile" id="deck-draw">
-          <img class="pile-img" alt="">
-          <div class="pile-label">山札</div>
-        </div>
-        <div class="pile" id="deck-discard">
-          <div class="pile-label">捨て札</div>
-          <div class="count">0</div>
-        </div>
-        <div class="pile" id="deck-removed">
-          <div class="pile-label">除去</div>
-          <div class="count">0</div>
-        </div>
-        <div class="judge-result" id="judge-result"></div>
-      <!-- 投了: 間違えて押さないように、一番下に離して置く -->
-    <div style="margin-top:14px;padding-top:8px;border-top:1px solid #555;text-align:right;">
-      <button id="uf-resign" class="action-btn" style="width:auto;padding:2px 12px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
-    </div>
     </div>
     </div><!-- /.ap-controls -->
     <section class="ap-action-log" aria-labelledby="uf-action-log-title">
