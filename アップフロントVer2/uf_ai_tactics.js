@@ -1,21 +1,21 @@
-// uf_cheat.js — AI のずる（ユーザーの指示 2026-12-03。様子見のためローカルだけで試す）
-//   ずる①: 相手の手札に射撃札がなければ、AI は射撃より前進を先にする。
-//          山札1巡につき2回まで・2手番続けては使わない・ずるで判断が変わった時だけ数える
-//   ずる②: AI に移動中のグループがある時の補充で、引く札に地形札がなければ山札の続き3枚以内の地形札と入れ替える（地形の種類は固定しない）
-//   ずる③: AI にピンの兵がいる時の補充で、引く札に回復札（英雄も可）がなければ山札の続き3枚以内の回復札と入れ替える
+// uf_ai_tactics.js — AI の戦術（ユーザーの指示 2026-12-03。様子見のためローカルだけで試す）
+//   戦術①: 相手の手札に射撃札がなければ、AI は射撃より前進を先にする。
+//          山札1巡につき2回まで・2手番続けては使わない・戦術で判断が変わった時だけ数える
+//   戦術②: AI に移動中のグループがある時の補充で、引く札に地形札がなければ山札の続き3枚以内の地形札と入れ替える（地形の種類は固定しない）
+//   戦術③: AI にピンの兵がいる時の補充で、引く札に回復札（英雄も可）がなければ山札の続き3枚以内の回復札と入れ替える
 //   入れ替えた札は山札の同じ位置に戻す。自軍の射撃の判定札は読まない
-//   止める時は UF_CHEAT.on = false。行動ログに「ずる」と出す（logOn = false で消す）
+//   止める時は UF_TACTICS.on = false。行動ログには出さない（2026-12-04。確かめる時だけ logOn = true）
 (function (global) {
   'use strict';
-  const C = global.UF_CHEAT = Object.assign({
-    on: true, logOn: true,
-    advanceMax: 2,   // ずる①: 山札1巡あたりの回数
-    peek: 3,         // ずる②③: 引く範囲の先を見る枚数
+  const C = global.UF_TACTICS = Object.assign({
+    on: true, logOn: false,
+    advanceMax: 2,   // 戦術①: 山札1巡あたりの回数
+    peek: 3,         // 戦術②③: 引く範囲の先を見る枚数
     advanceUsed: {}, // 山札の巡 → 使った回数
     lastAdvanceTurn: null,
     count: { advance: 0, terrain: 0, rally: 0 },
-  }, global.UF_CHEAT || {});
-  // 英語の画面では、行動ログに「ずる」の記録を出さない（ユーザーの指示 2026-12-03）
+  }, global.UF_TACTICS || {});
+  // 行動ログに出すのは、確かめる時に logOn = true にした日本語の画面だけ
   {
     let logOn = C.logOn;
     Object.defineProperty(C, 'logOn', {
@@ -27,11 +27,11 @@
   const R = () => global.INFANTRY_RULES;
   const st = () => global.state;
   const type = c => (c && c.terrain && String(c.terrain.type)) || '';
-  const note = text => { if (C.logOn && typeof global.ufReportLog === 'function') global.ufReportLog('cheat', text, 'ai'); };
+  const note = text => { if (C.logOn && typeof global.ufReportLog === 'function') global.ufReportLog('tactic', text, 'ai'); };
   const alive = g => g && !g.eliminated && g.cards.some(c => R().isAlive(c));
   const cycle = () => (st().terrainDeck && st().terrainDeck.cycle) || 0;
 
-  // ---------- ずる①
+  // ---------- 戦術①
   function enemyHasNoFire() {
     const hand = st().playerHand || [];
     return !hand.some(c => type(c).indexOf('FIRE') === 0);
@@ -44,18 +44,18 @@
     return !(C.lastAdvanceTurn != null && t - C.lastAdvanceTurn <= 2);
   }
   C.advanceAllowed = advanceAllowed;
-  /** ずるで判断が変わって前進した時に数える */
+  /** 戦術で判断が変わって前進した時に数える */
   C.noteAdvance = function () {
     const c = cycle();
     C.advanceUsed[c] = (C.advanceUsed[c] || 0) + 1;
     C.lastAdvanceTurn = st().turnCount || 0;
     C.count.advance++;
-    note('ずる①: 相手に射撃札がないので前進（この巡 ' + C.advanceUsed[c] + '/' + C.advanceMax + '）');
+    note('戦術①: 相手に射撃札がないので前進（この巡 ' + C.advanceUsed[c] + '/' + C.advanceMax + '）');
   };
   /** uf_ai3.js の手番から呼ぶ。rd = いつもの判断、runMove = 前進を実行する関数 */
   C.tryAdvance = async function (rd, runMove) {
     if (!advanceAllowed()) return false;
-    // いつもの判断でも前進が最初に来る（射撃できず動ける）なら、ずるは使わない＝数えない
+    // いつもの判断でも前進が最初に来る（射撃できず動ける）なら、戦術は使わない＝数えない
     const normalMovesFirst = rd.move && !global.aiHasFireOption();
     if (normalMovesFirst) return false;
     const before = st().aiActionCount;
@@ -65,7 +65,7 @@
     return true;
   };
 
-  // ---------- ずる②③
+  // ---------- 戦術②③
   function cardAt(index) {
     try { return global.makeTerrainHandCard(index, 'ai'); } catch (e) { return null; }
   }
@@ -103,21 +103,21 @@
     const groups = (s.groups.ai || []).filter(alive);
     const protect = new Set();
     if (groups.some(g => global.aiIsGroupMoving(g)) && stack(k, isCover, protect)) {
-      C.count.terrain++; note('ずる②: 移動中のグループがあるので地形札を引いた');
+      C.count.terrain++; note('戦術②: 移動中のグループがあるので地形札を引いた');
     }
     if (groups.some(g => g.cards.some(c => R().isAlive(c) && R().isPinned(c))) && stack(k, isRally, protect)) {
-      C.count.rally++; note('ずる③: ピンの兵がいるので回復札を引いた');
+      C.count.rally++; note('戦術③: ピンの兵がいるので回復札を引いた');
     }
-    // ずる④: 守り側（ひたすら守るシナリオ）は、引く範囲に使える射撃札がなければ山札の続きから1枚入れ替える（射撃で山札を減らすため）
-    const Z = global.UF_ZURU;
+    // 戦術④: 守り側（ひたすら守るシナリオ）は、引く範囲に使える射撃札がなければ山札の続きから1枚入れ替える（射撃で山札を減らすため）
+    const Z = global.UF_PLUS;
     if (Z && Z.holding && Z.holding() && Z.usableFire && stack(k, Z.usableFire, protect)) {
-      C.count.fire = (C.count.fire || 0) + 1; note('ずる④: 守り側なので使える射撃札を引いた');
+      C.count.fire = (C.count.fire || 0) + 1; note('戦術④: 守り側なので使える射撃札を引いた');
     }
   }
   const oldRefill = global.refillTurnHand;
   if (typeof oldRefill === 'function') {
     global.refillTurnHand = function (side, draw) {
-      if (side === 'ai' && draw === undefined) { try { prepareAiRefill(); } catch (e) { /* ずるが失敗しても補充は普通に行う */ } }
+      if (side === 'ai' && draw === undefined) { try { prepareAiRefill(); } catch (e) { /* 戦術が失敗しても補充は普通に行う */ } }
       return oldRefill.apply(this, arguments);
     };
   }

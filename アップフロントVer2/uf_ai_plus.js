@@ -1,10 +1,10 @@
-// uf_ai_zuru.js — ずる版だけの AI（ユーザーの指示 2026-12-03）
+// uf_ai_plus.js — 強化版だけの AI（ユーザーの指示 2026-12-03）
 //   段階は勝利条件で決める。前に出ないと勝てない。主力は勝利地点（シナリオAなら自分の距離チット4）まで前進する
 //   グループごとに、相手の火力を見て「移動モード」と「射撃モード」を切り替える
 //     移動モード: 相手が直前の手番で射撃した / 相手の火力がピン・移動中などで半分以下（ユーザーの指示） / 相手の火力が4以下
 //     射撃モード: それ以外。前進せずに撃ってピンを取りにいく
 //   移動モードでも、移動カードと止まるための守りの地形カードがそろってから前進する
-//     （相手の火力が4以下なら地形カードはなくてよい）。ずる①は射撃モードでも前進できる（地形カードは必要）
+//     （相手の火力が4以下なら地形カードはなくてよい）。戦術①は射撃モードでも前進できる（地形カードは必要）
 //   線はAI同士の対戦（相手はこれまでの AI、32局ずつ）で決めた: 半分・2 は41%、4分の3・4 は47%
 //   距離4に届いたグループは前進しない。守りの地形にいなければ横移動だけする
 //   移動カード2枚・回復カード1枚（主力にピンがあれば2枚）・守りの地形カード2枚までは自分から捨てない
@@ -15,7 +15,7 @@
   const AI3 = global.AI3;
   if (!AI3) return;
   const ai3Turn = global.aiTurn, ai3Wants = global.aiGroupWantsAdvance, oldCover = global.aiHasCoverToMove;
-  const Z = global.UF_ZURU = { enemyFired: false, stats: global.UF_ZURU_STATS ? {} : null };
+  const Z = global.UF_PLUS = { enemyFired: false, stats: global.UF_PLUS_STATS ? {} : null };
   const R = () => global.INFANTRY_RULES;
   const st = () => global.state;
   const type = c => (c && c.terrain && String(c.terrain.type)) || '';
@@ -23,9 +23,9 @@
   const pinnedIn = g => g.cards.some(c => R().isAlive(c) && R().isPinned(c));
   const isCower = c => { const SH = global.SCENARIO_HELPERS; return !!(SH && SH.isCardDisabledAsTerrain && SH.isCardDisabledAsTerrain(st().scenario, c, st().aiRole === 'attacker')); };
 
-  const P = Z.P = Object.assign({ weak: 4, half: 0.5, keepMove: 2, keepCover: 2, mgMinEff: 4 }, global.UF_ZURU_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
+  const P = Z.P = Object.assign({ weak: 4, half: 0.5, keepMove: 2, keepCover: 2, mgMinEff: 4 }, global.UF_PLUS_P || {}); // weak: 地形なしで動ける相手の火力 / half: 移動モードにする火力の割合
   function sideOn() {
-    const s = global.UF_ZURU_SIDE !== undefined ? global.UF_ZURU_SIDE : global.UF_AI3_SIDE;
+    const s = global.UF_PLUS_SIDE !== undefined ? global.UF_PLUS_SIDE : global.UF_AI3_SIDE;
     if (s === undefined) return true;
     const sw = !!(global.__sim && global.__sim.swapped);
     return s === 'both' || (s === 'p1' && sw) || (s === 'p2' && !sw);
@@ -179,7 +179,7 @@
   }
   /** 前進してよいか */
   function mayAdvance(g, i) {
-    if (Z.cheatGroup === i) return hasCover(g, i);
+    if (Z.tacticGroup === i) return hasCover(g, i);
     if (Z.afvMove === i) return true; // 車両の前進は守りの地形を待たない
     const m = mode(i);
     return m.move && (m.weak || hasCover(g, i));
@@ -254,7 +254,7 @@
       flameFire: global.aiTryFlameFire, demoInfil: () => global.aiTryInfiltrate({ demoOnly: true }),
       fireAny: global.aiTryFireAny, flank: global.aiTryFlankEncircle, smoke: global.aiTryPlaceOwnSmoke, move: global.aiTryMove,
       // 車両がある攻め側の煙幕: 移動中か平地にいるグループにだけ（ユーザーの指示 2026-12-03）。車両がなければ今までどおり
-      // 通常版の AI にあってずる版の流れになかった行動（ユーザーの指示 2026-12-03）
+      // 通常版の AI にあって強化版の流れになかった行動（ユーザーの指示 2026-12-03）
       afvOverrun: async () => global.AFV ? global.AFV.aiTryOverrun() : false, afvCC: async () => global.AFV ? global.AFV.aiTryCCAfv() : false,
       streamExit: global.aiTryStreamExit, trench: global.aiTryTrench,
       smokeV: () => (hasAfv() ? global.aiTryPlaceOwnSmoke({ movingOrPlain: true }) : global.aiTryPlaceOwnSmoke()),
@@ -329,7 +329,7 @@
       await run(['weapon', 'receive', 'loner', 'ccRetreat', 'streamExit', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine']);
       if (over()) return;
       // 2. 前進: 主力が先。移動モードで、移動カードと守りの地形カードがそろったグループだけ
-      const say = t => { if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', t, 'ai'); };
+      const say = t => { if (global.UF_TACTICS && global.UF_TACTICS.logOn && global.ufReportLog) global.ufReportLog('tactic', t, 'ai'); };
       const gs = s.groups.ai || [];
       const order = mainIndexes().concat(gs.map((g, i) => i).filter(i => !isMain(i)));
       for (const i of order) {
@@ -353,11 +353,11 @@
           if (await act(() => global.aiTryMove(only(i)))) say('移動モード: ' + m.why + '（GROUP ' + g.name + '）');
           continue;
         }
-        // 射撃モードでも、ずる①（相手の手札に射撃カードがない）なら前進
-        const C = global.UF_CHEAT;
+        // 射撃モードでも、戦術①（相手の手札に射撃カードがない）なら前進
+        const C = global.UF_TACTICS;
         if (C && C.on && C.advanceAllowed && C.advanceAllowed()) {
-          Z.cheatGroup = i;
-          try { if (await act(() => global.aiTryMove(only(i)))) C.noteAdvance(); } finally { Z.cheatGroup = null; }
+          Z.tacticGroup = i;
+          try { if (await act(() => global.aiTryMove(only(i)))) C.noteAdvance(); } finally { Z.tacticGroup = null; }
         }
       }
       // 3. 車両: 撃たなかった車両は、一番大きなグループとの相対距離4まで前に出る（ユーザーの指示 2026-12-03）
@@ -521,7 +521,7 @@
     if (over()) return;
     await global.aiEnterReinforcements();
     if (over()) return;
-    const say = t => { if (global.UF_CHEAT && global.UF_CHEAT.logOn && global.ufReportLog) global.ufReportLog('cheat', t, 'ai'); };
+    const say = t => { if (global.UF_TACTICS && global.UF_TACTICS.logOn && global.ufReportLog) global.ufReportLog('tactic', t, 'ai'); };
     const S = {
       ownTerrain: async () => (await global.aiTryPlaceOwnTerrain()) || (await global.aiTryPlaceOwnPlain()),
       rally: global.aiTryRally, wire: global.aiTryRemoveWire, cross: global.aiTryCrossStream, repair: global.aiTryRepair, crew: global.aiTryCrewSetup,
@@ -529,7 +529,7 @@
       weapon: global.aiTryPickupWeapon, receive: global.aiTryReceiveTransfer, loner: global.aiTryTransferLoner,
       cc: async () => await global.aiTryBanzai() || global.aiTryCC(), ccRetreat: global.aiTryRetreatFromCC, uninfiltrate: global.aiTryUninfiltrate,
       flameFire: global.aiTryFlameFire, heroWound: global.aiTryHeroWound,
-      // 通常版の AI にあってずる版の流れになかった行動（ユーザーの指示 2026-12-03）
+      // 通常版の AI にあって強化版の流れになかった行動（ユーザーの指示 2026-12-03）
       afvOverrun: async () => global.AFV ? global.AFV.aiTryOverrun() : false, afvCC: async () => global.AFV ? global.AFV.aiTryCCAfv() : false,
       streamExit: global.aiTryStreamExit, trench: global.aiTryTrench, guard: global.aiTryGuardChange,
     };

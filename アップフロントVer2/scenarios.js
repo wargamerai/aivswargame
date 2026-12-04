@@ -670,13 +670,13 @@ function ufUsesVictory(scenario, id) {
     const _g = buildAIGroupsSmart0(scenario, factionKey, role, style, equipmentHolders);
     return _placeSpecialGroups(_pillboxFix(scenario, role, _g, factionKey), factionKey, scenario, role);
   }
-  /** ずる版の「車両がある攻め側の流れ」の編成（ユーザーの指示 2026-12-03）
+  /** 強化版の「車両がある攻め側の流れ」の編成（ユーザーの指示 2026-12-03）
    *  1. 攻める側は、車両を含めて3グループにする（歩兵は車両を抜きにして、主力と火力の2グループ。2026-12-04）
    *  2. 車両は、端の D では相手に届きにくいので、B か C に置く。
    *     開始時（相対距離0）の火力で、歩兵の B より車両が強ければ B、そうでなければ C（歩兵の B はそのまま） */
   function _placeSpecialGroups(groups, factionKey, scenario, role) {
     try {
-      if (!global.UF_ZURU || role === 'defender') return groups; // 通常版と守る側は今までどおり
+      if (!global.UF_PLUS || role === 'defender') return groups; // 通常版と守る側は今までどおり
       if (!groups || groups.length < 3 || groups.some(g => 'ABCD'.indexOf(g.name) < 0)) return groups;
       const defOfCard = c => getSoldierDefByNum(factionKey, c.num);
       const special = g => g.cards.length > 0 && g.cards.every(c => { const d = defOfCard(c); return d && d.afv; });
