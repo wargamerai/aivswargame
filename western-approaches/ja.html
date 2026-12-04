@@ -39,12 +39,13 @@ iframe { display:block; width:100%; height:76vh; height:76dvh; min-height:28rem;
 <p>座標、船名、部隊名、入力コマンドは原文の表記を使います。続きから遊ぶときは、ゲームのメニューで保存コードを書き出し、次回に読み込んでください。</p>
 <p><a href="https://stronma.itch.io/western-approaches" target="_blank" rel="noopener">作者の配布ページ・海図の入手先</a></p>
 </main>
-<nav id="chart-navigation" aria-label="画面の移動" hidden><a href="#game-screen">ゲームへ</a><a href="#chart">海図へ</a><span style="margin-left:auto;color:#9aa7b0;font-size:.85em">Ver.1.0</span></nav>
+<nav id="chart-navigation" aria-label="画面の移動" hidden><a href="#game-screen">ゲームへ</a><a href="#chart">海図へ</a><span style="margin-left:auto;color:#9aa7b0;font-size:.85em">Ver.1.1</span></nav>
 <iframe id="game-screen" title="Western Approaches ゲーム画面" sandbox="allow-scripts allow-modals" hidden></iframe>
 <section id="chart" aria-labelledby="chart-title" hidden>
 <h2 id="chart-title">海図</h2>
 <p id="chart-query" role="status" hidden></p>
 <p>紫のHF/DF方位線は、電文に部隊名がなければ所属不明です。赤い部隊名は、その部隊について届いた過去の報告位置です。</p>
+<p>方位線はいちばん新しい電波の線だけを出します。2本が交わった点には番号を付けて残します。番号が大きいほど新しく、いちばん新しい点は赤です。</p>
 <p>針路は真北から時計回りの角度です。北000°・東090°・南180°・西270°。SC 122を065°へ向けるなら <code>CO 065</code>、HX 229なら <code>HX229 CO 065</code> と入力します。</p>
 <div id="chart-map"><svg id="base-grid" viewBox="0 0 842 595" aria-hidden="true"></svg><svg viewBox="0 0 842 595" role="img" aria-label="船団の開始位置と通信で報告された敵の位置"></svg></div>
 <button type="button" id="save-chart">航跡付き海図を保存</button>
@@ -128,12 +129,45 @@ function ship(name, square, quarter, course, time) {
   const marker = make('g');
   marker.append(arrow,label); svg.append(marker); trails.set(name,[x,y,marker]);
 }
-function bearing(station, degrees) {
+// 方位線は、いちばん新しい電波（同じ時刻の組）の線だけを出す。2本が交差したら交差点に通し番号を付けて残す
+// 番号が大きいほど新しい。いちばん新しい番号は目立つ色（ユーザーの指示 2026-12-04）
+let dfKey = null, dfLines = [], dfRays = [], dfCount = 0;
+const dfMarks = [];
+function bearing(station, degrees, key) {
+  if (key !== dfKey) { dfLines.forEach(n => n.remove()); dfLines = []; dfRays = []; dfKey = key; }
   const [x,y] = station==='ROCKALL' ? [618,68] : [775,284];
   const a = degrees * Math.PI/180, dx = Math.sin(a), dy = -Math.cos(a);
   const limit = Math.min(dx > 0 ? (775-x)/dx : dx < 0 ? (67-x)/dx : Infinity,
                          dy > 0 ? (422-y)/dy : dy < 0 ? (68-y)/dy : Infinity);
-  if (limit > 0) line(x,y,x+dx*limit,y+dy*limit,'#704396',1,false).setAttribute('opacity','.55');
+  if (limit > 0) {
+    const node = line(x,y,x+dx*limit,y+dy*limit,'#704396',1.5,false);
+    node.setAttribute('opacity','.8');
+    dfLines.push(node);
+  }
+  for (const r of dfRays) {
+    if (r.station === station) continue;
+    // 2本の半直線の交点（どちらも局から前向き、海図の中）
+    const det = dx * (-r.dy) - dy * (-r.dx);
+    if (Math.abs(det) < 1e-9) continue;
+    const t = ((r.x - x) * (-r.dy) - (r.y - y) * (-r.dx)) / det;
+    const u = (dx * (r.y - y) - dy * (r.x - x)) / det;
+    if (t <= 0 || u <= 0) continue;
+    const px = x + dx * t, py = y + dy * t;
+    if (px < 67 || px > 775 || py < 68 || py > 422) continue;
+    addCut(px, py, key);
+  }
+  dfRays.push({station, x, y, dx, dy});
+}
+function addCut(px, py, key) {
+  dfCount++;
+  for (const m of dfMarks) { m.circle.setAttribute('fill','#c9b8dc'); m.circle.setAttribute('r','7'); m.text.setAttribute('fill','#3a2d4a'); }
+  const g = make('g'), circle = make('circle'), text = make('text'), title = make('title');
+  for (const [k,v] of Object.entries({cx:px,cy:py,r:9,fill:'#d4351c',stroke:'white','stroke-width':1.5})) circle.setAttribute(k,v);
+  for (const [k,v] of Object.entries({x:px,y:py+0.5,'text-anchor':'middle','dominant-baseline':'middle',fill:'white','font-size':11})) text.setAttribute(k,v);
+  text.textContent = dfCount;
+  title.textContent = '方位線の交差点 ' + dfCount + '（' + key.replace(/^(\d+)-/, '$1日 ') + '）';
+  g.append(circle, text, title); svg.append(g);
+  dfMarks.push({circle, text});
 }
 document.getElementById('save-chart').addEventListener('click', () => {
   const copy = svg.cloneNode(true);
@@ -273,7 +307,8 @@ window.addEventListener('message', event => {
   if (message === '— SC 122 & HX 229 · MARCH 1943 —' || message === '— CROSSING RESTORED —') {
     chartQuery.hidden = true;
     readingAnswer = false; actualGroup = null; actual.clear(); answerPanel.hidden = true; answerMap.replaceChildren();
-    marks.clear(); trails.clear(); estimates.clear(); watchDay = clock = null; svg.replaceChildren(); reports.textContent = legend; return;
+    marks.clear(); trails.clear(); estimates.clear(); watchDay = clock = null; svg.replaceChildren(); reports.textContent = legend;
+    dfKey = null; dfLines = []; dfRays = []; dfCount = 0; dfMarks.length = 0; return;
   }
   if (readAnswer(message)) return;
   const watch = message.match(/^— (\d+) MARCH 1943 — (DAYLIGHT|DARKNESS) WATCH —$/);
@@ -310,7 +345,7 @@ window.addEventListener('message', event => {
   }
   if (clock !== null) updateEstimates();
   const df = message.match(/^HF\/DF (ROCKALL|MALIN)\s+BRG (\d{3})/);
-  if (df) bearing(df[1],+df[2]);
+  if (df) bearing(df[1],+df[2],(watchDay ?? '') + '-' + (time || ''));
   const enemy = message.match(/^ULTRA \(DELAYED (\d+)H\): GRUPPE (\w+) .*CENTRED ((?:AK|AL)[1-9]{2})/);
   if (enemy) {
     const [, hours, group, square] = enemy;
