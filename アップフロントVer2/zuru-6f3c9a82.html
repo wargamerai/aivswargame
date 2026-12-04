@@ -400,7 +400,7 @@
   #action-pane .action-btn.ap-big { height: 44px; font-size: 15px; font-weight: bold; margin-top: 4px; }
   #action-pane .ap-option {
     display: flex; flex: 0 0 auto; align-items: center; gap: 6px;
-    margin: auto 0 6px; font-size: 12px; white-space: nowrap;
+    margin: 0 0 6px; font-size: 12px; white-space: nowrap; /* 上づめ（2026-12-04） */
   }
   #end-turn-refill { font: inherit; }
 
@@ -870,7 +870,7 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-4</div>
+  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-5</div>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
@@ -1144,6 +1144,7 @@
       <!-- セーブ・ロード: 折りたたみの中へ移した（ユーザーの指示 2026-12-04） -->
       <!-- 手札補充: 折りたたみの中へ移した（ユーザーの指示 2026-12-04） -->
       <label class="ap-option" style="margin:6px 0 0;">手札補充 <select id="end-turn-refill"><option value="">上限まで</option></select></label>
+      <label class="ap-option" style="margin:6px 0 0;"><input type="checkbox" id="show-ai-discard-front" checked>相手の捨て札を表向きに表示</label>
       <div id="uf-save-controls">
         <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufSaveGame()" title="ここまでの状態をファイルに保存する">Save</button>
         <button style="flex:1;padding:3px 0;background:#365;color:#fff;border:1px solid #6a9;border-radius:4px;cursor:pointer;font-size:12px;" onclick="ufPickLoad()" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
@@ -1157,7 +1158,6 @@
         box.addEventListener('toggle', () => { try { localStorage.setItem('ufInfoOpen', box.open ? '1' : '0'); } catch (e) {} });
       })();
     </script>
-    <label class="ap-option"><input type="checkbox" id="show-ai-discard-front" checked>相手の捨て札を表向きに表示</label>
     <div class="ap-cols">
       <div class="ap-fixed">
         <button class="action-btn discard" id="btn-discard" data-act="discard">捨て札</button>
