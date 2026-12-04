@@ -230,6 +230,7 @@ function resetDirectFireState() {
   directFireState.movedUnits = new Set();
   directFireState.counterFiredUnits = new Set();
   directFireState.surpriseUnits = new Set();
+  directFireState.fireChoice = false;
   directFireState.activeSide = G.initiative;
   directFireState.defenderSide = G.initiative === 'german' ? 'allied' : 'german';
 }
@@ -631,6 +632,12 @@ function fireFlowComplete() {
 function fireFlowCancel() {
   const type = _fireFlowState?.type;
   _fireFlowState = null;
+  // 反撃の途中で取り消したら、反撃の選択に戻る（分けて撃てるようにしたため。2026-12-05）
+  if (type === 'counter' && moveState._waitingCounterAttack && moveState._counterAttackFriendlies) {
+    renderCounterAttackUI();
+    drawMap();
+    return;
+  }
   if (moveState.stopFirePending && (type === 'stop' || type === 'counter')) {
     skipCounterAttack();
     return;
@@ -1222,6 +1229,9 @@ function renderMoveFirePhase() {
     const checkedUnits = pgPickedFriendlyUnits();
     const canMove = pgCanMoveSelection(checkedUnits);
     html += `<div style="display:flex;gap:4px;margin:6px 0;flex-wrap:wrap;">`;
+    // 射撃と移動のどちらを先にするかを選べるように、射撃のボタンも並べる（12章: 射撃と移動の順は自由。2026-12-05）
+    const canFireSel = pgMayInitiateDirectFire() && checkedUnits.some(unit => canDirectFire(unit).can);
+    html += `<button class="dice-btn" style="font-size:0.8em;padding:4px 12px;flex:1;" onclick="pgStartFireChoice()" ${canFireSel ? '' : 'disabled'}>射撃</button>`;
     html += `<button class="dice-btn" style="font-size:0.8em;padding:4px 12px;flex:1;" onclick="startStackMove()" ${canMove ? '' : 'disabled'}>${checkedUnits.length > 1 ? 'スタック移動' : '移動'}</button>`;
     const fort = pgMayInitiateDirectFire() && df.defHexId && getActiveFortification(df.defHexId);
     if (fort && checkedUnits.length) {
@@ -1236,6 +1246,11 @@ function renderMoveFirePhase() {
     }
     html += `<button class="btn-sm" style="padding:4px 12px;flex:1;" onclick="clearSelection()">キャンセル</button>`;
     html += `</div>`;
+    if (!checkedUnits.length) {
+      html += `<div style="color:var(--pg-muted);font-size:0.8em;margin-bottom:4px;">撃つ・動かすユニットを選んでから「射撃」か「移動」を押してください</div>`;
+    } else if (df.fireChoice && !df.defHexId) {
+      html += `<div style="color:var(--pg-red);font-weight:bold;font-size:0.85em;margin-bottom:4px;">射撃: 撃つ敵のヘクスを地図でクリックしてください（射程の範囲を地図に出しています）</div>`;
+    }
   }
 
   html += '<div class="pg-friendly-controls"></div>';
@@ -1389,6 +1404,7 @@ function executeCheckedFire() {
     shooters.forEach(u => checkState.atk.delete(u.id || u.name));
     checkState.def.clear();
     const df = directFireState;
+    df.fireChoice = false;
     const counterHex = target.hexId;
     const humanDefender = ['pvp', 'online'].includes(G.gameMode) || G.playerSide === target.side;
     if (humanDefender && PHASES[G.phase].id === 'moveFire' &&
@@ -1520,6 +1536,7 @@ function onMoveFireMapClick(col, row, cmdKey, hitUnit) {
       } else if (df.atkHexId !== hexId || df.atkAdjacentHexes?.length !== 1) {
         df.atkHexId = hexId;
         df.atkAdjacentHexes = [hexId];
+        df.fireChoice = false;
         checkState.atk.clear();
       }
       updateFireRange();
@@ -1534,6 +1551,15 @@ function onMoveFireMapClick(col, row, cmdKey, hitUnit) {
       ).forEach(u => checkState.def.add(u.id || u.name));
     }
   }
+  renderMoveFirePhase();
+  drawMap();
+}
+
+/** 「射撃」を押した: 撃つ敵のヘクスを選んでもらう（2026-12-05） */
+function pgStartFireChoice() {
+  if (!pgMayInitiateDirectFire()) return;
+  directFireState.fireChoice = true;
+  updateFireRange();
   renderMoveFirePhase();
   drawMap();
 }
@@ -1762,7 +1788,7 @@ function renderStopFireResult() {
 
     if (canCounter) {
       html += `<div style="margin-top:8px;border-top:1px solid var(--pg-line);padding-top:6px;">`;
-      html += `<div style="color:var(--pg-accent);font-weight:bold;font-size:0.85em;">反撃しますか？（スタック全体で1回）</div>`;
+      html += `<div style="color:var(--pg-accent);font-weight:bold;font-size:0.85em;">反撃しますか？（ユニットを分けて何回かに分けて撃てます）</div>`;
       html += `<div style="font-size:0.75em;color:var(--pg-muted);">反撃したユニットは先制射撃不可になります</div>`;
       html += `<button class="dice-btn" style="font-size:0.85em;padding:6px 16px;width:100%;margin:4px 0;" onclick="doCounterAttack()">反撃する</button>`;
       html += `<button class="btn-sm" style="width:100%;margin:4px 0;" onclick="skipCounterAttack()">反撃しない</button>`;
@@ -1806,11 +1832,23 @@ function doCounterAttack() {
   }
 
   // 人間操作: 目標選択+ユニット選択UIを表示
+  // スタックのユニットは分けて別々に反撃してよい（11-5-(1)）。撃ったユニットを外して続けられる（2026-12-05）
   ms._counterAttackEnemies = aliveEnemies;
   ms._counterAttackFriendlies = aliveMoving;
+  ms._counterUsed = new Set();
   ms._counterSelectedTarget = null;
   ms._counterSelectedUnits = new Set(aliveMoving.map(u => u.id || u.name));
   renderCounterAttackUI();
+}
+
+/** 反撃でまだ撃っていない味方と、生き残っている敵 */
+function pgCounterLeft() {
+  const ms = moveState;
+  const used = ms._counterUsed || new Set();
+  return {
+    friendlies: (ms._counterAttackFriendlies || []).filter(u => u.status === 'ok' && !used.has(u.id || u.name)),
+    enemies: (ms._counterAttackEnemies || []).filter(u => u.status !== 'eliminated'),
+  };
 }
 
 // 反撃選択UI描画（通常射撃UIと同じ形式）
@@ -1818,12 +1856,14 @@ function renderCounterAttackUI() {
   const ms = moveState;
   const c = document.getElementById('phaseContent');
   const enemies = ms._counterAttackEnemies;
-  const friendlies = ms._counterAttackFriendlies;
+  const friendlies = pgCounterLeft().friendlies;
   const selTarget = ms._counterSelectedTarget;
   const selUnits = ms._counterSelectedUnits;
+  const anyFired = ms._counterUsed && ms._counterUsed.size > 0;
 
   let html = `<div style="padding:8px;background:var(--pg-shade);border:1px solid var(--pg-accent);border-radius:4px;">`;
   html += `<div style="color:var(--pg-accent);font-weight:bold;font-size:1.1em;margin-bottom:6px;">⚔ 反撃</div>`;
+  html += `<div style="font-size:0.8em;color:var(--pg-muted);margin-bottom:6px;">撃つユニットを分けて、目標ごとに何回かに分けて撃てます${anyFired ? '（撃ったユニットは一覧から外れています）' : ''}</div>`;
 
   // === 味方スタック（上） ===
   html += `<div style="background:var(--pg-green-bg);border:1px solid #4a4;border-radius:4px;padding:6px;margin-bottom:6px;">`;
@@ -1846,6 +1886,7 @@ function renderCounterAttackUI() {
   html += `<div style="background:var(--pg-red-bg);border:1px solid #a44;border-radius:4px;padding:6px;margin-bottom:6px;">`;
   html += `<div style="color:var(--pg-red);font-weight:bold;font-size:0.85em;margin-bottom:4px;">敵ユニット（目標選択）</div>`;
   enemies.forEach((e, i) => {
+    if (e.status === 'eliminated') return;
     const checked = selTarget === i ? 'checked' : '';
     const statusStr = e.status === 'd' ? ' [D]' : e.status === 'dd' ? ' [DD]' : '';
     html += `<label style="display:flex;align-items:center;gap:4px;font-size:0.8em;color:var(--pg-ink);cursor:pointer;padding:2px 0;">`;
@@ -1862,7 +1903,7 @@ function renderCounterAttackUI() {
   if (selTarget !== null && selTarget !== undefined) {
     const target = enemies[selTarget];
     const isArmored = target.type === 'T' || target.type === 'AC';
-    const shooters = friendlies.filter(u => selUnits.has(u.id || u.name));
+    const shooters = friendlies.filter(u => selUnits.has(u.id || u.name) && canStationaryCounter(u, target));
     totalFP = 0;
     shooters.forEach(u => { totalFP += isArmored ? (u.fpAT || 0) : (u.fpSoft || 0); });
 
@@ -1887,7 +1928,7 @@ function renderCounterAttackUI() {
   html += `<div style="display:flex;gap:6px;">`;
   const canFire = selTarget !== null && selTarget !== undefined && totalFP > 0;
   html += `<button class="dice-btn" style="font-size:0.9em;padding:8px 16px;flex:1;" ${canFire ? '' : 'disabled'} onclick="executeCounterAttack()">射撃実行</button>`;
-  html += `<button class="btn-sm" style="flex:1;padding:8px;" onclick="skipCounterAttack()">反撃しない</button>`;
+  html += `<button class="btn-sm" style="flex:1;padding:8px;" onclick="skipCounterAttack()">${anyFired ? '反撃を終える' : '反撃しない'}</button>`;
   html += `</div></div>`;
   c.innerHTML = html;
 }
@@ -1907,7 +1948,7 @@ function toggleCounterUnit(uid) {
 function executeCounterAttack() {
   const ms = moveState;
   const targetEnemy = ms._counterAttackEnemies[ms._counterSelectedTarget];
-  const friendlies = ms._counterAttackFriendlies;
+  const friendlies = pgCounterLeft().friendlies;
   const selUnits = ms._counterSelectedUnits;
 
   const firingUnits = friendlies.filter(u => targetEnemy && selUnits.has(u.id || u.name) && canStationaryCounter(u, targetEnemy));
@@ -1937,7 +1978,17 @@ function executeCounterAttack() {
 
     // 反撃したユニットは先制射撃不可
     validUnits.forEach(u => { u.counterAttacked = true; });
+    validUnits.forEach(u => ms._counterUsed.add(u.id || u.name));
 
+    // まだ撃っていないユニットと生き残った敵がいれば、続けて別に反撃できる（11-5-(1)）
+    const left = pgCounterLeft();
+    if (left.friendlies.some(u => left.enemies.some(e => canStationaryCounter(u, e)))) {
+      ms._counterSelectedTarget = null;
+      ms._counterSelectedUnits = new Set(left.friendlies.map(u => u.id || u.name));
+      renderCounterAttackUI();
+      drawMap();
+      return;
+    }
     ms._waitingCounterAttack = false;
     proceedStopFire();
     drawMap();
@@ -2157,9 +2208,13 @@ function executeOverrun() {
   // オーバーランは突撃済み扱いにしない
 
   const result = executeAssault(okUnits, targetHexId);
+  const rows = pgAssaultEventRows(result);
+  const site = `${assaultState._overrunOriginHex} → ${targetHexId}`;
 
-  // ダミーのみ or 降伏 or エラー → そのまま前進
+  // ダミーのみ or 降伏 or エラー → そのまま前進（何が起きたかは画面の中央に出す。2026-12-05）
   if (result.dummyOnly || result.surrender || result.error) {
+    const text = result.dummyOnly ? 'ダミーだけだった（除去）' : result.surrender ? '防御側は降服（壊滅）' : '攻撃側は全滅';
+    rows.push({ label: '結果', roll: '-', detail: text, resultText: result.error ? '失敗' : '前進', resultClass: result.error ? 'hit-none' : 'hit-elim' });
     const aliveAfter = okUnits.filter(u => u.status !== 'eliminated');
     if (aliveAfter.length > 0) {
       const center = getHexCenter(tPos.col, tPos.row);
@@ -2170,13 +2225,25 @@ function executeOverrun() {
       addLog('move', `${aliveAfter.map(u=>u.name).join(', ')} → ${targetHexId} に前進`);
     }
     assaultState._isOverrun = false;
+    showDiceOverlay('オーバーラン', site, rows, () => {});
     finishOverrun();
     return;
   }
 
-  // 突撃フェイズのUIで攻撃側→防御側→前進の流れ
-  assaultState.pendingResult = result;
-  renderAssaultResult();
+  // 突撃フェイズのUIで攻撃側→防御側→前進の流れ（ダイスと結果は画面の中央に出す）
+  rows.push({
+    label: `${ASSAULT_RATIOS[result.ratioIdx]}`,
+    roll: result.roll,
+    detail: `攻${result.atkPower} vs 防${result.defPower}`,
+    resultText: result.resultStr,
+    resultClass: result.resultStr.includes('DE') ? 'hit-elim' : 'hit-none',
+    detailAfter: `D10:${result.roll} 修正${result.modifiedRoll} → ${result.resultStr}`
+  });
+  showDiceOverlay('オーバーラン', site, rows, () => {
+    assaultState.pendingResult = result;
+    renderAssaultResult();
+    drawMap();
+  });
   drawMap();
 }
 
@@ -2466,6 +2533,7 @@ function doRecon(uid, targetHexId) {
 }
 
 function clearSelection() {
+  directFireState.fireChoice = false;
   checkState.atk.clear();
   checkState.def.clear();
   directFireState.atkHexId = null;
@@ -2998,6 +3066,8 @@ function executeAssault(attackers, targetHexId) {
   const attackerSide = attackers[0].side;
   const defenderSide = attackerSide === 'german' ? 'allied' : 'german';
 
+  // 突撃で何が起きたかを画面の中央に出すため、ダイスと結果を記録する（2026-12-05）
+  const events = [];
   // 退却選択で戻せるようにステータスを保存（ダミー除外）
   attackers.forEach(u => { u._prevStatusBeforeAssault = u.status; });
   const allDef = testUnits.filter(u =>
@@ -3009,13 +3079,14 @@ function executeAssault(attackers, targetHexId) {
   if (getDummyCount(targetHexId) > 0) {
     removeAllDummies(targetHexId);
     addLog('assault', `突撃: ダミー除去`);
+    events.push({ name: 'ダミー', text: '除去' });
   }
   // ダミー以外の防御ユニット
   const defenders = testUnits.filter(u =>
     u.hexId === targetHexId && u.side === defenderSide && u.status !== 'eliminated' && u.type !== 'dummy'
   );
   if (defenders.length === 0) {
-    return { dummyOnly: true };
+    return { dummyOnly: true, attackers, defenders, events, targetHexId, attackerSide, defenderSide };
   }
 
   // 牽引状態の防御側への突撃特殊処理
@@ -3033,14 +3104,17 @@ function executeAssault(attackers, targetHexId) {
         if (towRoll <= 4) {
           u.status = 'dd';
           addLog('assault', `${u.name}: 牽引状態で突撃を受ける D10:${towRoll} → 表に戻りDD`);
+          events.push({ name: u.name, roll: towRoll, detail: '牽引状態で突撃を受ける（0-4で脱出）', text: 'DD' });
         } else {
           u.status = 'eliminated';
           addLog('assault', `${u.name}: 牽引状態で突撃を受ける D10:${towRoll} → 壊滅`);
+          events.push({ name: u.name, roll: towRoll, detail: '牽引状態で突撃を受ける（0-4で脱出）', text: '壊滅' });
         }
       } else {
         // 非歩兵（大砲・対戦車砲等）: 自動壊滅
         u.status = 'eliminated';
         addLog('assault', `${u.name}: 牽引状態で突撃を受ける → 自動壊滅`);
+        events.push({ name: u.name, detail: '牽引状態で突撃を受ける', text: '壊滅' });
       }
     }
   });
@@ -3053,10 +3127,12 @@ function executeAssault(attackers, targetHexId) {
         u.status = 'dd';
         u.marchMode = false;
         addLog('assault', `${u.name}: 移動隊形で突撃を受ける D10:${escapeRoll} → DD退却（戦闘隊形）`);
+        events.push({ name: u.name, roll: escapeRoll, detail: '移動隊形で突撃を受ける（0-4で脱出）', text: 'DD' });
       } else {
         u.status = 'eliminated';
         u.marchMode = false;
         addLog('assault', `${u.name}: 移動隊形で突撃を受ける D10:${escapeRoll} → 壊滅`);
+        events.push({ name: u.name, roll: escapeRoll, detail: '移動隊形で突撃を受ける（0-4で脱出）', text: '壊滅' });
       }
     }
   });
@@ -3066,7 +3142,7 @@ function executeAssault(attackers, targetHexId) {
   if (defAfterTow.length === 0) {
     addLog('assault', `防御側は牽引状態で全滅`);
     checkLeaderOnStackEliminated(targetHexId, defenderSide);
-    return { surrender: true, attackers, defenders };
+    return { surrender: true, attackers, defenders, events, targetHexId, attackerSide, defenderSide };
   }
 
   // D/DDチェック (13-3)
@@ -3075,10 +3151,11 @@ function executeAssault(attackers, targetHexId) {
     if (u.status === 'd' || u.status === 'dd') {
       u.status = 'eliminated';
       addLog('assault', `${u.name}: D/DD状態で突撃参加 → 壊滅 (13-3-(1))`);
+      events.push({ name: u.name, detail: 'D/DD状態で突撃に加わった（13-3-(1)）', text: '壊滅' });
     }
   });
   const aliveAttackers = attackers.filter(u => u.status !== 'eliminated');
-  if (aliveAttackers.length === 0) return { error: '攻撃側全滅' };
+  if (aliveAttackers.length === 0) return { error: '攻撃側全滅', attackers, defenders, events, targetHexId, attackerSide, defenderSide };
 
   // 防御側: D状態はモラルチェック (13-3-(2))
   const _moraleChecks = [];
@@ -3090,10 +3167,12 @@ function executeAssault(attackers, targetHexId) {
         u.status = 'ok';
         addLog('assault', `${u.name}: モラルチェック成功(D10:${roll}<M${ml}) → 回復、戦闘参加`);
         _moraleChecks.push({ name: u.name, roll, morale: ml, success: true });
+        events.push({ name: u.name, roll, detail: `モラルチェック M${ml}`, text: '回復' });
       } else {
         u.status = 'dd';
         addLog('assault', `${u.name}: モラルチェック失敗(D10:${roll}>=M${ml}) → DD、戦闘不参加`);
         _moraleChecks.push({ name: u.name, roll, morale: ml, success: false });
+        events.push({ name: u.name, roll, detail: `モラルチェック M${ml}`, text: 'DD' });
       }
     }
   });
@@ -3106,8 +3185,9 @@ function executeAssault(attackers, targetHexId) {
     defDD.forEach(u => { u.status = 'eliminated'; });
     defenders.forEach(u => { if (u.status !== 'eliminated') u.status = 'eliminated'; });
     addLog('assault', `防御側に戦闘参加ユニットなし → DD全壊滅 (13-3-(3))`);
+    events.push({ name: '防御側', detail: '戦える部隊がいない（13-3-(3)）', text: '降服（壊滅）' });
     checkLeaderOnStackEliminated(targetHexId, defenderSide);
-    return { surrender: true, attackers: aliveAttackers, defenders };
+    return { surrender: true, attackers: aliveAttackers, defenders, events, targetHexId, attackerSide, defenderSide };
   }
 
   // 戦力計算 (13-2-(1))
@@ -3159,7 +3239,7 @@ function executeAssault(attackers, targetHexId) {
   return {
     resultStr, result, attackers: aliveAttackers, defenders, activeDef, defDD,
     atkPower, defPower, ratioIdx, roll, modifiedRoll, terrainMod, engMod,
-    targetHexId, attackerSide, defenderSide
+    targetHexId, attackerSide, defenderSide, events, moraleChecks: _moraleChecks
   };
 }
 
@@ -3442,28 +3522,26 @@ function doAssault() {
 
   // 突撃実行
   const result = executeAssault(attackers, assaultState.defHexId);
+  const assaultRows = pgAssaultEventRows(result);
 
-  // ダミーのみ or 降伏 or エラー → そのまま終了
+  // ダミーだけ・降服・攻撃側全滅でも、何が起きたかを画面の中央に出す（2026-12-05）
   if (result.dummyOnly || result.surrender || result.error) {
     if (result.surrender) addLog('assault', '防御側降伏');
-    assaultReset();
+    const text = result.dummyOnly ? 'ダミーだけだった（除去）' : result.surrender ? '防御側は降服（壊滅）' : '攻撃側は全滅';
+    assaultRows.push({ label: '結果', roll: '-', detail: text, resultText: result.error ? '失敗' : '敵なし', resultClass: result.error ? 'hit-none' : 'hit-elim' });
+    showDiceOverlay('突撃', `${assaultState.atkHexId} → ${assaultState.defHexId}`, assaultRows, function() {
+      if (result.error) { assaultReset(); return; }
+      // 防御側がいなくなったので、戦闘後前進を選ぶ（13-2-(7)）
+      assaultState.pendingResult = result;
+      assaultState.phase = 'advance';
+      renderAdvanceChoice();
+      drawMap();
+    });
+    drawMap();
     return;
   }
 
   const rc = result.resultStr.includes('DE') ? 'hit-elim' : 'hit-none';
-  const assaultRows = [];
-  // モラルチェック結果を先に表示
-  if (result.moraleChecks && result.moraleChecks.length > 0) {
-    result.moraleChecks.forEach(mc => {
-      assaultRows.push({
-        label: mc.name,
-        roll: mc.roll,
-        detail: `モラルチェック M${mc.morale}`,
-        resultText: mc.success ? '回復' : 'DD',
-        resultClass: mc.success ? 'hit-d' : 'hit-dd',
-      });
-    });
-  }
   // 突撃結果
   assaultRows.push({
     label: `${ASSAULT_RATIOS[result.ratioIdx]}`,
@@ -3478,6 +3556,24 @@ function doAssault() {
     renderAssaultResult();
     drawMap();
   });
+}
+
+/** 突撃の前に起きたこと（ダミー除去・牽引や移動隊形の脱出・モラルチェック）を、結果の画面の行にする */
+function pgAssaultEventRows(result) {
+  return (result.events || []).map(e => ({
+    label: e.name,
+    roll: e.roll != null ? e.roll : '-',
+    detail: e.detail || '',
+    resultText: e.text,
+    resultClass: e.text === '回復' ? 'hit-d' : e.text === 'DD' ? 'hit-dd' : e.text === '除去' ? 'hit-none' : 'hit-elim',
+  }));
+}
+
+/** 突撃結果の短い説明（戦力比 → 結果） */
+function pgAssaultSummary(r) {
+  if (r.dummyOnly) return 'ダミーだけ';
+  if (r.surrender) return '防御側降服';
+  return `${ASSAULT_RATIOS[r.ratioIdx]} → ${r.resultStr}`;
 }
 
 function renderAssaultResult() {
@@ -3811,7 +3907,7 @@ function renderAdvanceChoice() {
   if (defRemaining.length > 0) {
     // 防御側が残っている → 攻撃側はもとのヘクスに戻る (13-2-(9))
     addLog('assault', '防御側残存 → 攻撃側はもとのヘクスに戻る');
-    showFireOverlay('突撃結果', `${ASSAULT_RATIOS[r.ratioIdx]} → ${r.resultStr}`, []);
+    showFireOverlay('突撃結果', `${pgAssaultSummary(r)} — 防御側が残ったので前進なし`, []);
     assaultReset();
     return;
   }
@@ -3832,10 +3928,19 @@ function renderAdvanceChoice() {
   const atkSide = (directFireState.activeSide || G.initiative);
   const isAtkHuman = G.gameMode === 'pvp' || G.gameMode === 'online' || (G.gameMode === 'pvai' && atkSide === G.playerSide);
   if (isAtkHuman) {
-    // 人間: メッセージのみ表示、前進は手動で行う
+    // 人間: 前進するかを選ぶ（13-2-(7)。2026-12-05）
     addLog('assault', `防御側排除 — ${defHexId}へ戦闘後前進可能`);
-    showFireOverlay('突撃結果', `${ASSAULT_RATIOS[r.ratioIdx]} → ${r.resultStr} — 前進可能`, []);
-    assaultReset();
+    const alive = (r.attackers || []).filter(u => u.status !== 'eliminated');
+    if (!alive.length) { assaultReset(); return; }
+    const c = document.getElementById('phaseContent');
+    c.innerHTML = `<div style="padding:8px;background:var(--pg-shade);border-radius:4px;">
+      <div style="color:var(--pg-accent);font-weight:bold;font-size:1.1em;">戦闘後前進</div>
+      <div style="font-size:0.9em;color:var(--pg-ink);margin:4px 0;">${pgAssaultSummary(r)}。${defHexId}に敵がいなくなりました。</div>
+      <div style="font-size:0.85em;color:var(--pg-muted);">${alive.map(u => u.name).join('、')}</div>
+      <button class="dice-btn" style="font-size:0.9em;padding:8px 16px;width:100%;margin:6px 0 4px;" onclick="assaultAdvance()">${defHexId}へ前進する</button>
+      <button class="btn-sm" style="width:100%;padding:6px;" onclick="assaultSkipAdvance()">前進しない</button>
+    </div>`;
+    drawMap();
     return;
   }
   // AI: 自動前進 (13-2-(7))
@@ -3869,14 +3974,14 @@ function assaultAdvance() {
   });
 
   addLog('assault', `攻撃側${moved}ユニットが${defHexId}へ前進`);
-  showFireOverlay('突撃結果', `${ASSAULT_RATIOS[r.ratioIdx]} → ${r.resultStr} → 前進`, []);
+  showFireOverlay('突撃結果', `${pgAssaultSummary(r)} → ${defHexId}へ前進`, []);
   assaultReset();
 }
 
 function assaultSkipAdvance() {
   const r = assaultState.pendingResult;
   addLog('assault', '攻撃側: 前進せず');
-  showFireOverlay('突撃結果', `${ASSAULT_RATIOS[r.ratioIdx]} → ${r.resultStr}`, []);
+  showFireOverlay('突撃結果', `${pgAssaultSummary(r)} — 前進しない`, []);
   assaultReset();
 }
 

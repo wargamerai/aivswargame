@@ -10,6 +10,7 @@
 (function (global) {
   'use strict';
   const KEY = 'bulge-llm-api-key', MODEL = 'pg-llm-model', ON = 'pg-llm-on', LOG = 'pg-llm-log', SIDE = 'pg-llm-side', RESULTS = 'pg-llm-results';
+  const PANEL_POS = 'pg-llm-panel-pos', PANEL_OPEN = 'pg-llm-panel-open';
   const SCEN = 2;
   const MODELS = [['claude-haiku-5-5', 'Haiku 5.5（安い）'], ['claude-sonnet-5-5', 'Sonnet 5.5（かしこい・高め）']];
   const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -47,10 +48,11 @@
   // ---------- 画面（左下の小さな枠）
   function buildPanel() {
     const box = document.createElement('details');
-    box.id = 'llm-panel'; box.open = true;
-    box.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:10000;background:#fffdf5;color:#222;border:1px solid #887;border-radius:6px;padding:6px 10px;max-width:380px;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.25)';
+    // 盤面のじゃまにならないよう、たたんでおける・見出しをつかんで好きな所へ動かせる（ユーザーの指示 2026-12-05）
+    box.id = 'llm-panel'; box.open = get(PANEL_OPEN) === 'open';
+    box.style.cssText = 'position:fixed;left:8px;bottom:44px;z-index:550;background:#fffdf5;color:#222;border:1px solid #887;border-radius:6px;padding:6px 10px;max-width:380px;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.25)';
     box.innerHTML = `
-      <summary style="cursor:pointer;font-weight:bold">Claude（API）</summary>
+      <summary style="cursor:pointer;font-weight:bold;white-space:nowrap"><span id="llm-grip" title="ここをつかんで動かせます" style="cursor:move;padding:0 6px 0 2px;user-select:none">⠿</span>Claude（API） <span id="llm-mini" style="font-weight:normal;font-size:12px;color:#555"></span></summary>
       <label style="display:block;margin-top:6px"><input type="checkbox" id="llm-on"> AI 側の判断を Claude に考えさせる</label>
       <label style="display:block;margin-top:6px">モデル <select id="llm-model"></select></label>
       <label style="display:block;margin-top:6px">AI 同士の時に Claude が受け持つ側 <select id="llm-side"><option value="german">ドイツ軍</option><option value="allied">イギリス軍</option></select></label>
@@ -65,6 +67,9 @@
       <p id="llm-status" style="margin:6px 0 0"></p>
       <p id="llm-reason" style="margin:4px 0 0;color:#444;white-space:pre-wrap;max-height:8em;overflow:auto"></p>`;
     document.body.appendChild(box);
+    placePanel(box);
+    box.addEventListener('toggle', () => { put(PANEL_OPEN, box.open ? 'open' : 'closed'); keepInside(box); });
+    dragPanel(box, box.querySelector('#llm-grip'));
     const sel = box.querySelector('#llm-model');
     for (const [id, text] of MODELS) { const o = document.createElement('option'); o.value = id; o.textContent = text; sel.appendChild(o); }
     sel.value = get(MODEL) || MODELS[0][0];
@@ -96,6 +101,53 @@
     if (!scenarioOk()) say('API版は今「カーンの逆襲」だけに対応しています。このシナリオはこれまでの AI で動きます。');
     else say(get(KEY) ? '待機中' : 'API キーを入れてください（入れるまではこれまでの AI で動きます）');
   }
+  /** 前に置いた場所に戻す（なければ左下） */
+  function placePanel(box) {
+    let pos = null;
+    try { pos = JSON.parse(get(PANEL_POS) || 'null'); } catch (e) { pos = null; }
+    if (pos && typeof pos.left === 'number' && typeof pos.top === 'number') {
+      box.style.left = pos.left + 'px'; box.style.top = pos.top + 'px'; box.style.bottom = 'auto';
+    }
+    keepInside(box);
+  }
+  /** 画面の外に出ないようにする */
+  function keepInside(box) {
+    const r = box.getBoundingClientRect();
+    if (box.style.top === '' || box.style.top === 'auto') return;
+    const left = Math.min(Math.max(0, r.left), Math.max(0, window.innerWidth - r.width));
+    const top = Math.min(Math.max(0, r.top), Math.max(0, window.innerHeight - Math.min(r.height, 40)));
+    box.style.left = left + 'px'; box.style.top = top + 'px';
+  }
+  /** 見出しの印（⠿）をつかんで動かす。動かした所を覚える */
+  function dragPanel(box, grip) {
+    let start = null;
+    grip.addEventListener('pointerdown', e => {
+      const r = box.getBoundingClientRect();
+      start = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, moved: false };
+      grip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    grip.addEventListener('pointermove', e => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!start.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      start.moved = true;
+      box.style.bottom = 'auto';
+      box.style.left = (start.left + dx) + 'px'; box.style.top = (start.top + dy) + 'px';
+      keepInside(box);
+    });
+    const end = e => {
+      if (!start) return;
+      if (start.moved) put(PANEL_POS, JSON.stringify({ left: parseFloat(box.style.left), top: parseFloat(box.style.top) }));
+      start = null;
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+    // 印をつかんだ時は、たたむ・開くをしない
+    grip.addEventListener('click', e => e.preventDefault());
+    window.addEventListener('resize', () => keepInside(box));
+  }
+
   // ---------- 戦績（Claude の受け持ちごと。Claude を使わない対局も比べるために数える）
   let resultsEl = null;
   const readResults = () => { try { return JSON.parse(localStorage.getItem(RESULTS) || '[]'); } catch (e) { return []; } };
@@ -125,6 +177,9 @@
   }
   function say(text, reason) {
     if (statusEl) statusEl.textContent = text;
+    // たたんでいる時も、今の様子が見出しの横でわかるようにする
+    const mini = document.getElementById('llm-mini');
+    if (mini) mini.textContent = text.length > 14 ? text.slice(0, 14) + '…' : text;
     if (reasonEl && reason !== undefined) reasonEl.textContent = reason;
   }
   function spent() {
@@ -157,6 +212,8 @@
       '・悠長に増援を待つ時間はイギリス軍にはない。\n' +
       '・丘の上は見渡しがよいが、ドイツ軍はたいていそちらへ行かないので、陣取っても無駄に近い。\n' +
       '・混乱した部隊はいち早く後方に下げて回復させ、早く戦線に戻す。\n' +
+      // ユーザーの指示（2026-12-05）
+      '・対戦車砲と同じヘクスにいる歩兵は動かさない（対戦車砲は突撃にとても弱く、歩兵は戦車にほぼ無力なので、スタックしたままのほうがお互いによい）。そのスタックは候補に出しません。\n' +
       // ユーザーの指示（2026-12-04）
       '・移動の基本は、ドイツ軍と画面の水平ライン（同じ行）を合わせ、ドイツ軍の行き先の先（画面の左、南端の方向）にある待ち伏せ地点へ、' +
       'ドイツ軍より先に着いてダミーを積むこと。2回の移動で着いてもよい。とにかく早くよい位置に着いてダミーを載せる。' +
@@ -404,7 +461,12 @@
   // ---------- 移動の計画（フェイズの初めに1回聞く）
   let plan = null; // unitId → 'stay' | hexId
   const movable = side => testUnits.filter(u => u.side === side && u.status !== 'eliminated' && u.status !== 'dd' &&
-    !['dummy', 'leader', 'fortification', 'ip', 'AT'].includes(u.type) && pgOnMapSafe(u) && (u.move != null ? u.move : 1) > 0);
+    !['dummy', 'leader', 'fortification', 'ip', 'AT'].includes(u.type) && pgOnMapSafe(u) && (u.move != null ? u.move : 1) > 0 &&
+    !guardsATGun(u));
+  /** 対戦車砲と同じヘクスの歩兵は動かさない。対戦車砲は突撃にとても弱く、歩兵は戦車にほぼ無力なので、
+   *  スタックしたままのほうがお互いによい（ユーザーの指示 2026-12-05） */
+  const guardsATGun = u => u.type === 'I' && testUnits.some(g => g.type === 'AT' && g.side === u.side && g.hexId === u.hexId &&
+    g.status !== 'eliminated' && pgOnMapSafe(g) && !(g.move > 0));
   async function planMoves(side, phaseText) {
     plan = null;
     if (!claudeMoves(side)) return;

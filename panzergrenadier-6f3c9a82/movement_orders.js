@@ -208,6 +208,81 @@ function pgReviewAIReactions(movingSide) {
   return pgAIReview?.stage === 'ai' && G.gameMode === 'pvai' && movingSide !== G.playerSide;
 }
 
+/** 撃つユニットと目標を選んで1回撃つ。終えるなら null（2026-12-05） */
+function pgAskSplitShot(title, detail, shooters, aims, note = '') {
+  return new Promise(resolve => {
+    const panel = document.createElement('section');
+    panel.className = 'pg-stop-choice';
+    const state = document.createElement('strong');
+    state.textContent = `${title} · ${detail}`;
+    const hint = document.createElement('div');
+    hint.textContent = '撃つユニットと目標を選んでください。残ったユニットで続けて別に撃てます。' + (note ? `（${note}）` : '');
+    panel.append(state, hint);
+    const unitBoxes = shooters.map(unit => {
+      const label = document.createElement('label');
+      label.className = 'pg-stop-option';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = true;
+      label.append(input, pgUnitLabel(unit));
+      const power = document.createElement('small');
+      power.textContent = ` 対戦車${unit.fpAT || 0}/対人${unit.fpSoft || 0} 射程${unit.range || 0}`;
+      label.append(power);
+      panel.append(label);
+      return {input, unit};
+    });
+    const aimTitle = document.createElement('div');
+    aimTitle.textContent = '目標';
+    aimTitle.style.cssText = 'margin-top:6px;font-weight:bold;color:var(--pg-red)';
+    panel.append(aimTitle);
+    const aimRadios = aims.map((target, i) => {
+      const label = document.createElement('label');
+      label.className = 'pg-stop-option';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'pgSplitAim';
+      input.checked = i === 0;
+      label.append(input, pgUnitLabel(target));
+      const def = document.createElement('small');
+      def.textContent = ` 防御${target.def || 0}${['T', 'AC'].includes(target.type) ? '（装甲）' : ''}`;
+      label.append(def);
+      panel.append(label);
+      return {input, target};
+    });
+    const controls = document.createElement('div');
+    controls.className = 'phase-btn-row';
+    const shoot = document.createElement('button');
+    shoot.type = 'button';
+    shoot.className = 'dice-btn';
+    shoot.textContent = '撃つ';
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.className = 'btn-sm';
+    done.textContent = '射撃を終える';
+    const finish = value => {
+      document.getElementById('phaseContent').textContent = 'AIが移動中…';
+      resolve(value);
+    };
+    const pick = () => {
+      const target = aimRadios.find(choice => choice.input.checked)?.target;
+      const units = unitBoxes.filter(choice => choice.input.checked).map(choice => choice.unit);
+      return {target, units};
+    };
+    const refresh = () => {
+      const {target, units} = pick();
+      shoot.disabled = !target || !units.some(unit => pgStopFirePower(unit, target) > 0);
+    };
+    shoot.onclick = () => { const {target, units} = pick(); finish({shooters: units, target}); };
+    done.onclick = () => finish(null);
+    panel.onchange = refresh;
+    controls.append(shoot, done);
+    panel.append(controls);
+    refresh();
+    document.getElementById('phaseContent').replaceChildren(panel);
+    drawMap();
+  });
+}
+
 function pgAskReaction(title, detail, groups, accept, decline, revise = null) {
   return new Promise(resolve => {
     const panel = document.createElement('section');
@@ -348,20 +423,32 @@ async function pgResolveAIStopFire(moving, fire) {
     addLog(counter ? 'counter' : 'stop', `${label}：${shooters.map(unit => unit.name).join('＋')} → ${target.name}`);
     if (!counter) shooters.forEach(unit => fired.add(unit));
   };
+  const site = moving[0].hexId;
+  let shotCount = 0;
+  // 撃つユニットと目標を分けて、何回かに分けて撃てる（11-3-(2)・11-5-(1)。2026-12-05）
+  // 1つのユニットは1回（サプライズ・アタックなら2回）まで
   for (const chosen of fire) {
-    const shots = isSurpriseAttack(chosen[0].hexId, chosen[0].side) ? 2 : 1;
-    for (let shot = 0; shot < shots; shot++) {
-      const available = chosen.filter(unit => unit.status === 'ok' && !unit.outOfAmmo);
-      const target = targets().find(unit => available.some(shooter => pgStopFirePower(shooter, unit) > 0));
-      if (!target) break;
-      recordShot(shots === 2 ? `サプライズ ${shot + 1}回目` : 'ストップ射撃',
-        available.filter(shooter => pgStopFirePower(shooter, target) > 0), target);
+    const surprise = isSurpriseAttack(chosen[0].hexId, chosen[0].side);
+    const left = new Map(chosen.map(unit => [unit, surprise ? 2 : 1]));
+    for (;;) {
+      const available = chosen.filter(unit => unit.status === 'ok' && !unit.outOfAmmo && left.get(unit) > 0);
+      const aims = targets().filter(target => available.some(shooter => pgStopFirePower(shooter, target) > 0));
+      if (!available.length || !aims.length) break;
+      const pick = await pgAskSplitShot(surprise ? 'サプライズ・アタック' : 'ストップ射撃',
+        `${chosen[0].hexId} から ${site} へ`, available, aims, surprise ? '1ユニット2回まで撃てます' : '');
+      if (!pick) break;
+      const shooters = pick.shooters.filter(shooter => pgStopFirePower(shooter, pick.target) > 0);
+      if (!shooters.length) continue;
+      rows.length = 0;
+      recordShot(surprise ? 'サプライズ' : 'ストップ射撃', shooters, pick.target);
+      shooters.forEach(unit => left.set(unit, left.get(unit) - 1));
+      if (!rows.length) continue;
+      shotCount++;
+      drawMap();
+      await new Promise(resolve => showDiceOverlay(surprise ? 'サプライズ・アタック' : 'ストップ射撃', site, rows, resolve));
     }
   }
-  if (!rows.length) return false;
-  const site = moving[0].hexId;
-  drawMap();
-  await new Promise(resolve => showDiceOverlay('ストップ射撃', site, rows, resolve));
+  if (!shotCount) return false;
 
   const counterTarget = [...fired].find(unit => pgOnMap(unit) &&
     targets().some(shooter => canStationaryCounter(shooter, unit)));
