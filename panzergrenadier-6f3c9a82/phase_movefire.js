@@ -3925,25 +3925,7 @@ function renderAdvanceChoice() {
     assaultAdvance();
     return;
   }
-  const atkSide = (directFireState.activeSide || G.initiative);
-  const isAtkHuman = G.gameMode === 'pvp' || G.gameMode === 'online' || (G.gameMode === 'pvai' && atkSide === G.playerSide);
-  if (isAtkHuman) {
-    // 人間: 前進するかを選ぶ（13-2-(7)。2026-12-05）
-    addLog('assault', `防御側排除 — ${defHexId}へ戦闘後前進可能`);
-    const alive = (r.attackers || []).filter(u => u.status !== 'eliminated');
-    if (!alive.length) { assaultReset(); return; }
-    const c = document.getElementById('phaseContent');
-    c.innerHTML = `<div style="padding:8px;background:var(--pg-shade);border-radius:4px;">
-      <div style="color:var(--pg-accent);font-weight:bold;font-size:1.1em;">戦闘後前進</div>
-      <div style="font-size:0.9em;color:var(--pg-ink);margin:4px 0;">${pgAssaultSummary(r)}。${defHexId}に敵がいなくなりました。</div>
-      <div style="font-size:0.85em;color:var(--pg-muted);">${alive.map(u => u.name).join('、')}</div>
-      <button class="dice-btn" style="font-size:0.9em;padding:8px 16px;width:100%;margin:6px 0 4px;" onclick="assaultAdvance()">${defHexId}へ前進する</button>
-      <button class="btn-sm" style="width:100%;padding:6px;" onclick="assaultSkipAdvance()">前進しない</button>
-    </div>`;
-    drawMap();
-    return;
-  }
-  // AI: 自動前進 (13-2-(7))
+  // 突撃は相手のヘクスで戦うので、相手がいなくなれば必ず前進する（人間も AI も。ユーザーの指示 2026-12-05）
   assaultAdvance();
 }
 
