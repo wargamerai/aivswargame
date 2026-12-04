@@ -157,6 +157,10 @@
       '・悠長に増援を待つ時間はイギリス軍にはない。\n' +
       '・丘の上は見渡しがよいが、ドイツ軍はたいていそちらへ行かないので、陣取っても無駄に近い。\n' +
       '・混乱した部隊はいち早く後方に下げて回復させ、早く戦線に戻す。\n' +
+      // ユーザーの指示（2026-12-04）
+      '・移動の基本は、ドイツ軍と画面の水平ライン（同じ行）を合わせ、ドイツ軍の行き先の先（画面の左、南端の方向）にある待ち伏せ地点へ、' +
+      'ドイツ軍より先に着いてダミーを積むこと。2回の移動で着いてもよい。とにかく早くよい位置に着いてダミーを載せる。' +
+      '「ライン上の待ち伏せ地点」が示されたスタックは、その中から target を1つ選ぶ（そこへ向かい、着いたら動かない）。\n' +
       '候補の「見渡し」は、そのヘクスから5ヘクス以内（イギリス軍の一番長い射程）で視線が通るヘクスの数、「上下」はそのうち画面の上下方向に何行分（全10行）を見渡せるかです。',
   };
   async function call(text) {
@@ -275,6 +279,128 @@
     return path;
   }
 
+  // ---------- カーンの逆襲: これまでに調べたイギリス軍の待ち伏せ地点（ai_scenario2.js・ai_placement.js のデータ。2026-12-04）
+  const ambushOn = side => side === 'allied' && SCENARIO.id === 2 && typeof AMBUSH_POINTS_S2 !== 'undefined';
+  const ambushPoint = hexId => (typeof AMBUSH_POINTS_S2 !== 'undefined' ? AMBUSH_POINTS_S2 : []).find(p => p.hexId === hexId);
+  /** ふつうの版の AI がゲームの初めにスタックへ割り当てた待ち伏せ地点（hub.html と同じ名前の決まり） */
+  function assignedAmbush(stack) {
+    if (typeof _aiAssignedTargets === 'undefined') return null;
+    for (const u of stack) {
+      const n = u.name || '';
+      let k = null;
+      if (/^M4-R\d+-[0-3]$/.test(n)) k = 'M4_0';
+      else if (/^M4-R\d+-[4-7]$/.test(n)) k = 'M4_1';
+      else if (n.startsWith('A27-R')) k = 'A27_0';
+      else if (n.startsWith('A22-R') || n.startsWith('Infantry-R4-0') || n.startsWith('Infantry-R4-1')) k = 'R4_0';
+      else if (n.startsWith('Infantry-R4-2') || n.startsWith('Infantry-R4-3')) k = 'R4_1';
+      if (k && _aiAssignedTargets[k]) return _aiAssignedTargets[k];
+    }
+    return null;
+  }
+  /** ドイツ軍のスタックと、これまでの AI の経路で予想した行き先（盤上にいなければ入口）。2026-12-04 */
+  function germanLanes() {
+    const groups = {};
+    for (const u of testUnits.filter(u => u.side === 'german' && real(u) && !STACK_EXEMPT_TYPES.includes(u.type))) (groups[u.hexId] = groups[u.hexId] || []).push(u);
+    const lanes = [];
+    for (const [h, us] of Object.entries(groups)) {
+      const stack = us.slice(0, 4), at = fromHexId(h);
+      let dest = at;
+      try {
+        const mp = Math.min(...stack.map(u => u.move != null ? u.move : 1));
+        const p = orig.geAI_findBestPath ? orig.geAI_findBestPath(stack, mp) : null;
+        if (p && p.length) dest = { col: p[p.length - 1].col, row: p[p.length - 1].row };
+      } catch (e) { /* 予想できなければ今の位置 */ }
+      lanes.push({ from: h, col: at.col, row: at.row, dest, destId: toHexId(dest.col, dest.row) });
+    }
+    if (!lanes.length) {
+      const next = (SCENARIO.reinforcements || []).filter(r => r.side === 'german' && r.turn >= G.turn).sort((a, b) => a.turn - b.turn)[0];
+      for (const e of (next && next.entryHexes) || []) { const at = fromHexId(e); lanes.push({ from: e, col: at.col, row: at.row, dest: at, destId: e, entry: true }); }
+    }
+    return lanes;
+  }
+  /** ドイツ軍の行き先と同じ行（±1）で、行き先より画面の左（南端の方向）にあるか。いちばん近いものを返す */
+  function laneMark(lanes, col, row) {
+    let best = null;
+    for (const l of lanes) {
+      if (Math.abs(row - l.dest.row) > 1 || col >= l.dest.col) continue;
+      const ahead = l.dest.col - col;
+      if (!best || ahead < best.ahead) best = { ahead, lane: l };
+    }
+    return best;
+  }
+  /** スタックが向かえる「ライン上の待ち伏せ地点」: ドイツ軍の行き先と同じ行（±1）で行き先より画面の左、
+   *  2回の移動までで着けて、ドイツ軍より先に着けるもの（ユーザーの指示 2026-12-04）
+   *  移動の順はイニシアチブで変わる。今イギリス軍が先攻なら、2回目の移動までにドイツ軍は1回（次のターンも先攻）か2回動く。
+   *  後攻なら0回（次のターンに先攻を取って2回続けて動ける）か1回。次のターンの先攻が取れれば間に合うものまで候補にする */
+  function laneTargets(side, stack, mp, lanes, loose) {
+    if (!ambushOn(side) || !lanes.length) return [];
+    // 混乱した部隊がいるスタックは、まず後ろへ下げて回復させる（作戦の手引きどおり）。ここでは決めない
+    if (stack.some(u => u.status === 'd' || u.status === 'dd')) return [];
+    const hasTank = stack.some(u => u.type === 'T' || u.type === 'AC');
+    const r2 = reachable(side, stack, mp * (loose ? 4 : 2));
+    const here = toHexId(stack[0].col, stack[0].row);
+    const gerUnits = testUnits.filter(u => u.side === 'german' && real(u) && !STACK_EXEMPT_TYPES.includes(u.type));
+    const out = [];
+    // 前のターンに決めた行き先（途中で変えない）
+    const goal = stack.map(u => laneGoal[u.id]).find(Boolean);
+    for (const p of AMBUSH_POINTS_S2) {
+      if (p.infantryOnly && hasTank) continue;
+      // 平地・荒地（丘）は見られるとダミーを取られるので、ダミーを積む地点にしない
+      if (['p', 'r'].includes(getHexTerrain(p.hexId))) continue;
+      const at = fromHexId(p.hexId);
+      if (p.hexId !== goal && !laneMark(lanes, at.col, at.row)) continue;
+      let cost;
+      if (p.hexId === here) cost = 0;
+      else { const v = r2.visited[at.col + ',' + at.row]; if (!v) continue; cost = v.cost; }
+      const turns = cost === 0 ? 0 : cost <= mp ? 1 : Math.ceil(cost / mp);
+      const first = G.initiative === side;
+      // 着くまでにドイツ軍が動く回数（よい場合／悪い場合）
+      const gBest = turns < 2 ? 0 : first ? 1 : 0, gWorst = turns < 2 ? 0 : first ? 2 : 1;
+      // ドイツ軍が着くまでのターン数（いちばん近いドイツ軍。盤外なら入口から）
+      let gTurns = Infinity;
+      // 盤外のドイツ軍は入口ヘクスへ入るのにも移動を使う
+      const srcs = gerUnits.length ? gerUnits.map(u => ({ col: u.col, row: u.row, mp: u.move || 9 })) : lanes.filter(l => l.entry).map(l => ({ col: l.col, row: l.row, mp: 9, late: 1 }));
+      for (const g of srcs) gTurns = Math.min(gTurns, Math.max(1, Math.ceil((hexDistance(g.col, g.row, at.col, at.row) + (g.late ? 1 : 0)) / Math.max(1, g.mp))));
+      if (!loose && gTurns <= gBest) continue; // 次のターンに先攻を取っても間に合わない
+      out.push({ hexId: p.hexId, weight: p.weight || 1, cost, turns, gTurns, sure: gTurns > gWorst });
+    }
+    out.sort((a, b) => b.sure - a.sure || a.turns - b.turns || b.weight - a.weight || a.cost - b.cost);
+    // 待ち伏せ地点に着いていれば動かない（ダミーを積む）。向かっている途中なら、その行き先を続ける
+    const stayHere = out.find(t => t.turns === 0);
+    if (stayHere) return [stayHere];
+    const keep = out.find(t => t.hexId === goal);
+    if (keep) return [keep];
+    // まずは移動する（ユーザーの指示 2026-12-04）: 間に合う地点がなくても、ライン上でいちばん近い待ち伏せ地点へ向かう
+    if (!out.length && !loose) return laneTargets(side, stack, mp, lanes, true).sort((a, b) => a.cost - b.cost).slice(0, 3).map(t => Object.assign(t, { late: true }));
+    return out;
+  }
+  const laneGoal = {}; // ユニット → 向かっている待ち伏せ地点（着くまで変えない）
+  /** 選んだ待ち伏せ地点を覚え、ふつうの版の割り当て（_aiAssignedTargets）にも書いておく */
+  function rememberTarget(stack, hexId) {
+    for (const u of stack) laneGoal[u.id] = hexId;
+    if (typeof _aiAssignedTargets === 'undefined') return;
+    for (const u of stack) {
+      const n = u.name || '';
+      let k = null;
+      if (/^M4-R\d+-[0-3]$/.test(n)) k = 'M4_0';
+      else if (/^M4-R\d+-[4-7]$/.test(n)) k = 'M4_1';
+      else if (n.startsWith('A27-R')) k = 'A27_0';
+      else if (n.startsWith('A22-R') || n.startsWith('Infantry-R4-0') || n.startsWith('Infantry-R4-1')) k = 'R4_0';
+      else if (n.startsWith('Infantry-R4-2') || n.startsWith('Infantry-R4-3')) k = 'R4_1';
+      if (k) { _aiAssignedTargets[k] = hexId; return; }
+    }
+  }
+  function ambushLines() {
+    const L = [];
+    const pts = AMBUSH_POINTS_S2.map(p => `${p.hexId}(${terrainName(p.hexId)}・重み${p.weight || 1}${p.infantryOnly ? '・歩兵だけ' : ''})`);
+    L.push('これまでに調べた待ち伏せ地点（ドイツ軍を待ち伏せしやすい地点。重みが大きいほどよい。「歩兵だけ」は戦車を入れない）: ' + pts.join(' '));
+    if (typeof AI_PLACEMENT_CACHE !== 'undefined' && AI_PLACEMENT_CACHE.best) {
+      L.push('100万回のシミュレーションでイギリス軍の勝率が高かった位置（上位10）: ' +
+        AI_PLACEMENT_CACHE.best.slice(0, 10).map(b => `${b.hexId}(${terrainName(b.hexId)}・勝率${Math.round(b.winRate * 1000) / 10}%)`).join(' '));
+    }
+    return L;
+  }
+
   // ---------- 移動の計画（フェイズの初めに1回聞く）
   let plan = null; // unitId → 'stay' | hexId
   const movable = side => testUnits.filter(u => u.side === side && u.status !== 'eliminated' && u.status !== 'dd' &&
@@ -285,9 +411,15 @@
     const groups = {};
     for (const u of movable(side)) (groups[u.hexId] = groups[u.hexId] || []).push(u);
     const L = header(side, phaseText);
+    const lanes = side === 'allied' ? germanLanes() : [];
+    if (lanes.length) {
+      L.push('ドイツ軍の行き先の予想（これまでの AI の経路）: ' + lanes.map(l => l.entry ? `入口${l.from}から入る` : `${l.from}→${l.destId}`).join('、'));
+    }
+    if (ambushOn(side)) L.push(...ambushLines());
+    if (lanes.length || ambushOn(side)) L.push('');
     L.push('動かせるあなたのスタックと、行ける先の候補（行き先1つ。動かないなら "stay"）:');
     L.push('候補の印: 地形／撃てる敵の数と火力／道路／突破地点');
-    const options = {};
+    const options = {}, targets = {};
     for (const [h, us] of Object.entries(groups)) {
       const stack = us.slice(0, 4);
       const mp = Math.min(...stack.map(u => u.move != null ? u.move : 1));
@@ -304,24 +436,62 @@
       const cands = keys.map(k => r.visited[k]).map(v => {
         const id = toHexId(v.col, v.row), th = threatAt(side, v.col, v.row);
         const vw = side === 'allied' ? viewFrom(rng, v.col, v.row) : null;
-        return { id, th, vw, text: `${id}(${terrainName(id)}・敵${th.n}/火力${th.fp}${onRoad(id) ? '・道路' : ''}${side === 'german' && isExit(v.col, v.row, id) ? '・突破地点' : ''}${vw ? `・見渡し${vw.n}/上下${vw.rows}行` : ''})` };
+        const ap = ambushOn(side) ? ambushPoint(id) : null;
+        return { id, th, vw, ap, text: `${id}(${terrainName(id)}・敵${th.n}/火力${th.fp}${onRoad(id) ? '・道路' : ''}${side === 'german' && isExit(v.col, v.row, id) ? '・突破地点' : ''}${vw ? `・見渡し${vw.n}/上下${vw.rows}行` : ''}${ap ? `・待ち伏せ地点(重み${ap.weight || 1}${ap.infantryOnly ? '・歩兵だけ' : ''})` : ''})` };
       }).sort((a, b) => (side === 'german' && /突破/.test(b.text)) - (side === 'german' && /突破/.test(a.text)) ||
-        (a.vw && b.vw ? (b.vw.rows - a.vw.rows) || (b.vw.n - a.vw.n) : 0) || a.th.fp - b.th.fp).slice(0, 45);
+        (!!b.ap - !!a.ap) ||  // イギリス軍: 待ち伏せ地点を先に
+        (a.vw && b.vw ? (b.vw.rows - a.vw.rows) || (b.vw.n - a.vw.n) : 0) || a.th.fp - b.th.fp)
+        .filter((c, i) => i < 45 || c.ap); // 待ち伏せ地点は45個の外でも見せる
+      if (ambushOn(side)) {
+        const as = assignedAmbush(stack);
+        if (as) ref = as;
+      }
       L.push(`- スタック ${h}(${terrainName(h)}・今ここを撃てる敵${here.n}/火力${here.fp}) 移動力${mp}: ${stack.map(unitText).join('、')}${us.length > 4 ? `（ほか${us.length - 4}ユニットも同じ行き先）` : ''}`);
-      L.push(`    候補: ${cands.length ? cands.map(c => c.text).join(' ') : 'なし'}${ref ? `　参考・これまでの AI の行き先: ${ref}` : ''}`);
+      L.push(`    候補: ${cands.length ? cands.map(c => c.text).join(' ') : 'なし'}${ref ? `　参考・これまでの AI の行き先${ambushOn(side) ? '（割り当てられた待ち伏せ地点）' : ''}: ${ref}` : ''}`);
+      const lt = laneTargets(side, stack, mp, lanes);
+      if (lt.length) {
+        targets[h] = lt;
+        L.push(`    ライン上の待ち伏せ地点（target をこの中から1つ）: ` + lt.map(t => `${t.hexId}(${terrainName(t.hexId)}・重み${t.weight}・${t.turns === 0 ? '今ここ' : t.turns === 1 ? '次の移動で着く' : `${t.turns}回目の移動で着く`}・ドイツ軍はあと${t.gTurns}回の移動で来る${t.late ? '・ドイツ軍より遅れるが、まずは向かう' : t.sure ? '' : '・次のターンに先攻を取れれば先に着く'})`).join(' '));
+      }
     }
     if (!Object.keys(options).length) return;
-    const text = L.join('\n') + '\n\n各スタックの行き先を決めてください。形: {"moves":[{"from":"今のヘクス","to":"行き先のヘクスか stay"}],"reason":"..."}';
+    const text = L.join('\n') + '\n\n各スタックの行き先を決めてください。「ライン上の待ち伏せ地点」があるスタックは to の代わりに target を書いてください。' +
+      '形: {"moves":[{"from":"今のヘクス","to":"行き先のヘクスか stay","target":"ライン上の待ち伏せ地点（あるスタックだけ）"}],"reason":"..."}';
     say('Claude が移動を考えています…', '');
     const base = { at: new Date().toISOString(), turn: G.turn, phase: phaseText, what: '移動', side, model: get(MODEL) || MODELS[0][0], prompt: text };
     try {
       const ans = await call(text);
       const p = {};
       let used = 0, dropped = 0;
+      const done = new Set(), taken = new Set();
+      // 同じ待ち伏せ地点に2つのスタックを向かわせない（4ユニットまで）。重なれば次の地点
+      const pick = (lt, want) => {
+        const free = lt.filter(x => x.turns === 0 || !taken.has(x.hexId));
+        const t = free.find(x => x.hexId === want) || free[0] || lt[0];
+        taken.add(t.hexId);
+        return t;
+      };
+      const setTarget = (from, t) => {
+        for (const u of groups[from]) p[u.id] = t.turns === 0 ? 'stay' : t.hexId;
+        rememberTarget(groups[from], t.hexId);
+      };
       for (const m of Array.isArray(ans.moves) ? ans.moves : []) {
         const from = String(m.from), to = String(m.to);
+        if (targets[from]) {
+          // ライン上の待ち伏せ地点へ向かう。選んだものが一覧になければ一番上（早く着けて重みの大きいもの）
+          if (done.has(from)) continue;
+          setTarget(from, pick(targets[from], String(m.target)));
+          done.add(from); used++;
+          continue;
+        }
         if (!groups[from] || !(to === 'stay' || options[from].has(to))) { dropped++; continue; }
         for (const u of groups[from]) p[u.id] = to;
+        done.add(from); used++;
+      }
+      // 答えに入っていなくても、ライン上の待ち伏せ地点があるスタックはそこへ向かう
+      for (const [from, lt] of Object.entries(targets)) {
+        if (done.has(from)) continue;
+        setTarget(from, pick(lt, null));
         used++;
       }
       plan = p;
@@ -330,7 +500,16 @@
       say(`Claude の移動を使います（${note}）。${spent()}`, String(ans.reason || ''));
     } catch (err) {
       record(Object.assign(base, { error: err.message }));
-      say(`Claude に聞けませんでした（移動はこれまでの AI です）: ${err.message}`, '');
+      // ライン上の待ち伏せ地点があるスタックは、Claude に聞けなくてもそこへ向かう（まずは移動する。2026-12-04）
+      const p = {}, taken = new Set();
+      for (const [from, lt] of Object.entries(targets)) {
+        const t = lt.find(x => x.turns === 0 || !taken.has(x.hexId)) || lt[0];
+        taken.add(t.hexId);
+        for (const u of groups[from]) p[u.id] = t.turns === 0 ? 'stay' : t.hexId;
+        rememberTarget(groups[from], t.hexId);
+      }
+      if (Object.keys(p).length) plan = p;
+      say(`Claude に聞けませんでした（ライン上の待ち伏せ地点へ向かうスタックのほかは、これまでの AI です）: ${err.message}`, '');
     }
   }
   /** 計画にあるスタックの経路。計画になければ undefined（これまでの AI に任せる） */
@@ -344,6 +523,15 @@
     const goal = fromHexId(to);
     const key = goal.col + ',' + goal.row;
     if (r.visited[key]) return key === r.startKey ? null : pathTo(r, key);
+    // 何回かの移動で着く行き先（ライン上の待ち伏せ地点）は、その経路に沿って今の移動力で行けるところまで
+    const r2 = reachable(side, stack, mp * 4);
+    if (r2.visited[key]) {
+      const full = pathTo(r2, key);
+      for (let i = full.length - 1; i >= 0; i--) {
+        const k = full[i].col + ',' + full[i].row;
+        if (r.visited[k] && r2.visited[k].cost <= mp) return pathTo(r, k);
+      }
+    }
     // 今の移動力で届かなければ、行き先に一番近づけるヘクスまで
     let best = null, bd = hexDistance(stack[0].col, stack[0].row, goal.col, goal.row);
     for (const [k, v] of Object.entries(r.visited)) {
