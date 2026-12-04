@@ -864,11 +864,12 @@ function startGameWithSetup(onlineOpponent = null) {
       if (c) state.aiHand.push(c);
     }
     if (bonusBuilding) {
-      const defender = onlineOpponent && state.playerRole === 'defender' ? 'player' : 'ai';
+      // 守備側に渡す。対人戦かどうかに関係なく、プレイヤーが守備側ならプレイヤーへ（ユーザーの指示 2026-12-04）
+      const defender = state.playerRole === 'defender' ? 'player' : 'ai';
       state[defender + 'Hand'].push(bonusBuilding);
     }
     if (scenario?.defenderGuaranteedTerrain) {
-      const side = onlineOpponent && state.playerRole === 'defender' ? 'player' : 'ai';
+      const side = state.playerRole === 'defender' ? 'player' : 'ai'; // 守備側（ユーザーの指示 2026-12-04）
       const hand = state[side + 'Hand'];
       const canPlace = card => isInitialTerrainCard(card, side) && card.terrain.type !== 'MINEFIELD';
       if (!hand.some(canPlace)) {
