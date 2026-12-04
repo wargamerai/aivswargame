@@ -177,9 +177,10 @@
     font-size: 12px; color: #ccc; line-height: 1.4;
   }
   #setup-screen .head .info b { color: #ffeb3b; }
-  #setup-screen.campaign-setup .head { flex-wrap: wrap; gap: 8px 14px; }
-  #setup-screen.campaign-setup .head .info { flex-basis: 100%; }
-  #setup-screen.campaign-setup .head .actions { flex-wrap: wrap; margin-left: 0; }
+  /* 上の欄は折り返す: 1行目タイトル、2行目説明文、3行目ボタン（英語で画面からはみ出さないように。2026-12-04） */
+  #setup-screen .head { flex-wrap: wrap; gap: 8px 14px; }
+  #setup-screen .head .info { flex-basis: 100%; }
+  #setup-screen .head .actions { flex-wrap: wrap; margin-left: 0; }
   #setup-campaign-match { margin: .3rem 0 0; color: #e2e9c7; font-size: .9rem; }
   #setup-screen .head .actions { margin-left: auto; display: flex; gap: 8px; }
   #setup-screen .head .actions button {
@@ -868,7 +869,7 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-2</div>
+  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-3</div>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
