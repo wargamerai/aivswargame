@@ -764,17 +764,17 @@
     state.playerAfvGroup = gi;
     const enemyAfv = (state.groups.ai || []).findIndex(g => isAfvGroup(g) && !g.eliminated);
     if (gi < 0 && enemyAfv < 0) { if (el) el.style.display = 'none'; return; }
-    if (!el) {
+    if (!el) { // コマンドの欄に「車両・砲」が無い画面だけ、右下に重ねて出す
       el = document.createElement('div'); el.id = 'afvPanel';
       el.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:900;background:#1b1f14;border:1px solid #887;padding:6px 8px;color:#eee;font-size:13px;border-radius:4px';
       document.body.appendChild(el);
     }
-    el.style.display = '';
+    el.style.display = el.closest('#action-pane') ? 'grid' : '';
     const c = gi >= 0 ? afvCard(gs[gi]) : null;
-    const picker = vehicles.length < 2 ? '' : `<label>操作する車両
+    const picker = vehicles.length < 2 ? '' : `<div class="afv-info"><label>操作する車両
       <select aria-label="操作する車両" onchange="state.playerAfvGroup=Number(this.value);AFV.humanPanel()">
       ${vehicles.map(i => `<option value="${i}" ${i === gi ? 'selected' : ''}>${gs[i].name} ${defOf(afvCard(gs[i])).name}</option>`).join('')}
-      </select></label><br>`;
+      </select></label></div>`;
     const status = c ? [
       isButtoned(c) ? '閉鎖' : '乗員露出',
       gs[gi]._immob && '移動不能',
@@ -782,14 +782,14 @@
       gs[gi]._stun && 'スタン',
       c._ck && '車長戦死',
     ].filter(Boolean).map(label => `<span>${label}</span>`).join(' · ') : '';
-    const buttons = (c ? `<b>${defOf(c).name}</b> ${status}<br>
-      ${sideOf(c).ovr ? '<button onclick="AFV.uiOverrun()">オーバーラン</button> ' : ''}
-      ${gunProfile(c) ? '<button onclick="AFV.uiGun()">主砲・火炎放射</button> ' : ''}
-      ${canTryUnbog(gs[gi]) ? '<button onclick="AFV.uiUnbog()">スタック脱出</button> ' : ''}
+    const buttons = (c ? `<div class="afv-info"><b>${defOf(c).name}</b> ${status}</div>
+      ${sideOf(c).ovr ? '<button type="button" class="action-btn" onclick="AFV.uiOverrun()">オーバーラン</button> ' : ''}
+      ${gunProfile(c) ? '<button type="button" class="action-btn" onclick="AFV.uiGun()">主砲・火炎放射</button> ' : ''}
+      ${canTryUnbog(gs[gi]) ? '<button type="button" class="action-btn" onclick="AFV.uiUnbog()">スタック脱出</button> ' : ''}
       ${!defOf(c).ot && !R().isPinned(c) && (!isButtoned(c) ||
         (canHeroOpenHatch(gs[gi]) && state.playerHand.some(card => card.terrain?.type === 'HERO')))
-        ? `<button onclick="AFV.uiButton()">${isButtoned(c) ? 'ヒーローでハッチを開く' : 'ハッチを閉じる'}</button> ` : ''}` : '')
-      + (enemyAfv >= 0 ? '<button onclick="AFV.uiCC()">AFV へ肉薄</button>' : '');
+        ? `<button type="button" class="action-btn" onclick="AFV.uiButton()">${isButtoned(c) ? 'ヒーローでハッチを開く' : 'ハッチを閉じる'}</button> ` : ''}` : '')
+      + (enemyAfv >= 0 ? '<button type="button" class="action-btn" onclick="AFV.uiCC()">AFV へ肉薄</button>' : '');
     const content = picker + buttons;
     if (el._afvContent !== content) {
       el.innerHTML = content;

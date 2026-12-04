@@ -359,10 +359,26 @@
   #ap-info td { padding: 1px 2px; }
   #ap-info td.num { text-align: right; font-weight: bold; }
   #ap-info .warn { color: #f66; }
-  #action-pane .ap-cols { display: flex; gap: 4px; align-items: flex-start; }
+  /* コマンド: 捨て札・確定・終了・Save/Load・判定はいつも出す。ほかはタブで選んだ区切りだけを3列で出す（ユーザーの指示 2026-12-04） */
+  #action-pane .ap-cols { display: flex; flex-direction: column; gap: 4px; }
+  #action-pane .ap-fixed { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+  #action-pane .ap-fixed > .ap-big { margin-top: 0; }
+  #action-pane .ap-fixed > #uf-save-controls { grid-column: span 2; margin-top: 0; }
+  #action-pane .ap-fixed > #btn-place-open-ground { grid-column: 1 / -1; }
+  #action-pane .ap-tabs { display: flex; gap: 2px; margin-top: 4px; border-bottom: 1px solid #555; }
+  #action-pane .ap-tabs button {
+    flex: 1 1 0; min-width: 0; font-size: 11px; line-height: 1.15; padding: 4px 1px; cursor: pointer;
+    background: #2a2a2a; color: #aaa; border: 1px solid #555; border-bottom: none; border-radius: 4px 4px 0 0;
+  }
+  #action-pane .ap-tabs button.on { background: #4a4a5a; color: #fff; border-color: #99a; font-weight: bold; }
+  #action-pane .ap-col:not(.on) { display: none; }
+  #action-pane .ap-col > .ap-head { display: none; }
   /* 1・2列目は 4〜5文字、3列目は 7文字（狙撃兵チェック）まで 1行に収まる幅 */
-  #action-pane .ap-col { flex: 0 0 76px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  #action-pane .ap-col.wide { flex: 1 1 auto; }
+  #action-pane .ap-col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; min-width: 0; }
+  /* 車両の操作（uf_afv.js の humanPanel が中身を作る） */
+  #action-pane #afvPanel { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; font-size: 11px; color: #ddd; }
+  #action-pane #afvPanel .afv-info { grid-column: 1 / -1; line-height: 1.3; }
+  #action-pane #afvPanel select { width: 100%; font-size: 11px; }
   #action-pane .ap-head {
     font-size: 11px; color: #bbb; text-align: center; font-weight: bold;
     border-bottom: 1px solid #555; padding-bottom: 3px; margin-bottom: 2px; white-space: nowrap;
@@ -852,7 +868,7 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-1</div>
+  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-2</div>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
@@ -1100,11 +1116,7 @@
     <label class="ap-option">手札補充 <select id="end-turn-refill"><option value="">上限まで</option></select></label>
     <label class="ap-option"><input type="checkbox" id="show-ai-discard-front" checked>相手の捨て札を表向きに表示</label>
     <div class="ap-cols">
-      <div class="ap-col">
-        <div class="ap-head">アクション外</div>
-        <button class="action-btn" data-act="scout">索敵</button>
-        <button class="action-btn" data-act="snipe">狙撃</button>
-        <button class="action-btn" data-act="terrain">地形配置</button>
+      <div class="ap-fixed">
         <button class="action-btn discard" id="btn-discard" data-act="discard">捨て札</button>
         <button class="action-btn ap-big" id="btn-confirm" disabled>確定</button>
         <button type="button" class="action-btn" id="btn-place-open-ground" hidden>平地として置く</button>
@@ -1116,13 +1128,23 @@
         </div>
         <button type="button" class="judge-slot" id="judge-slot" title="判定 (有効化されたら押す)" disabled>判定</button>
       </div>
-      <div class="ap-col">
+      <div class="ap-tabs" role="tablist">
+        <button type="button" data-ap-tab="ap-col-act" class="on" onclick="ufApTab(this)">アクション</button>
+        <button type="button" data-ap-tab="ap-col-nonact" onclick="ufApTab(this)">アクション外</button>
+        <button type="button" data-ap-tab="ap-col-other" onclick="ufApTab(this)">あまり使わない</button>
+        <button type="button" data-ap-tab="ap-col-vehicle" onclick="ufApTab(this)">車両・砲</button>
+      </div>
+      <div class="ap-col" id="ap-col-nonact">
+        <div class="ap-head">アクション外</div>
+        <button class="action-btn" data-act="scout">索敵</button>
+        <button class="action-btn" data-act="snipe">狙撃</button>
+        <button class="action-btn" data-act="terrain">地形配置</button>
+      </div>
+      <div class="ap-col on" id="ap-col-act">
         <div class="ap-head">アクション</div>
         <button class="action-btn" data-act="fire">射撃</button>
         <button class="action-btn" data-act="move">移動</button>
         <button class="action-btn" data-act="recover">回復</button>
-        <button class="action-btn" data-act="mortar">迫撃砲</button>
-        <button class="action-btn" id="btn-ordnance" data-act="ordnance" hidden>砲兵器射撃</button>
         <button class="action-btn" id="btn-afv-smoke" data-act="afv-smoke" hidden>戦車の煙幕射撃</button>
         <button class="action-btn" id="btn-radio" data-act="radio" hidden>無線支援</button>
         <button class="action-btn" id="btn-radio-repair" data-act="radio-repair" hidden>無線機修理</button>
@@ -1136,7 +1158,7 @@
         <button class="action-btn" id="btn-reinforcements" onclick="playerReinforcements()" hidden disabled>増援</button>
         <button class="action-btn" data-act="flare">照明弾</button>
       </div>
-      <div class="ap-col wide">
+      <div class="ap-col" id="ap-col-other">
         <div class="ap-head">あまり使わない</div>
         <button class="action-btn" data-act="snipercheck" title="直前の相手ターンに狙撃された時、グループの1アクションで狙撃兵を探す（§14.4）">狙撃兵チェック</button>
         <button class="action-btn" data-act="repair">修理</button>
@@ -1153,6 +1175,20 @@
         <button class="action-btn" data-act="exchange" title="同じグループの兵士同士で兵器を受け渡す（§18.21）">兵器の受け渡し</button>
         <button class="action-btn" data-act="reorder" title="グループ内で兵士の位置を変える（§3.3）">隊列変更</button>
       </div>
+      <!-- 車両・砲: 迫撃砲・主砲と、右下に重ねて出していた車両の操作をまとめる（ユーザーの指示 2026-12-04） -->
+      <div class="ap-col" id="ap-col-vehicle">
+        <div class="ap-head">車両・砲</div>
+        <button class="action-btn" data-act="mortar">迫撃砲</button>
+        <button class="action-btn" id="btn-ordnance" data-act="ordnance" hidden>砲兵器射撃</button>
+        <div id="afvPanel" style="display:none"></div>
+      </div>
+      <script>
+        // タブで選んだ区切りのボタンだけを出す（ユーザーの指示 2026-12-04）
+        function ufApTab(btn) {
+          document.querySelectorAll('#action-pane .ap-tabs button').forEach(b => b.classList.toggle('on', b === btn));
+          document.querySelectorAll('#action-pane .ap-col').forEach(c => c.classList.toggle('on', c.id === btn.dataset.apTab));
+        }
+      </script>
     </div>
     <!-- 山札・捨て札・判定結果 -->
       <div class="ai-deck-area">
