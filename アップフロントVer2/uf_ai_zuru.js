@@ -82,6 +82,53 @@
     });
     return best;
   }
+  // ---------- 車両と敵の対戦車兵器（ユーザーの指示 2026-12-04）
+  //   車両は、敵の対戦車兵器（バズーカ・パンツァーシュレック・PIAT・対戦車ライフル・パンツァーファウスト・歩兵砲・戦車の主砲）が
+  //   撃てる相対距離には、基本入らない。ただし、その外側から主砲も機関銃もどの敵にも撃てない（効果がない）時は進む
+  const AT_KINDS = ['afv', 'rocket', 'atr', 'piat', 'faust', 'ig'];
+  function atRanges(ti) { // 敵グループ ti の対戦車兵器が車両を撃てる相対距離の一覧
+    const t = st().groups.player[ti], out = new Set();
+    if (!t || t.eliminated) return out;
+    for (const card of t.cards) {
+      if (!R().isAlive(card) || R().isPinned(card)) continue;
+      let ws = [];
+      try { ws = global.ordnanceWeapons(card, 'player'); } catch (e) { ws = []; }
+      for (const w of ws) {
+        if (AT_KINDS.indexOf(w.kind) < 0) continue;
+        if (w.kind === 'afv' ? global.AFV.mainArmamentUnavailable(card, w) : (w.kind !== 'faust' && (card.malfunctioned || card.destroyed))) continue;
+        if (w.kind !== 'atr' && !Number.isFinite(w.armor)) continue;
+        const tbl = w.range || (w.def && w.def.range) || [];
+        for (let d = 0; d < tbl.length; d++) if (tbl[d] != null && !String(tbl[d]).startsWith('NA') && global.ordnanceFrequency(tbl[d], false)) out.add(d);
+      }
+    }
+    return out;
+  }
+  function afvHasEffect(g) { // 今の位置から、主砲か機関銃でどれかの敵を撃てるか
+    const c = global.AFV.afvCard(g), d = c && global.AFV.defOf(c);
+    if (!d) return false;
+    const side = global.AFV.isButtoned(c) ? d.bu : d.ce;
+    const guns = (global.AFV.gunProfiles(c) || []).filter(w => !global.AFV.mainArmamentUnavailable(c, w));
+    return (st().groups.player || []).some(t => {
+      if (!t || t.eliminated) return false;
+      const rr = R().relativeRange(g.distance, t.distance);
+      const armored = isAfvG(t);
+      if (!armored && side && side.fp && (side.fp[rr] || 0) > 0) return true;
+      return guns.some(w => {
+        const eff = armored ? w.armor : w.infantry;
+        return Number.isFinite(eff) && w.range && w.range[rr] != null && !String(w.range[rr]).startsWith('NA') && global.ordnanceFrequency(w.range[rr], false);
+      });
+    });
+  }
+  function afvAdvanceBlocked(g) { // 前に出ると敵の対戦車兵器の射程に入り、今の位置からでも撃てるなら、前に出ない
+    try {
+      const enters = (st().groups.player || []).some((t, ti) => {
+        if (!t || t.eliminated) return false;
+        const next = R().relativeRange((g.distance || 0) + 1, t.distance);
+        return atRanges(ti).has(next);
+      });
+      return enters && afvHasEffect(g);
+    } catch (e) { return false; }
+  }
   function rangeToBiggest(g) {
     const b = biggestTarget();
     return b < 0 ? null : R().relativeRange(g.distance, st().groups.player[b].distance);
@@ -158,7 +205,8 @@
   global.aiGroupWantsAdvance = function (g, i) {
     if (!applies() || g._role === 'cycle') return ai3Wants(g, i);
     if (g._role === 'hold') return false;
-    if (isAfvG(g)) { const rr = rangeToBiggest(g); return rr != null && rr < 4; } // 車両は一番大きなグループとの相対距離4まで
+    if (isAfvG(g)) { const rr = rangeToBiggest(g); return rr != null && rr < 4 && !afvAdvanceBlocked(g); } // 車両は一番大きなグループとの相対距離4まで。対戦車兵器の射程には基本入らない
+    if (g._support) return false; // 車両がある時の火力のグループは前に出ない（2026-12-04）
     if (global.aiStrikeNeedsPillbox(g, i) || global.aiGroupHasUsableFlame(g) || global.aiGroupHasDemo(g)) return true;
     return !atGoal(g);
   };
@@ -288,8 +336,8 @@
         const g = gs[i];
         if (over() || !free(i) || g._role === 'cycle' || isAfvG(g)) continue; // 車両はこの後で
         const moving = global.isMovingIgnoringOverlays(g);
-        if (atGoal(g)) {
-          // 距離4: 前進しない。移動中なら地形で止まり、平地なら守りの地形に入るために横移動
+        if (atGoal(g) || g._support) {
+          // 距離4（または前に出ない火力のグループ）: 前進しない。移動中なら地形で止まり、平地なら守りの地形に入るために横移動
           if (moving) await act(() => global.aiTryPlaceOwnTerrain(i));
           else if (isMain(i) && R().currentTerrainType(g) === 'PLAIN' && hasMove()) {
             if (await act(() => global.aiTryMove({ only: new Set([i]), lateral: true }))) say('距離4なので横移動で守りの地形へ（GROUP ' + g.name + '）');
@@ -319,6 +367,7 @@
         if (!isAfvG(g) || !free(vi) || !hasMove() || global.isMovingIgnoringOverlays(g)) continue;
         const rr = rangeToBiggest(g);
         if (rr == null || rr >= 4) continue;
+        if (afvAdvanceBlocked(g)) { say('車両は敵の対戦車兵器の射程に入らない（GROUP ' + g.name + '）'); continue; }
         Z.afvMove = vi;
         try { if (await act(() => global.aiTryMove(only(vi)))) say('車両が前進（相対距離 ' + rr + '、GROUP ' + g.name + '）'); } finally { Z.afvMove = null; }
       }

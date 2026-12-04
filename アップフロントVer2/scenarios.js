@@ -671,7 +671,7 @@ function ufUsesVictory(scenario, id) {
     return _placeSpecialGroups(_pillboxFix(scenario, role, _g, factionKey), factionKey, scenario, role);
   }
   /** ずる版の「車両がある攻め側の流れ」の編成（ユーザーの指示 2026-12-03）
-   *  1. 攻める側は、車両を含めて3グループにする（歩兵は前に出る主力6人と、残りのグループ）
+   *  1. 攻める側は、車両を含めて3グループにする（歩兵は車両を抜きにして、主力と火力の2グループ。2026-12-04）
    *  2. 車両は、端の D では相手に届きにくいので、B か C に置く。
    *     開始時（相対距離0）の火力で、歩兵の B より車両が強ければ B、そうでなければ C（歩兵の B はそのまま） */
   function _placeSpecialGroups(groups, factionKey, scenario, role) {
@@ -684,35 +684,38 @@ function ufUsesVictory(scenario, id) {
       let inf = groups.filter(g => !special(g));
       if (!sp.length || inf.length < 2) return groups;
       {
-        // 歩兵は2グループ: 前に出る主力6人（勝利条件の4人に余裕2人）と、残りのグループ（ユーザーの指示 2026-12-03）
+        // 車両は抜きにして、歩兵を2グループに分ける（ユーザーの指示 2026-12-04。12月3日の「主力6人と残り」はやめた）
+        //   火力: クルー兵器（機関銃など）の兵と、2人目の指揮官。後ろに残って撃つ
+        //   主力: 残り全員。前に出て勝ちを取りに行く。火力より少なくならないようにする
         const GROUP_MAX = global.INFANTRY_RULES.GROUP_MAX || 10, GROUP_MIN = global.INFANTRY_RULES.GROUP_MIN || 2;
-        const main = inf[0];
-        const others = inf.slice(1).flatMap(g => g.cards);
-        const total = main.cards.length + others.length;
-        const target = Math.min(6, total - GROUP_MIN);
+        const all = inf.flatMap(g => g.cards);
+        const total = all.length;
         const morale = c => parseInt((defOfCard(c) || {}).morale, 10) || 0;
-        const crewKeep = c => { const d = defOfCard(c); return !!(d && (isLeaderDef(d) || isCrewWeaponDef(d))); };
-        if (target >= GROUP_MIN) {
-          // 主力が足りなければ、士気の高い兵から主力へ（指揮官・クルー兵器は、ほかにいなければ動かす）
-          while (main.cards.length < target && others.length) {
-            const list = others.filter(c => !crewKeep(c)).length ? others.filter(c => !crewKeep(c)) : others;
-            const c = list.slice().sort((x, y) => morale(y) - morale(x))[0];
-            others.splice(others.indexOf(c), 1); main.cards.push(c);
+        const isLeader = c => isLeaderDef(defOfCard(c));
+        const isCrew = c => isCrewWeaponDef(defOfCard(c));
+        if (total >= GROUP_MIN * 2) {
+          const fire = all.filter(isCrew);
+          const leaders = all.filter(isLeader).sort((x, y) => morale(y) - morale(x));
+          if (leaders.length >= 2 && !fire.includes(leaders[1])) fire.push(leaders[1]);
+          // クルー兵器ごとに助手を1人（士気の低い小銃兵から）
+          const plain = () => all.filter(c => !fire.includes(c) && !isLeader(c) && !isCrew(c)).sort((x, y) => morale(x) - morale(y));
+          for (let k = all.filter(isCrew).length; k > 0 && plain().length; k--) fire.push(plain()[0]);
+          // 人数を整える: 火力は歩兵の3分の1（2人以上）を目安に、主力は火力以上
+          const fireGoal = Math.max(GROUP_MIN, Math.ceil(total / 3));
+          while (fire.length < fireGoal && plain().length) fire.push(plain()[0]);
+          while (fire.length > Math.floor(total / 2)) {
+            const out = fire.filter(c => !isCrew(c)).sort((x, y) => morale(y) - morale(x))[0] || fire[fire.length - 1];
+            fire.splice(fire.indexOf(out), 1);
           }
-          // 主力が多すぎれば、士気の低い兵からもう1つのグループへ（指揮官は主力に残す）
-          while (main.cards.length > target) {
-            const list = main.cards.filter(c => !isLeaderDef(defOfCard(c))).length ? main.cards.filter(c => !isLeaderDef(defOfCard(c))) : main.cards;
-            const c = list.slice().sort((x, y) => morale(x) - morale(y))[0];
-            main.cards.splice(main.cards.indexOf(c), 1); others.push(c);
-          }
-        }
-        if (others.length < GROUP_MIN || others.length > GROUP_MAX) return groups;
-        const second = inf[1];
-        second.cards = others;
-        if (second._role === 'cycle' || second._role === 'flank') second._role = 'fire'; // もう1つは射撃のグループ
-        inf = [main, second];
-        inf.forEach(g => { g.crewPairs = {}; });
-        _assignCrew(inf, _enrichUnits(buildUnitCards(scenario, factionKey, role), factionKey));
+          const main = all.filter(c => !fire.includes(c));
+          if (fire.length >= GROUP_MIN && main.length >= GROUP_MIN && main.length <= GROUP_MAX && fire.length <= GROUP_MAX) {
+            inf[0].cards = main; inf[0]._role = 'main';
+            inf[1].cards = fire; inf[1]._role = 'fire'; inf[1]._support = true; // 前に出ない火力のグループ
+            inf = [inf[0], inf[1]];
+            inf.forEach(g => { g.crewPairs = {}; });
+            _assignCrew(inf, _enrichUnits(buildUnitCards(scenario, factionKey, role), factionKey));
+          } else return groups;
+        } else return groups;
       }
       const R = global.INFANTRY_RULES;
       const fp0 = g => {
@@ -729,6 +732,7 @@ function ufUsesVictory(scenario, id) {
       order.forEach((g, i) => { g.name = 'ABCD'[i]; });
       return order;
     } catch (e) {
+      if (global.__ufDebugGroups) console.log('_placeSpecialGroups', e);
       return groups;
     }
   }
