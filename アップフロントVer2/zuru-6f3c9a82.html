@@ -339,6 +339,7 @@
   }
   .ap-action-log header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #555; }
   .ap-action-log h2 { margin: 0; margin-right: auto; font-size: 12px; }
+  #action-pane .ap-action-log .action-btn { height: auto; } /* 投了・ログをコピーは小さいまま */
   #uf-action-log-list { user-select: text; -webkit-user-select: text; }
   #uf-action-log-text { display: block; width: min(70ch, 75vw); height: 45vh; user-select: text; -webkit-user-select: text; }
   #uf-action-log-dialog::backdrop { background: #0008; }
@@ -388,7 +389,7 @@
     border-bottom: 1px solid #555; padding-bottom: 3px; margin-bottom: 2px; white-space: nowrap;
   }
   #action-pane .action-btn {
-    width: 100%; height: 34px; font-size: 12px;
+    width: 100%; height: 40px; font-size: 12px; /* どのボタンも同じ高さ。英語の2行の名前も重ならない高さ（2026-12-04） */
     white-space: normal; line-height: 1.15; padding: 2px 1px; /* 日本語は幅で 1行に収まる。英語の長い名前は 2行 */
   }
   /* 山札・捨て札・判定結果をアクションボタンの下に表示 */
@@ -399,7 +400,8 @@
   #action-pane .ai-deck-area > * { flex: none; width: auto; height: 72px; box-sizing: border-box; min-width: 0; }
   #action-pane .ai-deck-area .cycle-box .value { font-size: 18px; }
   /* 確定・終了: 1列目の捨て札の下に、大きめに */
-  #action-pane .action-btn.ap-big { height: 44px; font-size: 15px; font-weight: bold; margin-top: 4px; }
+  #action-pane .action-btn.ap-big { height: 40px; font-size: 15px; font-weight: bold; margin-top: 0; } /* 右のボタンの行とそろえる */
+  #action-pane .ap-fixed > .judge-slot { height: 40px; }
   #action-pane .ap-option {
     display: flex; flex: 0 0 auto; align-items: center; gap: 6px;
     margin: 0 0 6px; font-size: 12px; white-space: nowrap; /* 上づめ（2026-12-04） */
@@ -878,7 +880,7 @@
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
   <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-7</div>
+  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-8</div>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
