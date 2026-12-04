@@ -142,8 +142,8 @@
       // まず、札の揃い具合に関係なくやること
       await run(['weapon', 'receive', 'loner', 'ccRetreat', 'uninfiltrate', 'flameFire', 'demoInfil', 'heroWound', 'cc', 'infiltrate', 'rally', 'cross', 'wire', 'mine', 'fireMoving', 'ownTerrain']);
       const ss = stages(), rd = ready(ss);
-      // ずる①（uf_ai_tactics.js）: 相手の手札に射撃札がなければ、射撃より前進を先にする
-      if (global.UF_CHEAT && global.UF_CHEAT.tryAdvance) await global.UF_CHEAT.tryAdvance(rd, () => run(['move']));
+      // 戦術①（uf_ai_tactics.js）: 相手の手札に射撃札がなければ、射撃より前進を先にする
+      if (global.UF_TACTICS && global.UF_TACTICS.tryAdvance) await global.UF_TACTICS.tryAdvance(rd, () => run(['move']));
       if (st.phase !== 'play' || global.settleDeckTimeLimit()) return;
       // 撃てるなら撃ち、動ける札が揃っていれば動く。どちらもできなければ、このターンは捨てて手札を入れ替える
       const anyFireStage = ss.some(x => x.stage !== 'move');

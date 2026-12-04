@@ -162,7 +162,7 @@ async function aiTryInfiltrate(opts) {
       const tgt = state.groups.player[ti];
       if (!tgt.cards.some(c => R.isAlive(c))) continue;
       if (opts && opts.noAfv && window.AFV && window.AFV.isAfvGroup(tgt)) continue; // チャート: 対人への侵入（AFV のグループは肉薄の行で）
-      // ずる版から渡される条件（渡されない時は今までどおり）
+      // 強化版から渡される条件（渡されない時は今までどおり）
       if (!_demoHere && opts && opts.targetOk && !opts.targetOk(gi, ti)) continue;
       if (!_demoHere && !tgt.italianSurrender) {
         if (window.__inChart) {
@@ -1146,7 +1146,7 @@ async function aiFireAt(targetIdxList, opts) {
         if (!tgt) continue;
         if (tgt.cards.every(c => !R.isAlive(c))) continue;
         if (!preview && !aiCanTargetRecognized(si, ti)) continue; // 夜間: 未認知は射撃不可
-        if (typeof window.__aiFireSkip === 'function' && window.__aiFireSkip(si, ti)) continue; // ずる版から渡される条件（なければ今までどおり）
+        if (typeof window.__aiFireSkip === 'function' && window.__aiFireSkip(si, ti)) continue; // 強化版から渡される条件（なければ今までどおり）
         const adjacent = Math.abs(si - ti) <= 1;
         const baseDist = R.relativeRange(src.distance, tgt.distance);
         const dist = adjacent ? baseDist : Math.max(0, baseDist - 1);
@@ -2292,7 +2292,7 @@ async function aiTryPlaceOwnSmoke(opts) {
     if (topType === 'SMOKE') continue;
     // §13.2 指揮官のいるグループのみ・湿地不可・風のターン不可
     if (smokeBlockReason(g, 'ai')) continue;
-    // ずる版の車両がある攻め側: 移動中か平地にいるグループにだけ張る（ユーザーの指示 2026-12-03。渡されない時は今までどおり）
+    // 強化版の車両がある攻め側: 移動中か平地にいるグループにだけ張る（ユーザーの指示 2026-12-03。渡されない時は今までどおり）
     if (opts && opts.movingOrPlain && !isMovingIgnoringOverlays(g) &&
         window.INFANTRY_RULES.currentTerrainType(g) !== 'PLAIN' && (g.terrain || []).length > 0) continue;
     // AI方針: 相対距離3〜4（侵入の準備・撃ち合いの守り）で使う。5では相手にも侵入されやすくなるので使わない
