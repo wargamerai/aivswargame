@@ -70,6 +70,36 @@ function deJunctionValue(hid) {
   return (_deJunctionCache[hid] = v);
 }
 
+// ========== ドイツ軍の攻撃目標（ユーザーの指示 2026-12-05） ==========
+// 最優先: クレルボー → サンビット → スパ → バストーニュ の順。次の目標: ウファリーズ・ヴェルボモン・トロワポン
+// その上で北西の突破か、リエージュを目指す（ヘクスはゲームのデータの番号）
+const DE_OBJ_FIRST = ['1513' /* クレルボー */, '1508' /* サンビット */, '1204' /* スパ */, '1114' /* バストーニュ */];
+const DE_OBJ_NEXT = ['1211' /* ウファリーズ */, '1006' /* ヴェルボモン */, '1307' /* トロワポン */];
+const DE_OBJ_LIEGE = '1001';
+/** そのヘクスを取る値。まだドイツ軍が取っていない目標だけ。最優先は順番が早いほど高い */
+function deObjectiveValue(hid) {
+  const mine = h => getUnitsAt(h).some(u => u.side === 'german');
+  let rank = 0;
+  for (const h of DE_OBJ_FIRST) {
+    if (mine(h)) continue;
+    if (h === hid) return 50 - rank * 6;
+    rank++;
+  }
+  if (DE_OBJ_NEXT.includes(hid) && !mine(hid)) return 25;
+  if (hid === DE_OBJ_LIEGE && !mine(hid)) return 15;
+  return 0;
+}
+/** そのヘクスから、まだ取っていない目標への近さの点（近いほど高い） */
+function deObjectivePull(hid) {
+  let best = 0;
+  for (const h of DE_OBJ_FIRST.concat(DE_OBJ_NEXT, [DE_OBJ_LIEGE])) {
+    const v = deObjectiveValue(h);
+    if (!v) continue;
+    best = Math.max(best, v / (1 + hexDist(hid, h)));
+  }
+  return best;
+}
+
 // ========== 道路交差点・チョークポイント ==========
 function mcRoadValue(hid) {
   const roads = ROAD_MAP && ROAD_MAP[hid];
@@ -517,7 +547,7 @@ function mcSimCombatsAndScore(simUnits) {
 
       // 防御側がそのヘクスから出れば、交差点の値を足す（交差点を取る攻撃を選ぶように）
       if (result === 'DE' || ((result === 'DD' || result === 'DR')) || (result === 'EX' && defenders.length === 1)) {
-        _simJunctionScore += deJunctionValue(nid);
+        _simJunctionScore += deJunctionValue(nid) + deObjectiveValue(nid);
       }
       // 結果を仮適用
       if (result === 'DE') {
@@ -560,6 +590,8 @@ function mcSimCombatsAndScore(simUnits) {
     // NW突破hex接近
     const nwHexes = getNWExitHexes();
     if (nwHexes.includes(u.hexId) && isMechanized(u)) score += 40;
+    // 攻撃目標に入っている・近づいている
+    score += deObjectiveValue(u.hexId) + deObjectivePull(u.hexId);
   }
 
   // 敵の混乱
@@ -659,6 +691,7 @@ function deThink() {
       // 戦線の形: ほかのドイツ軍と1〜2ヘクス空け（距離2〜3）で並ぶ
       s += Math.min(3, mates.filter(g => { const d = hexDist(g.hexId, hid); return d === 2 || d === 3; }).length) * 2;
       if (FACILITY_MAP[hid] === 'c' && !getUnitsAt(hid).length) s += 20;
+      s += deObjectiveValue(hid) + deObjectivePull(hid) / 2;
       // 連合軍の隣: 表の敵は避ける。裏返った敵に有利ならつつく
       const adjAllies = getNeighborIds(hid).flatMap(n => getUnitsAt(n).filter(e => e.side === 'allied'));
       let note = '';
@@ -702,8 +735,8 @@ function dePlanArea(area, stacks) {
       s += deStVithBonus(area, hid, canAdj);
       // 連合軍のいる交差点の隣（攻撃できる位置）
       let jv = 0;
-      for (const n of getNeighborIds(hid)) if (getUnitsAt(n).some(e => e.side === 'allied')) jv = Math.max(jv, deJunctionValue(n));
-      s += jv;
+      for (const n of getNeighborIds(hid)) if (getUnitsAt(n).some(e => e.side === 'allied')) jv = Math.max(jv, deJunctionValue(n) + deObjectiveValue(n));
+      s += jv + deObjectiveValue(hid) + deObjectivePull(hid);
       cands.push({ hid, s });
     }
     cands.sort((a, b) => b.s - a.s);
