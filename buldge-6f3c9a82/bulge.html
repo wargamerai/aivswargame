@@ -100,7 +100,7 @@ html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; fo
 <div id="startScreen">
   <h1>バルジの戦い</h1>
   <h2>Panzers in the Snow</h2>
-  <div style="color:#888;font-size:0.85em;margin:-22px 0 18px;">v1.1</div>
+  <div style="color:#888;font-size:0.85em;margin:-22px 0 18px;">v1.2</div>
   <button class="mode-btn" disabled style="opacity:0.4; cursor:not-allowed;">
     ドイツ軍でプレイ
     <div class="desc">連合軍はAIが操作</div>
@@ -3087,26 +3087,8 @@ function aiDoAdvance() {
         return;
       }
     }
-    // MC判定: 前進した場合としない場合で残りの味方の攻略スコアを比較
-    const shouldAdvance = (function() {
-      const savedHex = unit.hexId;
-
-      // 前進した場合: 残り味方の到達範囲でサンビット攻略スコア計算
-      unit.hexId = defHex;
-      const scoreAdvance = mcEvalAdvanceScore(unit);
-
-      // 前進しない場合
-      unit.hexId = savedHex;
-      const scoreStay = mcEvalAdvanceScore(unit);
-
-      dbg('aiDoAdvance', `${unit.name}: 前進=${scoreAdvance} 不前進=${scoreStay}`);
-      if (scoreAdvance >= scoreStay) {
-        return true;
-      } else {
-        addLog('combat', `[AI] ${unit.name}: 前進見送り（MC判定: 前進${scoreAdvance} < 不前進${scoreStay}）`);
-        return false;
-      }
-    })();
+    // 戦闘後前進は必ずする。前進して敵に隣接すれば、包囲の見込みが出る（ユーザーの指示 2026-12-05）
+    const shouldAdvance = true;
 
     G.combat.advanceEligible.shift();
     if (shouldAdvance) {
