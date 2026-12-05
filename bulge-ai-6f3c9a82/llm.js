@@ -257,6 +257,11 @@ const BulgeLLM = (() => {
     return true;
   }
 
+  /** 連合軍の部隊が、あと何枚の支援チットを持てるか（輸送力 − 今持っている枚数） */
+  function supportRoom(state) {
+    return R.onMap(state, 'allied').filter(u => !u.marker)
+      .reduce((s, u) => s + Math.max(0, (u.transport || 0) - R.transportableSupport(u).length), 0);
+  }
   // ---------- 補給ポイント・増援と再登場の配置・混乱からの回復（答えの行動を done(actions) で返す）
   function admin(state, done) {
     if (!active()) return false;
@@ -267,6 +272,11 @@ const BulgeLLM = (() => {
       const kinds = { normal: '増援あり', special: '特別増援（移動後に登場）' };
       consult('補給ポイントの選択', board(state).join('\n') + '選べる補給:\n' + opts.map(o => `- 番号${o.i}: ${o.p}ポイント${o.k ? '・' + kinds[o.k] : ''}`).join('\n') +
         `\n（増援は今まで${state.groups && state.groups.allied != null ? state.groups.allied : '?'}グループ登場。補給ポイントは混乱からの回復などに使う）` +
+        // ユーザーの指示（2026-12-05）: 置き場所のない支援チットは捨てることになる。増援で置き場所を確保してから大きな補給を取る
+        `\n今、支援チットを持たせられる空き: ${supportRoom(state)}枚（部隊の輸送力の合計から、今持っている枚数を引いたもの）。混乱中の部隊: ${R.onMap(state, 'allied').filter(u => !u.marker && u.disrupted).length}（回復は1部隊3ポイント）` +
+        '\n大事な考え方: 補給ポイントはその後の支援フェイズで同じ数の支援チットになるが、置き場所（輸送力の空き）のない分はすべて捨てることになる。' +
+        '置き場所が少ない序盤に大きなポイントを取るのは無駄。まず増援付きの補給を取って部隊を出し、支援チットの置き場所を確保してから、大きなポイントを取ること。' +
+        '各番号の補給は一度取ると使えないので、大きなポイントは置き場所があるターンまで取っておく。' +
         '\n\nどれを取るか決めてください。形: {"index":番号,"reason":"..."}', ans => {
         const i = Number(ans.index);
         if (!state.stock.allied.includes(i)) return 'ルールに合わないので、ご自分で選んでください';
