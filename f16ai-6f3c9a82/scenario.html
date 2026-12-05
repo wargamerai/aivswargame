@@ -3,6 +3,48 @@
 <head>
 <script src="../nobrowserback.js"></script>
 <script src="../nv_i18n.js"></script>
+<script>
+// The F-16 guide uses the existing language switcher and its English fallback.
+(() => {
+    const keys = window.NV_I18N_KEYS;
+    const english = window.NV_I18N?.en;
+    if (!keys || !english) return;
+
+    const guide = [
+        ["F-16の遊び方",
+         "How to play F-16"],
+        ["シナリオを選ぶ",
+         "Choose a scenario"],
+        ["飛行ステータスを選ぶ",
+         "Choose a flight status"],
+        ["移動コマンドを入力する",
+         "Enter movement commands"],
+        ["移動後に射撃する",
+         "Fire after moving"],
+        ["RHミサイルを使う",
+         "Use RH missiles"],
+        ["勝敗を確認する",
+         "Check the result"],
+        ["「朝鮮半島上空」はF-86とMiG-15の機関砲戦です。「フリーシナリオ」では両軍の機体・機数・武装を設定できます。選んだら「出撃」を押します。",
+         "Over Korea is a gun-only matchup between F-86s and MiG-15s. In the Free Scenario you can choose the aircraft, numbers, and weapons for both sides. Select Start when ready."],
+        ["高度が低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら矢印キーで「飛行ステータス」を選びます。青い数字は移動するマス数、赤い数字は可能な旋回回数、下段は高度の変化です。",
+         "Aircraft at lower altitudes act first. On a tie, Soviet aircraft go first. On your turn, use the arrow keys to choose a flight status. Blue shows the number of hexes to move, red shows the allowed number of turns, and the bottom number shows the altitude change."],
+        ["5で1マス直進、4で左旋回、6で右旋回、8で上昇、2で降下します。たとえば水平直進で青い数字が4なら「5555」と入力します。Enterで経路を確認し、もう一度Enterで確定します。Escで確認を取り消せます。",
+         "Use 5 to move forward one hex, 4 to turn left, 6 to turn right, 8 to climb, and 2 to descend. For straight-and-level flight with a blue 4, enter 5555. Press Enter to preview the route and Enter again to commit it. Esc cancels the preview."],
+        ["移動後、距離・向き・高度差などの条件を満たすと、機関砲やHSミサイルが射撃メニューに出ます。表示された確率を見て、ボタンか対応する数字キーで選びます。HSミサイルは敵の後ろから狙います。",
+         "After moving, guns or HS missiles appear in the fire menu when range, facing, and altitude allow a shot. Check the displayed odds and select an attack by clicking it or pressing its number. HS missiles are fired from behind the target."],
+        ["RHミサイルは全機の行動が終わったあとの専用フェイズで発射します。発射した機体が目標を前方に捉え続ければ、次のターンに命中判定を行います。",
+         "RH missiles are launched in a separate phase after all aircraft have acted. Keep the target in front of the launching aircraft to resolve the hit on the following turn."],
+        ["一方の機体が全滅するか、制限ターンに達すると終了です。撃墜は1機3点、損害を与えて残った機体は1機1点で、得点の多い側が勝ちです。",
+         "The game ends when one side loses all its aircraft or the turn limit is reached. Score three points per aircraft shot down and one per damaged aircraft still in play. The side with the higher score wins."],
+    ];
+    guide.forEach(([ja, en], index) => {
+        const key = `f16-play-guide-${index}`;
+        keys[ja] = key;
+        english[key] = en;
+    });
+})();
+</script>
 <script src="../nv_lang.js"></script>
 <!-- アクセス解析（GoatCounter） -->
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -43,6 +85,34 @@
             outline: 2px solid var(--accent);
             outline-offset: 3px;
         }
+
+        .play-guide {
+            width: 100%;
+            max-width: 680px;
+            margin-bottom: 14px;
+            padding: 0 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--cloud);
+        }
+        .play-guide summary {
+            padding: 11px 0;
+            color: var(--accent);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .play-guide summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .play-guide ol {
+            margin: 0;
+            padding: 2px 0 14px 22px;
+            font-size: 14px;
+        }
+        .play-guide li + li { margin-top: 9px; }
+        .play-guide strong { display: block; }
+
         #tabs, #card { width: 100%; max-width: 680px; }
 
         #tabs { display: flex; gap: 8px; }
@@ -176,6 +246,35 @@
 <script defer src="../peasant/banner.js" data-peasant-inside="#card"></script>
 </head>
 <body>
+    <details class="play-guide">
+        <summary>F-16の遊び方</summary>
+        <ol>
+            <li>
+                <strong>シナリオを選ぶ</strong>
+                <span>「朝鮮半島上空」はF-86とMiG-15の機関砲戦です。「フリーシナリオ」では両軍の機体・機数・武装を設定できます。選んだら「出撃」を押します。</span>
+            </li>
+            <li>
+                <strong>飛行ステータスを選ぶ</strong>
+                <span>高度が低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら矢印キーで「飛行ステータス」を選びます。青い数字は移動するマス数、赤い数字は可能な旋回回数、下段は高度の変化です。</span>
+            </li>
+            <li>
+                <strong>移動コマンドを入力する</strong>
+                <span>5で1マス直進、4で左旋回、6で右旋回、8で上昇、2で降下します。たとえば水平直進で青い数字が4なら「5555」と入力します。Enterで経路を確認し、もう一度Enterで確定します。Escで確認を取り消せます。</span>
+            </li>
+            <li>
+                <strong>移動後に射撃する</strong>
+                <span>移動後、距離・向き・高度差などの条件を満たすと、機関砲やHSミサイルが射撃メニューに出ます。表示された確率を見て、ボタンか対応する数字キーで選びます。HSミサイルは敵の後ろから狙います。</span>
+            </li>
+            <li>
+                <strong>RHミサイルを使う</strong>
+                <span>RHミサイルは全機の行動が終わったあとの専用フェイズで発射します。発射した機体が目標を前方に捉え続ければ、次のターンに命中判定を行います。</span>
+            </li>
+            <li>
+                <strong>勝敗を確認する</strong>
+                <span>一方の機体が全滅するか、制限ターンに達すると終了です。撃墜は1機3点、損害を与えて残った機体は1機1点で、得点の多い側が勝ちです。</span>
+            </li>
+        </ol>
+    </details>
     <!-- タブ -->
     <div id="tabs">
         <button class="tab-btn" onclick="selectTab(0, this)">🇰🇷 朝鮮半島上空</button>
