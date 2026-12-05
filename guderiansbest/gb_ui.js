@@ -1,6 +1,6 @@
 // ガデリアンズ・ベスト — 画面（パットンズベストの画面を元にしたもの）
 'use strict';
-const VERSION = 'v1.0';
+const VERSION = 'v1.1';
 const $ = id => document.getElementById(id);
 const E = ENGINE;
 var VIEW = 'map';
@@ -160,11 +160,13 @@ function renderTabs() {
 }
 // ===== 移動盤 =====
 const MW = 913, MH = 1227;
+// 地図の季節: 11月〜2月と、雪の日は冬の地図
+function season() { const g = E.G, d = g.day, w = d && d.w; return (g.m >= 11 || g.m <= 2) || (w && (w.ground || w.deep || w.fall || w.snowDay)) ? 'w' : 's'; }
 function renderMap() {
   const g = E.G, d = g.day;
-  if (!d || !d.map || d.map.cur == null) { $('board').innerHTML = `<svg viewBox="0 0 ${MW} ${MH}"><image href="img/boardA.jpg" width="${MW}" height="${MH}"/></svg>`; return; }
+  if (!d || !d.map || d.map.cur == null) { $('board').innerHTML = `<svg viewBox="0 0 ${MW} ${MH}"><image href="img/boardA_${season()}.jpg" width="${MW}" height="${MH}"/></svg>`; return; }
   const m = d.map, cur = m.areas[d.advFrom != null ? d.advFrom : m.cur], near = g.phase === 'move' ? (d.advChoice || E.neighbors(cur).map(a => a.id)) : [];
-  let h = `<image href="img/board${m.board}.jpg" width="${MW}" height="${MH}"/>`;
+  let h = `<image href="img/board${m.board}_${season()}.jpg" width="${MW}" height="${MH}"/>`;
   for (const i of near) { const a = m.areas[i]; h += `<line x1="${cur.x}" y1="${cur.y}" x2="${a.x}" y2="${a.y}" stroke="#ffe27a" stroke-width="3" stroke-dasharray="10 8" opacity=".85"/>`; }
   for (const a of m.areas) {
     const isN = near.includes(a.id), isS = SEL === a.id, isX = a.id === m.exit;
