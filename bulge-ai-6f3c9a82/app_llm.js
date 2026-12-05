@@ -730,6 +730,19 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     attackEdit = null; message = null;
     peiperDraft = false;
     const beforeAdmin = state;
+    // 連合軍 AI の戦闘後前進: 前進して敵に隣接すれば包囲の見込みが出るので、必ず前進する（ユーザーの指示 2026-12-05）
+    // ただし、このあと控えている戦闘の攻撃に加わる部隊は、その攻撃のために動かさない
+    if (automate && !practice && state.phase === 'advance' && !germanTurn()) {
+      const later = new Set((state.combat.queue || []).flatMap(battle => battle.attackers || []));
+      const pick = R.advanceCandidates(state).filter(id => !later.has(id))
+        .map(id => R.unitById(state, id)).sort((a, b) => b.attack - a.attack)[0];
+      const result = R.apply(state, {type: 'advance', unit: pick ? pick.id : null, side: R.actor(state)});
+      if (result.ok) {
+        state = result.state;
+        save();
+        return prepare(automate);
+      }
+    }
     if (automate && !practice && state.turn === 1 && ['setup', 'move'].includes(state.phase)) {
       const corrected = R.apply(state, {type: 'correct-initial-bridge', side: R.actor(state)});
       if (corrected.ok) state = corrected.state;
