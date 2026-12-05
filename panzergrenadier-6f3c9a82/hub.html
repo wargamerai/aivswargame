@@ -2929,6 +2929,7 @@ function buildUnitsFromScenario(scenario) {
         col, row, side: u.side, type: u.type, status: 'ok',
         name: `${u.unitName}${u.count > 1 ? '-' + i : ''}`,
         range: u.range || 0, fpAT: u.fpAT || 0, fpSoft: u.fpSoft || 0,
+        spAT: u.spAT, spSoft: u.spSoft,
         def: u.def || 0, morale: u.morale || 5,
         closeAtk: u.closeAtk || 0, closeDef: u.closeDef || 0, move: u.move || 0,
         nation: u.nation, unitName: u.unitName, org: u.org || '',
@@ -2974,6 +2975,7 @@ function deployReinforcements(scenario, turn) {
           side: r.side, type: u.type, status: 'ok',
           name: `${u.unitName}-R${turn}-${i}`,
           range: u.range || 0, fpAT: u.fpAT || 0, fpSoft: u.fpSoft || 0,
+          spAT: u.spAT, spSoft: u.spSoft,
           def: u.def || 0, morale: u.morale || 5,
           closeAtk: u.closeAtk || 0, closeDef: u.closeDef || 0, move: u.move || 0,
           nation: u.nation, unitName: u.unitName,
@@ -3138,6 +3140,7 @@ function deployDiceReinforcements(scenario, turn, initiative) {
           side, type: u.type, status: 'ok',
           name: `${u.unitName}-DR${turn}-${Math.random().toString(36).substr(2,4)}`,
           range: u.range || 0, fpAT: u.fpAT || 0, fpSoft: u.fpSoft || 0,
+          spAT: u.spAT, spSoft: u.spSoft,
           def: u.def || 0, morale: u.morale || 5,
           closeAtk: u.closeAtk || 0, closeDef: u.closeDef || 0, move: u.move || 0,
           nation: nationName, unitName: u.unitName,
@@ -3397,7 +3400,7 @@ function drawMap() {
     ctx.stroke();
 
     // 選択中の砲兵から目標への弓形矢印
-    const artilleryUnits = supportState.selectedArtillery.map(name => testUnits.find(u => u.name === name)).filter(Boolean);
+    const artilleryUnits = getSelectedSupportArtillery();
     artilleryUnits.forEach(au => {
       const sx = au.x, sy = au.y;
       const ex = tCenter.x, ey = tCenter.y;
@@ -3541,7 +3544,7 @@ function drawMap() {
       }
 
       // 支援射撃フェイズ: 選択中の砲兵をハイライト
-      const isSelectedArtillery = supportState.selectedArtillery.includes(u.name);
+      const isSelectedArtillery = supportState.selectedArtillery.includes(u.id);
       if (isSelectedArtillery) {
         ctx.strokeStyle = '#ff0';
         ctx.lineWidth = 4;
@@ -4236,20 +4239,10 @@ function onMapPoint(mx, my, e) {
   // 支援射撃フェイズ中のマップクリック
   if (PHASES[G.phase].id === 'supportAtk' || PHASES[G.phase].id === 'supportDef') {
     const hitU = hitTestUnit(mx, my);
-    // 味方砲兵ユニットをクリック → 選択/解除（敵砲兵は目標として扱う）
+    // 味方砲兵をクリックすると同じヘクスの射撃可能な砲兵をまとめて選択する。
     const firingSide = currentSupportSide();
     if (hitU && hitU.side === firingSide && canIndirectFire(hitU)) {
-      // 同ヘクスの全砲兵を選択
-      const hitHexId = hitU.hexId || toHexId(hitU.col, hitU.row);
-      const hexArtillery = testUnits.filter(u =>
-        u.type === 'A' && u.side === firingSide && u.status !== 'eliminated' && !u.firedThisTurn &&
-        (u.hexId || toHexId(u.col, u.row)) === hitHexId
-      );
-      hexArtillery.forEach(u => {
-        if (!supportState.selectedArtillery.includes(u.name)) {
-          toggleArtillerySelect(u.name);
-        }
-      });
+      addSupportArtillery(testUnits.filter(u => u.col === hitU.col && u.row === hitU.row));
       return;
     }
     // 目標選択モード中 → ヘクス選択
@@ -4447,10 +4440,10 @@ window.addEventListener('popstate', () => {
 <!-- フェイズ別JS読み込み -->
 <script src="phase_initiative.js"></script>
 <script src="phase_recovery.js"></script>
-<script src="phase_support.js?v=20261120-pg-stack"></script>
+<script src="phase_support.js?v=20261206-pg-support"></script>
 <script src="phase_movefire.js?v=20261205-pg-v03"></script>
 <script src="movement_orders.js?v=20261205-pg-v03"></script>
-<script src="online.js?v=20261120-pg-stack"></script>
+<script src="online.js?v=20261206-pg-support"></script>
 <script src="phase_air.js"></script>
 <script src="ai_placement.js"></script>
 <script>

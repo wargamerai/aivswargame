@@ -44,7 +44,7 @@ function initOffBoardArtillery() {
 }
 
 let supportState = {
-  selectedArtillery: [],  // 選択中の砲兵ユニット
+  selectedArtillery: [],  // 選択中の砲兵ユニットID
   targetHexId: null,      // 攻撃目標ヘクス
   targetMode: false,      // マップクリックで目標選択中
   fireResults: [],        // 射撃結果ログ
@@ -80,15 +80,15 @@ function renderSupportPhase(activeSide) {
       html += '<div style="color:var(--pg-muted);font-size:0.8em;padding:4px;">砲兵ユニットなし</div>';
     } else {
       artillery.forEach(u => {
-        const selected = supportState.selectedArtillery.includes(u.name);
+        const selected = supportState.selectedArtillery.includes(u.id);
         const fired = u.firedThisTurn;
         const available = canIndirectFire(u);
         const hexId = toHexId(u.col, u.row);
         const bgColor = selected ? 'var(--pg-green-bg)' : fired ? 'var(--pg-shade)' : 'var(--pg-card)';
-        html += `<div class="recovery-unit" aria-pressed="${selected}" style="background:${bgColor};cursor:${available?'pointer':'default'};" onclick="${available?`toggleArtillerySelect('${u.name}')`:''}">`;
+        html += `<div class="recovery-unit" aria-pressed="${selected}" style="background:${bgColor};cursor:${available?'pointer':'default'};" data-unit-id="${pgCheckboxValue(u.id)}" onclick="${available?'toggleArtillerySelect(this.dataset.unitId)':''}">`;
         html += `<span class="u-name">${u.name}</span>`;
         html += `<span style="color:var(--pg-blue);font-size:0.75em;font-weight:bold;">${hexId}</span>`;
-        html += `<span style="color:var(--pg-muted);font-size:0.8em;">FP${u.spSoft || u.fpSoft}/${u.spAT || u.fpAT} 射程${u.range}</span>`;
+        html += `<span style="color:var(--pg-muted);font-size:0.8em;">FP${u.spSoft ?? u.fpSoft}/${u.spAT ?? u.fpAT} 射程${u.range}</span>`;
         html += `<span class="u-status ${u.status}">${u.status === 'ok' ? '正常' : u.status.toUpperCase()}</span>`;
         if (fired) html += '<span style="color:var(--pg-red);font-size:0.8em;">射撃済</span>';
         if (selected) html += '<span style="color:var(--pg-green);font-size:0.8em;">✓選択</span>';
@@ -167,31 +167,41 @@ function renderSupportPhase(activeSide) {
   c.innerHTML = html;
 }
 
-// 砲兵ユニット選択トグル
-function toggleArtillerySelect(name) {
-  const idx = supportState.selectedArtillery.indexOf(name);
-  if (idx >= 0) {
-    supportState.selectedArtillery.splice(idx, 1);
-  } else {
-    // 盤外砲兵と盤上砲兵は協同不可 (9-2-(6))
-    if (supportState.selectedOffBoard.length > 0) {
-      alert('盤上砲兵と盤外砲兵は協同攻撃できません (9-2-(6))');
-      return;
-    }
-    // 協同攻撃チェック: 同一or隣接ヘクスの砲兵のみ
-    const newUnit = testUnits.find(u => u.name === name);
-    if (!canIndirectFire(newUnit) || newUnit.side !== currentSupportSide()) return;
-    const selected = supportState.selectedArtillery.map(id => testUnits.find(u => u.name === id));
-    if (!canCombineSupport([...selected, newUnit])) {
-      alert('協同射撃は同じヘクスか隣接ヘクスの2部隊までです。');
-      return;
-    }
-    supportState.selectedArtillery.push(name);
+function getSelectedSupportArtillery() {
+  return supportState.selectedArtillery.map(id => testUnits.find(u => u.id === id)).filter(Boolean);
+}
+
+// 右パネルではユニットごとに選択・解除する。
+function toggleArtillerySelect(id) {
+  if (supportState.selectedArtillery.includes(id)) {
+    setSupportArtillerySelection(supportState.selectedArtillery.filter(selectedId => selectedId !== id));
+    return;
   }
-  // 選択があればターゲットモード開始
-  supportState.targetMode = supportState.selectedArtillery.length > 0;
+  const unit = testUnits.find(u => u.id === id);
+  if (unit) addSupportArtillery([unit]);
+}
+
+function addSupportArtillery(units) {
+  const side = currentSupportSide();
+  const selected = new Set(supportState.selectedArtillery);
+  const additions = units.filter(u => u.side === side && !selected.has(u.id) && canIndirectFire(u));
+  if (!additions.length) return;
+  if (supportState.selectedOffBoard.length > 0) {
+    alert('盤上砲兵と盤外砲兵は協同攻撃できません (9-2-(6))');
+    return;
+  }
+  if (!canCombineSupport([...getSelectedSupportArtillery(), ...additions])) {
+    alert('同じヘクスか、互いに隣接するヘクスの砲兵を選んでください。');
+    return;
+  }
+  setSupportArtillerySelection([...selected, ...additions.map(u => u.id)]);
+}
+
+function setSupportArtillerySelection(ids) {
+  supportState.selectedArtillery = ids;
+  supportState.targetMode = ids.length > 0;
   supportState._offBoard = false;
-  supportState._firingSide = testUnits.find(u => u.name === (supportState.selectedArtillery[0] || name))?.side;
+  supportState._firingSide = currentSupportSide();
   renderSupportPhase();
   drawMap();
 }
@@ -407,11 +417,9 @@ function onSupportMapClick(col, row) {
   const hexId = toHexId(col, row);
 
   // 射程チェック（盤上砲兵の場合）
-  if (!supportState._offBoard && supportState.selectedArtillery.length > 0) {
-    for (const name of supportState.selectedArtillery) {
-      const u = testUnits.find(u2 => u2.name === name);
-      const uPos = { col: u.col, row: u.row };
-      const dist = hexDistance(uPos.col, uPos.row, col, row);
+  if (!supportState._offBoard) {
+    for (const u of getSelectedSupportArtillery()) {
+      const dist = hexDistance(u.col, u.row, col, row);
       if (dist < 3) {
         alert(`${u.name}: 近すぎます（最低3ヘクス、現在${dist}）`);
         return true;
@@ -463,8 +471,8 @@ function supportTargets(hex, side) {
 }
 
 function canCombineSupport(artillery) {
-  return artillery.length <= 2 && (artillery.length < 2 ||
-    hexDistance(artillery[0].col, artillery[0].row, artillery[1].col, artillery[1].row) <= 1);
+  return artillery.every((unit, index) => artillery.slice(index + 1).every(other =>
+    hexDistance(unit.col, unit.row, other.col, other.row) <= 1));
 }
 
 function supportRollModifier(hex, unit) {
@@ -549,7 +557,7 @@ function executeSupportFire() {
   const side = currentSupportSide();
   const hex = supportState.targetHexId;
   if (!hex) return;
-  const artillery = supportState.selectedArtillery.map(name => testUnits.find(u => u.name === name));
+  const artillery = getSelectedSupportArtillery();
   const offBoard = supportState.selectedOffBoard.map(id => SCENARIO_OFF_BOARD.find(ob => ob.id === id));
   const attack = resolveSupportAttack(side, hex, artillery, offBoard);
   if (!attack) {

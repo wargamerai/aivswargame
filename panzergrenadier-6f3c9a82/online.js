@@ -136,6 +136,7 @@ function pgOnlineSnapshot() {
   const guest = pgOtherSide(pgOnlineSeat);
   const enable = actor === guest;
   const active = pgOnlineActiveOverlay();
+  const artillery = enable ? getSelectedSupportArtillery() : [];
   pgOnlineCommands.clear();
   const state = {
     actor, ack: pgOnlineAck, notice: pgOnlineNotice,
@@ -145,7 +146,9 @@ function pgOnlineSnapshot() {
     panel: enable ? pgOnlinePanel(document.getElementById('phaseContent'), true) : '',
     overlay: active ? { id: active.id, html: pgOnlinePanel(active, enable, true) } : null,
     markers: {
-      target: supportState.targetHexId, artillery: enable ? supportState.selectedArtillery : [],
+      target: supportState.targetHexId,
+      artillery: artillery.map(u => u.name),
+      artilleryIds: artillery.map(u => u.id),
       entry: enable ? reinforcementState.entryHexes : [],
       moving: enable ? moveState.movingUnit?.id : null,
       reachable: enable ? Object.keys(moveState.validHexes || {}) : [],
@@ -190,7 +193,8 @@ function pgOnlineUseView(state) {
     return {...u, img: img.complete && img.naturalWidth ? img : null};
   }));
   supportState.targetHexId = state.markers.target;
-  supportState.selectedArtillery = state.markers.artillery;
+  supportState.selectedArtillery = state.markers.artilleryIds ??
+    testUnits.filter(u => state.markers.artillery.includes(u.name)).map(u => u.id);
   reinforcementState.entryHexes = state.markers.entry;
   moveState.movingUnit = testUnits.find(u => u.id === state.markers.moving) || null;
   moveState.validHexes = Object.fromEntries(state.markers.reachable.map(hex => [hex, true]));
