@@ -1,5 +1,5 @@
-// ガデリアンズ・ベスト — ゲームのルール（画面とは分けてある。node でも動く）
-// パットンズベスト（pattonsbest/pb_engine.js）を元に、ルールと表をガデリアンズ・ベスト v3 に置き換えたもの
+// グデーリアンズ・ベスト — ゲームのルール（画面とは分けてある。node でも動く）
+// パットンズベスト（pattonsbest/pb_engine.js）を元に、ルールと表をグデーリアンズ・ベスト v3 に置き換えたもの
 'use strict';
 if (typeof module !== 'undefined' && typeof GB === 'undefined') { global.GB = require('./gb_tables.js'); }
 // 判定の記録: JUDGE なら、すべてのダイスの判定を記録する（画面には出さない）

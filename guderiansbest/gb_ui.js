@@ -1,6 +1,6 @@
-// ガデリアンズ・ベスト — 画面（パットンズベストの画面を元にしたもの）
+// グデーリアンズ・ベスト — 画面（パットンズベストの画面を元にしたもの）
 'use strict';
-const VERSION = 'v1.1';
+const VERSION = 'v1.2';
 const $ = id => document.getElementById(id);
 const E = ENGINE;
 var VIEW = 'map';
@@ -140,7 +140,7 @@ function chooseSaveFile() { const input = $('save-file-input'); input.value = ''
 $('save-file-input').addEventListener('change', async event => {
   const file = event.currentTarget.files[0]; if (!file) return;
   try { const saved = JSON.parse((await file.text()).replace(/^﻿/, '')); if (saved?.format !== CAMPAIGN_FILE_FORMAT) throw new Error(); resumeCampaign(saved.game); }
-  catch { saveFileMessage('ガデリアンズ・ベストのセーブファイル（.json）を選んでください。'); }
+  catch { saveFileMessage('グデーリアンズ・ベストのセーブファイル（.json）を選んでください。'); }
 });
 
 // ===== 上の帯 =====
