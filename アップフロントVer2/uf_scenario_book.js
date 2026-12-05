@@ -207,7 +207,7 @@
     G: {
       name: "BLOCK CLEARING",
       player: {"faction": "us", "soldiers": [3, 4, 5, 6, 7, 8, 9, 18, 20, 25, 34], "reserves": [], "equipment": [], "pointLimit": null},
-      opponent: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 7, 9, 10, 17, 18], "reserves": [], "equipment": ["panzerfaustHolders"], "pointLimit": null},
+      opponent: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 7, 9, 10, 17, 18], "reserves": [], "equipment": ["panzerfaustHolders", "panzerfaustHolders"], "pointLimit": null},
       formationYear: null,
       deckCycles: 3,
       timeOfDay: "day",
@@ -429,7 +429,7 @@
   // シナリオ表（images/シナリオ/Scenario F〜L.gif）の国別の使用カード。[攻撃側, 守備側]
   // 書式: "番号" に ;pzf=N ;atmm=N ;dc ;radio ;R=番号（増援・H のみ）を付ける。
   // ドイツの車両は表の30→内部31（SPW 251/1）、表の31→内部1031（SdKfz 231）。
-  // パンツァーファウストの「2x」は、従来どおり1個＋選択で2個目（allowSecondPanzerfaust）。
+  // pzf=1 は2本目を選択可（allowSecondPanzerfaust）、pzf=2 は初期装備が2本。
   const sheetForces = {
     F: {
       ger: ['3-7,9,23,24,31', '3-10,23,24;pzf=1'],
@@ -442,7 +442,7 @@
       fin: ['1-9,30', '1-6,9,10,20,22'],
     },
     G: {
-      ger: ['1,8-10,12,18,22,24,40', '1-5,7,9,10,17,18;pzf=1'],
+      ger: ['1,8-10,12,18,22,24,40', '1-5,7,9,10,17,18;pzf=2'],
       rus: ['2-9,12,13,24-26,34', '2-10,12,18,22-26;atmm=3'],
       us: ['3-9,18,20,25,34', '3-8,13,18,20,22,23,27'],
       uk: ['12,15-19,21,22,42', '1,2,6,8-10,12,17,18,20'],
