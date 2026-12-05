@@ -412,7 +412,7 @@
     opponent: {"faction": "ger", "soldiers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "reserves": [], "equipment": [], "pointLimit": null},
     formationYear: null,
     deckCycles: 3,
-    timeOfDay: "day",
+    timeOfDay: "night",
     aiPolicy: "hold",
     treatAsPlainAttacker: ["PILLBOX", "MINEFIELD"],
     treatAsPlainDefender: ["PILLBOX", "MINEFIELD"],
