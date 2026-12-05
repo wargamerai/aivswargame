@@ -58,6 +58,18 @@ function mcIsAlliedOffensive(units) {
   return alliedReady >= germanReady;
 }
 
+// ========== 交差点の値（ユーザーの指示 2026-12-05） ==========
+// このゲームは交差点を取っていくのが大事。道路が3方向以上に出ているヘクス（町なら更に）を取れば、北へも西へも進める
+// 道路のないヘクスを取っても進める道がないので、攻撃の値は低い
+const _deJunctionCache = {};
+function deJunctionValue(hid) {
+  if (_deJunctionCache[hid] !== undefined) return _deJunctionCache[hid];
+  const deg = getNeighborIds(hid).filter(n => hasRoadBetween(hid, n) || hasRoadBetween(n, hid)).length;
+  let v = deg >= 3 ? (deg - 1) * 6 : deg * 2;
+  if (deg >= 3 && FACILITY_MAP && FACILITY_MAP[hid] === 't') v += 8;
+  return (_deJunctionCache[hid] = v);
+}
+
 // ========== 道路交差点・チョークポイント ==========
 function mcRoadValue(hid) {
   const roads = ROAD_MAP && ROAD_MAP[hid];
@@ -441,7 +453,9 @@ function mcCalcGermanReach() {
 // 全ユニットの全移動先の全組み合わせをシミュレーションし、最良の配置を採用
 
 // 仮盤面で戦闘をダイス3固定で解決し、盤面スコアを返す
+let _simJunctionScore = 0;
 function mcSimCombatsAndScore(simUnits) {
+  _simJunctionScore = 0;
   // 隣接する敵を見つけて戦闘を仮解決
   const germanAlive = simUnits.filter(u => u.side === 'german' && !u.eliminated && !u.exited);
   const alliedAlive = simUnits.filter(u => u.side === 'allied' && !u.eliminated && !u.exited);
@@ -501,6 +515,10 @@ function mcSimCombatsAndScore(simUnits) {
         if (retreats < defRetreatCount) defRetreatCount = retreats;
       }
 
+      // 防御側がそのヘクスから出れば、交差点の値を足す（交差点を取る攻撃を選ぶように）
+      if (result === 'DE' || ((result === 'DD' || result === 'DR')) || (result === 'EX' && defenders.length === 1)) {
+        _simJunctionScore += deJunctionValue(nid);
+      }
       // 結果を仮適用
       if (result === 'DE') {
         defenders.forEach(u => { u._simElim = true; });
@@ -549,7 +567,7 @@ function mcSimCombatsAndScore(simUnits) {
     if (u.side === 'allied' && u._simFlipped && !u._simElim) score += 10;
   }
 
-  return score;
+  return score + _simJunctionScore;
 }
 
 // ========== ドイツ軍の思考（地区別） ==========
@@ -682,6 +700,10 @@ function dePlanArea(area, stacks) {
       if (FACILITY_MAP[hid] === 'c') s += 10;
       if (nwHexes.has(hid)) s += 20;
       s += deStVithBonus(area, hid, canAdj);
+      // 連合軍のいる交差点の隣（攻撃できる位置）
+      let jv = 0;
+      for (const n of getNeighborIds(hid)) if (getUnitsAt(n).some(e => e.side === 'allied')) jv = Math.max(jv, deJunctionValue(n));
+      s += jv;
       cands.push({ hid, s });
     }
     cands.sort((a, b) => b.s - a.s);
