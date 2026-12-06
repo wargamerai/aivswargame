@@ -13,28 +13,40 @@
     const guide = [
         ["F-16の遊び方",
          "How to play F-16"],
+        ["ベトナム上空",
+         "Over Vietnam"],
         ["シナリオを選ぶ",
          "Choose a scenario"],
-        ["飛行ステータスを選ぶ",
-         "Choose a flight status"],
+        ["「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。準備ができたら「出撃」を押します。",
+         "Over Korea is a gun-only matchup between F-86s and MiG-15s. Over Vietnam pits U.S. F-4s against Soviet MiG-21s. In Over Vietnam you can set aircraft counts and weapons. Select Start when ready."],
+        ["移動コマンドの前に姿勢を選ぶ",
+         "Choose your flight status before entering commands"],
+        ["高度の低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら、数字を入力する前に「飛行ステータス」の5×5の表を見ます。矢印キーで、緑枠の開始マスから上下左右に合計2マス以内の位置を選びます。たとえば「↑を1回・→を1回」で2マスです。姿勢を維持するならそのままで構いません。",
+         "Aircraft at lower altitudes act first. On a tie, Soviet aircraft go first. On your turn, look at the 5 × 5 Flight Status grid before typing any numbers. Use the arrow keys to select a cell up to two squares from the green starting cell, counting horizontal and vertical steps together. For example, up once and right once uses both steps. You can also keep your current status."],
+        ["上下で上昇・水平・降下の姿勢、左右で直進・左旋回・右旋回の列を選びます。選んだマスの青は必要な移動距離、赤は旋回回数の上限、下段は高度変化です。損傷中や爆装中は中央の3×3だけを使えます。",
+         "Up and down select the pitch row. Left and right select the straight-flight or turning column. In the selected cell, blue is the required travel distance, red is the turn limit, and the bottom number is the altitude change. Damaged or bomb-laden aircraft can use only the central 3 × 3 cells."],
         ["移動コマンドを入力する",
          "Enter movement commands"],
-        ["移動後に射撃する",
-         "Fire after moving"],
-        ["RHミサイルを使う",
-         "Use RH missiles"],
+        ["5は1ヘクス直進。4は左旋回、6は右旋回で、選んだ列の方向にだけ旋回できます。旋回には前の旋回から1ヘクス以上の移動が必要です。F-4の水平・直進は青が5なので、「55555」と入力します。",
+         "5 moves one hex straight ahead. 4 turns left and 6 turns right. You can turn only in the direction allowed by the selected column, and you need at least one hex of movement between turns. In an F-4 at straight and level, the blue number is 5, so enter 55555."],
+        ["高度変化は8で＋1、2で−1ずつ指定します。たとえば下段が「−1/−2」なら「2」で−1、「22」で−2です。省略すると下段の最初の値を使います。Enterで経路を表示し、もう一度Enterで実行します。Escでプレビューを取り消せます。",
+         "Each 8 adds one altitude level and each 2 subtracts one. If the cell shows −1/−2, enter 2 for −1 or 22 for −2. Omitting both uses the first altitude change shown. Press Enter to preview the route, then Enter again to execute it. Esc cancels the preview."],
+        ["特殊機動（マヌーバ）を使う",
+         "Use special maneuvers"],
+        ["ラテラルロール（1／3）。水平か降下の直進列で使えます。1は左斜め、3は右斜めに1ヘクス移動し、機首の向きは維持します。青の移動距離に数え、同じコマンド内で左右を混ぜることはできません。",
+         "Lateral roll (1 or 3). In the straight-flight column at level pitch or in a dive, 1 moves one hex diagonally left and 3 diagonally right while keeping your heading. Each counts toward the required distance. Use only one side in a command."],
+        ["スプリットS（7）／インメルマン（9）。前回も今回も急降下なら7、両方とも急上昇なら9を使えます。どちらも中央3列が条件です。青の必要距離を移動してから7か9で180度反転します。高度変化は選んだマスの値を使います。",
+         "Split-S (7) and Immelmann (9). Use 7 when both your previous and current pitch are steep dive, or 9 when both are steep climb. Both require one of the central three columns. Travel the required blue distance before ending your movement with 7 or 9 to reverse heading by 180 degrees. Use the selected cell’s altitude change."],
+        ["特殊機動を実行すると、次回の姿勢は水平・直進に戻ります。",
+         "After a special maneuver, your next flight status starts at straight and level."],
+        ["射撃する（高度差を確認）",
+         "Fire and check altitude separation"],
+        ["機関砲は高度差1以内、HSミサイルは2以内です。どちらも自機の前方に目標が必要で、HSはさらに目標の後方から狙います。射程なども満たした攻撃が移動直後の射撃メニューに出ます。確率を見て、ボタンか対応する数字キーで選びます。",
+         "Guns require an altitude difference of at most 1; HS missiles allow at most 2. For both, the target must be ahead of you. An HS shot also requires you to be behind the target. Attacks that also satisfy range and other conditions appear in the fire menu after movement. Check the displayed odds and select an attack with its button or number key."],
+        ["RHミサイルは全機の行動後の専用フェイズで、前方・高度差3以内の目標にロックオンして発射します。翌ターンも前方・高度差3以内なら命中判定を行います。高度差は上下どちらでも同じ数え方です。",
+         "RH missiles have a separate phase after all aircraft have acted. Lock onto and fire at a target ahead of you with an altitude difference of at most 3. Next turn, the target must still be ahead and within 3 levels for the hit roll. Altitude difference is measured the same way above and below."],
         ["勝敗を確認する",
          "Check the result"],
-        ["「朝鮮半島上空」はF-86とMiG-15の機関砲戦です。「フリーシナリオ」では両軍の機体・機数・武装を設定できます。選んだら「出撃」を押します。",
-         "Over Korea is a gun-only matchup between F-86s and MiG-15s. In the Free Scenario you can choose the aircraft, numbers, and weapons for both sides. Select Start when ready."],
-        ["高度が低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら矢印キーで「飛行ステータス」を選びます。青い数字は移動するマス数、赤い数字は可能な旋回回数、下段は高度の変化です。",
-         "Aircraft at lower altitudes act first. On a tie, Soviet aircraft go first. On your turn, use the arrow keys to choose a flight status. Blue shows the number of hexes to move, red shows the allowed number of turns, and the bottom number shows the altitude change."],
-        ["5で1マス直進、4で左旋回、6で右旋回、8で上昇、2で降下します。たとえば水平直進で青い数字が4なら「5555」と入力します。Enterで経路を確認し、もう一度Enterで確定します。Escで確認を取り消せます。",
-         "Use 5 to move forward one hex, 4 to turn left, 6 to turn right, 8 to climb, and 2 to descend. For straight-and-level flight with a blue 4, enter 5555. Press Enter to preview the route and Enter again to commit it. Esc cancels the preview."],
-        ["移動後、距離・向き・高度差などの条件を満たすと、機関砲やHSミサイルが射撃メニューに出ます。表示された確率を見て、ボタンか対応する数字キーで選びます。HSミサイルは敵の後ろから狙います。",
-         "After moving, guns or HS missiles appear in the fire menu when range, facing, and altitude allow a shot. Check the displayed odds and select an attack by clicking it or pressing its number. HS missiles are fired from behind the target."],
-        ["RHミサイルは全機の行動が終わったあとの専用フェイズで発射します。発射した機体が目標を前方に捉え続ければ、次のターンに命中判定を行います。",
-         "RH missiles are launched in a separate phase after all aircraft have acted. Keep the target in front of the launching aircraft to resolve the hit on the following turn."],
         ["一方の機体が全滅するか、制限ターンに達すると終了です。撃墜は1機3点、損害を与えて残った機体は1機1点で、得点の多い側が勝ちです。",
          "The game ends when one side loses all its aircraft or the turn limit is reached. Score three points per aircraft shot down and one per damaged aircraft still in play. The side with the higher score wins."],
     ];
@@ -111,7 +123,8 @@
             font-size: 14px;
         }
         .play-guide li + li { margin-top: 9px; }
-        .play-guide strong { display: block; }
+        .play-guide strong, .play-guide li > span { display: block; }
+        .play-guide li > span + span { margin-top: 4px; }
 
         #tabs, #card { width: 100%; max-width: 680px; }
 
@@ -251,23 +264,28 @@
         <ol>
             <li>
                 <strong>シナリオを選ぶ</strong>
-                <span>「朝鮮半島上空」はF-86とMiG-15の機関砲戦です。「フリーシナリオ」では両軍の機体・機数・武装を設定できます。選んだら「出撃」を押します。</span>
+                <span>「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。準備ができたら「出撃」を押します。</span>
             </li>
             <li>
-                <strong>飛行ステータスを選ぶ</strong>
-                <span>高度が低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら矢印キーで「飛行ステータス」を選びます。青い数字は移動するマス数、赤い数字は可能な旋回回数、下段は高度の変化です。</span>
+                <strong>移動コマンドの前に姿勢を選ぶ</strong>
+                <span>高度の低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら、数字を入力する前に「飛行ステータス」の5×5の表を見ます。矢印キーで、緑枠の開始マスから上下左右に合計2マス以内の位置を選びます。たとえば「↑を1回・→を1回」で2マスです。姿勢を維持するならそのままで構いません。</span>
+                <span>上下で上昇・水平・降下の姿勢、左右で直進・左旋回・右旋回の列を選びます。選んだマスの青は必要な移動距離、赤は旋回回数の上限、下段は高度変化です。損傷中や爆装中は中央の3×3だけを使えます。</span>
             </li>
             <li>
                 <strong>移動コマンドを入力する</strong>
-                <span>5で1マス直進、4で左旋回、6で右旋回、8で上昇、2で降下します。たとえば水平直進で青い数字が4なら「5555」と入力します。Enterで経路を確認し、もう一度Enterで確定します。Escで確認を取り消せます。</span>
+                <span>5は1ヘクス直進。4は左旋回、6は右旋回で、選んだ列の方向にだけ旋回できます。旋回には前の旋回から1ヘクス以上の移動が必要です。F-4の水平・直進は青が5なので、「55555」と入力します。</span>
+                <span>高度変化は8で＋1、2で−1ずつ指定します。たとえば下段が「−1/−2」なら「2」で−1、「22」で−2です。省略すると下段の最初の値を使います。Enterで経路を表示し、もう一度Enterで実行します。Escでプレビューを取り消せます。</span>
             </li>
             <li>
-                <strong>移動後に射撃する</strong>
-                <span>移動後、距離・向き・高度差などの条件を満たすと、機関砲やHSミサイルが射撃メニューに出ます。表示された確率を見て、ボタンか対応する数字キーで選びます。HSミサイルは敵の後ろから狙います。</span>
+                <strong>特殊機動（マヌーバ）を使う</strong>
+                <span>ラテラルロール（1／3）。水平か降下の直進列で使えます。1は左斜め、3は右斜めに1ヘクス移動し、機首の向きは維持します。青の移動距離に数え、同じコマンド内で左右を混ぜることはできません。</span>
+                <span>スプリットS（7）／インメルマン（9）。前回も今回も急降下なら7、両方とも急上昇なら9を使えます。どちらも中央3列が条件です。青の必要距離を移動してから7か9で180度反転します。高度変化は選んだマスの値を使います。</span>
+                <span>特殊機動を実行すると、次回の姿勢は水平・直進に戻ります。</span>
             </li>
             <li>
-                <strong>RHミサイルを使う</strong>
-                <span>RHミサイルは全機の行動が終わったあとの専用フェイズで発射します。発射した機体が目標を前方に捉え続ければ、次のターンに命中判定を行います。</span>
+                <strong>射撃する（高度差を確認）</strong>
+                <span>機関砲は高度差1以内、HSミサイルは2以内です。どちらも自機の前方に目標が必要で、HSはさらに目標の後方から狙います。射程なども満たした攻撃が移動直後の射撃メニューに出ます。確率を見て、ボタンか対応する数字キーで選びます。</span>
+                <span>RHミサイルは全機の行動後の専用フェイズで、前方・高度差3以内の目標にロックオンして発射します。翌ターンも前方・高度差3以内なら命中判定を行います。高度差は上下どちらでも同じ数え方です。</span>
             </li>
             <li>
                 <strong>勝敗を確認する</strong>
@@ -278,7 +296,7 @@
     <!-- タブ -->
     <div id="tabs">
         <button class="tab-btn" onclick="selectTab(0, this)">🇰🇷 朝鮮半島上空</button>
-        <button class="tab-btn" onclick="selectTab(1, this)">🆓 フリーシナリオ</button>
+        <button class="tab-btn" onclick="selectTab(1, this)">ベトナム上空</button>
     </div>
 
     <!-- メインカード -->
@@ -338,7 +356,10 @@
                 redForce:   "MiG-15 × <span id='red-preview-0'>2</span>機（AI）<br><small>初期高度: 10+1D6（友軍同高度）／ 機関砲4発（fチャート）</small>"
             },
             {
-                name:            "フリーシナリオ",
+                name:            "ベトナム上空",
+                scenarioKey:     "フリーシナリオ", // Existing key in the scenario engine.
+                blueAircraft:    "F-4",
+                redAircraft:     "Mig-21",
                 map:             "54 × 28 ヘクス",
                 mapMaxC:         27,
                 mapMaxR:         53,
@@ -352,7 +373,6 @@
             }
         ];
 
-        const AIRCRAFT_LIST = ['F-86','Mig-15','F-4','F-105','Mig-17','Mig-21','F-15','F-14','F16'];
         const GUN_RANKS = ['A','B','C','E','F','G'];
         const MISSILE_TYPES = ['米国初期','米国発達','ソ連','フランス'];
 
@@ -367,7 +387,7 @@
                 for (let i = 0; i <= 10; i++) h += '<option value="'+i+'"'+(i==selected?' selected':'')+'>'+i+'</option>';
                 return h + '</select>';
             }
-            return '<div class="cfg-row">機体: '+sel(prefix+'-aircraft', AIRCRAFT_LIST, def.aircraft)+'</div>'
+            return '<div class="cfg-row">機体: <strong>'+def.aircraft.replace(/^Mig-/, 'MiG-')+'</strong></div>'
                 + '<div class="cfg-row">機体数: '+num(prefix+'-count', def.count)+'</div>'
                 + '<div class="cfg-row">機関砲: '+sel(prefix+'-gun-rank', GUN_RANKS, def.gunRank)+' × '+num(prefix+'-gun-ammo', def.gunAmmo)+'発</div>'
                 + '<div class="cfg-row">ミサイル: '+sel(prefix+'-missile-type', MISSILE_TYPES, def.missileType)+'</div>'
@@ -388,7 +408,7 @@
             const rcBox = document.getElementById('red-count-box');
 
             if (index === 1) {
-                // フリーシナリオ：カスタム設定UI
+                // ベトナム上空：機種を固定し、機数と武装を選ぶ
                 rcBox.style.display = 'none';
                 document.getElementById('scenario-info').innerHTML =
                     '<h2>'+sc.name+'</h2>'
@@ -397,10 +417,10 @@
                     + '<p><strong>勝利条件:</strong> '+sc.victory+'</p>'
                     + '<div class="team-row">'
                     + '<div class="team-box team-blue"><strong>【米軍 🟦】</strong>'
-                    + buildSideConfig('blue', {aircraft:'F-4', count:2, gunRank:'A', gunAmmo:3, missileType:'米国初期', hs:4, rh:4})
+                    + buildSideConfig('blue', {aircraft:sc.blueAircraft, count:2, gunRank:'A', gunAmmo:3, missileType:'米国初期', hs:4, rh:4})
                     + '</div>'
                     + '<div class="team-box team-red"><strong>【ソ連軍 🟥】</strong>'
-                    + buildSideConfig('red', {aircraft:'Mig-21', count:3, gunRank:'B', gunAmmo:5, missileType:'ソ連', hs:2, rh:0})
+                    + buildSideConfig('red', {aircraft:sc.redAircraft, count:3, gunRank:'B', gunAmmo:5, missileType:'ソ連', hs:2, rh:0})
                     + '</div></div>';
             } else {
                 rcBox.style.display = '';
@@ -429,7 +449,7 @@
             const mode = document.querySelector('input[name="playMode"]:checked').value;
 
             let config = {
-                scenario: sc.name,
+                scenario: sc.scenarioKey ?? sc.name,
                 mode:     mode,
                 mapMaxC:  sc.mapMaxC,
                 mapMaxR:  sc.mapMaxR,
@@ -437,9 +457,9 @@
             };
 
             if (currentIndex === 1) {
-                // フリーシナリオ：カスタム設定
+                // ベトナム上空：機種はシナリオ設定から取得
                 config.blueConfig = {
-                    aircraft:    document.getElementById('blue-aircraft').value,
+                    aircraft:    sc.blueAircraft,
                     count:       parseInt(document.getElementById('blue-count').value),
                     gunRank:     document.getElementById('blue-gun-rank').value,
                     gunAmmo:     parseInt(document.getElementById('blue-gun-ammo').value),
@@ -448,7 +468,7 @@
                     rhCount:     parseInt(document.getElementById('blue-rh').value)
                 };
                 config.redConfig = {
-                    aircraft:    document.getElementById('red-aircraft').value,
+                    aircraft:    sc.redAircraft,
                     count:       parseInt(document.getElementById('red-count').value),
                     gunRank:     document.getElementById('red-gun-rank').value,
                     gunAmmo:     parseInt(document.getElementById('red-gun-ammo').value),
