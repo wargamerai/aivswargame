@@ -121,7 +121,7 @@ const BulgeLLM = (() => {
 
   const SYSTEM = 'あなたはボードウォーゲーム「激突！バルジ突破作戦」で連合軍を指揮する熟練プレイヤーです。' +
     '1944年12月のアルデンヌで、ドイツ軍の突破を食い止め、勝利条件の都市を守ります。' +
-    '部隊を孤立させない、道路と都市を押さえる、守りやすい地形（森・尾根・市街地・要塞・川の後ろ）に入る、敵の進路をふさぐ、有利な時だけ攻撃する、ことを考えてください。' +
+    '部隊を孤立させない、道路と都市を押さえる、ドイツ軍の移動やリアクションで包囲されそうな部隊は都市にいるのでなければ囲まれる前に後退する、守りやすい地形（森・尾根・市街地・要塞・川の後ろ）に入る、敵の進路をふさぐ、有利な時だけ攻撃する、ことを考えてください。' +
     '答えは指示された形の JSON だけで返してください。reason は日本語で3行以内です。候補にないものは指定できません。';
 
   async function call(text) {
@@ -174,11 +174,39 @@ const BulgeLLM = (() => {
     return out;
   }
 
+  // ---------- 包囲の危険（ユーザーの指示 2026-12-06: ドイツの移動・リアクションで包囲される可能性があれば、都市でなければ後退する）
+  //   周りの6ヘクスがすべて、ドイツ軍の支配地域か、ドイツ軍が動いて入れるヘクスなら「包囲の恐れ」（ai.js の encirclementRisk と同じ考え方）
+  function germanThreat(state) {
+    const board = { ...state, phase: 'move', turnSide: 'german' };
+    const gs = germansOf(state);
+    const coverage = R.unitCoverage(gs), reach = new Set();
+    for (const g of gs) {
+      if (g.disrupted || !g.movement) continue;
+      for (const support of [null, ...R.moveChits(g)])
+        for (const mode of g.mechanized ? ['normal', 'mechanized'] : ['normal']) {
+          let routes; try { routes = R.movementOptions(board, g.id, { mode, support }); } catch (e) { routes = new Map(); }
+          for (const hex of routes.keys()) reach.add(hex);
+        }
+    }
+    const atRisk = hex => { const n = R.neighbors(hex); return R.isEncircled(hex, coverage) || (n.length === 6 && n.every(h => coverage.has(h) || reach.has(h))); };
+    return { coverage, reach, atRisk };
+  }
+  /** 包囲の恐れがあり、都市にいない部隊 */
+  function mustRetreat(state, threat) {
+    return R.onMap(state, 'allied').filter(u => !u.marker && !u.disrupted && !R.city(u.hex) && threat.atRisk(u.hex));
+  }
+  /** 後退先: 包囲の恐れのないヘクス。連絡線の通じる所、都市・森・尾根、敵から離れた所を先に */
+  function retreatList(state, u, cands, threat) {
+    const near = nearFn(state), here = near(u.hex), line = R.lines(state, 'allied');
+    const score = h => (line.has(h) ? 6 : 0) + (R.city(h) ? 4 : 0) + (R.forest(h) || R.ridge(h) ? 2 : 0) + (near(h) > here ? 3 : 0) - Math.abs(near(h) - (here + 2));
+    return [...cands.keys()].filter(h => !threat.atRisk(h)).sort((a, b) => score(b) - score(a));
+  }
   // ---------- 移動
   function moveOptions(state) {
     const near = nearFn(state), gHex = new Set(germansOf(state).map(u => u.hex));
-    const L = ['動ける部隊と、動ける先の候補（今の場所に留まるなら指示しない）:'];
-    const options = {};
+    const threat = germanThreat(state), risky = new Set(mustRetreat(state, threat).map(u => u.id));
+    const L = ['動ける部隊と、動ける先の候補（今の場所に留まるなら指示しない。「包囲の恐れ」の部隊は後退先へ動かすこと）:'];
+    const options = {}, retreats = {};
     for (const u of R.onMap(state, 'allied').filter(u => !u.marker)) {
       const cands = new Map();
       for (const mode of ['normal', 'mechanized']) {
@@ -188,27 +216,45 @@ const BulgeLLM = (() => {
       }
       if (!cands.size) continue;
       options[u.id] = cands;
-      const list = [...cands.keys()].sort((a, b) => near(a) - near(b)).slice(0, 40);
-      L.push(`- ${u.id} ${u.name}（今 ${u.hex}）候補: ` + list.map(h => `${h}(${R.terrainName(h)}${D.cities[h] ? '・' + D.cities[h] : ''}${R.neighbors(h).some(n => gHex.has(n)) ? '・敵に隣接' : ''})`).join(' '));
+      // 敵に近い順だけだと、後ろへ下がる先が候補から落ちる。後退先（包囲の恐れのない、敵から離れた所）も必ず入れる
+      const back = retreatList(state, u, cands, threat);
+      if (risky.has(u.id)) retreats[u.id] = back;
+      const list = [...new Set([...back.slice(0, 15), ...[...cands.keys()].sort((a, b) => near(a) - near(b)).slice(0, 30)])];
+      const tag = h => `${h}(${R.terrainName(h)}${D.cities[h] ? '・' + D.cities[h] : ''}${R.neighbors(h).some(n => gHex.has(n)) ? '・敵に隣接' : ''}${threat.atRisk(h) ? '・包囲の恐れ' : ''})`;
+      L.push(`- ${u.id} ${u.name}（今 ${u.hex}${risky.has(u.id) ? '・包囲の恐れ' : ''}）候補: ` + list.map(tag).join(' ') +
+        (risky.has(u.id) ? `\n  後退先: ${back.slice(0, 15).map(tag).join(' ') || 'なし'}` : ''));
     }
-    return { text: L.join('\n'), options };
+    return { text: L.join('\n'), options, retreats, risky };
   }
   function moves(state, done) {
     if (!active()) return;
-    const { text, options } = moveOptions(state);
+    const { text, options, retreats, risky } = moveOptions(state);
     if (!Object.keys(options).length) return;
     consult('移動', board(state).join('\n') + text +
-      '\n\n連合軍の移動を決めてください。形: {"orders":[{"unit":"部隊ID","to":"ヘクス番号"}],"reason":"..."}', ans => {
+      '\n\n決まり: 「包囲の恐れ」の部隊は、都市にいるのでなければ、囲まれる前に後退先へ動かすこと。' +
+      '\n連合軍の移動を決めてください。形: {"orders":[{"unit":"部隊ID","to":"ヘクス番号"}],"reason":"..."}', ans => {
       const plan = [];
-      let dropped = 0;
+      let dropped = 0, forced = 0;
+      const threat = germanThreat(state);
       for (const o of Array.isArray(ans.orders) ? ans.orders : []) {
         const to = String(o.to), mode = options[o.unit] && options[o.unit].get(to);
+        // 包囲の恐れの部隊を、また包囲の恐れのある所へ動かす手は使わない（下でプログラムが後退させる）
+        if (risky.has(o.unit) && threat.atRisk(to) && !R.city(to)) { dropped++; continue; }
         const order = { unit: o.unit, to, mode, support: null };
         if (!mode || R.previewMoves(state, [...plan, order]).rejected.length) { dropped++; continue; }
         plan.push(order);
       }
+      // Claude が後退させなかった「包囲の恐れ」の部隊は、プログラムが後退先へ動かす
+      for (const id of risky) {
+        if (plan.some(o => o.unit === id)) continue;
+        for (const to of retreats[id] || []) {
+          const order = { unit: id, to, mode: options[id].get(to), support: null };
+          if (R.previewMoves(state, [...plan, order]).rejected.length) continue;
+          plan.push(order); forced++; break;
+        }
+      }
       done(plan);
-      return `移動${plan.length}部隊${dropped ? '・ルールに合わず捨てた手' + dropped : ''}`;
+      return `移動${plan.length}部隊${forced ? '・包囲を避けて後退させた部隊' + forced : ''}${dropped ? '・ルールに合わず捨てた手' + dropped : ''}`;
     }, () => {}, state, safe(() => BulgeAI.moves(state)));
   }
 

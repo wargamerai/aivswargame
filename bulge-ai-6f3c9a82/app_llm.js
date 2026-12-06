@@ -734,7 +734,10 @@ AIが返却する超過分 ${trail.excess.length}枚　${chits}${loss}`;
     // ただし、このあと控えている戦闘の攻撃に加わる部隊は、その攻撃のために動かさない
     if (automate && !practice && state.phase === 'advance' && !germanTurn()) {
       const later = new Set((state.combat.queue || []).flatMap(battle => battle.attackers || []));
-      const pick = R.advanceCandidates(state).filter(id => !later.has(id))
+      // 前進すると大事な都市が空になる部隊は前進させない（ユーザーの指示 2026-12-06: バストーニュの部隊が前進して、空いた都市を取られた）
+      const keyCities = new Set([...R.finalVictoryCities, ...BulgeData.victoryCities, '2410']);
+      const leavesCity = id => { const u = R.unitById(state, id); return u && keyCities.has(u.hex) && !R.at(state, u.hex).some(o => o.side === 'allied' && !o.marker && o.id !== id); };
+      const pick = R.advanceCandidates(state).filter(id => !later.has(id) && !leavesCity(id))
         .map(id => R.unitById(state, id)).sort((a, b) => b.attack - a.attack)[0];
       const result = R.apply(state, {type: 'advance', unit: pick ? pick.id : null, side: R.actor(state)});
       if (result.ok) {
