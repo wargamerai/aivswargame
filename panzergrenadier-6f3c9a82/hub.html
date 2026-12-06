@@ -1135,22 +1135,41 @@ function getActiveLeaderForUnit(unit, abilityType) {
 // 指揮官負傷チェック — 16-3-(1): スタック内ユニットが損害を受けた時（1回の攻撃につき1回）
 // ダイス0 → 除去
 function checkLeaderCasualty(hexId, side) {
-  const leader = getLeaderInHex(hexId, side);
-  if (!leader) return null;
-  const roll = Math.floor(Math.random() * 10);
-  if (roll === 0) {
-    leader.status = 'eliminated';
-    addLog('init', `⚠ ${leader.name} 負傷！（ダイス: ${roll}）→ 除去`);
-    return { leader, roll, wounded: true };
+  // 16-3-(4): スタックが全滅したときは負傷チェックの代わりに戦死チェック（checkLeaderOnStackEliminated）だけを行う
+  // 16-3-(7): 指揮官が2人以上いれば、それぞれ振る（2026-12-07）
+  const leaders = units.filter(u => u.hexId === hexId && u.type === 'leader' && u.side === side && u.status !== 'eliminated');
+  if (!leaders.length) return null;
+  const alive = units.some(u => u.hexId === hexId && u.side === side &&
+    u.type !== 'leader' && u.type !== 'dummy' && u.status !== 'eliminated');
+  if (!alive) return null;
+  let first = null;
+  for (const leader of leaders) {
+    const roll = Math.floor(Math.random() * 10);
+    const wounded = roll === 0;
+    if (wounded) {
+      leader.status = 'eliminated';
+      addLog('init', `⚠ ${leader.name} 負傷！（ダイス: ${roll}）→ 除去`);
+    }
+    if (!first) first = { leader, roll, wounded };
   }
-  return { leader, roll, wounded: false };
+  return first;
 }
 
 // 16-3-(3): スタック壊滅時の指揮官チェック
 // ダイス0-4 → 指揮官も除去、5-9 → 最寄り味方へワープ（味方なし→援軍と再登場）
 function checkLeaderOnStackEliminated(hexId, side) {
-  const leader = getLeaderInHex(hexId, side);
+  // 16-3-(7): 指揮官が2人以上いれば、それぞれ振る
+  const leaders = units.filter(u => u.hexId === hexId && u.type === 'leader' && u.side === side && u.status !== 'eliminated');
+  if (leaders.length > 1) {
+    const results = leaders.map(leader => pgLeaderStackEliminated(leader, hexId, side));
+    return results[0];
+  }
+  const leader = leaders[0];
   if (!leader) return null;
+  return pgLeaderStackEliminated(leader, hexId, side);
+}
+
+function pgLeaderStackEliminated(leader, hexId, side) {
   // 同ヘクスに生存ユニット（指揮官以外）がいるか
   const aliveUnits = units.filter(u =>
     u.hexId === hexId && u.side === side &&
@@ -1204,11 +1223,11 @@ function findNearestFriendlyHex(srcHexId, side) {
   return bestHex;
 }
 
-// 16-3-(4): 指揮官単独で敵射程内にいる場合、敵ユニットごとに負傷チェック
-// ダイス0-4 → 死亡
+// 16-3-(6): 指揮官単独で敵射程内にいる場合、敵ユニットごとに負傷チェック
+// 負傷チェック（16-3-(1)と同じ）: ダイス0 → 除去。敵は実際には撃たない（2026-12-07 有効にした）
 function checkLoneLeaderDanger(leader) {
   if (!leader || leader.type !== 'leader' || leader.status === 'eliminated') return [];
-  if (!leader.hexId || leader.hexId === 'reinforcement') return [];
+  if (!leader.hexId || leader.hexId === 'reinforcement' || leader.col < 0) return [];
   // 同ヘクスに味方ユニットがいるか
   const friendlies = units.filter(u =>
     u.hexId === leader.hexId && u.side === leader.side &&
@@ -1223,15 +1242,17 @@ function checkLoneLeaderDanger(leader) {
   units.forEach(enemy => {
     if (enemy.side === leader.side || enemy.status === 'eliminated') return;
     if (enemy.type === 'leader' || enemy.type === 'dummy') return;
-    if (!enemy.hexId || enemy.hexId === 'reinforcement') return;
+    if (!enemy.hexId || enemy.hexId === 'reinforcement' || enemy.col < 0 || enemy.status === 'resupply') return;
+    if (STACK_EXEMPT_TYPES.includes(enemy.type)) return;
     const enemyPos = fromHexId(enemy.hexId);
     // 射程内か（ヘクス距離で判定）
     const dist = hexDistance(leaderPos.col, leaderPos.row, enemyPos.col, enemyPos.row);
     if (dist <= (enemy.range || 1)) {
+      if (leader.status === 'eliminated') return;
       const roll = Math.floor(Math.random() * 10);
-      if (roll <= 4) {
+      if (roll === 0) {
         leader.status = 'eliminated';
-        addLog('init', `⚠ ${leader.name}: 単独で${enemy.name}の射程内（ダイス: ${roll}）→ 死亡`);
+        addLog('init', `⚠ ${leader.name}: 単独で${enemy.name}の射程内（ダイス: ${roll}）→ 負傷・除去`);
         results.push({ enemy, roll, killed: true });
         return; // 死んだら終了
       } else {
@@ -1468,8 +1489,8 @@ function renderPhase() {
     // 未配置の援軍がいたら配置フェイズ（先攻側を先に）
     const atkSide = G.initiative;
     const defSide = atkSide === 'german' ? 'allied' : 'german';
-    const atkUndeployed = testUnits.filter(u => u.reinforcement && !u.reinforcement.deployed && u.col < 0 && u.side === atkSide);
-    const defUndeployed = testUnits.filter(u => u.reinforcement && !u.reinforcement.deployed && u.col < 0 && u.side === defSide);
+    const atkUndeployed = testUnits.filter(u => u.reinforcement && !u.reinforcement.deployed && !u.reinforcement.offMap && u.col < 0 && u.side === atkSide);
+    const defUndeployed = testUnits.filter(u => u.reinforcement && !u.reinforcement.deployed && !u.reinforcement.offMap && u.col < 0 && u.side === defSide);
 
     // AI同士なら援軍を自動配置してスキップ
     // AI同士の援軍配置はaiAutoMoveで処理する
@@ -1526,6 +1547,10 @@ function nextPhase() {
   }
   // ダイス援軍はイニシアチブ確定後にロールするが、配置は移動フェイズ
   // （ロール結果はdeployDiceReinforcementsで移動フェイズ時に処理）
+  // 16-3-(6): 移動のフェイズが終わる時、単独で敵の射程内にいる指揮官は負傷チェック（2026-12-07）
+  if (['moveFire', 'defMove'].includes(PHASES[G.phase].id)) {
+    units.filter(u => u.type === 'leader' && u.status !== 'eliminated').forEach(checkLoneLeaderDanger);
+  }
   G.phase++;
   if (G.phase >= PHASES.length) {
     G.phase = PHASES.length - 1;
@@ -2963,6 +2988,21 @@ function buildUnitsFromScenario(scenario) {
 }
 
 // 援軍を投入（スタック制限を考慮して入口ヘクスに分散配置）
+// 人が動かす側か（通信対戦は除く）
+function pgHumanControls(side) {
+  return G.gameMode === 'pvp' || (G.gameMode === 'pvai' && side === G.playerSide);
+}
+
+// 地図外に置く（入場前の増援）
+function pgPutOffMap(u) {
+  u.col = -1; u.row = -1; u.x = -1000; u.y = -1000;
+  u.hexId = null;
+  u.moveComplete = false;
+  u._pgEntering = false;
+  if (u.reinforcement) u.reinforcement.deployed = false;
+  if (typeof directFireState !== 'undefined' && directFireState.movedUnits) directFireState.movedUnits.delete(u.id || u.name);
+}
+
 function deployReinforcements(scenario, turn) {
   const reinforcements = scenario.reinforcements.filter(r => r.turn === turn);
   reinforcements.forEach(r => {
@@ -3028,7 +3068,17 @@ function deployReinforcements(scenario, turn) {
 
       const pos = fromHexId(targetHexId);
       const center = getHexCenter(pos.col, pos.row);
+      const offMap = pgHumanControls(r.side);
       batch.forEach(u => {
+        if (offMap) {
+          // 人が動かす側は地図外で待たせ、移動・射撃フェイズで入口ヘクスから入場させる（19-4。2026-12-07）
+          u.reinforcement = { deployed: false, offMap: true, entryHexes: r.entryHexes, entryHex: targetHexId };
+          pgPutOffMap(u);
+          assignLeaderBack(scenario, u);
+          if (!u.id) u.id = `${u.name || u.unitName || 'unit'}_${turn}_${testUnits.length}`;
+          testUnits.push(u);
+          return;
+        }
         u.col = pos.col;
         u.row = pos.row;
         u.x = center.x;
@@ -3169,6 +3219,15 @@ function deployDiceReinforcements(scenario, turn, initiative) {
       const pos = fromHexId(targetHexId);
       const center = getHexCenter(pos.col, pos.row);
       batch.forEach(u => {
+        if (pgHumanControls(u.side)) {
+          // 人が動かす側は地図外で待たせる（2026-12-07）
+          u.reinforcement = { deployed: false, offMap: true, entryHexes, entryHex: targetHexId };
+          pgPutOffMap(u);
+          assignLeaderBack(scenario, u);
+          if (!u.id) u.id = `${u.name || u.unitName || 'unit'}_${turn}_${testUnits.length}`;
+          testUnits.push(u);
+          return;
+        }
         u.col = pos.col;
         u.row = pos.row;
         u.x = center.x;
@@ -4441,8 +4500,8 @@ window.addEventListener('popstate', () => {
 <script src="phase_initiative.js"></script>
 <script src="phase_recovery.js"></script>
 <script src="phase_support.js?v=20261206-pg-support"></script>
-<script src="phase_movefire.js?v=20261205-pg-v03"></script>
-<script src="movement_orders.js?v=20261205-pg-v03"></script>
+<script src="phase_movefire.js?v=20261207-pg-v04"></script>
+<script src="movement_orders.js?v=20261207-pg-v04"></script>
 <script src="online.js?v=20261206-pg-support"></script>
 <script src="phase_air.js"></script>
 <script src="ai_placement.js"></script>
@@ -4460,7 +4519,7 @@ window.addEventListener('popstate', () => {
 (function() {
   var sid = parseInt(new URLSearchParams(window.location.search).get('scenario')) || 2;
   if (sid >= 3) {
-    document.write('<script src="ai_blackboard.js?v=20261120-pg-stack"><\/script>');
+    document.write('<script src="ai_blackboard.js?v=20261207-pg-v04"><\/script>');
   } else {
     document.write('<script src="ai_german_s2.js?v=20261120-pg-stack"><\/script>');
     document.write('<script src="ai_allied_s2.js?v=20261120-pg-stack"><\/script>');
@@ -4469,7 +4528,7 @@ window.addEventListener('popstate', () => {
 </script>
 <script>
 // API版（title.html?llm=1 から入った時だけ）: AI 側の判断を Claude に考えさせる（pg_llm.js）
-if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=4"><\/script>');
+if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=20261207-pg-v04"><\/script>');
 </script>
 
 <script>

@@ -86,7 +86,7 @@ class Blackboard {
 
   analyze() {
     const alive = testUnits.filter(u =>
-      u.status !== 'eliminated' && u.type !== 'dummy' && u.type !== 'leader'
+      u.status !== 'eliminated' && u.type !== 'dummy' && u.type !== 'leader' && u.col >= 0
     );
     this.friendlyUnits = alive.filter(u => u.side === this.side);
     this.enemyUnits = alive.filter(u => u.side === this.enemySide);

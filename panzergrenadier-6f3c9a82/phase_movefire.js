@@ -364,13 +364,52 @@ function getRLeaderLinkedHexes(hexId, side) {
 // 指定ヘクスがR指揮官経由で繋がっているか（shooterとmainShooterが同じR指揮官ネットワーク内か）
 function areLinkedByRLeader(hex1, hex2, side) {
   if (hex1 === hex2) return true;
-  // hex1のR指揮官チェック
-  const linked1 = getRLeaderLinkedHexes(hex1, side);
-  if (linked1.includes(hex2)) return true;
-  // hex2のR指揮官チェック
-  const linked2 = getRLeaderLinkedHexes(hex2, side);
-  if (linked2.includes(hex1)) return true;
+  // 11-5-(2)・16-2 R: 指揮官の指揮範囲（R なら自分のヘクスと隣接ヘクス）に両方が入っていればよい。
+  // 指揮官が第3のヘクスにいる場合も含める（2026-12-07）
+  const leaderHexes = new Set(testUnits.filter(u => u.type === 'leader' && u.side === side &&
+    u.status !== 'eliminated' && u.hexId && u.col >= 0).map(u => u.hexId));
+  for (const hex of leaderHexes) {
+    const range = getRLeaderLinkedHexes(hex, side);
+    if (range.includes(hex1) && range.includes(hex2)) return true;
+  }
   return false;
+}
+
+// 主ヘクスと指揮範囲でつながっている、まだ加えていない味方ヘクス
+function pgLinkedFriendlyHexes(mainHex, side, included) {
+  const hexes = new Set(testUnits.filter(u => u.side === side && u.status !== 'eliminated' &&
+    u.col >= 0 && u.hexId && !STACK_EXEMPT_TYPES.includes(u.type)).map(u => u.hexId));
+  return [...hexes].filter(h => h !== mainHex && !included.includes(h) && areLinkedByRLeader(mainHex, h, side));
+}
+
+function pgLinkedHexButtons(hexes, fn) {
+  if (!hexes.length) return '';
+  return `<div style="font-size:0.75em;color:var(--pg-muted);margin:2px 0;">指揮範囲の味方を加える：` +
+    hexes.map(h => `<button type="button" class="btn-sm" onclick="${fn}('${h}')">${h}</button>`).join(' ') + `</div>`;
+}
+
+function pgAddFireHex(hexId) {
+  const df = directFireState;
+  if (!df.atkHexId || !areLinkedByRLeader(df.atkHexId, hexId, df.activeSide)) return;
+  df.atkAdjacentHexes = df.atkAdjacentHexes || [df.atkHexId];
+  if (!df.atkAdjacentHexes.includes(hexId)) df.atkAdjacentHexes.push(hexId);
+  updateFireRange();
+  renderMoveFirePhase();
+  drawMap();
+}
+
+function pgAddAssaultHex(hexId) {
+  const activeSide = directFireState.activeSide || G.initiative;
+  if (!assaultState.atkHexId || !areLinkedByRLeader(assaultState.atkHexId, hexId, activeSide)) return;
+  if (!assaultState.atkAdjacentHexes.includes(hexId)) assaultState.atkAdjacentHexes.push(hexId);
+  testUnits.filter(u =>
+    u.hexId === hexId && u.side === activeSide &&
+    u.status !== 'eliminated' && u.type !== 'dummy' && u.type !== 'leader' && u.col >= 0
+  ).forEach(u => {
+    if (canAssault(u).can) assaultState.atkChecked.add(u.id || u.name);
+  });
+  renderAssaultPhase();
+  drawMap();
 }
 
 // サプライズ・アタック判定 (11-7)
@@ -869,9 +908,91 @@ function pgToggleStackChecks(button, checked) {
   drawMap();
 }
 
+// ===== 地図外の増援（入場待ち）。触っても移動済みにしない（2026-12-07） =====
+const pgOffMapPick = new Set();
+
+function pgOffMapUnits(side) {
+  return testUnits.filter(u => u.side === side && u.status !== 'eliminated' &&
+    u.reinforcement && u.reinforcement.offMap && !u.reinforcement.deployed);
+}
+
+function pgOffMapPanel(side) {
+  if (pgAIReview || !side || typeof pgHumanControls !== 'function' || !pgHumanControls(side)) return '';
+  const waiting = pgOffMapUnits(side);
+  if (!waiting.length) return '';
+  const byEntry = new Map();
+  for (const u of waiting) {
+    const key = (u.reinforcement.entryHexes || [u.reinforcement.entryHex]).join(',');
+    if (!byEntry.has(key)) byEntry.set(key, []);
+    byEntry.get(key).push(u);
+  }
+  let html = `<div style="color:var(--pg-accent);font-weight:bold;font-size:0.85em;margin:6px 0 2px;">▼ 地図外（入場待ち）</div>`;
+  for (const [key, list] of byEntry) {
+    html += `<div style="padding:4px;background:var(--pg-shade);border:1px dashed var(--pg-line);border-radius:4px;margin-bottom:2px;">`;
+    html += `<div style="color:var(--pg-muted);font-size:0.7em;">入口ヘクス ${key}</div>`;
+    for (const u of list) {
+      const uid = u.id || u.name;
+      html += `<button type="button" class="btn-sm pg-unit-row pg-unit-pick" value="${pgCheckboxValue(uid)}" aria-pressed="${pgOffMapPick.has(uid)}" onclick="pgToggleOffMapPick(this.value)">`;
+      html += pgUnitLabel(u).outerHTML;
+      html += u.type === 'leader' ? '' : `<span style="color:var(--pg-muted);font-size:0.75em;">fp${u.fpAT}/${u.fpSoft} R${u.range} 移動${u.move}</span>`;
+      html += `</button>`;
+    }
+    const picked = list.filter(u => pgOffMapPick.has(u.id || u.name));
+    if (picked.length && directFireState.mode !== 'moving') {
+      html += `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">`;
+      for (const hex of key.split(',')) {
+        html += `<button type="button" class="dice-btn" style="font-size:0.8em;padding:4px 10px;" onclick="pgEnterFromOffMap('${hex}')">${hex} から入場して移動</button>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function pgToggleOffMapPick(uid) {
+  if (pgOffMapPick.has(uid)) pgOffMapPick.delete(uid);
+  else pgOffMapPick.add(uid);
+  renderMoveFirePhase();
+  drawMap();
+}
+
+function pgEnterFromOffMap(entryHex) {
+  if (pgAIReview || directFireState.mode === 'moving') return;
+  const side = directFireState.activeSide;
+  const group = pgOffMapUnits(side).filter(u => pgOffMapPick.has(u.id || u.name) &&
+    (u.reinforcement.entryHexes || [u.reinforcement.entryHex]).includes(entryHex));
+  if (!group.length) return;
+  if (pgEnemyAt(side, entryHex)) {
+    addLog('move', `${entryHex} に敵がいるため入場できません`);
+    renderMoveFirePhase();
+    return;
+  }
+  const here = testUnits.filter(u => pgOnMap(u) && u.hexId === entryHex && !STACK_EXEMPT_TYPES.includes(u.type)).length;
+  const coming = group.filter(u => !STACK_EXEMPT_TYPES.includes(u.type)).length;
+  if (here + coming > STACK_LIMIT) {
+    addLog('move', `${entryHex} はスタック上限を超えるため入場できません（いま${here}・入場${coming}）`);
+    renderMoveFirePhase();
+    return;
+  }
+  const pos = fromHexId(entryHex);
+  const center = getHexCenter(pos.col, pos.row);
+  for (const u of group) {
+    Object.assign(u, {col: pos.col, row: pos.row, x: center.x, y: center.y, hexId: entryHex});
+    u.reinforcement.deployed = true;
+    u._pgEntering = true;
+    pgOffMapPick.delete(u.id || u.name);
+  }
+  addLog('move', `${group.map(u => u.name).join(', ')}：地図外から ${entryHex} に入場`);
+  const ordered = [...group.filter(u => u.type !== 'leader'), ...group.filter(u => u.type === 'leader')];
+  pgBeginMove(ordered);
+}
+
 function pgFriendlyUnits(hexId) {
+  // 指揮官も一覧に出して選べるようにする（16-2-(4) 指揮官は移動ユニットとスタックして移動できる。2026-12-07）
   return testUnits.filter(unit => pgOnMap(unit) && unit.hexId === hexId &&
-    unit.side === directFireState.activeSide && !STACK_EXEMPT_TYPES.includes(unit.type));
+    unit.side === directFireState.activeSide && unit.type !== 'dummy' &&
+    (unit.type === 'leader' || !STACK_EXEMPT_TYPES.includes(unit.type)));
 }
 
 function pgPickedFriendlyUnits() {
@@ -1111,7 +1232,7 @@ function renderMoveFirePhase() {
       html += `<div class="pg-moving-units">${(ms._stackMoving || [u]).filter(pgOnMap).map(unit => pgUnitLabel(unit).outerHTML).join('')}</div>`;
       html += '<div class="pg-move-legend"><span>青枠＝移動可能</span><span>黄枠＝現在地</span></div>';
       const combatUnits = (ms._stackMoving || [u]).filter(unit => pgOnMap(unit) && unit.type !== 'leader');
-      const fullMP = Math.min(...combatUnits.map(unit => unit.move || 0));
+      const fullMP = Math.min(...(combatUnits.length ? combatUnits : (ms._stackMoving || [u])).map(unit => unit.move || 0));
       const startingMP = ms.cautious ? Math.floor(fullMP / 2) : fullMP;
       html += `<small>残移動力: ${ms.remainingMP} / ${startingMP}`;
       if (ms.cautious) html += ' (警戒移動)';
@@ -1148,28 +1269,33 @@ function renderMoveFirePhase() {
             html += `<button class="btn-sm" aria-pressed="${ms.cautious}" onclick="toggleCautious()">${ms.cautious ? '警戒解除' : '警戒移動'}</button>`;
           }
         }
-        // オーバーラン (12-5): 隣接敵がいれば表示
-        if (!pgAIReview && combatUnits.every(unit => !unit.marchMode && unit.status === 'ok') && !u.outOfAmmo && !ms.cautious) {
+        // オーバーラン (12-5): 実行できる隣接敵だけを「可能」と出す（できないときは理由を出す。2026-12-07）
+        if (!pgAIReview && combatUnits.length > 0 && combatUnits.every(unit => !unit.marchMode && unit.status === 'ok') && !u.outOfAmmo && !ms.cautious) {
           const adjEnemies = getAdjacentEnemyStacks(u);
-          if (Object.keys(adjEnemies).length > 0) {
+          const tNames = {p:'平地',w:'林',f:'森林',r:'荒地',t:'町',c:'市街地',lake:'湖'};
+          const options = Object.keys(adjEnemies).map(hexId => {
+            const pos = fromHexId(hexId);
+            const cost = Math.max(...combatUnits.map(unit => getMoveCost(unit, u.col, u.row, pos.col, pos.row, ms.formation).cost));
+            const enemies = adjEnemies[hexId];
+            return {hexId, cost, can: cost !== Infinity && ms.remainingMP >= cost + 2,
+              label: `${hexId}(${tNames[getHexTerrain(hexId)] || getHexTerrain(hexId)}) ${enemies.length ? enemies.map(e => e.name).join(',') : 'ダミー'}`};
+          });
+          const ready = options.filter(o => o.can);
+          if (ready.length) {
             html += `</div><div style="margin-top:4px;padding:4px;background:var(--pg-red-bg);border:1px solid var(--pg-line);border-radius:3px;">`;
             html += `<div style="color:var(--pg-red);font-size:0.8em;font-weight:bold;">オーバーラン可能</div>`;
-            Object.keys(adjEnemies).forEach(hexId => {
-              const terrain = getHexTerrain(hexId);
-              const tNames = {p:'平地',w:'林',f:'森林',r:'荒地',t:'町',c:'市街地',lake:'湖'};
-              const mc = getMoveCost(u, u.col, u.row, fromHexId(hexId).col, fromHexId(hexId).row, ms.formation);
-              const overrunCost = mc.cost === Infinity ? '不可' : (mc.cost + 2);
-              const canOR = mc.cost !== Infinity && ms.remainingMP >= mc.cost + 2;
-              const enemies = adjEnemies[hexId];
-              const eNames = enemies.length > 0 ? enemies.map(e => e.name).join(',') : 'ダミー';
+            ready.forEach(o => {
               html += `<div style="font-size:0.75em;color:var(--pg-muted);display:flex;align-items:center;gap:4px;padding:1px 0;">`;
-              html += `${hexId}(${tNames[terrain]||terrain}) ${eNames} MP:${overrunCost}`;
-              if (canOR) {
-                html += `<button class="dice-btn" style="padding:4px 14px;font-size:0.9em;background:var(--pg-red-bg);margin-left:6px;" onclick="doOverrun('${hexId}')">オーバーラン</button>`;
-              } else {
-                html += ` <span style="color:var(--pg-muted);">MP不足</span>`;
-              }
+              html += `${o.label} MP:${o.cost + 2}`;
+              html += `<button class="dice-btn" style="padding:4px 14px;font-size:0.9em;background:var(--pg-red-bg);margin-left:6px;" onclick="doOverrun('${o.hexId}')">オーバーラン</button>`;
               html += `</div>`;
+            });
+          }
+          const notReady = options.filter(o => !o.can);
+          if (notReady.length) {
+            html += `</div><div style="margin-top:4px;padding:4px;font-size:0.75em;color:var(--pg-muted);">`;
+            notReady.forEach(o => {
+              html += `<div>${o.label}：オーバーラン不可（${o.cost === Infinity ? '進入できない地形' : `必要MP ${o.cost + 2}・残り ${ms.remainingMP}`}）</div>`;
             });
           }
         }
@@ -1220,9 +1346,14 @@ function renderMoveFirePhase() {
       });
       html += `</div>`;
     });
+    if (pgMayInitiateDirectFire() && !pgAIReview) {
+      html += pgLinkedHexButtons(pgLinkedFriendlyHexes(df.atkHexId, df.activeSide, adjHexes), 'pgAddFireHex');
+    }
   } else {
     html += `<div style="color:var(--pg-muted);font-size:0.8em;padding:4px;">地図の味方をクリック</div>`;
   }
+
+  html += pgOffMapPanel(df.activeSide);
 
   // === スタック全体操作ボタン ===
   if (df.atkHexId) {
@@ -2124,7 +2255,9 @@ function doOverrun(targetHexId) {
 
   // 移動コスト+2チェック (12-5-(3))
   const tPos = fromHexId(targetHexId);
-  const mc = getMoveCost(unit, unit.col, unit.row, tPos.col, tPos.row, ms.formation);
+  const orUnits = okUnits.filter(u => u.type !== 'leader');
+  if (orUnits.length === 0) return;
+  const mc = {cost: Math.max(...orUnits.map(u => getMoveCost(u, unit.col, unit.row, tPos.col, tPos.row, ms.formation).cost))};
   const totalCost = mc.cost + 2;
   if (mc.cost === Infinity || ms.remainingMP < totalCost) {
     addLog('move', 'オーバーラン: 移動力不足');
@@ -2472,21 +2605,32 @@ function calculateMovableHexes(unit, formation, cautious, movingGroup = moveStat
   return result;
 }
 
+function pgCanMoveOne(unit) {
+  if (unit.type === 'leader') return pgOnMap(unit) && unit.move > 0 && !unit.moveComplete;
+  return pgCanMoveUnit(unit) && unit.status !== 'dd' && !unit.moveComplete && !pgUnitHasFired(unit);
+}
+
+// 選んだ中で動ける部隊（射撃済み・DD・移動済みは外す。他の部隊は動ける。2026-12-07）
+function pgMovableSelection(units) {
+  const movable = units.filter(pgCanMoveOne);
+  // 指揮官だけでなく部隊がいれば部隊を先頭にする（地形コストは部隊で数える）
+  return [...movable.filter(unit => unit.type !== 'leader'), ...movable.filter(unit => unit.type === 'leader')];
+}
+
 function pgCanMoveSelection(units) {
-  return units.length > 0 && units.every(unit =>
-    unit.hexId === units[0].hexId && pgCanMoveUnit(unit) &&
-    unit.status !== 'dd' && !unit.moveComplete && !pgUnitHasFired(unit));
+  const movable = pgMovableSelection(units);
+  return movable.length > 0 && movable.every(unit => unit.hexId === movable[0].hexId);
 }
 
 function startStackMove() {
   if (pgAIReview || directFireState.mode === 'moving') return;
   const units = pgPickedFriendlyUnits();
   if (!pgCanMoveSelection(units)) return;
-  if (units.length === 1) {
-    startMove(units[0]);
+  const group = pgMovableSelection(units);
+  if (group.length === 1 && group[0].type !== 'leader') {
+    startMove(group[0]);
     return;
   }
-  const group = [...units, ...pgMoveGroup(units[0]).slice(1)];
   pgBeginMove(group);
 }
 
@@ -2507,7 +2651,8 @@ function pgBeginMove(group) {
 function pgResetStartingMoveRange() {
   const ms = moveState;
   const units = ms._stackMoving.filter(unit => unit.type !== 'leader');
-  const budget = Math.min(...units.map(unit => unit.move || 0));
+  // 指揮官だけで動くときは指揮官の移動力（16-2-(4)）
+  const budget = Math.min(...(units.length ? units : ms._stackMoving).map(unit => unit.move || 0));
   ms.remainingMP = ms.cautious ? Math.floor(budget / 2) : budget;
   ms.validHexes = calculateMovableHexes({...ms.movingUnit, move: budget}, ms.formation, ms.cautious);
 }
@@ -2571,7 +2716,7 @@ function startMove(unit) {
     return;
   }
 
-  pgBeginMove(pgMoveGroup(unit));
+  pgBeginMove([unit]);
 }
 
 // 経路復元（BFSのprevを辿る）
@@ -2739,6 +2884,7 @@ function confirmMove() {
     const uid = u.id || u.name;
     directFireState.movedUnits.add(uid);
     u.moveComplete = true;
+    u._pgEntering = false;
   });
 
   const names = movingUnits.filter(u => u.status !== 'eliminated').map(u => u.name).join(', ');
@@ -2906,6 +3052,8 @@ function cancelMove() {
         const {col, row} = start;
         Object.assign(u, {col, row, ...getHexCenter(col, row), hexId: toHexId(col, row)});
       }
+      // 地図外から入場中だった部隊は地図外へ戻す（移動済みにしない。2026-12-07）
+      if (u._pgEntering) pgPutOffMap(u);
     });
   }
 
@@ -3343,7 +3491,7 @@ function renderAssaultPhase() {
       const terrain = getHexTerrain(hexId);
       const isAdj = hexId !== assaultState.atkHexId;
       html += `<div data-pg-stack="assault" style="padding:4px;background:var(--pg-card);border:1px solid ${isAdj?'#558':'#555'};border-radius:4px;margin-bottom:4px;">`;
-      html += `<div style="color:var(--pg-muted);font-size:0.7em;">${hexId} (${tNames[terrain]||terrain})${isAdj?' <span style="color:var(--pg-blue);">R指揮</span>':''}</div>`;
+      html += `<div style="color:var(--pg-muted);font-size:0.7em;">${hexId} (${tNames[terrain]||terrain})${isAdj?' <span style="color:var(--pg-blue);">指揮範囲</span>':''}</div>`;
       html += pgStackCheckButtons(atkUnits, assaultState.atkChecked, unit => canAssault(unit).can);
       atkUnits.forEach(u => {
         const uid = u.id || u.name;
@@ -3360,6 +3508,7 @@ function renderAssaultPhase() {
       });
       html += `</div>`;
     });
+    html += pgLinkedHexButtons(pgLinkedFriendlyHexes(assaultState.atkHexId, activeSide, [...participatingHexes]), 'pgAddAssaultHex');
   } else {
     html += `<div style="color:var(--pg-muted);font-size:0.8em;padding:4px;">味方ヘクスをクリック</div>`;
   }

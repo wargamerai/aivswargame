@@ -1,6 +1,6 @@
 // pg_llm.js — 装甲擲弾兵 API版（ユーザーの指示 2026-12-03「あちらにガチで組み込んで」）
 //   hub.html?llm=1 の時だけ読み込む。AI 側の判断を Claude の API に考えさせる
-//   シナリオ「カーンの逆襲」（SCENARIO.id 2）に特化（ユーザーの指示 2026-12-03）。ほかのシナリオでは何もしない
+//   シナリオ「カーンの逆襲」（SCENARIO.id 2）と「サン・メール・エグリーズ」（3。2026-12-07 から）で働く。ほかのシナリオでは何もしない
 //   強くなったかを見るため、対局の結果を「Claude の受け持ち」ごとに数える（AI 同士の対戦で Claude を片側に入れられる）
 //   第1段: 移動（先攻の移動・射撃フェイズの移動、後攻の移動）
 //     フェイズの初めに、AI 側の各スタックの行き先を Claude に聞き、これまでの AI の経路探索の代わりにその行き先へ向かう
@@ -15,7 +15,8 @@
   const MODELS = [['claude-haiku-5-5', 'Haiku 5.5（安い）'], ['claude-sonnet-5-5', 'Sonnet 5.5（かしこい・高め）']];
   const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できなくても続ける */ } };
-  const scenarioOk = () => typeof SCENARIO !== 'undefined' && SCENARIO.id === SCEN;
+  // シナリオ3（サン・メール・エグリーズ）でも使う（2026-12-07）
+  const scenarioOk = () => typeof SCENARIO !== 'undefined' && (SCENARIO.id === SCEN || SCENARIO.id === 3);
   const active = () => scenarioOk() && !!get(KEY) && get(ON) !== 'off';
   /** Claude が受け持つ側。人間対 AI なら AI 側、AI 同士なら設定した側 */
   function claudeSide() {
@@ -98,7 +99,7 @@
       }
     });
     statusEl = box.querySelector('#llm-status'); reasonEl = box.querySelector('#llm-reason');
-    if (!scenarioOk()) say('API版は今「カーンの逆襲」だけに対応しています。このシナリオはこれまでの AI で動きます。');
+    if (!scenarioOk()) say('API版は今「カーンの逆襲」と「サン・メール・エグリーズ」だけに対応しています。このシナリオはこれまでの AI で動きます。');
     else say(get(KEY) ? '待機中' : 'API キーを入れてください（入れるまではこれまでの AI で動きます）');
   }
   /** 前に置いた場所に戻す（なければ左下） */
@@ -166,7 +167,7 @@
     resultsEl.style.whiteSpace = 'pre-wrap';
   }
   function recordResult() {
-    if (!scenarioOk()) return;
+    if (typeof SCENARIO === 'undefined' || SCENARIO.id !== SCEN) return; // 戦績はカーンの逆襲だけ
     let res = null;
     try { res = pgVictoryResult(); } catch (e) { return; }
     const rs = readResults();
@@ -291,7 +292,7 @@
       if (towns.length) L.push('町・市街地のヘクス: ' + towns.join(' '));
     } catch (e) { /* 地図の一覧がなければ省く */ }
     L.push(`第${G.turn}ターン（全${SCENARIO.maxTurn}ターン）。あなたは${sideName(side)}。${phaseText}`);
-    L.push(GUIDE[side]);
+    L.push(guideFor(side));
     L.push('');
     L.push(`敵（${sideName(enemyOf(side))}）のユニット:`);
     const byHex = {};
@@ -467,13 +468,71 @@
    *  スタックしたままのほうがお互いによい（ユーザーの指示 2026-12-05） */
   const guardsATGun = u => u.type === 'I' && testUnits.some(g => g.type === 'AT' && g.side === u.side && g.hexId === u.hexId &&
     g.status !== 'eliminated' && pgOnMapSafe(g) && !(g.move > 0));
+  // サン・メール・エグリーズ（シナリオ3）のアメリカ軍の作戦（ユーザーの指示「守れよ」2026-12-07）
+  const GUIDE3 = {
+    allied: 'サン・メール・エグリーズでのあなた（アメリカ軍）の作戦: ドイツ軍は道路ヘクス3(1610)から5ユニット以上を突破させるか、' +
+      '全ての町・市街地からアメリカ軍を追い出せば勝つ。あなたの仕事は守ること。\n' +
+      '・町・市街地・林・森林にいるスタックは、敵が近づいても動かずに守る。敵が近づいてくるのは撃つ好機であり、逃げる理由ではない。\n' +
+      '・敵から遠ざかる移動はしない（このシナリオでは、敵から離れる行き先は候補から外してあります）。\n' +
+      '・迫撃砲は単独にせず、歩兵と同じヘクスか隣にいて守ってもらう。\n' +
+      '・動かすのは、突破路の道路ヘクス3(1610)への道をふさぐ時と、守りの薄い町・市街地を埋める時だけ。\n' +
+      '・増援（入口ヘクスから入ってきたスタック）は待機しない。戦場の町・市街地か 1610 の守りへ急いで向かう。',
+  };
+  function guideFor(side) {
+    if (SCENARIO.id === 3) return GUIDE3[side] || '';
+    return GUIDE[side];
+  }
+  /** シナリオ3のアメリカ軍は、近づかれても下がらない（D は除く）。敵との距離が今より開く行き先は捨てる */
+  function holdGround(side) { return SCENARIO.id === 3 && side === 'allied'; }
+  function nearestEnemyDist(side, col, row) {
+    let best = Infinity;
+    for (const u of testUnits) {
+      if (u.side === side || !real(u) || STACK_EXEMPT_TYPES.includes(u.type)) continue;
+      best = Math.min(best, hexDistance(col, row, u.col, u.row));
+    }
+    return best;
+  }
+  function retreats(side, stack, to) {
+    if (!holdGround(side) || to === 'stay' || stack.some(u => u.status !== 'ok')) return false;
+    const g = fromHexId(to);
+    return nearestEnemyDist(side, g.col, g.row) > nearestEnemyDist(side, stack[0].col, stack[0].row);
+  }
+  /** シナリオ3のアメリカ軍の増援の行き先: 敵がいない町・市街地か 1610 のうち、敵に一番近く、まだ入れるところ */
+  function reinforceTarget(side, stack) {
+    let towns = [];
+    try { towns = Object.keys(TERRAIN_MAP).filter(h => ['t', 'c'].includes(getHexTerrain(h))); } catch (e) { /* なし */ }
+    const ids = new Set(stack.map(u => u.id));
+    let best = null, bs = Infinity;
+    for (const h of [...towns, '1610']) {
+      const at = fromHexId(h);
+      if (testUnits.some(u => u.hexId === h && u.side !== side && real(u) && u.type !== 'dummy')) continue;
+      const here = testUnits.filter(u => u.hexId === h && u.side === side && real(u) && !STACK_EXEMPT_TYPES.includes(u.type) && !ids.has(u.id)).length;
+      if (here + stack.length > 4) continue;
+      const score = nearestEnemyDist(side, at.col, at.row) * 10 + hexDistance(stack[0].col, stack[0].row, at.col, at.row);
+      if (score < bs) { bs = score; best = h; }
+    }
+    return best;
+  }
+  /** シナリオ3: 敵から離れた所で止まっている増援は、行き先へ向かわせる（「増援が動いていない」への対応 2026-12-07） */
+  function sendReinforcements(side, groups, p) {
+    if (!holdGround(side)) return;
+    for (const us of Object.values(groups)) {
+      if (!us.some(u => u.reinforcement)) continue;
+      if (us.some(u => p[u.id] !== undefined && p[u.id] !== 'stay')) continue;
+      if (nearestEnemyDist(side, us[0].col, us[0].row) <= 4) continue;
+      const t = reinforceTarget(side, us.slice(0, 4));
+      if (!t || t === us[0].hexId) continue;
+      for (const u of us) p[u.id] = t;
+    }
+  }
   async function planMoves(side, phaseText) {
     plan = null;
     if (!claudeMoves(side)) return;
     const groups = {};
     for (const u of movable(side)) (groups[u.hexId] = groups[u.hexId] || []).push(u);
     const L = header(side, phaseText);
-    const lanes = side === 'allied' ? germanLanes() : [];
+    // ドイツ軍の行き先に先回りする考え方はカーンの逆襲用。シナリオ3では使わない（2026-12-07）
+    const lanes = side === 'allied' && !holdGround(side) ? germanLanes() : [];
     if (lanes.length) {
       L.push('ドイツ軍の行き先の予想（これまでの AI の経路）: ' + lanes.map(l => l.entry ? `入口${l.from}から入る` : `${l.from}→${l.destId}`).join('、'));
     }
@@ -493,9 +552,10 @@
         const p = side === 'german' && orig.geAI_findBestPath ? orig.geAI_findBestPath(stack, mp) : null;
         if (p && p.length) ref = toHexId(p[p.length - 1].col, p[p.length - 1].row);
       } catch (e) { /* 参考なし */ }
-      options[h] = new Set(keys.map(k => { const v = r.visited[k]; return toHexId(v.col, v.row); }));
+      options[h] = new Set(keys.map(k => { const v = r.visited[k]; return toHexId(v.col, v.row); })
+        .filter(id => !retreats(side, stack, id)));
       const rng = VIEW_RANGE;
-      const cands = keys.map(k => r.visited[k]).map(v => {
+      const cands = keys.map(k => r.visited[k]).filter(v => options[h].has(toHexId(v.col, v.row))).map(v => {
         const id = toHexId(v.col, v.row), th = threatAt(side, v.col, v.row);
         const vw = side === 'allied' ? viewFrom(rng, v.col, v.row) : null;
         const ap = ambushOn(side) ? ambushPoint(id) : null;
@@ -550,12 +610,20 @@
         for (const u of groups[from]) p[u.id] = to;
         done.add(from); used++;
       }
+      // シナリオ3のアメリカ軍: 答えに入っていないスタックは、これまでの AI に任せず動かない（逃げさせない）
+      if (holdGround(side)) {
+        for (const from of Object.keys(groups)) {
+          if (done.has(from) || !options[from]) continue;
+          for (const u of groups[from]) p[u.id] = 'stay';
+        }
+      }
       // 答えに入っていなくても、ライン上の待ち伏せ地点があるスタックはそこへ向かう
       for (const [from, lt] of Object.entries(targets)) {
         if (done.has(from)) continue;
         setTarget(from, pick(lt, null));
         used++;
       }
+      sendReinforcements(side, groups, p);
       plan = p;
       const note = `${used}スタック${dropped ? '・ルールに合わず捨てた手' + dropped : ''}`;
       record(Object.assign(base, { answer: ans, used: note }));
@@ -570,6 +638,10 @@
         for (const u of groups[from]) p[u.id] = t.turns === 0 ? 'stay' : t.hexId;
         rememberTarget(groups[from], t.hexId);
       }
+      if (holdGround(side)) for (const [from, us] of Object.entries(groups)) {
+        if (options[from] && !us.some(u => p[u.id] !== undefined)) for (const u of us) p[u.id] = 'stay';
+      }
+      sendReinforcements(side, groups, p);
       if (Object.keys(p).length) plan = p;
       say(`Claude に聞けませんでした（ライン上の待ち伏せ地点へ向かうスタックのほかは、これまでの AI です）: ${err.message}`, '');
     }

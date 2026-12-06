@@ -94,6 +94,7 @@ function pgStartManualMoveRecord(ms) {
         marchMode: unit.marchMode, move: unit.move, closeAtk: unit.closeAtk, closeDef: unit.closeDef,
         _towed: unit._towed, _origMove: unit._origMove, _origCloseAtk: unit._origCloseAtk, _origCloseDef: unit._origCloseDef,
         wasMoved: directFireState.movedUnits.has(unit.id || unit.name),
+        _pgEnteredFromOff: !!unit._pgEntering,
       }];
     })),
     dummies: testUnits.filter(unit => unit.type === 'dummy' && pgOnMap(unit)),
@@ -165,10 +166,14 @@ function pgReturnMovement(entries) {
         dummies.forEach(dummy => recoverDummies.add(dummy));
       }
     }
-    const {wasMoved, ...restoredUnit} = origin;
+    const {wasMoved, _pgEnteredFromOff, ...restoredUnit} = origin;
     Object.assign(unit, restoredUnit);
     if (wasMoved) directFireState.movedUnits.add(uid);
     else directFireState.movedUnits.delete(uid);
+    if (_pgEnteredFromOff) {
+      departures.set(origin.hexId, unit.side);
+      pgPutOffMap(unit);
+    }
     pgManualMoves.delete(unit);
     if (group) {
       group.records.delete(unit);
@@ -177,7 +182,7 @@ function pgReturnMovement(entries) {
       if (earlier) pgManualMoves.set(unit, earlier);
     }
     if (pgAIReview?.stage === 'review') pgAIReview.returned.add(unit);
-    addLog('move', `${unit.name}：移動を取り消し、${unit.hexId} に戻しました。`);
+    addLog('move', `${unit.name}：移動を取り消し、${unit.hexId || '地図外'} に戻しました。`);
   }
   recoverDummies.forEach(dummy => { dummy.status = 'ok'; });
   for (const [hex, side] of departures) cleanupOrphanDummies(hex, side);
