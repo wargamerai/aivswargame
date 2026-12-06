@@ -17,8 +17,8 @@
          "Over Vietnam"],
         ["シナリオを選ぶ",
          "Choose a scenario"],
-        ["「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。準備ができたら「出撃」を押します。",
-         "Over Korea is a gun-only matchup between F-86s and MiG-15s. Over Vietnam pits U.S. F-4s against Soviet MiG-21s. In Over Vietnam you can set aircraft counts and weapons. Select Start when ready."],
+        ["「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。ソ連軍のMiG-21にRHミサイルはありません。準備ができたら「出撃」を押します。",
+         "Over Korea is a gun-only matchup between F-86s and MiG-15s. Over Vietnam pits U.S. F-4s against Soviet MiG-21s. In Over Vietnam you can set aircraft counts and weapons. The Soviet MiG-21 carries no RH missiles. Select Start when ready."],
         ["移動コマンドの前に姿勢を選ぶ",
          "Choose your flight status before entering commands"],
         ["高度の低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら、数字を入力する前に「飛行ステータス」の5×5の表を見ます。矢印キーで、緑枠の開始マスから上下左右に合計2マス以内の位置を選びます。たとえば「↑を1回・→を1回」で2マスです。姿勢を維持するならそのままで構いません。",
@@ -264,7 +264,7 @@
         <ol>
             <li>
                 <strong>シナリオを選ぶ</strong>
-                <span>「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。準備ができたら「出撃」を押します。</span>
+                <span>「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。ソ連軍のMiG-21にRHミサイルはありません。準備ができたら「出撃」を押します。</span>
             </li>
             <li>
                 <strong>移動コマンドの前に姿勢を選ぶ</strong>
@@ -391,7 +391,8 @@
                 + '<div class="cfg-row">機体数: '+num(prefix+'-count', def.count)+'</div>'
                 + '<div class="cfg-row">機関砲: '+sel(prefix+'-gun-rank', GUN_RANKS, def.gunRank)+' × '+num(prefix+'-gun-ammo', def.gunAmmo)+'発</div>'
                 + '<div class="cfg-row">ミサイル: '+sel(prefix+'-missile-type', MISSILE_TYPES, def.missileType)+'</div>'
-                + '<div class="cfg-row">HS: '+num(prefix+'-hs', def.hs)+'　RH: '+num(prefix+'-rh', def.rh)+'</div>';
+                + '<div class="cfg-row">HS: '+num(prefix+'-hs', def.hs)
+                + (def.rh === undefined ? '' : '　RH: '+num(prefix+'-rh', def.rh))+'</div>';
         }
 
         let currentIndex = 0;
@@ -420,7 +421,7 @@
                     + buildSideConfig('blue', {aircraft:sc.blueAircraft, count:2, gunRank:'A', gunAmmo:3, missileType:'米国初期', hs:4, rh:4})
                     + '</div>'
                     + '<div class="team-box team-red"><strong>【ソ連軍 🟥】</strong>'
-                    + buildSideConfig('red', {aircraft:sc.redAircraft, count:3, gunRank:'B', gunAmmo:5, missileType:'ソ連', hs:2, rh:0})
+                    + buildSideConfig('red', {aircraft:sc.redAircraft, count:3, gunRank:'B', gunAmmo:5, missileType:'ソ連', hs:2})
                     + '</div></div>';
             } else {
                 rcBox.style.display = '';
@@ -474,7 +475,7 @@
                     gunAmmo:     parseInt(document.getElementById('red-gun-ammo').value),
                     missileType: document.getElementById('red-missile-type').value,
                     hsCount:     parseInt(document.getElementById('red-hs').value),
-                    rhCount:     parseInt(document.getElementById('red-rh').value)
+                    rhCount:     0
                 };
             } else {
                 let redCount = parseInt(document.getElementById('red-count-input').value) || sc.defaultRedCount;
