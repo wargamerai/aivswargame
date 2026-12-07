@@ -6,7 +6,7 @@ body{margin:0;background:#2b2a26;color:#eee;font:15px/1.5 "Hiragino Sans","Noto 
 #turn,#phase{color:#ffd36b}
 .zoom{margin-left:auto;display:flex;align-items:center;gap:4px}
 .zoom button{min-height:34px;min-width:40px;margin:0;font-size:18px;font-weight:bold}
-#zlabel{min-width:46px;text-align:center}
+#zlabel,#mlabel{min-width:46px;text-align:center;display:inline-block}
 #main{display:flex;gap:10px;padding:10px;align-items:flex-start}
 #board{flex:1;min-width:0}
 .camp{background:#3d3a33;border:1px solid #6b665a;padding:6px 10px;text-align:center;color:#ddd;font-weight:bold}

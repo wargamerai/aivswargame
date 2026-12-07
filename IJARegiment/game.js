@@ -749,5 +749,16 @@ function setZoom(z) {
 $('zin').onclick = () => setZoom(zoom + 10);
 $('zout').onclick = () => setZoom(zoom - 10);
 setZoom(zoom);
+// 地図の大きさ（文字は変えずに地図だけ小さくする）
+let msize = 100;
+try { msize = Number(localStorage.getItem('ijaMapSize')) || 100; } catch {}
+function setMapSize(v) {
+  msize = Math.max(30, Math.min(100, v)); $('board').style.maxWidth = msize + '%'; $('mlabel').textContent = msize + '%';
+  try { localStorage.setItem('ijaMapSize', String(msize)); } catch {}
+  if (S) render();
+}
+$('min').onclick = () => setMapSize(msize + 10);
+$('mout').onclick = () => setMapSize(msize - 10);
+setMapSize(msize);
 start();
 }
