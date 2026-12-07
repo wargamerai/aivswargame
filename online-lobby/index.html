@@ -1,46 +1,53 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>オンライン対戦ロビー</title>
-  <link rel="stylesheet" href="style.css?v=resume-help">
+  <title>Online Wargame Lobby</title>
+  <link rel="stylesheet" href="style.css?v=lobby-languages">
   <script src="firebase-lobby-mode.js?v=spark-public-v1" data-public-lobby></script>
 </head>
 <body>
   <header class="page-header">
     <div class="wrap">
-      <h1>オンライン対戦ロビー</h1>
-      <p id="lobby-intro" role="status">共通ロビーに接続しています。</p>
+      <h1 data-ja="オンライン対戦ロビー">Online Wargame Lobby</h1>
+      <p id="lobby-intro" role="status" data-ja="共通ロビーに接続しています。">Connecting to the lobby…</p>
+      <nav class="lobby-nav" aria-label="Lobby help and language">
+        <a href="help.html" data-localized-link data-ja="ロビーの使い方">How to use the lobby</a>
+        <span class="lobby-languages">
+          <a href="?lang=en" data-language="en" lang="en" hreflang="en" aria-current="page">English</a>
+          <a href="?lang=ja" data-language="ja" lang="ja" hreflang="ja">日本語</a>
+        </span>
+      </nav>
     </div>
   </header>
 
   <template id="lobby-content">
   <main class="wrap layout">
     <section class="registration panel" aria-labelledby="registration-title">
-      <h2 id="registration-title">対戦を募集</h2>
+      <h2 id="registration-title" data-ja="対戦を募集">Host a match</h2>
       <form id="create-room">
-        <label for="player-name">名前</label>
-        <input id="player-name" name="playerName" maxlength="24" placeholder="例：提督" autocomplete="nickname" required aria-describedby="player-name-help">
-        <p id="player-name-help" class="hint">募集するときも、募集に参加するときも使います。</p>
+        <label for="player-name" data-ja="名前">Name</label>
+        <input id="player-name" name="playerName" maxlength="24" autocomplete="nickname" required aria-describedby="player-name-help">
+        <p id="player-name-help" class="hint" data-ja="募集するときも、募集に参加するときも使います。">Enter your name to host or join a match.</p>
 
-        <label for="room-comment">コメント <span class="optional">任意</span></label>
+        <label for="room-comment"><span data-ja="コメント">Comment</span> <span class="optional" data-ja="任意">optional</span></label>
         <input id="room-comment" name="comment" maxlength="160">
 
-        <label for="game">ゲーム</label>
+        <label for="game" data-ja="ゲーム">Game</label>
         <select id="game" name="game"></select>
 
         <fieldset>
-          <legend>担当する陣営</legend>
-          <label class="side-option"><input type="radio" name="side" value="allies" checked> <span>連合軍</span></label>
-          <label class="side-option"><input type="radio" name="side" value="axis"> <span>枢軸軍</span></label>
+          <legend data-ja="担当する陣営">Side</legend>
+          <label class="side-option"><input type="radio" name="side" value="allies" checked> <span data-ja="連合軍">Allies</span></label>
+          <label class="side-option"><input type="radio" name="side" value="axis"> <span data-ja="枢軸軍">Axis</span></label>
         </fieldset>
 
-        <button class="primary" type="submit">部屋を作る</button>
+        <button class="primary" type="submit" data-ja="部屋を作る">Create room</button>
       </form>
       <div class="restore-actions">
-        <button id="restore-room" type="button">保存した対戦を読み込む</button>
-        <a class="restore-help-link" href="resume-help.html" target="_blank" rel="noopener">保存した対戦の再開手順</a>
+        <button id="restore-room" type="button" data-ja="保存した対戦を読み込む">Load a saved match</button>
+        <a class="restore-help-link" href="resume-help.html" target="_blank" rel="noopener" data-localized-link data-ja="保存した対戦の再開手順">How to resume a match</a>
         <input id="room-save-file" type="file" accept=".json,application/json" hidden>
       </div>
       <p id="action-message" class="message" role="status" aria-live="polite"></p>
@@ -49,27 +56,56 @@
     <div class="lists">
       <div>
         <div class="list-toolbar">
-          <span id="connection-status" role="status" aria-live="polite">部屋を確認中…</span>
-          <button id="refresh-rooms" type="button" class="plain">一覧を更新</button>
+          <span id="connection-status" role="status" aria-live="polite" data-ja="部屋を確認中…">Checking for rooms…</span>
+          <button id="refresh-rooms" type="button" class="plain" data-ja="一覧を更新">Refresh list</button>
         </div>
         <div id="opponent-joins" role="status" aria-atomic="false" aria-relevant="additions"></div>
       </div>
 
       <section class="panel" aria-labelledby="waiting-title">
-        <h2 id="waiting-title">対戦相手を募集中</h2>
+        <h2 id="waiting-title" data-ja="対戦相手を募集中">Looking for an opponent</h2>
         <ul id="waiting-rooms" class="room-list"></ul>
-        <p id="waiting-empty" class="empty">確認中…</p>
+        <p id="waiting-empty" class="empty" data-ja="確認中…">Checking…</p>
       </section>
 
       <section class="panel" aria-labelledby="playing-title">
-        <h2 id="playing-title">対戦中</h2>
+        <h2 id="playing-title" data-ja="対戦中">In progress</h2>
         <ul id="playing-rooms" class="room-list"></ul>
-        <p id="playing-empty" class="empty">確認中…</p>
+        <p id="playing-empty" class="empty" data-ja="確認中…">Checking…</p>
       </section>
     </div>
   </main>
   </template>
   <script>
+    const lobbyParams = new URLSearchParams(location.search);
+    const lobbyLocale = lobbyParams.get('lang') === 'ja' ? 'ja' : 'en';
+    const lobbyCopy = (english, japanese) => lobbyLocale === 'ja' ? japanese : english;
+    const lobbyTemplate = document.getElementById('lobby-content');
+    const lobbyIntro = document.getElementById('lobby-intro');
+    document.documentElement.lang = lobbyLocale;
+    document.title = lobbyCopy('Online Wargame Lobby', 'オンライン対戦ロビー');
+    document.querySelector('.lobby-nav').setAttribute('aria-label', lobbyCopy('Lobby help and language', 'ロビーの使い方と言語'));
+    for (const root of [document, lobbyTemplate.content]) {
+      if (lobbyLocale === 'ja') {
+        for (const element of root.querySelectorAll('[data-ja]')) element.textContent = element.dataset.ja;
+      }
+      for (const link of root.querySelectorAll('[data-localized-link]')) {
+        const url = new URL(link.getAttribute('href'), location.href);
+        for (const name of ['firebase', 'firebaseTestClient', 'game']) {
+          if (lobbyParams.has(name)) url.searchParams.set(name, lobbyParams.get(name));
+        }
+        url.searchParams.set('lang', lobbyLocale);
+        link.href = url.href;
+      }
+    }
+    for (const link of document.querySelectorAll('[data-language]')) {
+      const url = new URL(location.href);
+      url.searchParams.set('lang', link.dataset.language);
+      link.href = url.href;
+      if (link.dataset.language === lobbyLocale) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+
     async function openLobby() {
       const firebase = window.WAS_FIREBASE_LOBBY;
       if (firebase) {
@@ -77,17 +113,16 @@
           await firebase.ready;
         } catch (error) {
           console.warn('Online lobby connection failed:', error.code || error.message);
-          document.getElementById('lobby-intro').textContent = '共通ロビーに接続できませんでした。ページを再読み込みしてください。';
+          lobbyIntro.textContent = lobbyCopy('Could not connect to the lobby. Reload this page to try again.', '共通ロビーに接続できませんでした。ページを再読み込みしてください。');
           return;
         }
       } else if (location.hostname === 'wargamerai.github.io') {
-        document.getElementById('lobby-intro').textContent = '共通ロビーを読み込めませんでした。ページを再読み込みしてください。';
+        lobbyIntro.textContent = lobbyCopy('Could not load the lobby. Reload this page to try again.', '共通ロビーを読み込めませんでした。ページを再読み込みしてください。');
         return;
       }
-      document.getElementById('lobby-intro').textContent = '対戦相手を募集したり、進行中の対戦を観戦したりできます。';
-      const template = document.getElementById('lobby-content');
-      template.replaceWith(template.content);
-      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=spark-public-v1']) {
+      lobbyIntro.textContent = lobbyCopy('Find an opponent, host a match, or watch a game in progress.', '対戦相手を募集したり、進行中の対戦を観戦したりできます。');
+      lobbyTemplate.replaceWith(lobbyTemplate.content);
+      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=lobby-languages']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;

@@ -1,47 +1,86 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>保存した対戦の再開手順 | オンライン対戦ロビー</title>
-  <link rel="stylesheet" href="style.css?v=resume-help">
+  <title>Resume a saved match | Online Wargame Lobby</title>
+  <link rel="stylesheet" href="style.css?v=lobby-languages">
+  <script src="help.js" defer></script>
 </head>
 <body>
   <header class="page-header">
     <div class="wrap">
-      <a class="lobby-back" href="./">オンライン対戦ロビー</a>
-      <h1>保存した対戦の再開手順</h1>
-      <p>部屋を作る前にロビーでファイルを読み込みます。読み込むのは二人のうち一人です。</p>
+      <nav class="lobby-nav" aria-label="Lobby and language / ロビーと言語">
+        <a class="lobby-back" href="./?lang=en" data-guide-lang="en" data-guide-link data-guide-lobby>Online Wargame Lobby</a>
+        <a class="lobby-back" href="./?lang=ja" data-guide-lang="ja" data-guide-link data-guide-lobby hidden>オンライン対戦ロビー</a>
+        <span class="lobby-languages">
+          <a href="?lang=en" hreflang="en" lang="en" data-guide-switch="en" data-guide-link aria-current="page">English</a>
+          <a href="?lang=ja" hreflang="ja" lang="ja" data-guide-switch="ja" data-guide-link>日本語</a>
+        </span>
+      </nav>
+      <div data-guide-lang="en">
+        <h1>Resume a saved match</h1>
+        <p>One player opens the save file from the lobby to create a new room.</p>
+      </div>
+      <div data-guide-lang="ja" hidden>
+        <h1>保存した対戦の再開手順</h1>
+        <p>部屋を作る前にロビーでファイルを読み込みます。読み込むのは二人のうち一人です。</p>
+      </div>
     </div>
   </header>
 
   <main class="wrap resume-guide">
-    <section class="panel" aria-labelledby="resume-steps-title">
-      <h2 id="resume-steps-title">再開するまでの流れ</h2>
-      <ol class="resume-steps">
-        <li>
-          <h3>保存ファイルを選ぶ</h3>
-          <p>ロビーで<strong>「保存した対戦を読み込む」</strong>を押し、オンライン対戦中に保存したJSONを選びます。再開用の部屋が新しく作られ、読み込んだ人はそのゲーム画面に移動します。ゲームは保存内容から決まり、Up Frontでは読み込んだ人の陣営も引き継ぎます。</p>
-        </li>
-        <li>
-          <h3>相手が募集一覧から参加する</h3>
-          <p>読み込んだ人はゲーム画面で待ちます。公開サイトでは、その人のブラウザが部屋の進行を担当するので、相手を待つ間と対戦中はゲーム画面のタブを開いたままにしてください。相手は同じロビーで名前を入力し、<strong>「対戦相手を募集中」</strong>に出た部屋の空席から参加します。Up Frontでは、空席に合わせて<strong>「攻撃側で参加」</strong>か<strong>「守備側で参加」</strong>を押します。</p>
-        </li>
-        <li>
-          <h3>保存したところから続ける</h3>
-          <p>二人の接続が完了すると、保存時点の盤面と手番から再開します。Up Frontでは、シナリオ選択や編成を最初からやり直す必要はありません。</p>
-        </li>
-      </ol>
-    </section>
+    <div data-guide-lang="en">
+      <section class="panel" aria-labelledby="resume-steps-en">
+        <h2 id="resume-steps-en">How to resume</h2>
+        <ol class="resume-steps">
+          <li>
+            <h3>Select a save file</h3>
+            <p>In the lobby, click <strong>Load a saved match</strong> and select the JSON file saved during an online match. The lobby opens a new room for the game in the file. In Up Front, the player who opens the save keeps their side.</p>
+          </li>
+          <li>
+            <h3>Have your opponent join</h3>
+            <p>The player who loaded the file waits in the game tab. In the public lobby, keep this tab open while waiting and during play. The other player enters their name in the same lobby and joins the open side under <strong>Looking for an opponent</strong>.</p>
+          </li>
+          <li>
+            <h3>Continue from the save</h3>
+            <p>When both players are connected, the match continues from the saved position and turn. In Up Front, the saved scenario and setup are restored.</p>
+          </li>
+        </ol>
+      </section>
+      <section class="panel" aria-labelledby="resume-files-en">
+        <h2 id="resume-files-en">Which saves work?</h2>
+        <p>Use an online lobby save from Up Front, War at Sea, or Wooden Ships &amp; Iron Men. The Up Front file is named <code>Up-Front-online-save.json</code>. Single-player and editor files use separate load controls.</p>
+        <p>In the public Up Front lobby, the host saves on their own turn. Use the same browser and keep its site data until you finish the saved match. For matches played on a Node.js server, reopen the save using a server with the same save key.</p>
+      </section>
+      <a class="resume-link" href="./?lang=en" data-guide-link>Open the lobby</a>
+    </div>
 
-    <section class="panel" aria-labelledby="resume-files-title">
-      <h2 id="resume-files-title">読み込めるファイル</h2>
-      <p>共通ロビーに対応したUp Front、War at Sea、帆船の戦いのオンラインセーブが使えます。Up Frontのファイル名は <code>Up-Front-online-save.json</code> です。一人用のセーブやエディタ設定のJSONは対象外です。</p>
-      <p>公開サイトの Up Front では、募集した人が自分の手番で保存します。再開するときは、保存したときと同じブラウザでファイルを読み込んでください。ブラウザのサイトデータに保存鍵があるので、再開するまではサイトデータを消さないでください。</p>
-      <p>Node.js サーバーで動くロビーの Up Front セーブは、保存時と同じ保存鍵を持つ Node.js サーバーのロビーで開きます。</p>
-    </section>
-
-    <a class="resume-link" href="./">ロビーを開く</a>
+    <div data-guide-lang="ja" hidden>
+      <section class="panel" aria-labelledby="resume-steps-ja">
+        <h2 id="resume-steps-ja">再開するまでの流れ</h2>
+        <ol class="resume-steps">
+          <li>
+            <h3>保存ファイルを選ぶ</h3>
+            <p>ロビーで<strong>「保存した対戦を読み込む」</strong>を押し、オンライン対戦中に保存したJSONを選びます。再開用の部屋が新しく作られ、読み込んだ人はそのゲーム画面に移動します。ゲームは保存内容から決まり、Up Front では読み込んだ人の陣営も引き継ぎます。</p>
+          </li>
+          <li>
+            <h3>相手が募集一覧から参加する</h3>
+            <p>読み込んだ人はゲーム画面で待ちます。公開サイトでは、その人のブラウザが部屋の進行を担当するので、相手を待つ間と対戦中はゲーム画面のタブを開いたままにしてください。相手は同じロビーで名前を入力し、<strong>「対戦相手を募集中」</strong>に出た部屋の空席から参加します。</p>
+          </li>
+          <li>
+            <h3>保存したところから続ける</h3>
+            <p>二人の接続が完了すると、保存時点の盤面と手番から再開します。Up Front ではシナリオと編成も引き継がれます。</p>
+          </li>
+        </ol>
+      </section>
+      <section class="panel" aria-labelledby="resume-files-ja">
+        <h2 id="resume-files-ja">読み込めるファイル</h2>
+        <p>共通ロビーに対応した Up Front、War at Sea、帆船の戦いのオンラインセーブが使えます。Up Front のファイル名は <code>Up-Front-online-save.json</code> です。一人用のセーブやエディタ設定のファイルは、それぞれの画面から読み込みます。</p>
+        <p>公開サイトの Up Front では、募集した人が自分の手番で保存します。再開するときは、保存時と同じブラウザを使い、対戦を終えるまでブラウザのサイトデータを残してください。Node.js サーバーで保存した Up Front のセーブは、同じ保存鍵を持つサーバーのロビーで開きます。</p>
+      </section>
+      <a class="resume-link" href="./?lang=ja" data-guide-link>ロビーを開く</a>
+    </div>
   </main>
 </body>
 </html>

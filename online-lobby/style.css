@@ -27,6 +27,24 @@ body {
 }
 h1 { margin: 0; font-size: clamp(1.65rem, 5vw, 2.5rem); letter-spacing: 0.025em; }
 .page-header p { margin: 0.3rem 0 0; color: #d3e3ea; }
+.lobby-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
+  margin-top: 1rem;
+}
+.lobby-nav a { color: #e3eef2; text-underline-offset: 0.18em; }
+.lobby-languages { display: inline-flex; gap: 0.6rem; align-items: center; }
+.lobby-languages a { padding: 0.25rem 0.5rem; }
+.lobby-languages a[aria-current="page"] {
+  border-radius: 0.35rem;
+  background: #d3e3ea;
+  color: var(--navy);
+  font-weight: 700;
+  text-decoration: none;
+}
 .layout {
   display: grid;
   grid-template-columns: minmax(15rem, 19rem) minmax(0, 1fr);

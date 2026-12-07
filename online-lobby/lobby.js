@@ -1,28 +1,29 @@
 'use strict';
 
+const copy = (english, japanese) => document.documentElement.lang === 'ja' ? japanese : english;
 const games = {
   'war-at-sea': {
     title: 'War at Sea',
     scenario: 'standard',
-    scenarioTitle: '標準シナリオ',
+    scenarioTitle: copy('Standard scenario', '標準シナリオ'),
     path: '../海の戦い/index-6f3c9a82.html',
     endpoint: '/api/rooms',
-    sides: { allies: '連合軍', axis: '枢軸軍' },
+    sides: { allies: copy('Allies', '連合軍'), axis: copy('Axis', '枢軸軍') },
   },
   'up-front': {
     title: 'Up Front',
     scenario: 'standard',
     path: '../アップフロントVer2/play-6f3c9a82.html',
     endpoint: '/api/rooms',
-    sides: { allies: '攻撃側', axis: '守備側' },
+    sides: { allies: copy('Attacker', '攻撃側'), axis: copy('Defender', '守備側') },
   },
   sail: {
-    title: '帆船の戦い',
+    title: copy('Wooden Ships & Iron Men', '帆船の戦い'),
     scenario: 'standard',
-    scenarioTitle: 'Mars 対 Hercule',
+    scenarioTitle: copy('Mars vs. Hercule', 'Mars 対 Hercule'),
     path: '../帆船の戦い/wsm_hub.html',
     endpoint: '/online/lobby-rooms',
-    sides: { allies: 'Mars（青）', axis: 'Hercule（赤）' },
+    sides: { allies: copy('Mars (Blue)', 'Mars（青）'), axis: copy('Hercule (Red)', 'Hercule（赤）') },
     hostSide: 'allies',
   },
 };
@@ -139,7 +140,7 @@ function forgetRemovedRooms(saved, roomIds) {
 
 function readName() {
   if (!playerName.value.trim()) {
-    notice(actionMessage, '名前を入力してください。', true);
+    notice(actionMessage, copy('Enter your name first.', '名前を入力してください。'), true);
     playerName.focus();
     return '';
   }
@@ -158,13 +159,14 @@ function canStoreSeat() {
       // Try the other storage area before reporting an error.
     }
   }
-  notice(actionMessage, '対戦に参加するには、このサイトのブラウザー保存を有効にしてください。', true);
+  notice(actionMessage, copy('Allow browser storage for this site to join a match.', '対戦に参加するには、このサイトのブラウザー保存を有効にしてください。'), true);
   return false;
 }
 
 function gameURL(gameId, roomId, { seat, spectate } = {}) {
   const game = games[gameId];
   const url = new URL(game.path, location.href);
+  url.searchParams.set('lang', document.documentElement.lang);
   url.searchParams.set('room', roomId);
   if (gameId === 'sail') url.searchParams.set('online', '1');
   if (seat) url.searchParams.set(gameId === 'sail' ? 'lobbySeat' : 'seat', seat);
@@ -174,19 +176,30 @@ function gameURL(gameId, roomId, { seat, spectate } = {}) {
 
 function joinGame(gameId, credentials) {
   if (!window.WAS_ONLINE_SAVES.remember(credentials)) {
-    throw Object.assign(new Error('このブラウザーに参加情報を保存できませんでした。'), { code: 'storageUnavailable' });
+    throw Object.assign(new Error(copy('Could not save your seat in this browser.', 'このブラウザーに参加情報を保存できませんでした。')), { code: 'storageUnavailable' });
   }
   location.assign(gameURL(gameId, credentials.id, { seat: credentials.seat }));
 }
 
 function errorMessage(error) {
   if (error.code === 'storageUnavailable') return error.message;
-  if (error.status === 404 || error.status === 410) return 'この部屋の募集は終了しました。';
-  if (error.status === 409) return '別の人が先に参加したか、部屋の状態が変わりました。';
-  if (error.status === 401 || error.status === 403) return 'このブラウザーの参加情報を確認できませんでした。';
-  if (error.status === 400 || error.status === 422) return '名前、コメント、陣営を確認してください。';
-  if (error.status === 429 || error.status === 503) return 'サーバーが混み合っています。少し待ってからお試しください。';
-  return '通信できませんでした。接続を確認してからお試しください。';
+  if (error.status === 404 || error.status === 410) return copy('This room is no longer available.', 'この部屋の募集は終了しました。');
+  if (error.status === 409) return copy('The room changed or another player took the seat. Check the room list and try again.', '別の人が先に参加したか、部屋の状態が変わりました。');
+  if (error.status === 401 || error.status === 403) return copy('Could not verify your seat in this browser.', 'このブラウザーの参加情報を確認できませんでした。');
+  if (error.status === 400 || error.status === 422) return copy('Check your name, comment, and side.', '名前、コメント、陣営を確認してください。');
+  if (error.status === 429 || error.status === 503) return copy('The lobby is temporarily unavailable. Try again in a moment.', 'サーバーが混み合っています。少し待ってからお試しください。');
+  return copy('Connection failed. Check your connection and try again.', '通信できませんでした。接続を確認してからお試しください。');
+}
+
+function restoreErrorMessage(error) {
+  if (error.code === 'storageUnavailable') return error.message;
+  if (error.code === 'invalidSave' || error.status === 400) {
+    return copy(
+      'Choose an online save for this lobby. For Up Front, use the browser that saved the match.',
+      '共通ロビーのオンライン対戦セーブを選んでください。Up Front は保存したときと同じブラウザーで開きます。',
+    );
+  }
+  return copy('Could not load the saved match. Check your connection and try again.', '保存した対戦を読み込めませんでした。接続を確認してからお試しください。');
 }
 
 function syncButtons() {
@@ -219,7 +232,7 @@ function actionButton(label, apply, options = {}) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = label;
-  button.setAttribute('aria-label', label + '。' + options.description);
+  button.setAttribute('aria-label', label + copy(' — ', '。') + options.description);
   if (options.className) button.className = options.className;
   button.dataset.action = options.action;
   button.dataset.requiresServer = String(options.requiresServer ?? false);
@@ -235,8 +248,9 @@ function resumeLink(room, credentials, multiple, description) {
   link.href = gameURL(room.game, room.id, { seat }).href;
   link.className = 'resume-link';
   link.dataset.action = 'resume-' + seat;
-  link.textContent = multiple ? sideNames[seat] + 'の対戦画面へ' : '対戦画面へ';
-  link.setAttribute('aria-label', sideNames[seat] + 'の対戦画面へ。' + description);
+  const sideLabel = copy(`Open match as ${sideNames[seat]}`, `${sideNames[seat]}の対戦画面へ`);
+  link.textContent = multiple ? sideLabel : copy('Open match', '対戦画面へ');
+  link.setAttribute('aria-label', sideLabel + copy(' — ', '。') + description);
   const remember = event => {
     if (requestPending) {
       event.preventDefault();
@@ -272,8 +286,8 @@ function updateJoinNotices(previous, current) {
     const element = document.createElement('div');
     element.className = 'join-notice';
     const message = document.createElement('p');
-    message.textContent = `${name}さんが「${room.name}」に参加しました。`;
-    element.append(message, resumeLink(room, self, false, `${games[room.game].title}・${room.name}`));
+    message.textContent = copy(`${name} joined “${room.name}”.`, `${name}さんが「${room.name}」に参加しました。`);
+    element.append(message, resumeLink(room, self, false, games[room.game].title + copy(' · ', '・') + room.name));
     opponentJoins.append(element);
     joinNotices.set(room.id, { element, seat: self.seat });
   }
@@ -283,7 +297,7 @@ function renderRoom(room) {
   const game = games[room.game];
   const sideNames = game.sides;
   const credentials = playerCredentials(room);
-  const description = `${game.title}・${room.name}`;
+  const description = game.title + copy(' · ', '・') + room.name;
   const row = document.createElement('li');
   row.className = 'room';
   row.dataset.room = room.id;
@@ -291,11 +305,13 @@ function renderRoom(room) {
   info.className = 'room-info';
   const title = document.createElement('strong');
   title.className = 'room-title';
-  title.textContent = game.scenarioTitle ? `${description}（${game.scenarioTitle}）` : description;
+  title.textContent = game.scenarioTitle
+    ? description + copy(` (${game.scenarioTitle})`, `（${game.scenarioTitle}）`)
+    : description;
   const seats = document.createElement('p');
   seats.className = 'room-seats';
   seats.textContent = Object.entries(sideNames)
-    .map(([side, label]) => `${label} ${room.seats?.[side]?.name || '募集中'}`).join(' ／ ');
+    .map(([side, label]) => `${label} ${room.seats?.[side]?.name || copy('Open', '募集中')}`).join(copy(' / ', ' ／ '));
   info.append(title, seats);
   if (typeof room.comment === 'string' && room.comment.trim()) {
     const comment = document.createElement('p');
@@ -311,19 +327,19 @@ function renderRoom(room) {
     const vacancy = Object.keys(sideNames).find(side => !room.seats?.[side]);
     const host = credentials.find(seat => seat.seat !== vacancy);
     if (host) {
-      actions.append(actionButton('募集を取り消す', () => {
-        runAction('募集を取り消しています…', async () => {
+      actions.append(actionButton(copy('Cancel room', '募集を取り消す'), () => {
+        runAction(copy('Canceling the room…', '募集を取り消しています…'), async () => {
           await api('/' + encodeURIComponent(room.id) + '/leave', { method: 'POST', token: host.token, endpoint: game.endpoint });
-          notice(actionMessage, '募集を取り消しました。');
+          notice(actionMessage, copy('Room canceled.', '募集を取り消しました。'));
           await refreshRooms();
         });
       }, { description, game: room.game, action: 'leave', className: 'danger', requiresServer: true }));
     }
     if (vacancy) {
-      actions.append(actionButton(sideNames[vacancy] + 'で参加', () => {
+      actions.append(actionButton(copy(`Join as ${sideNames[vacancy]}`, `${sideNames[vacancy]}で参加`), () => {
         const name = readName();
         if (!name || !canStoreSeat()) return;
-        runAction('部屋に参加しています…', async () => {
+        runAction(copy('Joining the room…', '部屋に参加しています…'), async () => {
           const credentials = await api('/' + encodeURIComponent(room.id) + '/join', { method: 'POST', data: { name }, endpoint: game.endpoint });
           joinGame(room.game, credentials);
         });
@@ -331,7 +347,7 @@ function renderRoom(room) {
     }
   }
   if (room.status === 'playing') {
-    actions.append(actionButton('観戦', () => location.assign(gameURL(room.game, room.id, { spectate: true })), {
+    actions.append(actionButton(copy('Watch', '観戦'), () => location.assign(gameURL(room.game, room.id, { spectate: true })), {
       description, action: 'spectate',
     }));
   }
@@ -352,7 +368,9 @@ function renderRooms() {
     list.replaceChildren(...current.map(renderRoom));
     const blank = emptyLabels[status];
     blank.hidden = current.length > 0;
-    blank.textContent = status === 'waiting' ? '現在、募集中の部屋はありません。' : '現在、観戦できる対戦はありません。';
+    blank.textContent = status === 'waiting'
+      ? copy('No rooms are looking for an opponent.', '現在、募集中の部屋はありません。')
+      : copy('There are no matches to watch right now.', '現在、観戦できる対戦はありません。');
   }
   if (focusedRoom) {
     const row = [...document.querySelectorAll('[data-room]')].find(value => value.dataset.room === focusedRoom);
@@ -383,11 +401,14 @@ async function refreshRooms() {
     updateJoinNotices(rooms, nextRooms);
     rooms = nextRooms;
     renderRooms();
-    notice(connection, connected.size === endpoints.length ? '接続済み' : '一部のゲームの一覧を更新できません。');
+    notice(connection, connected.size === endpoints.length ? copy('Connected', '接続済み') : copy('Some rooms could not be refreshed.', '一部のゲームの一覧を更新できません。'));
   } catch {
     connected.clear();
-    notice(connection, rooms ? '更新できません。前回の一覧を表示中。' : 'ロビーに接続できません。「一覧を更新」を押して再試行してください。', true);
-    if (!rooms) for (const blank of Object.values(emptyLabels)) blank.textContent = '接続後に部屋が表示されます。';
+    const message = rooms
+      ? copy('Could not refresh. Showing the last room list.', '更新できません。前回の一覧を表示中。')
+      : copy('Could not connect. Select Refresh list to try again.', 'ロビーに接続できません。「一覧を更新」を押して再試行してください。');
+    notice(connection, message, true);
+    if (!rooms) for (const blank of Object.values(emptyLabels)) blank.textContent = copy('Rooms will appear when the lobby connects.', '接続後に部屋が表示されます。');
   } finally {
     refreshPending = false;
     syncButtons();
@@ -401,7 +422,7 @@ form.addEventListener('submit', event => {
   const game = gameSelect.value;
   const side = new FormData(form).get('side');
   const comment = roomComment.value.trim();
-  runAction('部屋を作っています…', async () => {
+  runAction(copy('Creating the room…', '部屋を作っています…'), async () => {
     const credentials = await api('', {
       method: 'POST', data: { name, comment, side, game, scenario: games[game].scenario }, endpoint: games[game].endpoint,
     });
@@ -415,10 +436,10 @@ saveFile.addEventListener('change', () => {
   const file = saveFile.files[0];
   saveFile.value = '';
   if (!file) return;
-  runAction('保存した対戦を読み込んでいます…', async () => {
+  runAction(copy('Loading the saved match…', '保存した対戦を読み込んでいます…'), async () => {
     const credentials = await window.WAS_ONLINE_SAVES.restore(file);
     joinGame(credentials.game, credentials);
-  }, error => error.code || error.status ? error.message : errorMessage(error));
+  }, restoreErrorMessage);
 });
 for (const field of [playerName, roomComment]) {
   field.addEventListener('input', () => {
