@@ -1,7 +1,10 @@
 // wsm_wind.js — WSM風フェイズ処理
 // 各ターン開始時、2d6 vs windChangeNumber で風変化判定
 
-function rollD6() { return 1 + Math.floor(Math.random() * 6); }
+function rollD6() {
+  const onlineRoll = typeof rollOnlineMovement === 'function' ? rollOnlineMovement() : null;
+  return onlineRoll ?? (1 + Math.floor(Math.random() * 6));
+}
 function roll2D6() { return rollD6() + rollD6(); }
 
 // 風向変化判定（メインエントリ）

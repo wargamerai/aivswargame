@@ -486,6 +486,9 @@ async function fireOrdnanceShot(plan, fireCard) {
       const finalFP = strength + R.calcTerrainMod(cover, false);
       const extra = ccDrawCard(side);
       if (extra) {
+        if (!window.UF_ONLINE?.active) {
+          await confirmUFJudgement(title + ' · ' + radioText('効果・故障判定', 'Effect and malfunction check'), extra);
+        }
         const roll = ordnanceRNC(extra);
         const rnc = roll.red ? -roll.number : roll.number;
         const hit = await window.AFV.applyOrdnanceHit(target, plan.own, finalFP + rnc, side,
@@ -523,6 +526,9 @@ async function fireOrdnanceShot(plan, fireCard) {
       (weapon.kind !== 'atr' || infantryGunProfile(card, enemySide)))
     .map(card => [card, ordnanceHitProfile(plan, ignoresConcealment(card, enemySide) ? 0 : concealment, hero, card)]);
   const judge = ccDrawCard(side);
+  if (judge && !window.UF_ONLINE?.active) {
+    await confirmUFJudgement(title + ' · ' + radioText('命中・故障判定', 'To-hit and malfunction check'), judge);
+  }
   const rnc = ordnanceRNC(judge);
   const mortar = weapon.kind === 'mortar';
   const malfunction = ordnanceMalfunction(judge, plan);
@@ -547,6 +553,9 @@ async function fireOrdnanceShot(plan, fireCard) {
     if (vehicleTarget) {
       const extra = ccDrawCard(side);
       if (extra) {
+        if (!window.UF_ONLINE?.active) {
+          await confirmUFJudgement(title + ' · ' + radioText('車両への効果判定', 'Effect on the vehicle'), extra);
+        }
         const roll = ordnanceRNC(extra);
         const signed = roll.red ? -roll.number : roll.number;
         const outcome = mortar ?

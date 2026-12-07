@@ -8,3 +8,7 @@ ai_data_west.json
 # Backup/recovered HTML files
 panzer_waffe_trained.html
 index_trained.html
+
+# Up Front online save encryption key and temporary key files
+/server/.up-front-saves.key
+/server/.up-front-saves.key.*

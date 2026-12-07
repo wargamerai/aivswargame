@@ -102,6 +102,7 @@
       alert('このターンに残っている捨て札はありません');
       return;
     }
+    global.UF_ONLINE?.publishAction(`捨て札 ${count}枚`, Array(count).fill(null));
     if (count < indices.length) alert('国籍ルールにより' + count + '枚のみ捨て札しました');
 
     s.selectedHand.clear();

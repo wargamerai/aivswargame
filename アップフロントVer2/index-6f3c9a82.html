@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script defer src="../board-zoom.js"></script>
 <script src="../nobrowserback.js"></script>
+<script defer src="../board-zoom.js"></script>
 <meta charset="UTF-8">
 <title>Up Front</title>
 <link rel="stylesheet" href="uf_bid_dyo.css">
 <link rel="stylesheet" href="uf_online.css?v=online-guide-20261202">
+<link rel="stylesheet" href="uf_common_room.css?v=fold-logs">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -55,7 +56,7 @@
   #campaign-screen .head .actions button:disabled { opacity: .5; cursor: default; }
   #camp-editor-status { flex-basis: 100%; margin: 0; color: #ffcc84; font-size: 14px; }
   #camp-editor {
-    width: min(38rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem);
+    width: min(58rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem);
     box-sizing: border-box; padding: 1.15rem;
     background: #222622; color: #f1f0e7; border: 1px solid #696f5a; border-radius: 8px;
     color-scheme: dark;
@@ -70,10 +71,14 @@
   #camp-editor legend { padding: 0 .3rem; color: #e2e9c7; font-weight: 700; }
   #camp-editor p { margin: .55rem 0 0; font-size: .87rem; color: #d9d9cd; }
   #camp-editor .camp-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .3rem 1rem; }
+  #camp-editor-nations.camp-options { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
   #camp-editor .camp-options label { display: flex; align-items: baseline; gap: .4rem; }
   #camp-editor .camp-options input { flex-shrink: 0; margin: .2rem 0; accent-color: #afc58b; }
   #camp-editor .camp-weights { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
   #camp-editor .camp-weights input { width: 4.5rem; margin-inline-start: .25rem; }
+  #camp-editor .camp-years { display: flex; flex-wrap: wrap; gap: .4rem; }
+  #camp-editor .camp-years button[aria-pressed="true"] { background: #dceabb; color: #202716; border-color: #dceabb; font-weight: bold; }
+  #camp-editor .camp-paired { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); gap: .85rem; }
   #camp-editor input[type="number"], #camp-editor select { font-size: 1rem; }
   #camp-editor .camp-selection { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .55rem; }
   #camp-editor .camp-editor-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
@@ -333,12 +338,15 @@
   #uf-save-controls { gap: 4px; margin-top: 4px; }
   #uf-save-controls:not([hidden]) { display: flex; }
   .ap-action-log {
-    flex: 0 0 clamp(88px, 19vh, 155px); min-height: 0; margin-top: 6px;
-    display: flex; flex-direction: column; background: #222; border: 1px solid #555; border-radius: 4px;
+    flex: 0 0 auto; min-height: 0; margin-top: 6px;
+    background: #222; border: 1px solid #555; border-radius: 4px;
     color: #eee; font-size: 12px;
   }
-  .ap-action-log header { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-bottom: 1px solid #555; }
-  .ap-action-log h2 { margin: 0; margin-right: auto; font-size: 12px; }
+  .ap-action-log > summary { padding: 4px 6px; font-weight: bold; cursor: pointer; }
+  .ap-action-log > summary:focus-visible { outline: 2px solid #d6e2b8; outline-offset: -2px; }
+  .ap-action-log[open] > summary { border-bottom: 1px solid #555; }
+  .ap-action-log-body { display: flex; flex-direction: column; height: clamp(64px, 19vh - 24px, 131px); }
+  .ap-action-log-tools { display: flex; align-items: center; gap: 8px; padding: 2px 6px; }
   #action-pane .ap-action-log .action-btn { height: auto; } /* 投了・ログをコピーは小さいまま */
   #uf-action-log-list { user-select: text; -webkit-user-select: text; }
   #uf-action-log-text { display: block; width: min(70ch, 75vw); height: 45vh; user-select: text; -webkit-user-select: text; }
@@ -870,7 +878,7 @@
   #card-overlay .group-view .grid.discard-row img:hover { transform: scale(1.05); z-index: 10; }
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
-<link rel="stylesheet" href="uf_lobby.css?v=scenario-codes">
+<link rel="stylesheet" href="uf_lobby.css?v=2026.12.07-01">
 <link rel="stylesheet" href="uf_choices.css?v=choice-controls">
 <script defer src="../peasant/banner.js" data-peasant-before="#faction-select &gt; h1"></script>
 </head>
@@ -879,10 +887,10 @@
 <!-- 陣営選択 -->
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
-  <h1>Up Front</h1>
-  <div class="uf-version" style="text-align:center;font-size:0.8em;color:#888;margin:-6px 0 6px;">Ver 2026.12.04-10</div>
+  <h1>Up Front <span class="uf-version" translate="no">ver 2026.12.07-01</span></h1>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
+      <a class="uf-manual-link uf-manual-button" href="manual/index.html" target="_blank" rel="noopener">遊び方</a>
       <button class="lang-btn" onclick="toggleLang()" type="button">🌐 English</button>
       <button onclick="ufPickLoad('lobby')" type="button" title="対局セーブを再開、またはシナリオファイルを開く">Load</button>
     </div>
@@ -920,17 +928,20 @@
       <option value="W">W: SURPRISE ATTACK US vs GE</option>
       </select>
       <div id="uf-lobby-matchup-panel" class="uf-lobby-scenario" role="tabpanel">
-        <h2 id="uf-lobby-scenario-title"></h2>
+        <div class="uf-lobby-scenario-heading">
+          <h2 id="uf-lobby-scenario-title"></h2>
+          <a id="uf-lobby-scenario-guide" class="uf-manual-link" href="manual/scenario-a.html" target="_blank" rel="noopener">シナリオ説明</a>
+        </div>
         <table class="uf-lobby-matchups" aria-label="国別対戦表">
           <thead><tr id="uf-lobby-country-columns"><th scope="col"><span>攻撃 ↓</span><span>防御 →</span></th></tr></thead>
           <tbody id="uf-lobby-country-rows"></tbody>
         </table>
         <div class="uf-lobby-settings">
           <label for="uf-lobby-player-side">
-            <span>操作する側</span>
-            <select id="uf-lobby-player-side">
-              <option value="attacker">攻撃側</option>
-              <option value="defender">防御側</option>
+            <span>操作する国</span>
+            <select id="uf-lobby-player-side" disabled>
+              <option value="attacker"></option>
+              <option value="defender"></option>
             </select>
           </label>
           <select id="first-player-pick" hidden>
@@ -944,6 +955,13 @@
               <option value="night">夜</option>
             </select>
           </label>
+          <label for="uf-lobby-scenario-year">
+            <span>年代</span>
+            <select id="uf-lobby-scenario-year" aria-describedby="uf-lobby-scenario-year-status">
+              <option value="">指定なし</option>
+            </select>
+          </label>
+          <p id="uf-lobby-scenario-year-status" role="status" hidden></p>
         </div>
       </div>
     </section>
@@ -953,7 +971,11 @@
     <section id="uf-lobby-panel-challenge" role="tabpanel" aria-labelledby="uf-lobby-tab-challenge" hidden>
       <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
     </section>
-    <section id="uf-lobby-panel-online" role="tabpanel" aria-labelledby="uf-lobby-tab-online" hidden></section>
+    <section id="uf-lobby-panel-online" role="tabpanel" aria-labelledby="uf-lobby-tab-online" hidden>
+      <p><a id="uf-lobby-online-open" class="uf-manual-link uf-manual-button" href="../online-lobby/?game=up-front">共通ロビーに入る</a></p>
+      <p id="uf-lobby-direct-invite" hidden><button type="button">招待リンクで対戦</button></p>
+      <p><a class="uf-manual-link" href="manual/online.html" target="_blank" rel="noopener">オンライン対戦の説明</a></p>
+    </section>
     <section id="uf-lobby-panel-campaign" role="tabpanel" aria-labelledby="uf-lobby-tab-campaign" hidden>
       <label for="uf-lobby-campaign-faction">自軍
         <select id="uf-lobby-campaign-faction"></select>
@@ -995,8 +1017,25 @@
   <div class="grid" id="camp-grid"></div>
 </div>
 <dialog id="camp-editor" aria-labelledby="camp-editor-title">
-  <h2 id="camp-editor-title">キャンペーンエディタ</h2>
+  <header class="uf-editor-heading">
+    <h2 id="camp-editor-title">キャンペーンエディタ</h2>
+    <a class="uf-manual-link" href="manual/editor-campaign.html" target="_blank" rel="noopener">エディタの使い方</a>
+  </header>
   <form id="camp-editor-form" novalidate>
+    <fieldset>
+      <legend>自軍と期間</legend>
+      <div class="camp-weights">
+        <label>自軍 <select name="faction"></select></label>
+        <label>開始年 <select name="yearFrom"></select></label>
+        <label>終了年 <select name="yearTo"></select></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>年ごとの設定</legend>
+      <div class="camp-years" id="camp-editor-years"></div>
+      <p>年を選んで条件を設定します。戦数を0にした年は飛ばします。</p>
+      <p class="camp-weights"><label>戦数 <input name="battles" type="number" min="0" step="1"></label></p>
+    </fieldset>
     <fieldset>
       <legend>対戦相手の国</legend>
       <div class="camp-options" id="camp-editor-nations"></div>
@@ -1009,29 +1048,34 @@
       </div>
       <div class="camp-options" id="camp-editor-scenarios"></div>
     </fieldset>
-    <fieldset>
-      <legend>年代</legend>
-      <div class="camp-weights">
-        <label>開始年 <select name="yearFrom" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
-        <label>終了年 <select name="yearTo" aria-describedby="camp-year-help"><option value="">指定なし</option></select></label>
-      </div>
-      <p id="camp-year-help">範囲内で両軍のカードが登場できる年を戦闘ごとに抽選します。片方だけ選ぶとその年に固定されます。</p>
-    </fieldset>
-    <fieldset>
-      <legend>昼夜の割合</legend>
-      <div class="camp-weights">
-        <label>昼 <input id="camp-editor-day" name="day" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
-        <label>夜 <input id="camp-editor-night" name="night" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
-      </div>
-      <p id="camp-light-help">戦闘ごとに抽選します。昼1・夜9なら夜が90％。片方を0にすると時間帯が固定されます。</p>
-      <p><output id="camp-editor-ratio" for="camp-editor-day camp-editor-night"></output></p>
-    </fieldset>
+    <div class="camp-paired">
+      <fieldset>
+        <legend>昼夜の割合</legend>
+        <div class="camp-weights">
+          <label>昼 <input id="camp-editor-day" name="day" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+          <label>夜 <input id="camp-editor-night" name="night" type="number" min="0" step="1" required aria-describedby="camp-light-help"></label>
+        </div>
+        <p id="camp-light-help">戦闘ごとに抽選します。片方を0にすると時間帯が固定されます。</p>
+        <p><output id="camp-editor-ratio" for="camp-editor-day camp-editor-night"></output></p>
+      </fieldset>
+      <fieldset>
+        <legend>自軍の攻守の割合</legend>
+        <div class="camp-weights">
+          <label>攻撃 <input name="attack" type="number" min="0" step="1"></label>
+          <label>防御 <input name="defend" type="number" min="0" step="1"></label>
+        </div>
+        <p>攻守があるシナリオで使います。攻撃3・防御1なら、両方の対戦が可能なときは攻撃75％です。</p>
+      </fieldset>
+    </div>
     <p id="camp-editor-error" role="alert" hidden></p>
     <div class="camp-editor-actions">
       <button id="camp-editor-defaults" type="button">標準に戻す</button>
+      <button id="camp-editor-import" type="button">設定を読み込む</button>
+      <button id="camp-editor-export" type="button">設定を書き出す</button>
       <button id="camp-editor-cancel" type="button">キャンセル</button>
       <button type="submit">保存</button>
     </div>
+    <input id="camp-editor-settings-file" type="file" accept="application/json,.json" hidden>
   </form>
 </dialog>
 
@@ -1088,6 +1132,7 @@
 <dialog id="setup-scenario-info" aria-labelledby="setup-scenario-info-title">
   <h2 id="setup-scenario-info-title"></h2>
   <div data-scenario-info-body></div>
+  <p id="setup-scenario-info-guide-row" hidden><a id="setup-scenario-info-guide" class="uf-manual-link" target="_blank" rel="noopener">このシナリオの詳しい説明</a></p>
   <form method="dialog"><button type="submit" autofocus>閉じる</button></form>
 </dialog>
 
@@ -1231,17 +1276,18 @@
       </script>
     </div>
     </div><!-- /.ap-controls -->
-    <section class="ap-action-log" aria-labelledby="uf-action-log-title">
-      <header>
-        <h2 id="uf-action-log-title">行動ログ</h2>
-        <!-- 投了: 小さく行動ログの見出しの隣に（ユーザーの指示 2026-12-04） -->
-        <button id="uf-resign" class="action-btn" style="width:auto;height:auto;padding:1px 6px;font-size:11px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
-        <span id="uf-action-log-copy-status" role="status"></span>
-        <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
-      </header>
-      <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
-      <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
-    </section>
+    <details class="ap-action-log" open>
+      <summary id="uf-action-log-title">行動ログ</summary>
+      <div class="ap-action-log-body">
+        <div class="ap-action-log-tools">
+          <button id="uf-resign" class="action-btn" style="width:auto;height:auto;padding:1px 6px;font-size:11px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+          <span id="uf-action-log-copy-status" role="status"></span>
+          <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
+        </div>
+        <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
+        <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -1312,15 +1358,15 @@
 </div>
 
 <script src="infantry_rules.js?v=challenge-formation"></script>
-<script src="scenarios.js?v=research-20261202"></script>
-<script src="discard.js"></script>
+<script src="scenarios.js?v=2026.12.07-01"></script>
+<script src="discard.js?v=2026.12.07-01"></script>
 <script src="embedded_csv.js"></script>
-<script src="cc.js?v=online-20261202"></script>
+<script src="cc.js?v=2026.12.07-01"></script>
 <script src="mortar.js"></script>
 <script src="campaign.js"></script>
-<script src="uf_i18n.js?v=campaign-year-range"></script>
-<script src="lang.js?v=online-20261202"></script>
+<script src="uf_i18n.js?v=fold-logs"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="lang.js?v=2026.12.07-01"></script>
 <script>
 // 画面全体のズーム: 50%〜200%、10%きざみ。倍率は覚えておく（各画面の − ＋ ボタン）
 let ufZoomPct = 100; // 開いた時は毎回 100%（前回の倍率は読み込まない）
@@ -1336,38 +1382,43 @@ function ufZoom(delta){
 ufApplyZoom();
 </script>
 <script src="uf_choices.js?v=choice-controls"></script>
-<script src="uf_data.js?v=online-20261202"></script>
+<script src="uf_data.js?v=2026.12.07-01"></script>
 <script src="uf_flank.js?v=choice-controls"></script>
 <script src="uf_desert_data.js"></script>
 <script src="uf_finland_data.js"></script>
-<script src="uf_setup.js?v=online-20261202"></script>
+<script src="uf_setup.js?v=2026.12.07-01"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
-<script src="uf_report_save.js?v=action-log-copy"></script>
-<script src="uf_field.js?v=online-20261202"></script>
+<script src="uf_report_save.js?v=2026.12.07-01"></script>
+<script src="uf_field.js?v=bid-dyo"></script>
 <script src="uf_national_rules.js"></script>
-<script src="uf_actions.js?v=ordnance-cancel"></script>
-<script src="uf_fire_status.js?v=online-20261202"></script>
-<script src="uf_campaign.js?v=choice-controls"></script>
-<script src="uf_phases_ui.js?v=ordnance-cancel"></script>
-<script src="uf_ai.js?v=online-20261202"></script>
+<script src="uf_actions.js?v=2026.12.07-01"></script>
+<script src="uf_fire_status.js?v=bid-dyo"></script>
+<script src="uf_campaign.js?v=2026.12.07-01"></script>
+<script src="uf_phases_ui.js?v=2026.12.07-01"></script>
+<script src="uf_ai.js?v=2026.12.07-01"></script>
 <script src="uf_cardscore.js"></script>
 <script src="uf_vehicle_data.js"></script>
-<script src="uf_afv.js?v=online-20261202"></script>
-<script src="uf_reinforcements.js?v=choice-controls"></script>
-<script src="uf_radio.js?v=online-20261202"></script>
-<script src="uf_ordnance.js?v=ordnance-cancel"></script>
-<script src="uf_partisans.js?v=online-20261202"></script>
+<script src="uf_afv.js?v=2026.12.07-01"></script>
+<script src="uf_reinforcements.js?v=2026.12.07-01"></script>
+<script src="uf_radio.js?v=2026.12.07-01"></script>
+<script src="uf_ordnance.js?v=2026.12.07-01"></script>
+<script src="uf_partisans.js"></script>
 <script src="uf_ai3.js?v=three-group-ai"></script>
-<script src="uf_challenge.js?v=challenge-formation"></script>
+<script src="uf_challenge.js?v=year-formation"></script>
 <script src="uf_scenario_book.js"></script>
-<script src="uf_scenario_editor.js?v=bid-dyo"></script>
-<script src="uf_campaign_editor.js?v=campaign-year-range"></script>
+<script src="uf_scenario_editor.js?v=2026.12.07-01"></script>
+<script src="uf_campaign_troops.js?v=campaign-year-plan"></script>
+<script src="uf_campaign_editor.js?v=2026.12.07-01"></script>
 <script src="uf_bid_dyo.js?v=bid-dyo"></script>
 <script src="uf_bid_dyo_ui.js?v=bid-dyo"></script>
-<script src="uf_online_transport.js?v=online-20261202"></script>
-<script src="uf_online_reactions.js?v=online-20261202"></script>
-<script src="uf_online_lobby.js?v=online-guide-20261202"></script>
-<script src="uf_online.js?v=choice-controls"></script>
-<script src="uf_lobby.js?v=online-20261202"></script>
+<script src="uf_online_transport.js"></script>
+<script src="uf_online_reactions.js"></script>
+<script src="uf_online_lobby.js?v=2026.12.07-01"></script>
+<script src="../online-lobby/online-saves.js"></script>
+<script src="../online-lobby/room-chat.js?v=fold-logs"></script>
+<script src="uf_common_view.js"></script>
+<script src="uf_common_room.js?v=fold-logs"></script>
+<script src="uf_online.js?v=fold-logs"></script>
+<script src="uf_lobby.js?v=2026.12.07-01"></script>
 </body>
 </html>

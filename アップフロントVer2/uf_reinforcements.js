@@ -230,7 +230,7 @@ function pickRandomReinforcementCards(roll) {
   const faction = getFactionKey(state.ai);
   const unavailable = new Set([...rule.reserved, ...(state.scenario.reinforcements?.[faction]?.soldiers || [])]);
   const cards = SOLDIER_CARDS[faction].filter(card => !card.afvButtoned);
-  const year = state.scenario.campaignYear;
+  const year = state.scenario.campaignYear ?? state.scenario.lobbyScenarioYear;
   const available = card => !unavailable.has(card.num) && UF_CHALLENGE.availableInYear(card, year, faction);
   const points = card => Number(card.pt) || 0;
   const best = candidates => candidates.sort((a, b) => points(b) - points(a) || Number(b.morale) - Number(a.morale))[0];

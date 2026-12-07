@@ -40,7 +40,7 @@ html { overflow:hidden; background:#0a1a2a; }
   padding:4px 8px; background:#1a3a5a; color:#88ccff;
   border-bottom:1px solid #234; font-size:0.95em;
 }
-#leftPane h3.enemy { background:#3a1a2a; color:#ff8888; }
+#leftPane h3[data-fleet-side="us"] { background:#3a1a2a; color:#ff8888; }
 /* 左の艦隊一覧の出し入れ（矢印） */
 #leftToggle {
   width:16px; flex-shrink:0; background:#1a3a5a; border-right:1px solid #234; color:#88ccff;
@@ -68,6 +68,13 @@ html { overflow:hidden; background:#0a1a2a; }
   overflow-y:auto; font-size:0.85em; padding:8px; flex-shrink:0;
 }
 #rightPane h3 { color:#88ccff; margin-bottom:6px; font-size:0.95em; }
+#sailOnlineTools { margin-bottom:10px; }
+#sailOnlineTools #was-room-chat { margin-bottom:8px; }
+#sailOnlineTools .locBtn { background:#2266cc; color:#fff; border:0; border-radius:3px; padding:4px 7px; cursor:pointer; }
+#sailOnlineFileStatus { display:block; color:#ffd394; margin-top:5px; }
+#sailOnlineFileStatus:empty { display:none; }
+#onlinePlotRoom .was-online-player-names { overflow-wrap:anywhere; }
+#onlineLobbyLink { color:#b7e4ff; }
 #shipDetail { background:#0a1a2a; padding:8px; border-radius:4px; margin-bottom:6px; }
 #plotPanel[inert] { opacity:0.45; }
 #plotDisplay { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -140,6 +147,7 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
     <span class="ph" data-ph="wind"      title="WIND">A:風</span>
     <span class="ph" data-ph="unfoul"    title="UNFOULING">B:絡み解除</span>
     <span class="ph" data-ph="moveNote"  title="MOVEMENT NOTATION">C:移動記入</span>
+    <span class="ph" data-ph="onlineMove" id="onlineMovePhase" hidden>D:移動実行</span>
     <span class="ph" data-ph="grapple"   title="GRAPPLING / UNGRAPPLING">E:鉤縄</span>
     <span class="ph" data-ph="boardPrep" title="BOARDING PREPARATION">F:接舷準備</span>
     <span class="ph" data-ph="combat"    title="COMBAT">G:砲撃</span>
@@ -147,16 +155,33 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
     <span class="ph" data-ph="reload"    title="RELOAD">I:装填</span>
     <span class="ph" data-ph="fullSail"  title="FULL SAIL">J:全帆</span>
   </div><div id="phaseHint" style="color:#ffcc88;font-size:0.9em;margin-top:3px;min-height:1.2em;"></div></div>
+  <section id="onlinePlotRoom" hidden>
+    <strong>オンライン対戦 · Mars 対 Hercule</strong>
+    <a id="onlineLobbyLink" href="../online-lobby/">共通ロビー</a>
+    <div id="onlineRoomControls">
+      <button id="onlineCreate" class="act" type="button">部屋を作る</button>
+      <label>部屋コード <input id="onlineCode" size="12" maxlength="10" autocomplete="off" spellcheck="false"></label>
+      <button id="onlineJoin" class="act" type="button">参加</button>
+      <button id="onlineWatch" class="act" type="button">観戦</button>
+    </div>
+    <div id="onlineStatus" role="status">部屋コードで対戦・観戦。砲撃と白兵戦の判定を同じ画面で見られます。</div>
+    <div class="was-online-player-names no-lang" id="sailOnlinePlayers" hidden></div>
+    <div id="onlineProgress" hidden role="status">
+      <div id="onlineSubmissions"></div>
+      <div id="onlineResolution"></div>
+      <div id="onlinePhaseAction"></div>
+    </div>
+  </section>
 </div>
 
 <!-- AI設定モーダルは wsm_ai_ui.js が動的挿入 -->
 
 <div id="main">
   <div id="leftPane">
-    <h3>自軍艦隊</h3>
-    <div id="jpFleetList"></div>
-    <h3 class="enemy">敵軍艦隊</h3>
-    <div id="usFleetList"></div>
+    <h3 id="ownFleetHeading" data-fleet-side="jp">自軍艦隊</h3>
+    <div id="ownFleetList"></div>
+    <h3 id="enemyFleetHeading" data-fleet-side="us">敵軍艦隊</h3>
+    <div id="enemyFleetList"></div>
   </div>
   <div id="leftToggle" onclick="toggleLeftPane()" title="艦隊一覧の表示／非表示">◀</div>
   <div id="mapArea">
@@ -205,6 +230,14 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
       <button id="btnEndTurn" disabled class="np" onclick="endTurn()" style="width:100%;background:#884444;margin-top:4px;">ターン終了</button>
     </div>
     <div id="plotReadyStatus" role="status" style="min-height:2.4em;color:#8fc;"></div>
+    <div id="sailOnlineTools" hidden>
+      <div id="sailOnlineFiles" hidden>
+        <button type="button" class="act was-online-save" title="最後に確定したフェイズの盤面を保存する" disabled>保存</button>
+        <button type="button" class="act was-online-load" title="保存した盤面から青側で新しい部屋を作る">読み込み</button>
+        <input type="file" accept=".json,application/json" hidden>
+        <span id="sailOnlineFileStatus" role="status"></span>
+      </div>
+    </div>
     <h3>行動ログ</h3>
     <div id="actionLog"></div>
   </div>
@@ -273,6 +306,12 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
 <script src="hittables.js"></script>
 <script src="criticaldata.js"></script>
 <script src="chartsdata.js"></script>
+<script src="../online-lobby/online-saves.js"></script>
+<script src="../online-lobby/room-chat.js"></script>
+<script src="wsm_online_plots.js"></script>
+<script src="wsm_online_preview.js?v=fleet-perspective"></script>
+<script src="wsm_online_combat.js?v=fleet-perspective"></script>
+<script src="wsm_online_lobby.js"></script>
 
 <!-- WSMロジック（hexヘルパーを先に定義するため順序重要） -->
 <script>
@@ -293,7 +332,7 @@ const SAIL_STATES = ['furled', 'battle', 'full'];
 const SAIL_STATE_JP = { furled:'畳', battle:'戦', full:'全' };
 const CREW_QUALITY_JP = { poor:'最低', green:'新兵', average:'平均', crack:'熟練', elite:'精鋭' };
 
-function rollD6() { return 1 + Math.floor(Math.random() * 6); }
+function rollD6() { return rollOnlineMovement() ?? (1 + Math.floor(Math.random() * 6)); }
 function roll2D6() { return rollD6() + rollD6(); }
 
 // axial座標 ↔ offset座標（flat-top/pointy-top 両対応）
@@ -1661,7 +1700,7 @@ function loadScenario(n) {
   state.usFleet = [];
   // シナリオ選択で 2番目の陣営を選んだ時は、陣営を入れ替える（jp=人間（自軍）、us=AI）
   let _flip = false;
-  try { _flip = localStorage.getItem('wsmHumanSide') === '1'; } catch (e) {}
+  try { _flip = !onlineMovementPreview && localStorage.getItem('wsmHumanSide') === '1'; } catch (e) {}
   for (const sd0 of sc.sides) {
     const sd = _flip ? Object.assign({}, sd0, { side: sd0.side === 'jp' ? 'us' : 'jp' }) : sd0;
     for (const shipData of sd.ships) {
@@ -1814,17 +1853,29 @@ function updateWindIndicator() {
 
   // フェイズバー強調
   document.querySelectorAll('.ph').forEach(el => {
-    el.classList.toggle('active', el.dataset.ph === state.phase);
+    const phase = onlineMovementPreview && state.phase === 'moveNote' && isExecuting && onlineMovementStarted ? 'onlineMove' : state.phase;
+    el.classList.toggle('active', el.dataset.ph === phase);
   });
   // フェイズの下の簡単な説明（ユーザーの指示 2026-11-06）
   const PHASE_HINT = { moveNote: '移動したい艦をクリックして、プロットを入力し「確定」を押してください。全艦が終わったら「▶ プロット実行」を押します。' };
   const hintEl = document.getElementById('phaseHint');
-  if (hintEl) hintEl.textContent = PHASE_HINT[state.phase] || '';
+  if (hintEl) {
+    hintEl.hidden = onlineMovementPreview;
+    hintEl.textContent = PHASE_HINT[state.phase] || '';
+  }
+}
+
+function ownFleetListSide() {
+  return onlineRoom?.side === 'us' ? 'us' : 'jp';
 }
 
 function renderFleetLists() {
-  renderFleet('jp', document.getElementById('jpFleetList'));
-  renderFleet('us', document.getElementById('usFleetList'));
+  const own = ownFleetListSide();
+  const enemy = own === 'jp' ? 'us' : 'jp';
+  document.getElementById('ownFleetHeading').dataset.fleetSide = own;
+  document.getElementById('enemyFleetHeading').dataset.fleetSide = enemy;
+  renderFleet(own, document.getElementById('ownFleetList'));
+  renderFleet(enemy, document.getElementById('enemyFleetList'));
 }
 
 function sortForFastDisplay(fleet) {
@@ -1876,7 +1927,7 @@ function selectShip(side, idx) {
 // 選択艦のパネル欄をスクロールして表示
 function scrollPanelToSelected() {
   if (!state.selectedShip) return;
-  const listId = state.selectedShip.side === 'jp' ? 'jpFleetList' : 'usFleetList';
+  const listId = state.selectedShip.side === ownFleetListSide() ? 'ownFleetList' : 'enemyFleetList';
   const list = document.getElementById(listId);
   if (!list) return;
   const sel = list.querySelector('.ship-entry.selected');
@@ -1899,6 +1950,7 @@ function canPlotShip(ship) {
 }
 function updatePlotReadyStatus() {
   const target = document.getElementById('plotReadyStatus');
+  if (onlineMovementPreview) { target.textContent = ''; return; }
   const summary = side => {
     const ships = plotShips(side);
     const ready = ships.filter(s => s.plotDone).length;
@@ -1909,7 +1961,7 @@ function updatePlotReadyStatus() {
   target.textContent = active ? (isHumanMatch() ? summary('jp') + ' ／ ' + summary('us') : summary('jp')) : '';
 }
 function updatePhaseButtons() {
-  const busy = phaseBusy || isExecuting || state.gameEnded;
+  const busy = phaseBusy || isExecuting || state.gameEnded || (onlineMovementPreview && !onlinePhaseMayAdvance());
   document.getElementById('btnEndTurn').disabled = busy || state.phase !== 'fullSail';
   document.getElementById('btnAdvancePhase').disabled = !!busy;
 }
@@ -2037,7 +2089,7 @@ function renderShipDetail() {
       <div class="stat-row"><span class="lbl">大砲(艦首L/R・艦尾L/R)</span><span class="val">${Math.ceil((s.broadsideGuns?.L?.remain||0)/2)}/${Math.ceil((s.broadsideGuns?.R?.remain||0)/2)}・${Math.floor((s.broadsideGuns?.L?.remain||0)/2)}/${Math.floor((s.broadsideGuns?.R?.remain||0)/2)}</span></div>
       <div class="stat-row"><span class="lbl">カロネード(艦首L/R・艦尾L/R)</span><span class="val">${Math.ceil((s.carronades?.L?.remain||0)/2)}/${Math.ceil((s.carronades?.R?.remain||0)/2)}・${Math.floor((s.carronades?.L?.remain||0)/2)}/${Math.floor((s.carronades?.R?.remain||0)/2)}</span></div>
       <div class="stat-row"><span class="lbl">装填(L/R)</span><span class="val">${s.firedLeftDirty?'<span style="color:#ff8888;">空</span>':SHOT_TYPE_JP[s.loadedShot?.L||'round']}/${s.firedRightDirty?'<span style="color:#ff8888;">空</span>':SHOT_TYPE_JP[s.loadedShot?.R||'round']}</span></div>
-      ${state.phase==='reload' ? `
+      ${state.phase==='reload' && !onlineMovementPreview ? `
       <div class="stat-row" style="flex-direction:column;align-items:stretch;">
         <span class="lbl">次回装填弾種</span>
         <div style="display:flex;gap:4px;margin-top:2px;">
@@ -2058,13 +2110,24 @@ function renderShipDetail() {
   `;
 }
 
+function sailLogDisplayText(msg) {
+  if (!onlineMovementPreview) return msg;
+  const blue = sailSeat('jp');
+  const red = sailSeat('us');
+  return msg
+    .replace(/^(戦闘開始 \()自軍(\d+隻, )敵軍(\d+隻\))$/, '$1' + blue + ' $2' + red + ' $3')
+    .replace(/^(点数: )自軍 (\d+) \/ 敵軍 (\d+)$/, '$1' + blue + ' $2 / ' + red + ' $3')
+    .replace(/^(=== ゲーム終了: )(自軍|敵軍)(勝利 ===)$/,
+      (_, prefix, side, suffix) => prefix + (side === '自軍' ? blue : red) + ' ' + suffix);
+}
+
 function addLog(msg) {
   state.log.push(msg);
   try { blOnLog(msg); } catch (e) {}
   const el = document.getElementById('actionLog');
   const d = document.createElement('div');
   d.className = 'log-line';
-  d.textContent = msg;
+  d.textContent = sailLogDisplayText(msg);
   el.appendChild(d);
   el.scrollTop = el.scrollHeight;
 }
@@ -2157,6 +2220,7 @@ function isFastAiObserve() {
   return state.gameMode === 'ai-vs-ai-auto';
 }
 function showPhaseOverlay(title, detail, dice, duration) {
+  if (onlineMovementPreview && sailCombatNotice(title, detail, dice, duration)) return;
   // 高速観戦モード: 砲撃結果と白兵戦のみ表示
   if (isFastAiObserve() && title !== PHASE_NAMES_JP['melee'] && !(title && title.startsWith('砲撃結果'))) return;
   const el = document.getElementById('phaseOverlay');
@@ -2190,7 +2254,7 @@ const PHASE_NAMES_JP = {
 };
 let phaseBusy = false;
 function canInputPlot() {
-  return !isFastAiObserve() && state.phase === 'moveNote' && state._plotExecTurn !== state.turn &&
+  return (!onlineMovementPreview || onlinePlotCanInput()) && !isFastAiObserve() && state.phase === 'moveNote' && state._plotExecTurn !== state.turn &&
     !isExecuting && !phaseBusy && !state.gameEnded;
 }
 function updatePlotVisibility() {
@@ -2210,7 +2274,8 @@ function moveNotExecuted() {
 }
 // 人間対AI で、このターン動かせる自軍の艦（鉤縄でつながっていない・錨泊していない・登場済み）
 function humanMovableShips() { return plotShips('jp'); }
-async function advancePhase() {
+async function advancePhase(onlineAuthorized = false) {
+  if (onlineMovementPreview && !onlineAuthorized) return advanceSailOnlinePhase();
   if (phaseBusy || isExecuting) return;
   if (state.gameEnded) {
     try { if (typeof autoAdvanceTimer !== 'undefined' && autoAdvanceTimer) { clearInterval(autoAdvanceTimer); autoAdvanceTimer = null; updateAutoButton(); } } catch (e) {}
@@ -2253,7 +2318,7 @@ async function advancePhase() {
         s.plotDone = false;
       });
       state.plotReady = { jp: false, us: false };
-      state.plotSide = 'jp';
+      state.plotSide = onlineMovementPreview ? onlineRoom.side : 'jp';
       if (!isHumanMatch() && typeof aiRunAll === 'function') {
         aiRunAll(state);  // us側（常にAI）
         // AI対AI 時は jp側もAI
@@ -2276,7 +2341,10 @@ async function advancePhase() {
     if (state.phase === 'grapple') await executeGrapplePhase();
     if (state.phase === 'boardPrep') await executeBoardPrepPhase();
     if (state.phase === 'combat') await executeAllGunnery();
-    if (state.phase === 'melee') executeMeleePhase();
+    if (state.phase === 'melee') {
+      if (onlineMovementPreview) await executeMeleePhase();
+      else executeMeleePhase();
+    }
     if (state.phase === 'reload') await executeReloadPhase();
     if (state.phase === 'fullSail') await executeFullSailPhase();
   } finally {
@@ -2421,7 +2489,7 @@ async function executeAllGunnery() {
       else if (ammo === 'chain') { forceDmgType = 'rigging'; lockReason = '鎖弾: 帆のみ'; }
       else if (ammo === 'round' && bestDist >= 6) { forceDmgType = 'rigging'; lockReason = '球弾 6hex以上: 帆のみ'; }
       const defaultDmgType = forceDmgType || (ammo === 'chain' ? 'rigging' : (aiAim || 'hull'));
-      const resp = await showGunneryConfirmModal(`砲撃予告: ${firer.name}`, summaryHtml, defaultDmgType, isGrappled, forceDmgType, lockReason);
+      const resp = await showGunneryConfirmModal(`砲撃予告: ${firer.name}`, summaryHtml, defaultDmgType, isGrappled, forceDmgType, lockReason, firer.side);
       if (resp.action === 'cancel') { addLog(`${firer.name}: 砲撃キャンセル`); continue; }
       _shownType = resp.dmgType || _shownType;
       if (!isNegative && resp.dmgType !== defaultDmgType && typeof lookupHitTable === 'function' && typeof parseDamageCode === 'function') {
@@ -2467,7 +2535,10 @@ async function executeAllGunnery() {
 
     // 6. ダイスロール演出
     // ぶどう弾はダイスを振らない（命中表の番号の数だけ乗員が減る）ので、ダイスのアニメーションを出さない
-    if (ammo !== 'grape') await showDiceRollAnimation(result.die);
+    if (ammo !== 'grape') {
+      await showDiceRollAnimation(result.die);
+      if (onlineMovementPreview) for (const roll of result.extraRolls || []) await showDiceRollAnimation(roll.die);
+    }
 
     // 7. 結果表示
     const hitLabel = result.hit ? '🎯' : '✗ 外れ';
@@ -2598,6 +2669,10 @@ function showGunneryProjectile(firer, target) {
 
 // 確認ボタン付きモーダル表示
 function showGunneryStageModal(title, contentHtml, buttonLabel) {
+  if (onlineMovementPreview && onlineResolvingPhase) {
+    const labels = Array.isArray(buttonLabel) ? buttonLabel : [buttonLabel || '確認'];
+    return askSailCombat('jp', title, contentHtml, labels);
+  }
   // 高速観戦モード: 砲撃結果は通常モーダル表示＋自動クローズ、他はスキップ
   const fastResultMode = isFastAiObserve() && title && title.startsWith('砲撃結果');
   if (isFastAiObserve() && !fastResultMode) {
@@ -2638,7 +2713,14 @@ function showGunneryStageModal(title, contentHtml, buttonLabel) {
 }
 
 // 砲撃予告: 目標(船体/帆) × 発射/キャンセル 2×2 ボタン
-function showGunneryConfirmModal(title, contentHtml, defaultDmgType, grappleDisabled, forceDmgType, lockReason) {
+function showGunneryConfirmModal(title, contentHtml, defaultDmgType, grappleDisabled, forceDmgType, lockReason, side) {
+  if (onlineMovementPreview && onlineResolvingPhase) {
+    const types = forceDmgType ? [forceDmgType] : grappleDisabled ? ['hull'] : ['hull','rigging'];
+    const labels = types.map(type => type === 'hull' ? '船体を撃つ' : '帆を撃つ').concat('キャンセル');
+    const detail = lockReason ? contentHtml + '<p>' + lockReason + '</p>' : contentHtml;
+    return askSailCombat(side, title, detail, labels).then(index =>
+      types[index] ? { action:'fire', dmgType:types[index] } : { action:'cancel' });
+  }
   // 高速観戦モード: 自動で発射（デフォルト部位）
   if (isFastAiObserve()) {
     return Promise.resolve({ action: 'fire', dmgType: forceDmgType || defaultDmgType || 'hull' });
@@ -2875,7 +2957,9 @@ function showGunneryChoice(firer, validCandidates) {
 }
 
 // ダイスロールアニメ
-function showDiceRollAnimation(finalValue) {
+function showDiceRollAnimation(finalValue, replay = false) {
+  if (onlineMovementPreview && !Number.isInteger(finalValue)) return Promise.resolve();
+  if (onlineMovementPreview && onlineResolvingPhase && !replay) return sailCombatDice(finalValue);
   return new Promise(resolve => {
     const overlay = document.getElementById('phaseOverlay');
     overlay.innerHTML = `<div class="ph-title">ダイスロール</div><div class="ph-dice" id="_diceVal" style="font-size:2em;">?</div>`;
@@ -2935,7 +3019,7 @@ async function executeUnfoulPhase() {
         const usShip = s.side === 'us' ? s : (b.side === 'us' ? b : null);
         if (jpShip && usShip) {
           const _isJpAi = state.gameMode && String(state.gameMode).startsWith('ai-vs-ai');
-          const doJP = _isJpAi ? (jpShip.wantUngrapple !== false) : await showConfirmModal(`${jpShip.name}: ${usShip.name}との鉤縄を解除試行しますか？`);
+          const doJP = _isJpAi ? (jpShip.wantUngrapple !== false) : await showConfirmModal(`${jpShip.name}: ${usShip.name}との鉤縄を解除試行しますか？`, 'jp');
           if (doJP) {
             const rj = rollUngrappling(jpShip, usShip, { windVelocity: state.wind?.velocity });
             const line = `${jpShip.name} 解除試行${_isJpAi ? '(AI自動)' : ''}: ${rj.log.join(' / ')}`;
@@ -2948,7 +3032,7 @@ async function executeUnfoulPhase() {
             }
           }
           // AI側: wantUngrapple (白兵戦で劣勢判定) の時だけ解除試行
-          if (isHumanMatch() ? await showConfirmModal(usShip.name + ': ' + jpShip.name + 'との鉤縄を解除試行しますか？') : usShip.wantUngrapple) {
+          if (isHumanMatch() ? await showConfirmModal(usShip.name + ': ' + jpShip.name + 'との鉤縄を解除試行しますか？', 'us') : usShip.wantUngrapple) {
             const ru = rollUngrappling(usShip, jpShip, { windVelocity: state.wind?.velocity });
             const line = `${usShip.name} 解除試行(AI${usShip.aiMode === 'gun' ? '砲撃側' : '劣勢'}): ${ru.log.join(' / ')}`;
             addLog(line); overlayLines.push(line);
@@ -3036,10 +3120,10 @@ async function executeGrapplePhase() {
   const resultLines = [];
   for (const { jp, us } of pairs) {
     const _jpAi = state.gameMode && String(state.gameMode).startsWith('ai-vs-ai');
-    const choice = _jpAi ? !!jp.wantGrapple : await showConfirmModal(`${jp.name}: ${us.name}に鉤縄を仕掛けますか？`);
+    const choice = _jpAi ? !!jp.wantGrapple : await showConfirmModal(`${jp.name}: ${us.name}に鉤縄を仕掛けますか？`, 'jp');
     let attacker, defender;
     if (choice) { attacker = jp; defender = us; }
-    else if (isHumanMatch() ? await showConfirmModal(us.name + ': ' + jp.name + 'に鉤縄を仕掛けますか？') : us.wantGrapple !== false) { attacker = us; defender = jp; }
+    else if (isHumanMatch() ? await showConfirmModal(us.name + ': ' + jp.name + 'に鉤縄を仕掛けますか？', 'us') : us.wantGrapple !== false) { attacker = us; defender = jp; }
     else { resultLines.push(`${jp.name} ↔ ${us.name}: 鉤縄はかけない`); continue; }
     const r = rollGrappling(attacker, defender, { windVelocity: state.wind?.velocity });
     addLog(`${attacker.name} → ${defender.name} 鉤縄: ${r.log.join(' / ')}`);
@@ -3072,7 +3156,10 @@ async function executeGrapplePhase() {
 }
 
 // 汎用 Yes/No 確認モーダル
-function showConfirmModal(msg) {
+function showConfirmModal(msg, side = 'jp') {
+  if (onlineMovementPreview && onlineResolvingPhase) {
+    return askSailCombat(side, msg, '', ['はい', 'いいえ']).then(index => index === 0);
+  }
   // 高速観戦モード: 自動で false（解除試行せず、鉤縄仕掛けは AI 側に任せる）
   if (isFastAiObserve()) return Promise.resolve(false);
   return new Promise(resolve => {
@@ -3229,7 +3316,7 @@ async function executeBoardPrepPhase() {
   const _jpIsAi = String(state.gameMode || '').startsWith('ai-vs-ai');
   const jpGrappled = _jpIsAi ? [] : allShips.filter(s => isHumanShip(s) && s.grappledWith?.length > 0);
   if (jpGrappled.length > 0) {
-    const choices = await showBoardPrepModalMulti(jpGrappled);
+    const choices = onlineMovementPreview ? await sailBoardingChoices(jpGrappled) : await showBoardPrepModalMulti(jpGrappled);
     for (const c of choices) {
       c.ship.obpAssigned = c.obp;
       c.ship.dbpAssigned = c.dbp;
@@ -3248,7 +3335,7 @@ async function executeBoardPrepPhase() {
       if (!sh.some(a => th.some(b => hexDist(a.col, a.row, b.col, b.row) === 1))) continue;
       const sec = (s.crew?.abilities || []).find(v => v > 0) || 0;
       if (!sec || (s.crew.abilities.filter(v => v > 0).length < 2)) continue; // 自分の艦を動かす乗員を残す
-      const go = isHumanShip(s) ? await showConfirmModal(`${s.name}: 降伏した ${t.name} に回航員（乗員 ${sec}）を送りますか？`) : true;
+      const go = isHumanShip(s) ? await showConfirmModal(`${s.name}: 降伏した ${t.name} に回航員（乗員 ${sec}）を送りますか？`, s.side) : true;
       if (!go) continue;
       s.obpAssigned = sec;
       capturePrize(t, [s]);
@@ -3509,7 +3596,11 @@ function decidedNote() {
   const fights = s => s.status === 'ok' && (s.crew?.abilities || [1]).some(v => v > 0);
   const jp = state.jpFleet.filter(fights).length, us = state.usFleet.filter(fights).length;
   if (jp && us) return '';
-  const t = !us && !jp ? '両軍とも戦える艦がなくなった' : !us ? '敵艦隊は戦える艦がなくなった' : '自軍は戦える艦がなくなった';
+  let t = '両軍とも戦える艦がなくなった';
+  if (jp || us) {
+    const side = onlineMovementPreview ? sailSeat(jp ? 'us' : 'jp') : jp ? '敵艦隊' : '自軍';
+    t = side + 'は戦える艦がなくなった';
+  }
   return `<div style="margin-top:14px;text-align:center;font-size:1.5em;font-weight:bold;color:#ffcc44;">決着 — ${t}</div><div style="text-align:center;color:#aac;">「次へ」で結果の画面へ</div>`;
 }
 // ============================================================
@@ -3538,7 +3629,7 @@ function snapshotTableHtml(name, before, after) {
   return `<div style="margin-top:10px;color:#ffcc88;font-weight:bold;">${name} の状態</div><table style="width:100%;border-collapse:collapse;margin-top:6px;background:#0a1a2a;"><tr style="color:#88ccff;"><th style="padding:3px 8px;text-align:left;">項目</th><th style="padding:3px 8px;">前</th><th style="padding:3px 8px;">後</th></tr>${rows}</table>`;
 }
 
-function executeMeleePhase() {
+async function executeMeleePhase() {
   addLog('=== H. 白兵戦 ===');
   const allShips = [...state.jpFleet, ...state.usFleet].filter(s => s.status === 'ok');
   const shipByName = {};
@@ -3744,7 +3835,7 @@ function executeMeleePhase() {
       animBlocks.push({
         title: `${atkNames} ⚔ ${defender.name}`, party: partyLines.join('<br>'),
         ships: [...attackers, defender].map(x => ({ name: x.name, label: `${x.name}${x === defender ? '（防）' : '（攻）'}`, start: crewStart.get(x), max: (x.crew?.abilitiesMax || []).reduce((t, v) => t + (v || 0), 0) })),
-        rounds: roundsData.map(r => ({ crewAfter: r.crewAfter, html: `<b>ラウンド${r.round}</b>`
+        rounds: roundsData.map(r => ({ crewAfter: r.crewAfter, dice: [r.dieA, r.dieD], html: `<b>ラウンド${r.round}</b>`
           + `<div style="margin-top:6px;">攻撃側 強さ${r.atkStr}（列 ${r.bandA}）: d6=${r.dieA} → ${defender.name} の乗員 −${r.dmgToDef}</div>${meleeColHtml(r.bandA, r.dieA)}`
           + `<div style="margin-top:6px;">防御側 強さ${r.defStr}（列 ${r.bandD}）: d6=${r.dieD} → ${atkNames} の乗員 −${r.dmgToAtk}</div>${meleeColHtml(r.bandD, r.dieD)}` })),
         endHtml: `<b style="color:${color};font-size:1.3em;">${outcome}</b><div style="margin-top:4px;">${why}</div>`,
@@ -3755,7 +3846,21 @@ function executeMeleePhase() {
   const detail = overlayLines.length ? overlayLines.join('\n') : '鉤縄成立艦なし';
   const dice = overlayLines.length ? `⚔ 白兵戦 ${overlayLines.length}組` : null;
   draw();
-  if (isFastAiObserve() || !overlayLines.length) {
+  if (onlineMovementPreview && animBlocks.length) {
+    checkSurrenderByDamage();
+    for (const block of animBlocks) {
+      const title = 'H. 白兵戦 — ' + block.title;
+      await showGunneryStageModal(title, block.party, '白兵戦を始める');
+      let previous = Object.fromEntries(block.ships.map(ship => [ship.name, ship.start]));
+      for (const round of block.rounds) {
+        for (const die of round.dice) await showDiceRollAnimation(die);
+        const bars = block.ships.map(ship => barRowHtml(ship.label, previous[ship.name], round.crewAfter[ship.name], ship.max, ship.name)).join('');
+        await showGunneryStageModal(title, '<div>' + block.party + '</div>' + bars + round.html, '次へ');
+        previous = round.crewAfter;
+      }
+      await showGunneryStageModal(title, block.endHtml, '次へ');
+    }
+  } else if (isFastAiObserve() || !overlayLines.length) {
     showPhaseOverlay(PHASE_NAMES_JP['melee'], detail, dice, 5000);
     // 高速観戦モード時は白兵戦結果を見せるため 5秒間オート進行を止める
     if (isFastAiObserve() && overlayLines.length) {
@@ -3868,7 +3973,7 @@ async function executeReloadPhase() {
   // プレイヤー側（jp）: 装填選択モーダル（必ず表示）
   const jpShips = allShips.filter(s => s.side === 'jp' || isHumanMatch());
   if (jpShips.length > 0) {
-    const choices = await showReloadChoiceModal(jpShips);
+    const choices = onlineMovementPreview ? await sailReloadChoices(jpShips) : await showReloadChoiceModal(jpShips);
     for (const ch of choices) {
       const s = ch.ship;
       for (const side of ['L', 'R']) {
@@ -3931,7 +4036,7 @@ async function executeFullSailPhase() {
   // プレイヤー側（jp）: 帆状態選択モーダル（必ず表示）
   const jpShips = allShips.filter(s => s.side === 'jp' || isHumanMatch());
   if (jpShips.length > 0) {
-    const choices = await showSailChoiceModal(jpShips);
+    const choices = onlineMovementPreview ? await sailSailChoices(jpShips) : await showSailChoiceModal(jpShips);
     for (const ch of choices) {
       if (ch.sailState !== ch.ship.sailState) {
         ch.ship.sailState = ch.sailState;
@@ -4032,6 +4137,10 @@ function checkGameEnd() {
       addLog(`シナリオの勝利条件: イギリスが失った艦 ${L.gb} / 相手が失った艦 ${L.enemy}`);
     }
     addLog(`=== ゲーム終了: ${winner}勝利 ===`);
+    if (onlineMovementPreview) {
+      state.gameResult = { winner: winner === '自軍' ? 'jp' : winner === '敵軍' ? 'us' : null, jpScore, usScore };
+      return;
+    }
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:3000;display:flex;align-items:center;justify-content:center;overflow-y:auto;';
     const panel = document.createElement('div');
@@ -4177,6 +4286,7 @@ function processReinforcements(turn) {
 }
 
 function endTurn() {
+  if (onlineMovementPreview) return state.phase === 'fullSail' && advanceSailOnlinePhase();
   if (state.phase !== 'fullSail' || phaseBusy || isExecuting || state.gameEnded) return;
   return advancePhase();
 }
@@ -4796,7 +4906,11 @@ function recordScenarioPlay() {
   else document.addEventListener('game-analytics-ready', send, {once: true});
 }
 let isExecuting = false;
-function executeAllPlots() {
+function executeAllPlots(onlineResolved = false) {
+  if (onlineMovementPreview && !onlineResolved) {
+    void submitOnlinePlots();
+    return;
+  }
   debugLog(`[DEBUG executeAllPlots] 呼出 isExecuting=${isExecuting}`);
   blTrace(`executeAllPlots 呼出 isExecuting=${isExecuting} plotExecTurn=${state._plotExecTurn} plots=${[...state.jpFleet, ...state.usFleet].map(s => s.name + ':' + (s.plottedMoves || []).join('')).join(',')}`);
   if (isExecuting || state.phase !== 'moveNote') return;
@@ -4921,6 +5035,7 @@ function executeAllPlots() {
       try { paths.forEach(p => { if (p.path && p.path.length) blEvent('path', { ship: p.ship.name, steps: p.path.map(x => [x.col, x.row, x.dir]).concat([[p.ship.col, p.ship.row, p.ship.dir]]) }); }); } catch (e) {}
       addLog('=== プロット実行完了 ===');
       setInfo('プロット実行完了');
+      if (onlineMovementPreview) finishOnlineMovement();
       recordScenarioPlay();
       draw();
       return;
@@ -5362,7 +5477,7 @@ function toggleAutoAdvance() {
 }
 
 // 初期化
-if (loadFromSandbox()) {
+if (onlineMovementPreview ? startOnlinePlotPreview() : loadFromSandbox()) {
   addLog(`戦闘開始 (自軍${state.jpFleet.length}隻, 敵軍${state.usFleet.length}隻)`);
   setInfo(`ターン 1 / ${state.phase} / ${GAME_MODE_JP[state.gameMode]||state.gameMode}`);
   applyGameModeUI();

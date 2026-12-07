@@ -18,6 +18,7 @@ const UF_ONLINE_LOBBY = (() => {
   let controls;
   let generation = 0;
   let pending = false;
+  let sharedRoom;
 
   function bind(handlers) {
     api = handlers;
@@ -358,27 +359,17 @@ const UF_ONLINE_LOBBY = (() => {
     }
   }
 
-  function guideLink() {
-    const link = element('a', tr('接続ガイドを開く', 'Open the connection guide'));
-    link.href = 'online-guide.html?lang=' + (LANG === 'ja' ? 'ja' : 'en');
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.className = 'uf-online-guide-link';
-    return link;
-  }
-
   function mount() {
     if (modal) return;
-    const panel = document.getElementById('uf-lobby-panel-online');
-    if (panel) panel.replaceChildren(element('p',
-      tr('招待を送るか、参加リンクを受け取って、二人で対戦できます。',
-        'Invite a player or join an invitation to play head to head.')), guideLink());
-
     modal = element('dialog');
     modal.id = 'uf-online-lobby';
     modal.className = 'uf-online-lobby';
     modal.setAttribute('aria-labelledby', 'uf-online-title');
-    modal.addEventListener('cancel', event => { event.preventDefault(); cancel(); });
+    modal.addEventListener('cancel', event => {
+      event.preventDefault();
+      if (sharedRoom) modal.close();
+      else cancel();
+    });
     document.body.append(modal);
     renderLobby();
   }
@@ -387,7 +378,15 @@ const UF_ONLINE_LOBBY = (() => {
     const heading = element('h2', tr('オンライン対戦', 'Online play'));
     heading.id = 'uf-online-title';
     const header = element('header');
-    header.append(heading, button(tr('閉じる', 'Close'), cancel));
+    header.append(heading, button(tr('閉じる', 'Close'), () => {
+      if (sharedRoom) modal.close();
+      else cancel();
+    }));
+    const help = element('a', tr('オンライン対戦の説明', 'Online play guide'));
+    help.className = 'uf-manual-link';
+    help.href = 'manual/online.html';
+    help.target = '_blank';
+    help.rel = 'noopener';
     const local = location.protocol === 'file:';
     const inviteLabel = local ? tr('招待コード', 'Invitation code') : tr('招待リンク', 'Invitation link');
     const receivedInviteLabel = local ? tr('受け取った招待コード', 'Invitation code you received') :
@@ -442,6 +441,25 @@ const UF_ONLINE_LOBBY = (() => {
       setupLabel(tr('自軍', 'Your side'), hostSide),
       setupLabel(tr('時間帯', 'Time of day'), timeOfDay),
     );
+    if (sharedRoom) {
+      hostSide.value = sharedRoom.hostSide;
+      hostSide.disabled = true;
+      const start = button(tr('この設定で対戦を準備', 'Prepare match with these settings'), () => {
+        const [attacker, defender] = matchup.value.split('-');
+        const config = { scenarioId: scenario.value, attacker, defender, hostSide: hostSide.value, timeOfDay: timeOfDay.value };
+        submit(() => {
+          resolve(config, 'host');
+          return sharedRoom.start(config);
+        }, [start], () => {
+          if (modal.open) modal.close();
+        });
+      });
+      host.append(hostOptions, start);
+      modal.replaceChildren(header, help, host, status);
+      controls = { status };
+      updateMatchups();
+      return;
+    }
     const inviteResult = element('div');
     inviteResult.hidden = true;
     const inviteLink = codeArea(inviteLabel, true);
@@ -494,7 +512,7 @@ const UF_ONLINE_LOBBY = (() => {
     });
     guestResult.append(setupLabel(tr('相手へ送る返答コード', 'Answer code to send back'), answer), copyButton(answer));
     guest.append(setupLabel(receivedInviteLabel, invite), join, guestResult);
-    modal.replaceChildren(header, guideLink(), ...(localJoin ? [localJoin] : []), host, guest, status);
+    modal.replaceChildren(header, help, ...(localJoin ? [localJoin] : []), host, guest, status);
     controls = { status, invite };
     updateMatchups();
   }
@@ -507,6 +525,11 @@ const UF_ONLINE_LOBBY = (() => {
     modal.showModal();
   }
 
-  return { bind, mount, open, setStatus, resolve, openFormation, collectFormation, validateFormation,
+  function openShared(options) {
+    sharedRoom = options;
+    open();
+  }
+
+  return { bind, mount, open, openShared, setStatus, resolve, openFormation, collectFormation, validateFormation,
     restoreFormation, withEquipmentOptions, buildGroups };
 })();

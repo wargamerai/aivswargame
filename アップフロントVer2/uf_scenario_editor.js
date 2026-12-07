@@ -1,6 +1,8 @@
 (() => {
   const storageKey = 'upfront-custom-scenario-j';
   const scenarioFileFormat = 'upfront-scenario';
+  const challengeStorageKey = 'upfront-challenge-editor-v1';
+  const challengeFileFormat = 'upfront-challenge';
   const aiPolicies = ['advance', 'hold', 'retreat'];
   const panzerfaustKind = 'panzerfaustHolders';
   const maxPanzerfaust = 2;
@@ -9,6 +11,8 @@
   // 兵種（第2線・精鋭）を選べる国。§45.8 日本軍の海軍特別陸戦隊・サムライを含む
   const troopTypeFactions = [...desertFactions, 'jpn', 'fin'];
   const canPurchasePartisans = (faction, year) => faction === 'fra' || faction === 'ita' && year >= 1943;
+  const allowsEquipment = (kind, faction) => (kind !== panzerfaustKind || faction === 'ger') &&
+    (kind !== 'antiTankMines' || ['ger', 'rus'].includes(faction));
 
   function formationPoints(team, cardCosts) {
     const radio = team.equipment?.includes('radioHolders') && desertFactions.includes(team.faction)
@@ -25,7 +29,7 @@
     MINEFIELD: '地雷原', WIRE: '鉄条網', SMOKE: '煙幕',
   };
   const dialog = document.createElement('dialog');
-  dialog.style.cssText = 'background:#292929;color:#eee;border:1px solid #888;border-radius:8px;width:760px;max-width:calc(100% - 2rem);max-height:85vh;overflow:auto';
+  dialog.style.cssText = 'background:#292929;color:#eee;border:1px solid #888;border-radius:8px;width:880px;max-width:calc(100% - 2rem);max-height:85vh;overflow:auto';
   dialog.innerHTML = `
     <style>
       .uf-editor-tabs { display:flex; gap:6px; overflow-x:auto; padding:3px 2px 8px; border-bottom:1px solid #686868; }
@@ -59,7 +63,10 @@
       .uf-editor-footer [data-message]:empty { display:none; }
     </style>
     <form novalidate>
-      <h2 id="uf-editor-title">シナリオエディタ</h2>
+      <header class="uf-editor-heading">
+        <h2 id="uf-editor-title">シナリオエディタ</h2>
+        <a class="uf-manual-link" data-editor-guide href="manual/editor-scenario.html" target="_blank" rel="noopener">エディタの使い方</a>
+      </header>
       <div class="uf-editor-tabs" role="tablist" aria-label="シナリオ設定">
         <button type="button" role="tab" data-tab="victory">勝利条件</button>
         <button type="button" role="tab" data-tab="special">特別ルール</button>
@@ -110,6 +117,12 @@
         <p><label>年代 <input type="number" id="challenge-year" min="1936" max="1945" value="1944" required style="width:5em"></label>
           <label>AIのDYO倍率 × <input type="number" id="challenge-multiplier" min="1" step="0.1" value="1.0" style="width:5em"></label>
           <span data-challenge-budget aria-live="polite"></span></p>
+        <p>
+          <button type="button" data-save-challenge>設定を保存</button>
+          <button type="button" data-download-challenge>ファイルに書き出す</button>
+          <button type="button" data-open-challenge>ファイルから読み込む</button>
+          <input type="file" data-challenge-file accept=".json,application/json" hidden>
+        </p>
         <div data-challenge-formation></div>
       </section>
       <div class="uf-editor-footer">
@@ -123,6 +136,7 @@
   document.body.append(dialog);
   const form = dialog.querySelector('form');
   const message = dialog.querySelector('[data-message]');
+  const editorGuide = dialog.querySelector('[data-editor-guide]');
   let usingDefaultName = true;
   form.elements.scenarioName.addEventListener('input', () => { usingDefaultName = false; });
   dialog.setAttribute('aria-labelledby', 'uf-editor-title');
@@ -175,8 +189,11 @@
   const challengeYear = challengePanel.querySelector('#challenge-year');
   const multiplierField = challengePanel.querySelector('#challenge-multiplier');
   const challengeBudget = challengePanel.querySelector('[data-challenge-budget]');
+  const maxQuantity = window.INFANTRY_RULES.GROUP_MAX * window.INFANTRY_RULES.MAX_GROUPS_INITIAL;
+  let challengeInitialized = false;
   const selectTab = bindTabs(tabs, tabs.map(tab => dialog.querySelector(`[data-panel="${tab.dataset.tab}"]`)), 'uf-editor', index => {
     const isChallenge = tabs[index].dataset.tab === 'challenge';
+    editorGuide.href = isChallenge ? 'manual/editor-challenge.html' : 'manual/editor-scenario.html';
     dialog.querySelector('[data-save]').hidden = isChallenge;
     dialog.querySelector('[data-try-scenario]').hidden = isChallenge;
     dialog.querySelector('[data-try-challenge]').hidden = !isChallenge;
@@ -327,7 +344,6 @@
     for (const [key, team] of Object.entries(FACTIONS)) faction.add(new Option(team.name, key));
     faction.value = index ? 'us' : 'ger';
     const numbersOf = list => Array.from(list.querySelectorAll('input:checked'), input => Number(input.value));
-    const maxQuantity = window.INFANTRY_RULES.GROUP_MAX * window.INFANTRY_RULES.MAX_GROUPS_INITIAL;
     const quantity = input => input.validity.valid ? input.valueAsNumber || 0 : 0;
     const selected = () => challenge ? Array.from(roster.querySelectorAll('[data-card-number]'))
       .flatMap(input => Array(quantity(input)).fill(Number(input.dataset.cardNumber))) : numbersOf(roster);
@@ -452,8 +468,7 @@
       partisans.checked = team.partisans === true;
       radioStrength.value = team.radioStrength ?? 5;
       for (const { kind, input, icon } of equipmentControls) {
-        input.disabled = (kind === panzerfaustKind && faction.value !== 'ger') ||
-          (kind === 'antiTankMines' && !['ger','rus'].includes(faction.value));
+        input.disabled = !allowsEquipment(kind, faction.value);
         if (challenge && !Number.isFinite(UF_CHALLENGE.equipmentPrice(kind, faction.value))) input.disabled = true;
         if (challenge || kind === panzerfaustKind) {
           input.value = String(input.disabled ? 0 : equipment.filter(item => item === kind).length);
@@ -798,7 +813,7 @@
     window.AFV?.registerCards();
     registerOrdnanceCards();
     load();
-    challengeFormation.draw(challengeFormation.selected(), [], challengeFormation.selectedEquipment());
+    if (!challengeInitialized) restoreChallengeDraft();
     refreshLibrary();
     if (usingDefaultName) form.elements.scenarioName.value = LANG === 'ja' ? '自由シナリオ' : langTranslate('自由シナリオ');
     showTab(tab);
@@ -880,24 +895,31 @@
     reader.readAsText(file);
   });
 
+  function downloadEditorFile(saved, filename) {
+    const data = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(data);
+    try {
+      link.href = url;
+      link.download = filename;
+      document.body.append(link);
+      link.click();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      link.remove();
+    }
+  }
+
   dialog.querySelector('[data-save]').addEventListener('click', () => {
     const config = collect();
     if (!config) return;
     const saved = { format: scenarioFileFormat, version: 1, scenario: config };
-    const data = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
-    const link = document.createElement('a');
+    const filename = config.name.replace(/[\\/:*?"|]/g, '_') + '.json';
     try {
-      const url = URL.createObjectURL(data);
-      link.href = url;
-      link.download = config.name.replace(/[\\/:*?"|]/g, '_') + '.json';
-      document.body.append(link);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      message.textContent = `${link.download}のダウンロードを開始しました。`;
+      downloadEditorFile(saved, filename);
+      message.textContent = `${filename}のダウンロードを開始しました。`;
     } catch {
       message.textContent = 'シナリオファイルを保存できませんでした。';
-    } finally {
-      link.remove();
     }
   });
   const buildEditorScenario = config => window.UF_SCENARIO_BOOK.build(config);
@@ -928,7 +950,7 @@
     },
   };
 
-  function startChallenge() {
+  function collectChallengeDraft() {
     const faction = challengeFormation.faction.value;
     const formationYear = challengeYear.valueAsNumber;
     if (!challengeYear.validity.valid || !Number.isInteger(formationYear)) {
@@ -943,7 +965,116 @@
       invalidCount.focus();
       return;
     }
-    const selections = challengeFormation.selected();
+    const multiplier = multiplierField.valueAsNumber;
+    if (!multiplierField.validity.valid || !validChallengeMultiplier(multiplier)) {
+      message.textContent = radioText('AIのDYO倍率は1.0以上、0.1刻みで指定してください。',
+        'Use an AI DYO multiplier of at least 1.0, in steps of 0.1.');
+      multiplierField.focus();
+      return;
+    }
+    return { faction, formationYear, multiplier, soldiers: challengeFormation.selected(),
+      equipment: challengeFormation.selectedEquipment() };
+  }
+
+  function validChallengeMultiplier(multiplier) {
+    const tenths = Math.round(multiplier * 10);
+    return Number.isSafeInteger(tenths) && tenths >= 10 && multiplier === tenths / 10;
+  }
+
+  function validQuantities(items, allowed) {
+    if (!Array.isArray(items) || items.length > allowed.size * maxQuantity) return false;
+    const counts = new Map();
+    for (const item of items) {
+      const count = (counts.get(item) || 0) + 1;
+      if (!allowed.has(item) || count > maxQuantity) return false;
+      counts.set(item, count);
+    }
+    return true;
+  }
+
+  function readChallengeDraft(saved) {
+    if (saved?.format !== challengeFileFormat || saved.version !== 1) return null;
+    const { faction, formationYear, multiplier, soldiers, equipment } = saved.challenge || {};
+    if (!Object.hasOwn(FACTIONS, faction) || !Number.isInteger(formationYear) ||
+        formationYear < Number(challengeYear.min) || formationYear > Number(challengeYear.max) ||
+        !validChallengeMultiplier(multiplier)) return null;
+    const cards = new Set(UF_CHALLENGE.playableCards(faction).map(def => def.num));
+    const weapons = new Set(equipmentKinds.filter(kind =>
+      allowsEquipment(kind, faction) && Number.isFinite(UF_CHALLENGE.equipmentPrice(kind, faction))));
+    if (!validQuantities(soldiers, cards) || !validQuantities(equipment, weapons)) return null;
+    return { faction, formationYear, multiplier, soldiers, equipment };
+  }
+
+  function applyChallengeDraft(config) {
+    challengeYear.value = config.formationYear;
+    multiplierField.value = config.multiplier;
+    challengeFormation.faction.value = config.faction;
+    challengeFormation.draw(config.soldiers, [], config.equipment);
+  }
+
+  function restoreChallengeDraft() {
+    challengeInitialized = true;
+    let config;
+    try { config = readChallengeDraft(JSON.parse(localStorage.getItem(challengeStorageKey))); } catch { /* 初期値で開く */ }
+    if (config) applyChallengeDraft(config);
+    else challengeFormation.draw();
+  }
+
+  function challengeFile(config) {
+    return { format: challengeFileFormat, version: 1, challenge: config };
+  }
+
+  challengePanel.querySelector('[data-save-challenge]').addEventListener('click', () => {
+    const config = collectChallengeDraft();
+    if (!config) return;
+    try {
+      localStorage.setItem(challengeStorageKey, JSON.stringify(challengeFile(config)));
+      message.textContent = radioText('チャレンジ設定をこのブラウザに保存しました。', 'Challenge settings saved in this browser.');
+    } catch {
+      message.textContent = radioText('ブラウザに保存できませんでした。', 'Could not save settings in this browser.');
+    }
+  });
+
+  challengePanel.querySelector('[data-download-challenge]').addEventListener('click', () => {
+    const config = collectChallengeDraft();
+    if (!config) return;
+    try {
+      downloadEditorFile(challengeFile(config), `up-front-challenge-${config.formationYear}-${config.faction}.json`);
+      message.textContent = radioText('チャレンジ設定のダウンロードを開始しました。', 'Downloading the challenge settings.');
+    } catch {
+      message.textContent = radioText('チャレンジ設定を書き出せませんでした。', 'Could not export the challenge settings.');
+    }
+  });
+
+  const challengeFileInput = challengePanel.querySelector('[data-challenge-file]');
+  let challengeReader;
+  challengePanel.querySelector('[data-open-challenge]').addEventListener('click', () => challengeFileInput.click());
+  dialog.addEventListener('close', () => challengeReader?.abort());
+  challengeFileInput.addEventListener('change', () => {
+    const file = challengeFileInput.files[0];
+    challengeFileInput.value = '';
+    if (!file) return;
+    challengeReader?.abort();
+    const reader = new FileReader();
+    challengeReader = reader;
+    const readError = () => {
+      message.textContent = radioText('Up Frontのチャレンジ設定を読み込めませんでした。', 'Could not read this Up Front challenge file.');
+    };
+    reader.addEventListener('load', () => {
+      let config;
+      try { config = readChallengeDraft(JSON.parse(reader.result)); } catch { /* 形式エラーとして表示 */ }
+      if (!config) return readError();
+      applyChallengeDraft(config);
+      message.textContent = radioText('チャレンジ設定を読み込みました。', 'Challenge settings loaded.');
+    });
+    reader.addEventListener('error', readError);
+    reader.readAsText(file);
+  });
+
+  function startChallenge() {
+    const config = collectChallengeDraft();
+    if (!config) return;
+    const { faction, formationYear, multiplier, soldiers: selections, equipment } = config;
     const unavailable = selections.map(number => getSoldierDef(faction, number))
       .find(def => !UF_CHALLENGE.availableInYear(def, formationYear, faction));
     if (unavailable) {
@@ -953,14 +1084,6 @@
       return;
     }
     const soldiers = UF_CHALLENGE.uniqueSoldiers(selections);
-    const equipment = challengeFormation.selectedEquipment();
-    const multiplier = multiplierField.valueAsNumber;
-    if (!multiplierField.validity.valid || !Number.isSafeInteger(Math.round(multiplier * 10))) {
-      message.textContent = radioText('AIのDYO倍率は1.0以上、0.1刻みで指定してください。',
-        'Use an AI DYO multiplier of at least 1.0, in steps of 0.1.');
-      multiplierField.focus();
-      return;
-    }
     if (!UF_CHALLENGE.validFormation(faction, soldiers)) {
       message.textContent = radioText('戦力を選び、4グループ以内に収めてください。車両は1両で1グループです。',
         'Choose a force that fits in four groups. Each vehicle forms its own group.');

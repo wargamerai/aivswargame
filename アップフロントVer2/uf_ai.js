@@ -27,6 +27,10 @@ function showAIAction(text, cards, groupIdx, fireSummary) {
     _aiActionQueue = sep.catch(() => {});
   }
   _lastActingGroupIdx = (groupIdx != null) ? groupIdx : _lastActingGroupIdx;
+  return presentAIAction(text, cards, fireSummary);
+}
+
+function presentAIAction(text, cards, fireSummary) {
   const next = _aiActionQueue.then(() => _showAIActionImpl(text, cards, fireSummary));
   _aiActionQueue = next.catch(() => {});
   return next;
@@ -1326,8 +1330,7 @@ function aiPerformFire(plan) {
   return withDeckAttack(() => aiPerformFireInProgress(plan));
 }
 
-function aiPerformFireInProgress(plan) {
- return new Promise(_aiFireResolve => {
+async function aiPerformFireInProgress(plan) {
   const R = window.INFANTRY_RULES;
   const playerKey = getFactionKey(state.player);
   const src = state.groups.ai[plan.si];
@@ -1392,158 +1395,156 @@ function aiPerformFireInProgress(plan) {
     fireSummary: { raw: rawBaseStrength, mods, total: unConcealedStrength },
     lines: [`距離 ${plan.dist}`, '隠蔽カードを使うと、その数字だけ火力が下がります'],
   });
-  askPlayerHeroRally(tgt).then(() => canUseConcealment(tgt) ? askPlayerConcealment() : []).then(async concealCards => {
+  let concealCards;
+  try {
+    await askPlayerHeroRally(tgt);
+    concealCards = canUseConcealment(tgt) ? await askPlayerConcealment() : [];
+  } finally {
     clearIncomingAttack();
-    const concealMod = getConcealMod(concealCards, 'player');
-    const gullyMod = 0; // calcTerrainMod が CSV から既に算出
-    const marshDefMod = 0; // 同上
-    // §20.51 AI侵入兵の火力2倍は calcInfiltrationFPBonus で加算済み。コラムシフトは無し。
-    const aiInfShift = 0;
-    // §17.4 側面射撃: 手動設定フラグ参照。§17.612 包囲下は自動で側面射撃扱い
-    // 火力倍化は兵士火力（calcGroupFirepower）側で適用済み。基礎射撃力は変えない
-    const isFlankFireNow = !tgt.eliminated && isFlankFire('ai', plan.si, plan.ti);
-    // HERO 使用時のボーナス
-    let heroBonus = 0;
-    if (plan.useHero && plan.heroIdx != null && plan.heroIdx >= 0) {
-      if (heroCard && heroCard.terrain && heroCard.terrain.type === 'HERO') {
-        heroBonus = aiCalcGroupMaxFP(firingGroup, getFactionKey(state.ai), plan.dist, heroCard);
-        // §10.45 英雄効果: ターン中、火力が一番増える兵士1名を2倍（2枚目なら3倍）
-        const _crewMapAi = buildCrewMapFromPairs(firingGroup);
-        const _heroCandsAi = heroCandidates(firingGroup, getFactionKey(state.ai), plan.dist,
-          { moving: isMovingIgnoringOverlays(src), crewMap: _crewMapAi }, heroCard);
-        if (_heroCandsAi.length > 0) {
-          const _pickedAi = _heroCandsAi[0].card;
-          _pickedAi._heroEnhanced = _pickedAi._heroEnhanced ? 2 : 1;
-        }
-        // HERO カードを手札から除去して捨て札へ
-        state.aiHand.splice(state.aiHand.indexOf(heroCard), 1);
-        pushTerrainToDiscard(heroCard);
+  }
+  const concealMod = getConcealMod(concealCards, 'player');
+  const gullyMod = 0; // calcTerrainMod が CSV から既に算出
+  const marshDefMod = 0; // 同上
+  // §20.51 AI侵入兵の火力2倍は calcInfiltrationFPBonus で加算済み。コラムシフトは無し。
+  const aiInfShift = 0;
+  // §17.4 側面射撃: 手動設定フラグ参照。§17.612 包囲下は自動で側面射撃扱い
+  // 火力倍化は兵士火力（calcGroupFirepower）側で適用済み。基礎射撃力は変えない
+  const isFlankFireNow = !tgt.eliminated && isFlankFire('ai', plan.si, plan.ti);
+  // HERO 使用時のボーナス
+  let heroBonus = 0;
+  if (plan.useHero && plan.heroIdx != null && plan.heroIdx >= 0) {
+    if (heroCard && heroCard.terrain && heroCard.terrain.type === 'HERO') {
+      heroBonus = aiCalcGroupMaxFP(firingGroup, getFactionKey(state.ai), plan.dist, heroCard);
+      // §10.45 英雄効果: ターン中、火力が一番増える兵士1名を2倍（2枚目なら3倍）
+      const _crewMapAi = buildCrewMapFromPairs(firingGroup);
+      const _heroCandsAi = heroCandidates(firingGroup, getFactionKey(state.ai), plan.dist,
+        { moving: isMovingIgnoringOverlays(src), crewMap: _crewMapAi }, heroCard);
+      if (_heroCandsAi.length > 0) {
+        const _pickedAi = _heroCandsAi[0].card;
+        _pickedAi._heroEnhanced = _pickedAi._heroEnhanced ? 2 : 1;
       }
+      // HERO カードを手札から除去して捨て札へ
+      state.aiHand.splice(state.aiHand.indexOf(heroCard), 1);
+      pushTerrainToDiscard(heroCard);
     }
-    // §10.45 英雄カード：必要火力の判定にのみ加算（基礎火力は変えない）
-    const baseFP = unConcealedStrength + concealMod + gullyMod + marshDefMod + aiInfShift;
-    const defenders = attackTargetsOf(tgt).filter(R.isAlive);
-    const trenchModifier = defBreakdown.find(item => item.type === 'TRENCH')?.mod || 0;
-    const strengthAgainst = card => {
-      const vehicle = window.AFV?.isAfvCard(card);
-      const gunSupportCorrection = infantryGunProfile(card, 'player') ? armorSupport : 0;
-      return baseFP + smokeChange(!vehicle) + gunSupportCorrection +
-        personnelDefenseAdjustment(card, 'player', vehicle ? 0 : trenchModifier, concealMod) - (vehicle ? defMod : 0);
-    };
-    // §6.5 隠蔽で全員への射撃力がゼロ以下なら放棄する。続行する場合は敵全員を判定する。
-    const resolveAttack = concealMod >= 0 || defenders.some(card => strengthAgainst(card) > 0);
-    if (resolveAttack) markFiredAt(src, tgt); // §38.3 観測の修正用
+  }
+  // §10.45 英雄カード：必要火力の判定にのみ加算（基礎火力は変えない）
+  const baseFP = unConcealedStrength + concealMod + gullyMod + marshDefMod + aiInfShift;
+  const defenders = attackTargetsOf(tgt).filter(R.isAlive);
+  const trenchModifier = defBreakdown.find(item => item.type === 'TRENCH')?.mod || 0;
+  const strengthAgainst = card => {
+    const vehicle = window.AFV?.isAfvCard(card);
+    const gunSupportCorrection = infantryGunProfile(card, 'player') ? armorSupport : 0;
+    return baseFP + smokeChange(!vehicle) + gunSupportCorrection +
+      personnelDefenseAdjustment(card, 'player', vehicle ? 0 : trenchModifier, concealMod) - (vehicle ? defMod : 0);
+  };
+  // §6.5 隠蔽で全員への射撃力がゼロ以下なら放棄する。続行する場合は敵全員を判定する。
+  const resolveAttack = concealMod >= 0 || defenders.some(card => strengthAgainst(card) > 0);
+  if (resolveAttack) markFiredAt(src, tgt); // §38.3 観測の修正用
+  // ===== DEBUG LOG =====
+  try {
+    console.log('[FIRE-AI exec] card="'+plan.card.terrain.type+'" range='+plan.card.terrain.range+' sub="'+plan.card.terrain.sub+'"'
+      +' src.idx='+plan.si+' src.dist='+src.distance
+      +' tgt.idx='+plan.ti+' tgt.dist='+tgt.distance+' plan.dist='+plan.dist
+      +' baseStrength='+baseStrength+' isFlankFire='+isFlankFireNow
+      +' atkMod='+atkMod+' defMod='+defMod+' concealMod='+concealMod
+      +' gullyMod='+gullyMod+' marshDefMod='+marshDefMod+' aiInfShift='+aiInfShift
+      +' baseFP='+baseFP);
+  } catch(e){}
+  // =====================
+  let malfuncMod = 0;
+
+  const results = [];
+  // プライマリ + 追加 FIRE カードを全て手札から除去し捨て札へ
+  for (const card of fireCards) {
+    const index = state.aiHand.indexOf(card);
+    if (index < 0) continue;
+    state.aiHand.splice(index, 1);
+    pushTerrainToDiscard(card);
+  }
+  markTransferFire(transfers);
+  state.aiHandCount = state.aiHand.length;
+  if (concealMod) mods.push(`隠蔽 ${_sgn(concealMod)}`);
+  const fireStrength = { raw: rawBaseStrength, mods, total: baseFP };
+  if (!resolveAttack) {
+    renderHands();
+    await showAIAction(`AI: 射撃取り消し ${src.name}→${tgt.name}`, fireCards, plan.si, fireStrength);
+    return true;
+  }
+  await showAIAction(`AI: 射撃 ${src.name}→${tgt.name}`, fireCards, plan.si, fireStrength);
+
+  state._malfStopAttack = false;
+  for (const card of defenders) {
+    if (state._malfStopAttack) break; // §19.11 残りの防御側の攻撃は解決しない
+    if (!R.isAlive(card)) continue;
+    const vehicle = window.AFV?.isAfvCard(card);
+    const finalFP = strengthAgainst(card) + malfuncMod;
+    const judge = drawRandomReinforcementRnc('ai');
+    if (!judge) continue;
+    showJudgeCard(judge);
+    const rncAbs = parseInt((judge.terrain && judge.terrain.range) || '0', 10) || 0;
+    const isRed = judge.terrain && judge.terrain.rncColor === '赤';
+    const rnc = isRed ? -rncAbs : rncAbs;
+    const rpc0r = parseInt((judge.terrain && judge.terrain.dice && judge.terrain.dice['0r']) || '0', 10) || 0;
+    const def = R.lookupSoldier(card, playerKey);
+    const wasPinned = R.isPinned(card);
+    const commissarMod = commissarModOf(tgt, card);
+    const malfMoraleMod = -R.weaponMoralePenalty(card, def);
+    // §17.613 包囲下のピン兵士はパニック値-1
+    const encircleMod = (tgt && tgt.encircled && wasPinned) ? -1 : 0;
+    const moraleMod = commissarMod + malfMoraleMod;
+    const panicMod = moraleMod + encircleMod;
+    const r = vehicle ? { result: window.AFV.applyExposedCrewHit(card, finalFP + rnc) } :
+      R.resolveFireOnSoldier(finalFP, rnc, def, wasPinned, rpc0r, moraleMod,
+        panicMod, 0, R.rpc7wOf(judge), isFlankFireNow);
+    let actualResult2 = berserkFireResult(r, tgt, card, def, 'player', rpc0r);
+    if (actualResult2 === 'WOUND') actualResult2 = applyWound(card);
+    if (actualResult2 === 'KIA' || actualResult2 === 'PANIC_KIA') R.killSoldier(card);
+    else if (actualResult2 === 'PANIC_ROUT') R.routSoldier(card);
+    else if (actualResult2 === 'PIN') actualResult2 = applyPersonnelPin(card);
+    // §20.53 ピン/KIA/潰走 → 侵入状態解除
+    if (actualResult2 !== 'NONE' && actualResult2 !== 'BERSERK' && actualResult2 !== 'WOUND' && card.infiltrating && window.CC_ACTION) {
+      window.CC_ACTION.clearSoldierInfiltration(card);
+    }
+    if ((actualResult2 === 'KIA' || actualResult2 === 'PANIC_KIA' || actualResult2 === 'PANIC_ROUT') && def && def.leader && def.leader === '分隊長') {
+      applySLDamagePenalty('player');
+    }
+    const { morale, kia } = vehicle ? {} :
+      R.fireDefenseValues(def, wasPinned, wasPinned ? panicMod : moraleMod, 0, isFlankFireNow);
+    const tgtFlag = (state.player && state.player.flag) ? state.player.flag + ' ' : '';
+    results.push({ name: tgtFlag + (def ? def.name : card.id), result: actualResult2, rnc, rncColor: isRed ? '赤' : '黒', finalFP, sum: finalFP + rnc, morale, kia, wasPinned });
     // ===== DEBUG LOG =====
     try {
-      console.log('[FIRE-AI exec] card="'+plan.card.terrain.type+'" range='+plan.card.terrain.range+' sub="'+plan.card.terrain.sub+'"'
-        +' src.idx='+plan.si+' src.dist='+src.distance
-        +' tgt.idx='+plan.ti+' tgt.dist='+tgt.distance+' plan.dist='+plan.dist
-        +' baseStrength='+baseStrength+' isFlankFire='+isFlankFireNow
-        +' atkMod='+atkMod+' defMod='+defMod+' concealMod='+concealMod
-        +' gullyMod='+gullyMod+' marshDefMod='+marshDefMod+' aiInfShift='+aiInfShift
-        +' baseFP='+baseFP);
+      console.log('[FIRE-AI hit] target='+(def?def.name:card.id)
+        +' judge.type="'+(judge.terrain&&judge.terrain.type)+'"'
+        +' rncAbs='+rncAbs+' rncColor='+(isRed?'赤':'黒')+' rnc='+rnc
+        +' finalFP='+finalFP+' combatResult='+(finalFP+rnc)
+        +' wasPinned='+wasPinned+' morale='+morale+' kia='+kia
+        +' result='+actualResult2);
     } catch(e){}
     // =====================
-    let malfuncMod = 0;
+    const aiKey = getFactionKey(state.ai);
+    malfuncMod += await checkMalfunction(judge, firingGroup, aiKey, plan.dist, baseFP + malfuncMod);
+    checkBreezeRemoveSmoke(judge); pushTerrainToDiscard(judge);
+  }
 
-    const results = [];
-    // プライマリ + 追加 FIRE カードを全て手札から除去し捨て札へ
-    for (const card of fireCards) {
-      const index = state.aiHand.indexOf(card);
-      if (index < 0) continue;
-      state.aiHand.splice(index, 1);
-      pushTerrainToDiscard(card);
-    }
-    markTransferFire(transfers);
-    state.aiHandCount = state.aiHand.length;
-    let lastJudge = null;
-    state._malfStopAttack = false;
-    for (const card of resolveAttack ? defenders : []) {
-      if (state._malfStopAttack) break; // §19.11 残りの防御側の攻撃は解決しない
-      if (!R.isAlive(card)) continue;
-      const vehicle = window.AFV?.isAfvCard(card);
-      const finalFP = strengthAgainst(card) + malfuncMod;
-      const judge = drawRandomReinforcementRnc('ai');
-      if (!judge) continue;
-      lastJudge = judge;
-      const rncAbs = parseInt((judge.terrain && judge.terrain.range) || '0', 10) || 0;
-      const isRed = judge.terrain && judge.terrain.rncColor === '赤';
-      const rnc = isRed ? -rncAbs : rncAbs;
-      const rpc0r = parseInt((judge.terrain && judge.terrain.dice && judge.terrain.dice['0r']) || '0', 10) || 0;
-      const def = R.lookupSoldier(card, playerKey);
-      const wasPinned = R.isPinned(card);
-      const commissarMod = commissarModOf(tgt, card);
-      const malfMoraleMod = -R.weaponMoralePenalty(card, def);
-      // §17.613 包囲下のピン兵士はパニック値-1
-      const encircleMod = (tgt && tgt.encircled && wasPinned) ? -1 : 0;
-      const moraleMod = commissarMod + malfMoraleMod;
-      const panicMod = moraleMod + encircleMod;
-      const r = vehicle ? { result: window.AFV.applyExposedCrewHit(card, finalFP + rnc) } :
-        R.resolveFireOnSoldier(finalFP, rnc, def, wasPinned, rpc0r, moraleMod,
-          panicMod, 0, R.rpc7wOf(judge), isFlankFireNow);
-      let actualResult2 = berserkFireResult(r, tgt, card, def, 'player', rpc0r);
-      if (actualResult2 === 'WOUND') actualResult2 = applyWound(card);
-      if (actualResult2 === 'KIA' || actualResult2 === 'PANIC_KIA') R.killSoldier(card);
-      else if (actualResult2 === 'PANIC_ROUT') R.routSoldier(card);
-      else if (actualResult2 === 'PIN') actualResult2 = applyPersonnelPin(card);
-      // §20.53 ピン/KIA/潰走 → 侵入状態解除
-      if (actualResult2 !== 'NONE' && actualResult2 !== 'BERSERK' && actualResult2 !== 'WOUND' && card.infiltrating && window.CC_ACTION) {
-        window.CC_ACTION.clearSoldierInfiltration(card);
-      }
-      if ((actualResult2 === 'KIA' || actualResult2 === 'PANIC_KIA' || actualResult2 === 'PANIC_ROUT') && def && def.leader && def.leader === '分隊長') {
-        applySLDamagePenalty('player');
-      }
-      const { morale, kia } = vehicle ? {} :
-        R.fireDefenseValues(def, wasPinned, wasPinned ? panicMod : moraleMod, 0, isFlankFireNow);
-      const tgtFlag = (state.player && state.player.flag) ? state.player.flag + ' ' : '';
-      results.push({ name: tgtFlag + (def ? def.name : card.id), result: actualResult2, rnc, rncColor: isRed ? '赤' : '黒', finalFP, sum: finalFP + rnc, morale, kia, wasPinned });
-      // ===== DEBUG LOG =====
-      try {
-        console.log('[FIRE-AI hit] target='+(def?def.name:card.id)
-          +' judge.type="'+(judge.terrain&&judge.terrain.type)+'"'
-          +' rncAbs='+rncAbs+' rncColor='+(isRed?'赤':'黒')+' rnc='+rnc
-          +' finalFP='+finalFP+' combatResult='+(finalFP+rnc)
-          +' wasPinned='+wasPinned+' morale='+morale+' kia='+kia
-          +' result='+actualResult2);
-      } catch(e){}
-      // =====================
-      const aiKey = getFactionKey(state.ai);
-      malfuncMod += checkMalfunction(judge, firingGroup, aiKey, plan.dist, baseFP + malfuncMod);
-      checkBreezeRemoveSmoke(judge); pushTerrainToDiscard(judge);
-    }
-    if (lastJudge) showJudgeCard(lastJudge);
+  // ターン累積 FP を加算 (このグループの今ターン射撃合計に追加)
+  src.firedFPThisTurn = (src.firedFPThisTurn || 0) + (plan.totalNeed != null ? plan.totalNeed : plan.need);
+  if (!state._malfStopAttack) {
+    const boxed = window.AFV?.boxedAfterFire(src, tgt, _planNeed, baseFP - defMod + malfuncMod + smokeChange(false), firingGroup);
+    if (boxed) results.push(boxed);
+    results.push(...infantryGunBoxedFire(firingGroup, tgt, 'player', plan.dist, fireCards,
+      baseFP + malfuncMod + armorSupport, concealMod, isFlankFireNow, trenchModifier, smokeChange));
+  }
+  if (window.CC_ACTION) window.CC_ACTION.clearInfiltration(src, 'fire'); // §20.531 射撃に参加した侵入兵は侵入状態を失う
 
-    if (concealMod) mods.push(`隠蔽 ${_sgn(concealMod)}`);
-    if (!resolveAttack) {
-      renderHands();
-      await showAIAction(`AI: 射撃取り消し ${src.name}→${tgt.name}`, fireCards, plan.si,
-        { raw: rawBaseStrength, mods, total: baseFP });
-      _aiFireResolve(true);
-      return;
-    }
-    // ターン累積 FP を加算 (このグループの今ターン射撃合計に追加)
-    src.firedFPThisTurn = (src.firedFPThisTurn || 0) + (plan.totalNeed != null ? plan.totalNeed : plan.need);
-    if (!state._malfStopAttack) {
-      const boxed = window.AFV?.boxedAfterFire(src, tgt, _planNeed, baseFP - defMod + malfuncMod + smokeChange(false), firingGroup);
-      if (boxed) results.push(boxed);
-      results.push(...infantryGunBoxedFire(firingGroup, tgt, 'player', plan.dist, fireCards,
-        baseFP + malfuncMod + armorSupport, concealMod, isFlankFireNow, trenchModifier, smokeChange));
-    }
-    if (window.CC_ACTION) window.CC_ACTION.clearInfiltration(src, 'fire'); // §20.531 射撃に参加した侵入兵は侵入状態を失う
-
-    const varies = results.some(result => result.finalFP !== baseFP);
-    const title = `AI射撃 ${src.name}→${tgt.name} 距離${plan.dist} 基礎射撃力${rawBaseStrength}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
-    await showAIAction(`AI: 射撃 ${src.name}→${tgt.name}`, fireCards, plan.si,
-      { raw: rawBaseStrength, mods, total: baseFP, varies });
-    showFireResultOverlay(title, results, fireCards).then(() => {
-      cleanupEliminatedGroups();
-      renderField('player'); renderField('ai');
-      renderHands();
-      // AI射撃完了 → Promise を解決
-      setTimeout(() => _aiFireResolve(true), 1500);
-    });
-  });
- });
+  const varies = results.some(result => result.finalFP !== baseFP);
+  const title = `AI射撃 ${src.name}→${tgt.name} 距離${plan.dist} 基礎射撃力${rawBaseStrength}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
+  await showFireResultOverlay(title, results, fireCards);
+  cleanupEliminatedGroups();
+  renderField('player'); renderField('ai');
+  renderHands();
+  return true;
 }
 
 function aiPerformFireDone() {
@@ -2757,20 +2758,21 @@ async function aiTryRepair() {
     // §33.4 負傷兵は修理の前に黒の RNC が必要。赤ならこのターンは修理できず、行動は使う
     if (R.isWoundActive(card)) {
       const wj = drawRandomReinforcementRnc('ai');
-      showJudgeCard(wj);
+      if (wj) await confirmUFJudgement(`AI: GROUP ${grp.name} — ${def.name} の修理前判定（負傷）`, wj);
       if (wj) { checkBreezeRemoveSmoke(wj); pushTerrainToDiscard(wj); }
       if (!wj || (wj.terrain && wj.terrain.rncColor === '赤')) {
-        await showAIAction(`AI: 負傷兵 ${def.name} は修理を試みられない（赤の RNC）`, wj, gi);
+        await showAIAction(`AI: 負傷兵 ${def.name} は修理を試みられない${wj ? '（赤の RNC）' : ''}`, null, gi);
         renderField('ai');
         acted.add(gi);
         return true;
       }
     }
     const judge = drawRandomReinforcementRnc('ai');
-    showJudgeCard(judge);
-    if (judge) { checkBreezeRemoveSmoke(judge); pushTerrainToDiscard(judge); }
     if (!judge) return false;
-    await showAIAction('AI: ' + applyWeaponRepair(repair, judge), judge, gi);
+    await confirmUFJudgement(`AI: GROUP ${grp.name} — ${def.name} の兵器修理判定`, judge);
+    checkBreezeRemoveSmoke(judge);
+    pushTerrainToDiscard(judge);
+    await showAIAction('AI: ' + applyWeaponRepair(repair, judge), null, gi);
     renderField('ai');
     acted.add(gi);
     return true;
@@ -2849,6 +2851,8 @@ async function aiTrySnipeInProgress(declaration) {
   if (declaration && state.groups.player[tgtGrpIdx]?.eliminated) tgtGrpIdx = aiSniperTargetIndex();
   if (tgtGrpIdx < 0) return false;
   const grp = state.groups.player[tgtGrpIdx];
+  const title = `AI: 狙撃 → GROUP ${grp.name}`;
+  await showAIAction(title, card);
   const snipers = 1 + (state.aiExtraSnipers || 0);
   const snipeResults = [];
   let lowestRnc = Infinity;
@@ -2874,8 +2878,6 @@ async function aiTrySnipeInProgress(declaration) {
   }
   pushTerrainToDiscard(card);
   state.aiHandCount = state.aiHand.length;
-  const title = `AI: 狙撃 → GROUP ${grp.name}`;
-  await showAIAction(title, card);
   await showFireResultOverlay(title, snipeResults);
   cleanupEliminatedGroups();
   renderField('player'); renderField('ai');

@@ -108,6 +108,11 @@ async function resolveSupportHits(target, targetSide, base=5, radio=false, ordna
     const red = draw.terrain.rncColor === '赤';
     const value = Number(draw.terrain.range) || 0;
     const rnc = red ? -value : value;
+    if (!window.UF_ONLINE?.active && (def.afv || (flame && red && value >= 5))) {
+      const title = flame ? radioText('効果・故障判定', 'Effect and malfunction check') :
+        radioText('車両への効果判定', 'Effect on the vehicle');
+      await confirmUFJudgement((def.name || card.id) + ' · ' + title, draw);
+    }
     const pinned = R.isPinned(card);
     const leadership = commissarModOf(target, card);
     const moraleMod = leadership - R.weaponMoralePenalty(card, def);
@@ -170,6 +175,9 @@ async function resolveRadioMissionInProgress(side, source, targetIndex, card) {
         ? await window.UF_ONLINE_REACTIONS.concealment(target, { title }) : aiUseConcealment())) : [];
     const penalty = Math.max(0, -getConcealMod(conceal, defender));
     const draw = ccDrawCard(state.currentTurn);
+    if (draw && !window.UF_ONLINE?.active) {
+      await confirmUFJudgement(title + ' · ' + radioText('無線連絡・故障判定', 'Radio contact and malfunction check'), draw);
+    }
     const red = draw?.terrain.rncColor === '赤';
     const value = Number(draw?.terrain.range) || 0;
     if (red && value >= 5) operator._radioBroken = true;
@@ -195,7 +203,7 @@ function repairRadio(side, index) {
   return withDeckAttack(() => repairRadioInProgress(side, index)) || null;
 }
 
-function repairRadioInProgress(side, index) {
+async function repairRadioInProgress(side, index) {
   const operator = radioOperator(side, index, true);
   if (!operator) return null;
   const faction = getFactionKey(state[side]);
@@ -204,9 +212,15 @@ function repairRadioInProgress(side, index) {
   const R = window.INFANTRY_RULES;
   radioActionUsed(side, index);
   const wound = R.isWoundActive(operator) ? ccDrawCard(state.currentTurn) : null;
+  if (wound && !window.UF_ONLINE?.active) {
+    await confirmUFJudgement(radioText('無線機修理 · 負傷判定', 'Radio repair · Wound check'), wound);
+  }
   if (wound?.terrain?.rncColor === '赤') return radioText('負傷で無線機の修理不可', 'Wounded: unable to repair the radio');
   const draw = ccDrawCard(state.currentTurn);
   if (!draw) return radioText('無線機の修理判定なし', 'No radio repair roll');
+  if (!window.UF_ONLINE?.active) {
+    await confirmUFJudgement(radioText('無線機の修理判定', 'Radio repair check'), draw);
+  }
   showJudgeCard(draw);
   const color = draw.terrain.rncColor, value = Number(draw.terrain.range) || 0;
   if (matchesRange(parseRepairRange(entry.destroy), color, value)) {
@@ -231,7 +245,7 @@ async function aiUseRadio() {
   if (card && source >= 0 && targets.length) await resolveRadioMission('ai', source, targets[0].i, card);
   const repair = state.groups.ai.findIndex((group, i) => radioOperator('ai', i, true));
   if (repair >= 0) {
-    const result = repairRadio('ai', repair);
+    const result = await repairRadio('ai', repair);
     if (result) await showAIAction('AI: ' + result, null, repair);
   }
 }

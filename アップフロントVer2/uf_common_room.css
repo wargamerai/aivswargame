@@ -1,0 +1,95 @@
+body[data-uf-common] #faction-select { display: none !important; }
+body[data-uf-common] #game.active { flex: 1; min-height: 0; height: auto; }
+body[data-uf-common="player"] #action-pane :has(> #uf-resign) { display: none; }
+.uf-common-bar {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.65rem 0.9rem;
+  background: #193449;
+  border-bottom: 1px solid #779bb4;
+  color: #f0f7fb;
+  overflow-wrap: anywhere;
+}
+.uf-common-bar a { color: #b8defc; }
+.uf-common-bar button {
+  background: #326081;
+  color: #fff;
+  border: 1px solid #82a2ba;
+  border-radius: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+}
+.uf-common-chat {
+  padding: 0.6rem;
+  min-width: 0;
+  background: #173044;
+  color: #f0f7fb;
+  border: 1px solid #779bb4;
+  border-radius: 0.35rem;
+  user-select: text;
+}
+.uf-common-chat h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+.uf-common-chat .was-room-chat-history > summary { margin-bottom: 0.35rem; font-weight: bold; cursor: pointer; }
+.uf-common-chat .was-room-chat-history > summary:focus-visible { outline: 2px solid #b8defc; }
+.uf-common-chat button {
+  border: 1px solid #7193ae;
+  border-radius: 0.3rem;
+  padding-inline: 0.5rem;
+  background: #264b66;
+  color: #fff;
+}
+body[data-uf-common="player"] > .uf-common-chat {
+  align-self: flex-end;
+  margin: 0.7rem;
+  width: min(18rem, calc(100% - 1.4rem));
+}
+#action-pane .uf-common-chat { flex: 0 0 auto; margin-top: 0.4rem; }
+.uf-common-files:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.35rem; }
+.uf-common-files span { flex-basis: 100%; font-size: 0.75rem; }
+.uf-common-files span:empty { display: none; }
+body[data-uf-common="observer"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 17rem;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  overflow: auto;
+  user-select: text;
+}
+body[data-uf-common="observer"] > .uf-common-bar { grid-column: 1 / -1; }
+body[data-uf-common="observer"] > .uf-common-chat { margin: 1rem 0.7rem 0 0; }
+.uf-observer { padding: 1rem 1.2rem; }
+.uf-observer h1 { margin: 0; }
+.uf-observer h2 { font-size: 1.12rem; margin: 0 0 0.4rem; }
+.uf-observer h3 { font-size: 0.95rem; margin: 0 0 0.4rem; }
+.uf-observer-board { display: grid; gap: 0.8rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.uf-observer-side, .uf-observer-combat {
+  border: 1px solid #6c8798;
+  border-radius: 0.4rem;
+  background: #253747;
+  padding: 0.8rem;
+}
+.uf-observer-combat { margin-bottom: 0.8rem; }
+.uf-observer-group { margin-top: 0.55rem; padding: 0.65rem; background: #1c2935; border-radius: 0.3rem; }
+.uf-observer-cards { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
+.uf-observer-card {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  width: 6rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: #293e50;
+  font-size: 0.78rem;
+}
+.uf-observer-card img { max-width: 100%; max-height: 7rem; }
+.uf-observer-result-rows { padding-left: 1.3rem; }
+@media (max-width: 760px) {
+  body[data-uf-common="observer"] { display: block; }
+  body[data-uf-common="observer"] > .uf-common-chat { margin: 0 1.2rem 1rem; }
+  .uf-observer-board { grid-template-columns: 1fr; }
+}

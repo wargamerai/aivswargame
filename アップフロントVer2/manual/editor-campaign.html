@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>キャンペーンエディタ | Up Front 遊び方</title>
+  <link rel="stylesheet" href="manual.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">Up Front <span>遊び方</span></a>
+      <nav aria-label="説明書のページ"><a href="index.html">案内</a><a href="editors.html">エディタ</a><a href="scenarios.html">シナリオ一覧</a><a href="play.html">準備と手番</a><a href="online.html">オンライン対戦</a><a class="game-link" href="../index-6f3c9a82.html">ゲームを開く</a></nav>
+    </div>
+  </header>
+  <div class="container with-sidebar">
+    <main id="main"><nav class="crumb" aria-label="現在の位置"><a href="editors.html">エディタの使い方</a> <span aria-hidden="true">›</span> <span aria-current="page">キャンペーンエディタ</span></nav><article class="editor-content"><h1>キャンペーンエディタの使い方</h1>
+<p class="lead">複数年にわたる連続対戦を設定します。自軍と期間を決め、各年の戦数、相手国、候補シナリオ、昼夜と攻守の割合を登録します。</p><nav class="editor-sections" aria-label="このページの項目"><ul><li><a href="#open">エディタを開く</a></li><li><a href="#configure">年ごとの項目を入力する</a></li><li><a href="#example">設定例　ドイツの1941〜1945年</a></li><li><a href="#start">開始・続きから進める</a></li><li><a href="#files">保存・配布・読み込み</a></li><li><a href="#troubleshooting">「この年の設定で対戦できる組み合わせがありません。」</a></li></ul></nav>
+
+<h2 id="open">エディタを開く</h2>
+<ol class="steps">
+  <li>スタート画面で <strong>「キャンペーン」</strong> を選び、<strong>「自軍」</strong> を指定して <strong>「スタート」</strong> を押します。</li>
+  <li>キャンペーン編成画面で <strong>「キャンペーンエディタ」</strong> を押します。</li>
+  <li><strong>「自軍と期間」</strong> で操作する国と <strong>「開始年」</strong>・<strong>「終了年」</strong> を設定します。選べる期間は1936年から1945年です。期間内の年が、<strong>「年ごとの設定」</strong> にボタンで並びます。</li>
+</ol>
+
+<h2 id="configure">年ごとの項目を入力する</h2>
+<ol class="steps">
+  <li><strong>「1941年・1戦」</strong> のような年ボタンを押します。以降に入力する項目は、その年の設定です。別の年ボタンに切り替えても、編集中の入力は同じエディタ内に残ります。</li>
+  <li><strong>「戦数」</strong> にその年に終える対戦数の合計を入力します。新しく追加した年の初期値は1戦です。0にした年は飛ばせます。期間内に1戦以上行う年を少なくとも一つ作ります。</li>
+  <li><strong>「対戦相手の国」</strong> と <strong>「抽選するシナリオ」</strong> を、それぞれ一つ以上選びます。毎回同じシナリオにするなら <strong>「すべて外す」</strong> を押し、目的のシナリオだけにチェックを付けます。複数を選んだ場合は、対戦を始めるたびに成立する候補から抽選します。</li>
+  <li><strong>「昼夜の割合」</strong> と <strong>「自軍の攻守の割合」</strong> を設定します。各欄は0以上の整数で、それぞれ片方は1以上にします。昼2・夜1なら各戦の抽選は昼約67％・夜約33％です。夜を0にすると昼戦になります。</li>
+</ol>
+<p>攻撃3・防御1なら、両方の攻守が成立するときは攻撃側を75％で抽選します。10戦の内訳を固定する入力ではありません。攻守が決まっている対戦はその役を使い、攻撃を0にすると自軍が攻撃側になる候補は外れます。<a href="scenario-a.html">A パトロール</a> のように対称なシナリオでは、攻守の割合で陣営の役割は変わりません。</p>
+
+<h2 id="example">設定例　ドイツの1941〜1945年</h2>
+<p>「自軍」をドイツ、「開始年」を1941年、「終了年」を1945年にします。下の5年を順に開き、相手国とシナリオは表の項目だけにチェックを付けます。「昼／夜」「攻撃／防御」は入力欄に入れる数の順です。</p>
+<div class="table-scroll" role="region" aria-label="1941年から1945年までの設定例" tabindex="0">
+<table>
+  <thead><tr><th scope="col">年・戦数</th><th scope="col">相手国・シナリオ</th><th scope="col">抽選の設定</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">1941年・10戦</th><td>ソ連<br> <a href="scenario-c.html">C 要塞強襲</a></td><td>昼2／夜1<br>攻撃3／防御1</td></tr>
+    <tr><th scope="row">1942年・4戦</th><td>ソ連<br> <a href="scenario-a.html">A パトロール</a></td><td>昼1／夜0<br>攻撃1／防御1</td></tr>
+    <tr><th scope="row">1943年・4戦</th><td>イギリス<br> <a href="scenario-c.html">C 要塞強襲</a></td><td>昼1／夜1<br>攻撃1／防御1</td></tr>
+    <tr><th scope="row">1944年・6戦</th><td>アメリカ<br> <a href="scenario-c.html">C 要塞強襲</a></td><td>昼3／夜1<br>攻撃0／防御1</td></tr>
+    <tr><th scope="row">1945年・2戦</th><td>アメリカ・イギリス<br> <a href="scenario-c.html">C 要塞強襲</a></td><td>昼1／夜1<br>攻撃1／防御1</td></tr>
+  </tbody>
+</table>
+</div>
+<p>設定を入れ終えたら <strong>「保存」</strong> を押します。この例では、1941年は対ソ連の要塞強襲を10戦、1944年はドイツ側を守備に固定した対米戦を6戦行います。</p>
+
+<h2 id="start">開始・続きから進める</h2>
+<ol class="steps">
+  <li>保存すると、設定した自軍のキャンペーン編成画面が開きます。表示された年と戦番号を確認して <strong>「シナリオ開始」</strong> を押します。</li>
+  <li>編成画面で抽選された相手国・年・時間帯を確認し、対戦を開始します。対戦結果が戦歴に集計されると、その年の完了戦数が1増えます。年を進める条件は勝利数ではなく完了戦数です。</li>
+  <li>戦間処理画面の <strong>「次のシナリオへ」</strong> でキャンペーン編成へ戻ります。1941年の10戦を終えたら、次は1942年の設定で始まります。期間内の目標戦数をすべて満たすと <strong>「設定した全戦を終了しました。」</strong> と表示されます。</li>
+</ol>
+<p>同じブラウザで同じゲームURLと自軍を開くと、記録済みの戦数から続きます。1941年にすでに2戦を終えてから戦数を10に設定した場合は、残り8戦です。現行版では、A・Bの時間切れが同点で終わった場合は戦数が増えず、次も同じ戦番号になります。</p>
+
+<h2 id="files">保存・配布・読み込み</h2>
+<dl class="glossary">
+  <dt>設定だけを配布する</dt>
+  <dd>エディタ内の <strong>「設定を書き出す」</strong> で、自軍、期間、年ごとの入力をまとめたJSONをダウンロードします。上の例なら <code>upfront-campaign-ger-1941-1945.json</code> です。ファイルを受け取った人は、エディタで <strong>「設定を読み込む」</strong> を押してファイルを選び、読み込んだ内容を確認して <strong>「保存」</strong> を押します。</dd>
+  <dt>戦歴を別のブラウザに移す</dt>
+  <dd>キャンペーン編成画面の <strong>「エクスポート」</strong> で、兵士の戦歴や完了戦数を <code>upfront_campaign.json</code> に保存します。別のブラウザで続ける場合は、エディタ設定と戦歴の両方を移し、キャンペーン編成画面の <strong>「インポート」</strong> で戦歴を読み込みます。読み込むと、そのブラウザの戦歴が置き換わります。</dd>
+</dl>
+
+<h2 id="troubleshooting">「この年の設定で対戦できる組み合わせがありません。」</h2>
+<p>表示された年のボタンを開きます。自軍と相手国がそのシナリオで組めるか、指定した攻守が選べるか、編成カードがその年に使用できるかを確認します。たとえば攻撃役が必須の組み合わせで自軍の攻撃を0にすると、候補になりません。</p>
+<p>まず、対象年の相手国とシナリオを上の設定例のような成立する組み合わせに変えるか、攻撃と防御の両方を1以上にして候補を増やし、再度 <strong>「保存」</strong> します。その年を遊ばないときは戦数を0にします。</p>
+</article></main>
+    <aside class="chapter-nav"><nav aria-label="エディタの使い方"><p>エディタの使い方</p><ul><li><a href="editors.html">エディタ一覧</a></li><li><a href="editor-scenario.html">シナリオエディタ</a></li><li><a href="editor-campaign.html" aria-current="page">キャンペーンエディタ</a></li><li><a href="editor-challenge.html">チャレンジ</a></li></ul></nav></aside>
+  </div>
+  <footer>Up Front ブラウザ版 ・ 年代別編成とエディタ設定の配布版に対応</footer>
+</body>
+</html>

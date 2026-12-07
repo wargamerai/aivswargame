@@ -2,3 +2,5 @@
 exclude:
   - "dunbain/campaign.html"
   - "dunbain/scenario.html"
+  - "server"
+  - "帆船の戦い/wsm_online_server.cjs"

@@ -3,6 +3,7 @@
 // ===== アクションメニュー =====
 function playerCanStartAction() {
   if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return false;
+  if (typeof offlinePlayerTurnStarting !== 'undefined' && offlinePlayerTurnStarting) return false;
   return state.phase === 'play' && state.currentTurn === 'player' &&
     !UF_CHOICES.active && !state.radioResolving && !state.resolvingPlayerDiscards &&
     !deckAttackInProgress() && !settleDeckTimeLimit();
@@ -596,6 +597,7 @@ async function confirmPlayerAction(asOpenGround = false) {
     if (blocked) { alert(blocked); return; }
   }
   let playerDidRuleAction = false;
+  let terrainNotice;
   if (act !== 'ordnance') {
     try { const _b = document.querySelector('.action-btn[data-act="' + act + '"]'); ufReportLog('player', '行動: ' + (_b ? _b.textContent : act), 'player'); } catch (e) {}
   }
@@ -650,7 +652,7 @@ async function confirmPlayerAction(asOpenGround = false) {
       state.fireTarget?.idx, state.playerHand[idx])) return;
   }
   if (act === 'radio-repair') {
-    const result = repairRadio('player', state.fireSource?.idx);
+    const result = await repairRadio('player', state.fireSource?.idx);
     if (!result) return;
     alert(result);
   }
@@ -908,8 +910,8 @@ async function confirmPlayerAction(asOpenGround = false) {
       state.playerHand.splice(cardIdx, 1);
       placePlainOnGroup(pGrp, card);
       playerDidRuleAction = true;
-      { const _n = releaseInfiltrationOnRetreat(pGrp, 'player', 'terrain'); // §20.53 相対距離4で地形カード
-        if (_n) setTimeout(() => alert(`GROUP ${pGrp.name} が相対距離4で地形カードを置いたので、敵の侵入兵 ${_n}名は侵入状態でなくなりました（§20.53）`), 50); }
+      const released = releaseInfiltrationOnRetreat(pGrp, 'player', 'terrain');
+      if (released) terrainNotice = infiltrationReleasedNotice(pGrp, released);
     } else {
     const target = state.fireSource || state.fireTarget;
     if (!target) return;
@@ -1011,8 +1013,10 @@ async function confirmPlayerAction(asOpenGround = false) {
       }
       pushTerrainWithFaction(grp, card);
       playerDidRuleAction = true;
-      if (!isOverlay2) { const _n = releaseInfiltrationOnRetreat(grp, 'player', 'terrain'); // §20.53 相対距離4で地形カード
-        if (_n) setTimeout(() => alert(`GROUP ${grp.name} が相対距離4で地形カードを置いたので、敵の侵入兵 ${_n}名は侵入状態でなくなりました（§20.53）`), 50); }
+      if (!isOverlay2) {
+        const released = releaseInfiltrationOnRetreat(grp, 'player', 'terrain');
+        if (released) terrainNotice = infiltrationReleasedNotice(grp, released);
+      }
     }
     } // 平地以外の地形カード
   }
@@ -1147,22 +1151,35 @@ async function confirmPlayerAction(asOpenGround = false) {
       if (!repair) return;
     }
     const { card, name } = repair;
+    const online = window.UF_ONLINE?.active;
     // §33.4 負傷兵は修理の前に黒の RNC が必要。赤ならこのターンは修理できず、行動は使う
-    let _woundBlocked = false;
+    let woundBlocked = false;
     if (R.isWoundActive(card)) {
-      const wj = drawRandomReinforcementRnc('player');
-      if (wj) { showJudgeCard(wj); checkBreezeRemoveSmoke(wj); pushTerrainToDiscard(wj); }
-      if (!wj || (wj.terrain && wj.terrain.rncColor === '赤')) {
-        alert(`負傷兵 ${name} は修理を試みられませんでした（赤の RNC §33.4）`);
-        _woundBlocked = true;
+      const woundJudge = drawRandomReinforcementRnc('player');
+      if (woundJudge) {
+        showJudgeCard(woundJudge);
+        checkBreezeRemoveSmoke(woundJudge);
+        pushTerrainToDiscard(woundJudge);
+      }
+      woundBlocked = !woundJudge || woundJudge.terrain?.rncColor === '赤';
+      const blockedMessage = `負傷兵 ${name} は修理を試みられませんでした（赤の RNC §33.4）`;
+      if (online) {
+        if (woundBlocked) alert(blockedMessage);
+      } else if (!woundJudge) {
+        await confirmUFJudgement(`負傷兵 ${name} の修理前判定に必要なカードを引けませんでした（§33.4）`, []);
+      } else {
+        await confirmUFJudgement(woundBlocked ? blockedMessage :
+          `負傷兵 ${name} の修理前判定に成功（黒の RNC §33.4）。次に修理を判定します。`, [woundJudge]);
       }
     }
-    if (!_woundBlocked) {
+    if (!woundBlocked) {
       const judge = drawRandomReinforcementRnc('player');
       if (!judge) return;
       showJudgeCard(judge);
       checkBreezeRemoveSmoke(judge); pushTerrainToDiscard(judge);
-      alert(applyWeaponRepair(repair, judge));
+      const message = applyWeaponRepair(repair, judge);
+      if (online) alert(message);
+      else await confirmUFJudgement(message, [judge]);
     }
     playerDidRuleAction = true;
   }
@@ -1213,6 +1230,7 @@ async function confirmPlayerAction(asOpenGround = false) {
       state.playerHand.splice(cardIdx, 1);
       pushTerrainToDiscard(card);
       alert('ヒーローカード: このプレイヤーターンの間、負傷の効果を止めます（§33.9）');
+      window.UF_ONLINE?.publishAction(`GROUP ${grp.name} の負傷兵にヒーローカードを使用`, card);
       playerDidRuleAction = false; // §10.4 ヒーローはアクションに数えない
     } else {
     const gunRally = (card.terrain.type === 'HERO' || !state.actedGroups?.has(state.fireSource.idx))
@@ -1225,6 +1243,7 @@ async function confirmPlayerAction(asOpenGround = false) {
         (state.actedGroups ||= new Set()).add(state.fireSource.idx);
       }
       alert(gunRally);
+      window.UF_ONLINE?.publishAction(`GROUP ${grp.name} — ${gunRally}`, card);
     } else {
     // §28.42 ピンの AFV は、回復の強さを合わせて3以上で回復する
     const _afvR = (typeof window.afvRallyCredit === 'function' && !(state.actedGroups && state.actedGroups.has(state.fireSource.idx) && card.terrain.type !== 'HERO')) ? window.afvRallyCredit(grp, card) : null;
@@ -1233,6 +1252,7 @@ async function confirmPlayerAction(asOpenGround = false) {
       state.playerHand.splice(cardIdx, 1);
       pushTerrainToDiscard(card);
       playerDidRuleAction = card.terrain.type !== 'HERO';
+      window.UF_ONLINE?.publishAction(`GROUP ${grp.name} — ${_afvR.message}`, card);
     } else {
     // RALLY X → X人回復、RALLY ALL → 全員回復、HERO → 1人回復
     const pinnedIdx = grp.cards.map((c, i) => (R.isPinned(c) && R.isAlive(c) &&
@@ -1274,6 +1294,7 @@ async function confirmPlayerAction(asOpenGround = false) {
     alert(`回復(${rallyVal}): ${names.join(', ')} が回復しました`);
     state.playerHand.splice(cardIdx, 1);
     pushTerrainToDiscard(card);
+    window.UF_ONLINE?.publishAction(`GROUP ${grp.name} — ${names.join('、')} のピンを解除`, card);
     // §10.4 ヒーローでの回復はアクションに数えない
     playerDidRuleAction = !isHeroCard;
     }
@@ -1718,6 +1739,14 @@ async function confirmPlayerAction(asOpenGround = false) {
   renderField('player'); renderField('ai');
   renderHands();
   updateDecideBtn();
+  if (terrainNotice) {
+    if (window.UF_ONLINE?.active) setTimeout(() => alert(terrainNotice), 50);
+    else await confirmUFJudgement(terrainNotice, []);
+  }
+}
+
+function infiltrationReleasedNotice(group, count) {
+  return `GROUP ${group.name} が相対距離4で地形カードを置いたので、敵の侵入兵 ${count}名は侵入状態でなくなりました（§20.53）`;
 }
 
 // 判定ボタンは射撃のみ有効化（狙撃は確定ボタンで処理）

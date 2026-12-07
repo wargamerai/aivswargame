@@ -277,14 +277,21 @@
   }
 
   // 装甲への攻撃（§28.4）。final=最終の攻撃の強さ
-  function armorResult(g, c, final, flank, hullDown) {
+  function armorResult(g, c, final, flank, hullDown, revealCheck = false) {
     const s = sideOf(c), A = flank ? s.flank : s.armor;
     if (final >= A.k) { kill(g, c, `強さ${final}`); return 'KILL'; }
     if (A.is != null && final === A.is) {
       const j = draw();
-      if (j?.terrain.rncColor === '赤' && !hullDown) { immobilize(g, c); return 'IMMOB'; }
-      stun(g, c);
-      return 'STUN';
+      const apply = () => {
+        if (j?.terrain.rncColor === '赤' && !hullDown) { immobilize(g, c); return 'IMMOB'; }
+        stun(g, c);
+        return 'STUN';
+      };
+      if (j && revealCheck && !global.UF_ONLINE?.active) {
+        const title = defOf(c).name + ' · ' + radioText('装甲効果の追加判定', 'Additional armor effect check');
+        return confirmUFJudgement(title, j).then(apply);
+      }
+      return apply();
     }
     if (A.i != null && final === A.i) {
       if (hullDown || g._immob) { stun(g, c); return 'STUN'; }
@@ -460,11 +467,14 @@
     moveCard._moveMode = 'lateral';
     pushTerrainWithFaction(g, moveCard);
     // §29.43 強度や隠蔽より先にスタックを判定する。鉄条網にはカードのw列を使う。
-    if (g._bog || (bogRisk && !state.scenario?.jungleMode && checkBog(g, c, wire))) {
+    if (g._bog || (bogRisk && !state.scenario?.jungleMode && await checkBog(g, c, wire, true))) {
       return { results: [], bogged: true };
     }
     const j = draw();
     if (!j) return { results: [], final: 0 };
+    if (!global.UF_ONLINE?.active) {
+      await confirmUFJudgement(radioText('オーバーランの強さ判定', 'Overrun strength check'), j);
+    }
     const rn = rncOf(j);
     const strength = overrunStrength(c) + rn.abs;
     const online = defendingSide === 'ai' && global.UF_ONLINE?.active;
@@ -491,6 +501,12 @@
       const r2 = rncOf(jj), rpc = parseInt(jj.terrain.dice && jj.terrain.dice['0r'], 10) || 0;
       const def = Rr.lookupSoldier(man, tgtKey), was = Rr.isPinned(man);
       const signed = r2.v - Number(man === hero);
+      const weaponFailure = r2.red && (useFlame ? r2.abs >= 5 : r2.abs === 6);
+      const vehicleRisk = risky && !was && (signed <= -6 || (dd.ot && signed === -5));
+      if ((weaponFailure || vehicleRisk) && !global.UF_ONLINE?.active) {
+        await confirmUFJudgement(dd.name + ' · ' + radioText('オーバーランの効果・故障判定',
+          'Overrun effect and malfunction check'), jj);
+      }
       if (risky && !was) { // §29.41-.42
         if (signed <= -6) { immobilize(g, c); break; }
         if (dd.ot && signed === -5) { kill(g, c, 'オーバーラン'); break; }
@@ -502,7 +518,7 @@
       const res = Rr.resolveFireOnSoldier(final + adjustment, signed, def, was, rpc,
         moraleMod, panicMod, 0, Rr.rpc7wOf(jj));
       res.result = berserkFireResult(res, t, man, def, defendingSide, rpc);
-      if (r2.red && (useFlame ? r2.abs >= 5 : r2.abs === 6)) {
+      if (weaponFailure) {
         if (useFlame) c._mainGunMalfunctioned = true;
         else c.malfunctioned = true;
       }
@@ -532,17 +548,22 @@
     return { results, final };
   }
   // ===== スタック（§28.53）=====
-  function checkBog(g, c, wire = false) {
+  function checkBog(g, c, wire = false, revealCheck = false) {
     const s = sideOf(c), col = wire ? s.bogW : s.bog;
     const j = draw(); if (!j || !j.terrain.diceColor) return false;
-    if (j.terrain.diceColor[col] === '赤') {
+    const apply = () => {
+      if (j.terrain.diceColor[col] !== '赤') return false;
       g._bog = true;
       stopVehicleMovement(g);
       stats.bog++;
       log(`AFV ${defOf(c).name} スタック`);
       return true;
+    };
+    if (revealCheck && !global.UF_ONLINE?.active) {
+      const title = defOf(c).name + ' · ' + radioText('スタック判定', 'Bog check');
+      return confirmUFJudgement(title, j).then(apply);
     }
-    return false;
+    return apply();
   }
   function closeCombatColumn(card) {
     return isButtoned(card) || R().isPinned(card) ? 2 : defOf(card).ot ? 5 : 4;
@@ -643,9 +664,15 @@
   function tryUnbog(group, movement, side) {
     pushTerrainToDiscard(movement);
     const judge = ccDrawCard(side);
-    const success = judge?.terrain.rncColor === '黒';
-    if (success) group._bog = false;
-    return { success, judge };
+    const apply = () => {
+      const success = judge?.terrain.rncColor === '黒';
+      if (success) group._bog = false;
+      return { success, judge };
+    };
+    if (judge && !global.UF_ONLINE?.active) {
+      return confirmUFJudgement(radioText('スタック脱出判定', 'Unbogging check'), judge).then(apply);
+    }
+    return apply();
   }
 
   async function aiTryUnbog() {
@@ -655,8 +682,12 @@
     if (gi < 0) return false;
     const mi = aiActionCardIndex('MOVEMENT'); if (mi < 0) return false;
     const g = state.groups.ai[gi];
-    const { success, judge } = tryUnbog(g, state.aiHand.splice(mi, 1)[0], 'ai');
+    const movement = state.aiHand.splice(mi, 1)[0];
     state.aiHandCount = state.aiHand.length;
+    if (!global.UF_ONLINE?.active && typeof showAIAction === 'function') {
+      await showAIAction('AI: スタック脱出を試みる', movement, gi);
+    }
+    const { success, judge } = await tryUnbog(g, movement, 'ai');
     acted.add(gi);
     if (typeof renderField === 'function') { renderField('ai'); renderHands && renderHands(); }
     if (typeof showAIAction === 'function') {
@@ -691,6 +722,9 @@
       if (!c.length) continue;
       const mv = state.aiHand.splice(mi, 1)[0]; state.aiHandCount = state.aiHand.length;
       const flank = chooseOverrunFlank('ai', gi, c[0].ti, mv);
+      if (!global.UF_ONLINE?.active && typeof showAIAction === 'function') {
+        await showAIAction('AI: オーバーラン → GROUP ' + c[0].t.name, mv, gi);
+      }
       await overrun(g, c[0].t, mv, key, 'ai', flank);
       acted.add(gi);
       if (typeof renderField === 'function') { renderField('ai'); renderField('player'); }
@@ -824,17 +858,23 @@
     uiGun() {
       document.getElementById('btn-ordnance').click();
     },
-    uiUnbog() {
+    async uiUnbog() {
       const index = state.playerAfvGroup;
       const g = state.groups.player[index];
       if (!canTryUnbog(g) || !playerAfvActionAvailable(index)) return;
       const mi = handActionCardIndex('player', 'MOVEMENT');
       if (mi < 0) return alert('手札に移動カードがありません');
       radioActionUsed('player', index);
-      const { success, judge } = tryUnbog(g, state.playerHand.splice(mi, 1)[0], 'player');
-      if (judge) showJudgeCard(judge);
-      alert(success ? '脱出した' : 'まだ動けない');
-      uiAfterAction();
+      const online = global.UF_ONLINE?.active;
+      if (!online) state.radioResolving = true;
+      try {
+        const { success, judge } = await tryUnbog(g, state.playerHand.splice(mi, 1)[0], 'player');
+        if (judge && online) showJudgeCard(judge);
+        alert(success ? '脱出した' : 'まだ動けない');
+      } finally {
+        if (!online) state.radioResolving = false;
+        uiAfterAction();
+      }
     },
     uiButton() {
       if (global.UF_ONLINE?.active && !playerCanStartAction()) return;
@@ -979,7 +1019,7 @@
       (hasSidewaysMove(target) || target._bog || target._immob);
     const final = strength + terrainModifier;
     const result = options.againstCrew ? await applyExposedCrewHit(card, final, global.UF_ONLINE?.active) :
-      armorResult(target, card, final, flank, hullDown);
+      await armorResult(target, card, final, flank, hullDown, true);
     return { name: defOf(card).name, result: result === 'KILL' ? 'KIA' : result, terrainModifier };
   }
   global.AFV = Object.assign({ applyMinefieldHit, adjacentArmorSupport, applyExposedCrewHit, mainArmamentUnavailable, gunProfiles,

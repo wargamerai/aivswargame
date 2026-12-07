@@ -12,6 +12,7 @@ const UF_ONLINE = (() => {
     'playerAfvGroup', 'playerFirePlan', 'radioResolving', 'resolvingPlayerDiscards',
   ];
   const blockedKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  const maxCombatResults = 64;
   let room = null;
   let isApplying = false;
   let startedLocally = false;
@@ -89,6 +90,8 @@ const UF_ONLINE = (() => {
     if (!room?.started) return;
     if (!room.connected) {
       updateStatus(translate('オンライン対戦・接続を待っています。', 'Online match · Waiting for the connection.'));
+    } else if (room.combatPending) {
+      updateStatus(translate('画面の内容を確認してください。', 'Review the result on screen.'));
     } else if (state.phase === 'gameover') {
       updateStatus(translate('オンライン対戦・対局終了', 'Online match · Game over'));
     } else if (room.reaction) {
@@ -106,7 +109,7 @@ const UF_ONLINE = (() => {
 
   function canAct() {
     if (!room?.started) return !room;
-    return !isApplying && !startingTurn && !room.reaction && room.connected && room.owner === room.seat &&
+    return !isApplying && !startingTurn && !room.reaction && !room.combatPending && room.connected && room.owner === room.seat &&
       ((state.phase === 'terrainPlacement' && state.terrainTurn === 'player') ||
        (state.phase === 'play' && state.currentTurn === 'player'));
   }
@@ -119,16 +122,152 @@ const UF_ONLINE = (() => {
     return room?.connected && room.transport.send({ protocol, kind, ...fields });
   }
 
+  function text(value, limit) {
+    return typeof value === 'string' ? value.slice(0, limit) : '';
+  }
+
+  function resultNumbers(row, keys) {
+    const fields = {};
+    for (const key of keys) {
+      if (Number.isFinite(row[key]) && Math.abs(row[key]) <= 1000) fields[key] = row[key];
+    }
+    return fields;
+  }
+
+  function cleanColor(value) {
+    return value === '赤' || value === '黒' || value === '自動' ? value : '黒';
+  }
+
+  function publicCombatResult(data) {
+    if (!data || !['fire', 'close-combat', 'action'].includes(data.type) ||
+        !Array.isArray(data.rows) || data.rows.length > maxCombatResults) return null;
+    const title = text(data.title, 1400);
+    const result = { type: data.type, title, rows: [] };
+    if (data.type === 'action') {
+      if (!title || data.rows.length || !Array.isArray(data.cards) || data.cards.length > 32 ||
+          !data.cards.every(card => Number.isSafeInteger(card?.num) && card.num >= 0 && card.num <= 999)) return null;
+      result.cards = data.cards.map(({ num }) => ({ num }));
+      return result;
+    }
+    for (const row of data.rows) {
+      if (!row || typeof row !== 'object') return null;
+      if (data.type === 'fire') {
+        result.rows.push({
+          name: text(row.name, 120), result: text(row.result, 64),
+          rncColor: cleanColor(row.rncColor), wasPinned: row.wasPinned === true,
+          kia: typeof row.kia === 'number' && Number.isFinite(row.kia) ? row.kia : text(row.kia, 12),
+          ...resultNumbers(row, ['rnc', 'finalFP', 'sum', 'morale']),
+        });
+      } else {
+        if (!['ATK_KIA', 'DEF_KIA', 'BOTH_KIA'].includes(row.result)) return null;
+        result.rows.push({
+          atkName: text(row.atkName, 120), defName: text(row.defName, 120),
+          result: row.result, captured: row.captured === true,
+          atkRncColor: cleanColor(row.atkRncColor), defRncColor: cleanColor(row.defRncColor),
+          ...resultNumbers(row, ['atkCCV', 'defCCV', 'atkRnc', 'defRnc', 'atkTotal', 'defTotal', 'atkBonus', 'defBonus', 'concealMod']),
+        });
+      }
+    }
+    if (data.type === 'fire') {
+      if (!Array.isArray(data.cards) || data.cards.length > maxCombatResults) return null;
+      result.labeledCards = data.labeledCards === true;
+      result.cards = data.cards.filter(card => card && Number.isSafeInteger(card.num) && card.num > 0)
+        .map(card => ({ num: card.num, label: text(card.label, 160) }));
+    }
+    return result;
+  }
+
+  function flushCombatResults() {
+    while (room?.outgoingCombat.length) {
+      if (!send('combat-result', room.outgoingCombat[0])) return false;
+      room.outgoingCombat.shift();
+    }
+    return true;
+  }
+
+  function publishCombatResult(type, title, rows, shownCards, cardLabels) {
+    if (!room?.started || room.owner !== room.seat || isApplying || room.outgoingCombat.length >= maxCombatResults) return;
+    const cards = (Array.isArray(shownCards) ? shownCards : shownCards ? [shownCards] : [])
+      .flatMap((card, index) => {
+        // A revealed face is identified by its registered card number. No hand,
+        // deck position, or markup/URL is sent with the result.
+        if (type === 'action' && (card === null || card?._faceDown)) return [{ num: 0 }];
+        if (card?._faceDown) return [];
+        const num = card?.terrain?.num;
+        const face = Number.isSafeInteger(num) && typeof TERRAIN_CARDS !== 'undefined'
+          && TERRAIN_CARDS.find(printed => printed.num === num && printed.img === card.img);
+        return face ? [{ num, label: cardLabels?.[index] }] : [];
+      });
+    const result = publicCombatResult({
+      type, title: String(title).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, ''),
+      rows, cards, labeledCards: Boolean(cardLabels),
+    });
+    if (!result) return;
+    room.outgoingCombat.push({ revision: room.revision, id: ++room.combatSerial, result });
+    flushCombatResults();
+    if (type !== 'action') window.UF_COMMON_ROOM?.publishResult(result, room.revision);
+  }
+
+  function publishAction(title, cards) {
+    publishCombatResult('action', title, [], cards);
+  }
+
+  function receiveCombatResult(message) {
+    if (!room.started || room.owner !== otherSeat(room.seat) || message.revision !== room.revision ||
+        !Number.isSafeInteger(message.id) || message.id <= room.lastCombatId ||
+        room.combatPending >= maxCombatResults) return;
+    const result = publicCombatResult(message.result);
+    if (!result) return;
+    const match = room;
+    match.lastCombatId = message.id;
+    match.combatPending++;
+    status();
+    match.combatPresentation = match.combatPresentation.then(async () => {
+      if (room !== match) return;
+      // A card enlarged while waiting should not cover the opponent's result.
+      if (document.getElementById('card-overlay')?.classList.contains('active')) {
+        closeCardOverlay();
+        if (document.getElementById('card-overlay')?.classList.contains('active')) closeCardOverlay();
+      }
+      const opponent = translate(state.ai.name, langTranslate(state.ai.name));
+      if (result.type === 'action') {
+        const cards = result.cards.map(({ num }) => num === 0
+          ? { img: encPath('upfrontimages/地形カード/AD Back.gif') }
+          : TERRAIN_CARDS.find(card => card.num === num));
+        await presentAIAction(`${opponent}: ${result.title}`, cards);
+        return;
+      }
+      if (result.type === 'close-combat') {
+        await presentAIAction(`${opponent}: ${result.title.split('\n')[0]}`);
+        await window.CC_ACTION?.presentCCResultOverlay?.(result.title, result.rows);
+        return;
+      }
+      const faces = typeof TERRAIN_CARDS === 'undefined' ? [] : result.cards.flatMap(({ num, label }) => {
+        const printed = TERRAIN_CARDS.find(card => card.num === num);
+        return printed?.img ? [{ image: { img: printed.img }, label }] : [];
+      });
+      const cards = faces.map(face => face.image);
+      await presentAIAction(`${opponent}: ${result.title.split('\n')[0]}`, cards);
+      await presentFireResultOverlay(result.title, result.rows, cards,
+        result.labeledCards ? faces.map(face => face.label) : undefined, true);
+    }).catch(error => {
+      console.error('Up Front online combat display:', error);
+    }).finally(() => {
+      match.combatPending--;
+      if (room === match) status();
+    });
+  }
+
   function resetSelection() {
     selectionKeys.forEach(key => { if (key in state) state[key] = null; });
     state.selectedHand = new Set();
     document.querySelectorAll('.action-btn.active').forEach(element => element.classList.remove('active'));
   }
 
-  function makeSnapshot(nextOwner) {
+  function encodeBoard(full) {
     const board = { ...state };
     for (const key of selectionKeys) delete board[key];
-    if (nextOwner === room.seat || !nextOwner) {
+    if (!full) {
       // The observing browser needs its own hand, hand counts and public board.
       // Only a transfer of turn authority sends the full state to its new owner.
       board.playerHand = Array(state.playerHand.length).fill(null);
@@ -139,8 +278,26 @@ const UF_ONLINE = (() => {
       };
     }
     // The report preserves the same public action log when control passes.
-    const data = ufSaveEncode({ state: board, report: UF_REPORT, discard: window.DISCARD_RULES.getState() });
-    return orient(data, room.seat === 'guest');
+    return ufSaveEncode({ state: board, report: UF_REPORT, discard: window.DISCARD_RULES.getState() });
+  }
+
+  function makeSnapshot(nextOwner) {
+    return orient(encodeBoard(Boolean(nextOwner) && nextOwner !== room.seat), room.seat === 'guest');
+  }
+
+  function checkpoint() {
+    if (!room?.started || !canAct() || state.phase !== 'play' || state.currentTurn !== 'player') {
+      throw new Error(translate('自分の手番で操作できるときに保存してください。', 'Save during your own turn.'));
+    }
+    if (busyCount || startingTurn || room.reaction || room.combatPending || room.outgoingCombat.length ||
+        ufActionInProgress() || deckAttackInProgress() || state.selectedHand?.size ||
+        state.radioResolving || state.resolvingPlayerDiscards) {
+      throw new Error(translate('行動や判定を終えてから保存してください。', 'Finish the current action or result before saving.'));
+    }
+    if (JSON.stringify(makeSnapshot(room.owner)) !== room.lastSent) {
+      throw new Error(translate('盤面を同期しています。少し待ってから保存してください。', 'Wait for the board to sync before saving.'));
+    }
+    return { data: encodeBoard(true), revision: room.revision };
   }
 
   function canonicalOwner(board, seat) {
@@ -150,8 +307,16 @@ const UF_ONLINE = (() => {
   }
 
   function writeSnapshot(force = false) {
-    if (!room?.started || !room.connected || isApplying || room.reaction ||
+    if (!room?.started || !room.connected || isApplying ||
         (!startedLocally && room.owner !== room.seat)) return;
+    if (!flushCombatResults()) {
+      syncSoon();
+      return;
+    }
+    if (room.reaction) {
+      retryReaction();
+      return;
+    }
     if (busyCount || startingTurn || deckAttackInProgress() || state.radioResolving || state.resolvingPlayerDiscards) {
       syncSoon();
       return;
@@ -168,6 +333,7 @@ const UF_ONLINE = (() => {
     }
     room.revision = revision;
     room.owner = owner;
+    window.UF_COMMON_ROOM?.publishBoard(owner, revision);
     if (owner !== room.seat) {
       state.aiHand.fill(null);
       state.terrainDeck.draw.fill(null);
@@ -219,10 +385,13 @@ const UF_ONLINE = (() => {
     const match = room;
     if (startingTurn) return;
     startingTurn = true;
-    state.actionDone = false;
-    state.actedGroups = new Set();
-    window.DISCARD_RULES.resetTurn();
     try {
+      if (match.combatPending) await match.combatPresentation;
+      if (room !== match || room.owner !== room.seat || state.phase !== 'play') return;
+      updateTurnBanner();
+      state.actionDone = false;
+      state.actedGroups = new Set();
+      window.DISCARD_RULES.resetTurn();
       checkWoundEndurance();
       if (state.phase === 'play' && !settleDeckTimeLimit()) {
         await runBerserkAtTurnStart('player');
@@ -235,30 +404,23 @@ const UF_ONLINE = (() => {
       startingTurn = false;
       if (room === match) {
         redraw();
-        updateTurnBanner();
         syncSoon();
       }
     }
   }
 
-  function receiveSnapshot(message) {
-    const { data, revision, owner } = message;
-    if (revision !== room.revision + 1 || (!room.started && room.seat !== 'guest') ||
-        (room.started && room.owner !== otherSeat(room.seat)) ||
-        (owner !== null && owner !== 'host' && owner !== 'guest')) return;
-    const all = ufSaveDecode(orient(data, room.seat === 'guest', true));
-    if (!all?.state || !['terrainPlacement', 'play', 'gameover'].includes(all.state.phase) ||
+  function decodeSnapshot(data, seat, owner) {
+    const all = ufSaveDecode(orient(data, seat === 'guest', true));
+    if (!all?.state || !all.report || !all.discard || !['terrainPlacement', 'play', 'gameover'].includes(all.state.phase) ||
         !getFactionKey(all.state.player) || !getFactionKey(all.state.ai) ||
         !Array.isArray(all.state.playerHand) || !Array.isArray(all.state.aiHand) ||
         !Array.isArray(all.state.groups?.player) || !Array.isArray(all.state.groups?.ai) ||
         [...all.state.groups.player, ...all.state.groups.ai].some(group => group && !/^[A-Z]$/.test(group.name)) ||
-        (all.state.phase === 'gameover' ? owner !== null : canonicalOwner(all.state, room.seat) !== owner)) return;
-    const previousOwner = room.owner;
-    const newTurn = owner === room.seat && (previousOwner !== owner || state.phase === 'terrainPlacement');
-    room.started = true;
-    room.revision = revision;
-    room.owner = owner;
-    room.lastResponse = null;
+        (all.state.phase === 'gameover' ? owner !== null : canonicalOwner(all.state, seat) !== owner)) return null;
+    return all;
+  }
+
+  function applyDecoded(all) {
     isApplying = true;
     try {
       Object.keys(state).forEach(key => { delete state[key]; });
@@ -270,14 +432,42 @@ const UF_ONLINE = (() => {
     } finally {
       isApplying = false;
     }
+  }
+
+  function receiveSnapshot(message) {
+    const { data, revision, owner } = message;
+    if (revision !== room.revision + 1 || (!room.started && room.seat !== 'guest') ||
+        (room.started && room.owner !== otherSeat(room.seat)) ||
+        (owner !== null && owner !== 'host' && owner !== 'guest')) return;
+    const all = decodeSnapshot(data, room.seat, owner);
+    if (!all) return;
+    const previousOwner = room.owner;
+    const enteredPlay = state.phase !== 'play' && all.state.phase === 'play';
+    const newTurn = owner === room.seat && (previousOwner !== owner || state.phase === 'terrainPlacement');
+    room.started = true;
+    room.revision = revision;
+    room.owner = owner;
+    room.lastResponse = null;
+    applyDecoded(all);
     status();
-    if (state.phase === 'gameover') ufShowGameOver();
+    if (state.phase === 'gameover') {
+      const match = room;
+      if (!match.combatPending) ufShowGameOver();
+      else void match.combatPresentation.then(() => {
+        if (room === match && state.phase === 'gameover') ufShowGameOver();
+      });
+    }
     if (newTurn && state.phase === 'play') void beginLocalTurn();
+    else if (enteredPlay) updateTurnBanner();
   }
 
   function retryReaction() {
     const reaction = room?.reaction;
     if (reaction?.resolve) {
+      if (!flushCombatResults()) {
+        syncSoon();
+        return;
+      }
       const { id, revision, purpose, data } = reaction;
       send('reaction', { id, revision, purpose, data });
     } else if (room?.lastResponse) {
@@ -310,6 +500,8 @@ const UF_ONLINE = (() => {
     status();
     let result = null;
     try {
+      if (match.combatPending) await match.combatPresentation;
+      if (room !== match || room.reaction?.id !== message.id) return;
       result = await window.UF_ONLINE_REACTIONS.respond(message.purpose, message.data);
     } finally {
       if (room === match) {
@@ -373,6 +565,7 @@ const UF_ONLINE = (() => {
           }
           break;
         case 'snapshot': receiveSnapshot(message); break;
+        case 'combat-result': receiveCombatResult(message); break;
         case 'reaction': void receiveReaction(message).catch(fail); break;
         case 'response': receiveResponse(message); break;
       }
@@ -388,27 +581,39 @@ const UF_ONLINE = (() => {
       'Sync stopped. Reload the page to start a new room.'));
   }
 
-  function newRoom(seat, config) {
+  function newRoom(seat, config, restored = null) {
     if (room?.started) throw new Error('An online match is already open.');
     if (room) leaveRoom();
     const match = {
       seat, config, formations: {}, connected: false, started: false,
       revision: 0, owner: null, lastReaction: 0, reaction: null, lastSent: null,
+      combatSerial: 0, lastCombatId: 0, combatPending: 0, combatPresentation: Promise.resolve(), outgoingCombat: [],
     };
     room = match;
     match.transport = UF_ONLINE_TRANSPORT.create({
       onOpen() {
         if (room !== match) return;
         room.connected = true;
+        window.UF_COMMON_ROOM?.peerStatus('connected');
         if (seat === 'host') {
-          send('room', { config });
-          showFormation();
+          if (restored) {
+            match.started = true;
+            match.owner = 'host';
+            applyDecoded(restored);
+            updateTurnBanner();
+            startedLocally = true;
+            writeSnapshot(true);
+          } else {
+            send('room', { config });
+            showFormation();
+          }
         }
       },
       onMessage(message) { if (room === match) receive(message); },
       onClose() {
         if (room !== match) return;
         room.connected = false;
+        window.UF_COMMON_ROOM?.peerStatus('disconnected');
         window.UF_CHOICES?.cancel();
         window.UF_ONLINE_REACTIONS?.cancelPending();
         if (room.started) {
@@ -433,9 +638,17 @@ const UF_ONLINE = (() => {
     return match;
   }
 
-  async function createRoom(config) {
-    UF_ONLINE_LOBBY.resolve(config, 'host');
-    const room = newRoom('host', config);
+  async function createRoom(config, checkpointData) {
+    let restored;
+    if (checkpointData) {
+      restored = decodeSnapshot(checkpointData, 'host', 'host');
+      if (restored?.state.phase !== 'play' || !Array.isArray(restored.state.terrainDeck?.draw)) {
+        throw new Error(translate('保存した対戦データを読み込めません。', 'The saved match could not be read.'));
+      }
+    } else {
+      UF_ONLINE_LOBBY.resolve(config, 'host');
+    }
+    const room = newRoom('host', config, restored);
     const offer = await room.transport.offer();
     if (location.protocol === 'file:') return { invite: offer };
     const invite = new URL(location.href);
@@ -504,7 +717,7 @@ const UF_ONLINE = (() => {
     if (!room?.started || (canAct() && !busyCount)) return;
     const node = event.target;
     if (!node.closest) return;
-    if (node.closest('#ufGameOver') || node.closest('#uf-online-game-status') || node.closest('dialog') ||
+    if (node.closest('#ufGameOver') || node.closest('#uf-online-game-status, .uf-common-chat, .ap-action-log') || node.closest('dialog') ||
         node.closest('#card-overlay') || node.closest('.lang-btn, .zoom-ctl')) return;
     if (node.closest('#game, #phase-skip, #ctx-menu, #wound-choices') &&
         !((event.shiftKey || event.altKey) && node.closest('.hand-card, img'))) {
@@ -520,6 +733,10 @@ const UF_ONLINE = (() => {
 
   function mount() {
     UF_ONLINE_LOBBY.bind({ createRoom, joinRoom, acceptAnswer, leaveRoom });
+    if (window.UF_COMMON_ROOM?.enabled) {
+      window.UF_COMMON_ROOM.attach({ createRoom, joinRoom, acceptAnswer, checkpoint, openSetup: UF_ONLINE_LOBBY.openShared });
+      return;
+    }
     if (new URLSearchParams(location.hash.slice(1)).has('uf-online')) UF_ONLINE_LOBBY.open();
   }
 
@@ -536,6 +753,7 @@ const UF_ONLINE = (() => {
 
   return {
     mount, submitFormation, canAct, renderCanMutate, syncSoon, phaseAdvanced, requestReaction, cancelSetup,
+    publishCombatResult, publishAction,
     get active() { return Boolean(room?.started); },
     get pendingSetup() { return Boolean(room?.config && !room.started); },
     get isApplying() { return isApplying; },

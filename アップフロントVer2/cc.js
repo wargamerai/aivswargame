@@ -1177,6 +1177,11 @@
     try { if (typeof global.ufReportLog === 'function') global.ufReportLog('cc', title + ' → ' + (battles || []).map(b => `${b.atkName} 対 ${b.defName}: ${b.result}`).join('、')); } catch (e) {}
     try { if (typeof global.ufEvent === 'function') { const w = (battles || []).filter(b => b.result === 'DEF_KIA').length, l = (battles || []).filter(b => b.result === 'ATK_KIA').length, d = (battles || []).filter(b => b.result === 'BOTH_KIA').length;
       global.ufEvent(global.state && global.state.currentTurn, `白兵戦（${String(title).replace(/^.*?—\s*/, '')}）→ 攻撃側の勝ち${w}・負け${l}${d ? '・相打ち' + d : ''}`); } } catch (e) {}
+    global.UF_ONLINE?.publishCombatResult?.('close-combat', title, battles);
+    return presentCCResultOverlay(title, battles);
+  }
+
+  function presentCCResultOverlay(title, battles) {
     if (global.__HEADLESS) return Promise.resolve(); // 画面なし対戦（sim）では待たない
     return new Promise(resolve => {
       const frag = document.createDocumentFragment();
@@ -1939,6 +1944,7 @@
     executeInfiltration,
     executeCC,
     executeBanzaiCombat,
+    presentCCResultOverlay,
     // チェック
     canAttemptInfiltration,
     canAttemptCC,

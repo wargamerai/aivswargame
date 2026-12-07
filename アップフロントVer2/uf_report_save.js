@@ -602,6 +602,7 @@ function startGameWithSetup(onlineOpponent = null) {
       secondaryEquipment: { ...scenario.secondaryEquipment, [aiKey]: opponent.equipment },
       challenge: { ...scenario.challenge, aiPoints: opponent.spent },
     };
+    scenario = campaignOpponentTroops(scenario, aiKey, scenario.formationYear, false, Math.random, playerFaction);
   } else if (secondSegment && state.isCampaign) {
     aiKey = getFactionKey(state.ai);
   } else if (setupState.fromCampaign) {

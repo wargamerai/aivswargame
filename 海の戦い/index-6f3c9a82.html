@@ -4,7 +4,6 @@
 <script defer src="../board-zoom.js"></script>
 <meta charset="UTF-8">
 <title>海の戦い - War at Sea</title>
-<!-- アクセス解析（GoatCounter） -->
 <script src="lang_i18n.js"></script>
 <script src="lang.js"></script>
 <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -238,12 +237,12 @@ body.hide-force .force-label { display:none; }
 .cs-row.target { background:#3a1a2a; border-left-color:#ff6666; }
 .cs-row.sunk   { opacity:0.4; background:#3a0a0a; }
 .cs-row.disabled { opacity:0.6; background:#3a3a1a; border-left-color:#ffcc44; }
-.cs-row.selectable {
+.cs-row.selectable, .cs-row[data-online-target] {
   cursor:pointer;
   outline:2px solid #ffcc44;
   background:#2a3a5a;
 }
-.cs-row.selectable:hover {
+.cs-row.selectable:hover, .cs-row[data-online-target]:is(:hover, :focus-visible) {
   background:#3a5a8a;
   outline-color:#ffff66;
 }
@@ -310,11 +309,12 @@ body.hide-force .force-label { display:none; }
     <span id="turnLabel" style="display:inline-block;min-width:24px;text-align:center;font-weight:bold;color:#ffcc44;">1</span>
   </label>
   <div id="phaseBar" style="display:flex;gap:2px;flex-wrap:wrap;font-size:0.7em;margin-left:8px;"></div>
-  <button class="zbtn" onclick="if(!resignedGuard()) advancePhase()" style="width:auto;padding:0 8px;font-size:0.8em;">次フェイズ▶</button>
-  <button id="endTurnBtn" class="zbtn" onclick="if(!resignedGuard() && phaseIdx >= 9) endTurn()" style="width:auto;padding:0 12px;background:#883;font-weight:bold;" title="POC のフェイズまで進むと押せます">ターン終了</button>
+  <button id="onlineAdvanceBtn" class="zbtn" onclick="advancePhaseCommand()" style="width:auto;padding:0 8px;font-size:0.8em;">次フェイズ▶</button>
+  <button id="endTurnBtn" class="zbtn" onclick="endTurnCommand()" style="width:auto;padding:0 12px;background:#883;font-weight:bold;" title="POC のフェイズまで進むと押せます">ターン終了</button>
   <button class="zbtn" onclick="saveGameToFile()" style="width:auto;padding:0 8px;font-size:0.8em;background:#365;" title="ここまでの状態をファイルに保存する">Save</button>
   <button class="zbtn" onclick="pickLoadFile()" style="width:auto;padding:0 8px;font-size:0.8em;background:#356;" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
   <input type="file" id="loadFileInput" accept=".json,application/json" style="display:none;" onchange="loadGameFromFile(this)">
+  <span id="onlineOutcome" role="status" style="font-size:.85em;color:#ffdc85;" hidden></span>
   <span style="font-size:0.85em;color:#ffcc44;">POC:<span id="pocVal" style="font-weight:bold;margin-left:4px;">0</span></span>
   <span style="flex:1;"></span>
   <label style="font-size:0.85em;">
@@ -326,7 +326,7 @@ body.hide-force .force-label { display:none; }
   </label>
   <button class="zbtn" id="toggleUnits" onclick="toggleUnits()" style="width:auto;padding:0 10px;font-size:0.85em;">駒表示</button>
   <button class="zbtn" id="toggleForce" onclick="toggleForce()" style="width:auto;padding:0 10px;font-size:0.85em;" title="各海域の戦力の数字（攻・空・ASW・U）を出す／消す">戦力表示</button>
-  <button class="zbtn" onclick="showCombatLog()" style="width:auto;padding:0 10px;font-size:0.85em;background:#557;display:none;">戦闘ログ</button>
+  <button id="onlineLogBtn" class="zbtn" onclick="showCombatLog()" style="width:auto;padding:0 10px;font-size:0.85em;background:#557;display:none;">戦闘ログ</button>
   <label style="font-size:0.85em;margin-left:8px;display:none;">プレイ陣営:
     <select id="humanSideSelect" onchange="setHumanSide(this.value)" style="font-size:0.85em;">
       <option value="axis">枢軸</option>
@@ -353,8 +353,8 @@ body.hide-force .force-label { display:none; }
         <label><input type="radio" name="langPick" value="ru" onchange="setLang(this.value)"> Русский</label>
       </div>
     </div>
-    <h3>担当する軍</h3>
-    <div style="display:flex;flex-direction:column;gap:6px;color:#cde;margin:6px 0 12px;">
+    <h3 id="soloSeatHeading">担当する軍</h3>
+    <div id="soloSeatPicker" style="display:flex;flex-direction:column;gap:6px;color:#cde;margin:6px 0 12px;">
       <label><input type="radio" name="sidePick" value="axis" checked onchange="pickHumanSide(this.value)"> ドイツ軍（枢軸）を担当する。連合軍はAIが動かす</label>
       <label><input type="radio" name="sidePick" value="allies" onchange="pickHumanSide(this.value)"> 連合軍を担当する。ドイツ軍（枢軸）はAIが動かす</label>
     </div>
@@ -374,7 +374,7 @@ body.hide-force .force-label { display:none; }
       <div style="font-size:13px;margin-bottom:6px;">ゲームに出す艦にチェックを入れてください。外した艦は、ゲームに出ません（ハンデ用）。Uボートは外せません。</div>
       <div id="oobList" style="display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow-y:auto;"></div>
     </div>
-    <button class="locBtn" style="background:#2266cc;padding:6px 18px;" onclick="startWithOptions()">ゲーム開始</button>
+    <button class="locBtn" style="background:#2266cc;padding:6px 18px;" id="onlineSetupBtn" onclick="startWithOptionsCommand()">ゲーム開始</button>
     <button class="locBtn" style="background:#456;padding:6px 18px;margin-left:8px;" onclick="toggleOobPanel()">ドイツ艦の編成</button>
     <button class="locBtn" style="background:#356;padding:6px 18px;margin-left:8px;" onclick="pickLoadFile()">セーブから再開</button>
   </div>
@@ -483,7 +483,7 @@ body.hide-force .force-label { display:none; }
       <div id="destButtons" style="display:flex;flex-wrap:wrap;gap:3px;padding:4px 6px;"></div>
       <div id="moveStatus" style="padding:4px 6px;font-size:0.8em;color:#ffcc88;"></div>
       <div style="padding:4px 6px;display:flex;gap:6px;">
-        <button class="locBtn" style="background:#2266cc;font-weight:bold;padding:5px 12px;" onclick="executeMove()">実行</button>
+        <button class="locBtn" style="background:#2266cc;font-weight:bold;padding:5px 12px;" id="onlineMoveBtn" onclick="executeMoveCommand()">実行</button>
         <button class="locBtn" onclick="clearSelection()">解除</button>
       </div>
       <h3 style="margin-top:6px;display:none;">連合軍AI</h3>
@@ -498,11 +498,11 @@ body.hide-force .force-label { display:none; }
         <button class="locBtn" style="background:#484;font-weight:bold;padding:5px 12px;" onclick="executeRepair()">修理実行</button>
         <div id="repairStatus" style="font-size:0.8em;color:#cce;margin-top:4px;"></div>
       </div>
-      <h3 style="margin-top:6px;">海域リセット</h3>
+      <h3 id="seaResetHeading" style="margin-top:6px;">海域リセット</h3>
       <div id="seaResetButtons" style="display:flex;flex-wrap:wrap;gap:3px;padding:4px 6px;"></div>
       <!-- 投了: 間違えて押さないように、海域リセットの一番下に離して置く -->
       <div style="padding:6px;margin-top:16px;border-top:1px solid #234;">
-        <button class="locBtn" style="background:#822;border-color:#c44;font-size:0.8em;padding:3px 12px;" onclick="resignGame()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+        <button class="locBtn" style="background:#822;border-color:#c44;font-size:0.8em;padding:3px 12px;" id="onlineResignBtn" onclick="resignGameCommand()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
       </div>
     </div>
 
@@ -642,8 +642,9 @@ function showCombatLog(){
     body.innerHTML = '<div style="padding:10px;color:#aac;">戦闘ログなし</div>';
   } else {
     body.innerHTML = combatLog.map(entry => {
-      const head = `<div style="background:#234;color:#cde;padding:4px 8px;font-weight:bold;margin-top:6px;">T${entry.turn} ${entry.sea} - ${entry.type}</div>`;
-      const lines = entry.lines.map(l => `<div style="padding:2px 12px;font-size:0.9em;">${l}</div>`).join('');
+      const display = onlineGame() ? escapeOnlineText : value => value;
+      const head = `<div style="background:#234;color:#cde;padding:4px 8px;font-weight:bold;margin-top:6px;">T${display(entry.turn)} ${display(entry.sea)} - ${display(entry.type)}</div>`;
+      const lines = entry.lines.map(l => `<div style="padding:2px 12px;font-size:0.9em;">${display(l)}</div>`).join('');
       return head + lines;
     }).join('');
   }
@@ -852,7 +853,7 @@ async function advancePhase(){
     if(inPort.length && !confirm(wasL('最後のターン（8ターン）です。港に残っている枢軸の艦があります:') + '\n' + inPort.map(s => s.name).join(', ') + '\n' + wasL('全部の艦を海に出さなくてよいですか？'))) return;
   }
   if(phaseIdx === 3 && humanSide === 'axis' && !simMode){
-    const moved = SHIPS.some(s => s.side === 'axis' && s.movedThisTurn);
+    const moved = SHIPS.some(s => s.side === 'axis' && (s.movedThisTurn || (onlineGame() && s.twoAreaPending)));
     if(!moved && !confirm('まだ枢軸の艦を1隻も動かしていません。このまま次のフェイズへ進みますか？')) return;
   }
   resolveTwoAreaMoves(); // 6.3 / 6.4 2海域移動のダイスは、全艦の移動先を決めたあとにまとめて振る
@@ -861,14 +862,15 @@ async function advancePhase(){
   renderPhaseBar();
   // フェイズ進行時の自動処理
   if(phaseIdx === 2){
-    if(humanSide === 'axis') await aiAlliedMove(); // 人が連合を持つ時は、人が動かす
+    if(onlineGame() && currentTurn === 1) await chooseOnlineBritishSetup();
+    else if(!onlineGame() && humanSide === 'axis') await aiAlliedMove(); // 人が連合を持つ時は、人が動かす
   } else if(phaseIdx === 3){
-    if(humanSide === 'allies') await aiAxisMove(); // 人が連合を持つ時は、ドイツ軍AI（axis_ai.js）が枢軸を動かす
+    if(!onlineGame() && humanSide === 'allies') await aiAxisMove(); // 人が連合を持つ時は、ドイツ軍AI（axis_ai.js）が枢軸を動かす
   } else if(phaseIdx === 4){
     applyNeutralPenalty();
     // 8ターン目は最後のターンなので修理はしない（スティーブさんの提案 2026-11-08）
     if(currentTurn >= 8){ alert(wasL('最後のターン（8ターン）のため、修理はありません')); return; }
-    const log = await executeRepair();
+    const log = onlineGame() ? await repairOnline() : await executeRepair();
     if(log && log.length){
       alert('修理結果:\n' + log.map(l => l.replace(/<[^>]+>/g,'')).join('\n'));
     } else {
@@ -1024,6 +1026,13 @@ async function advancePhase(){
       }
     }
     for(const ship of alliesToReturn){
+      if(onlineGame()){
+        const ports = getReturnPorts(ship);
+        ship.location = await chooseOnlinePort(ship, ports);
+        if(ship.location === 'Neutral') ship.arrivedNeutralTurn = currentTurn;
+        ship.atDock = false;
+        continue;
+      }
       // 連合AI: 地中海に出た英国艦は必ず英国へ戻る（ユーザーの指示 2026-11-08）
       if(aiSide === 'allies' && ship.location === 'Mediterranean' && ship.country === 'UK'){
         ship.location = 'England'; ship.homePort = 'England'; ship.atDock = false; ship._toMalta = false; ship.fromMalta = false;
@@ -1069,14 +1078,21 @@ async function advancePhase(){
     if(axisToReturn.length){
       await showAxisReturnUI(axisToReturn);
     }
-    convoyPutIn();
+    if(onlineGame()) await convoyPutIn();
+    else convoyPutIn();
     // 帰還完了: 帰還待ちマークを外す
     SHIPS.forEach(s => { s.returnPending = false; s.forcedReturn = false; });
     placeAllShips();
     renderLocShipList(); renderSeaResetButtons();
   } else if(phaseIdx === 6){
-    if(humanSide === 'allies' && !simMode) await chooseAlliedLbaArea();
-    runNextCombat();
+    if(onlineGame()){
+      combatInProgress = true;
+      await window.WAS_ONLINE.commit('axis');
+      await runOnlineCombatPhase();
+    } else {
+      if(humanSide === 'allies' && !simMode) await chooseAlliedLbaArea();
+      runNextCombat();
+    }
   } else if(phaseIdx === 7){
     // 支配配置: 各海域の支配を判定してマーカー配置
     // Uボートだけの海域は支配できない（ただし相手の支配は消す = 支配なし扱い）
@@ -1157,8 +1173,8 @@ function renderPortButtons(){
   const hidePortsAllies = ['Germany', 'France', 'Italy'];
   const hideSeasAxis = ['Mediterranean', 'Baltic'];
   const hideSeasAllies = [];
-  const hidePortList = humanSide === 'axis' ? hidePortsAxis : hidePortsAllies;
-  const hideSeaList = humanSide === 'axis' ? hideSeasAxis : hideSeasAllies;
+  const hidePortList = onlineGame() ? [] : (humanSide === 'axis' ? hidePortsAxis : hidePortsAllies);
+  const hideSeaList = onlineGame() ? [] : (humanSide === 'axis' ? hideSeasAxis : hideSeasAllies);
   const portBtns = Object.keys(PORT_LABEL)
     .filter(k => !hidePortList.includes(k))
     .map(k =>{
@@ -1252,6 +1268,7 @@ function renderLocShipList(){
 function isFranceClosed(){ return currentTurn > 6; }
 function canSelectForMove(ship){
   return !!ship && !ship.sunk && !ship.removed && !ship.failedMove && !ship.returnPending &&
+    (!onlineGame() || onlineResolving || onlineMayAct()) &&
     ship.side === humanSide && phaseIdx === (humanSide === 'allies' ? 2 : 3) && inSelLoc(ship);
 }
 
@@ -1569,12 +1586,12 @@ async function startLbaBombing(side, area, cvOnly = false, useCv = true){
   cleanupCombatModal();
   await flushPendingAxisDisabledUI();
   placeAllShips();
-  runNextCombat();
+  return runNextCombat();
 }
 
 // 空爆1回分: 目標を全弾宣言してから判定（flowLabel 指定時は戦闘進行ボタン待ち）
 async function runAirStrike(side, area, lbaUsable, flowLabel, useCv = true){
-  const enableAi = (side === aiSide);
+  const enableAi = !onlineGame() && side === aiSide;
   if(enableAi) aiMode = true;
   startCombatLogEntry(SEA_LABEL[area]||PORT_LABEL[area]||area, `LBA空爆 (${side==='allies'?'連合':'枢軸'})`);
   try {
@@ -1653,30 +1670,41 @@ async function runAirStrike(side, area, lbaUsable, flowLabel, useCv = true){
     }
   }
 
-  // 1) 目標宣言（全弾の目標を先に決める）
   const declared = [];
-  for(const shot of shots){
-    const remaining = candidates.filter(s => !s.sunk && !targetedIds.has(s.id));
-    if(!remaining.length){
-      setPhaseLabel(`${shot.label}: 攻撃可能な敵艦なし`);
-      await new Promise(r => setTimeout(r, 400));
-      break;
+  if(onlineGame()){
+    const firing = shots.slice(0, candidates.length);
+    const assignments = await askOnlineTargetPlans('航空攻撃の目標を決める', [{
+      side, shooters: firing.map(shot => ({ id: shot.rid, name: shot.label })),
+      targets: candidates, uniqueTargets: true
+    }]);
+    const shotById = new Map(firing.map(shot => [shot.rid, shot]));
+    for(const { ship, target } of assignments) declared.push({ shot: shotById.get(ship.id), target });
+    await revealOnlineFireOrders(assignments, '航空攻撃の目標を確定');
+  } else {
+    // 1) 目標宣言（全弾の目標を先に決める）
+    for(const shot of shots){
+      const remaining = candidates.filter(s => !s.sunk && !targetedIds.has(s.id));
+      if(!remaining.length){
+        setPhaseLabel(`${shot.label}: 攻撃可能な敵艦なし`);
+        await new Promise(r => setTimeout(r, 400));
+        break;
+      }
+      setPhaseLabel(`目標を選択してください（${shot.label}）`);
+      highlightShip(shot.rid, 'firing');
+      const target = await waitForTargetClickIn(targetSide, area, targetedIds, shot.mode, { name: shot.label });
+      unhighlightShip(shot.rid, 'firing');
+      if(!target){ if(shot.rid.startsWith('lba-')) continue; break; } // LBA が狙う艦がなくても空母の攻撃は続ける
+      targetedIds.add(target.id);
+      declared.push({ shot, target });
+      const dcEl = document.getElementById(`cs-dc-${shot.rid}`);
+      if(dcEl && !onlineGame()) dcEl.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
     }
-    setPhaseLabel(`目標を選択してください（${shot.label}）`);
-    highlightShip(shot.rid, 'firing');
-    const target = await waitForTargetClickIn(targetSide, area, targetedIds, shot.mode);
-    unhighlightShip(shot.rid, 'firing');
-    if(!target){ if(shot.rid.startsWith('lba-')) continue; break; } // LBA が狙う艦がなくても空母の攻撃は続ける
-    targetedIds.add(target.id);
-    declared.push({ shot, target });
-    const dcEl = document.getElementById(`cs-dc-${shot.rid}`);
-    if(dcEl) dcEl.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
-  }
 
-  // 人間側は攻撃ボタンで判定開始
-  if(declared.length && !enableAi){
-    setPhaseLabel('攻撃ボタンを押してください');
-    await waitForAirAttackBtn();
+    // 人間側は攻撃ボタンで判定開始
+    if(declared.length && !enableAi){
+      setPhaseLabel('攻撃ボタンを押してください');
+      await waitForAirAttackBtn(side);
+    }
   }
 
   // 2) 判定
@@ -1684,7 +1712,7 @@ async function runAirStrike(side, area, lbaUsable, flowLabel, useCv = true){
     highlightShip(shot.rid, 'firing');
     const fireEvents = [];
     airFireAt({id:shot.rid, name:shot.name}, target, fireEvents);
-    await playEvents(fireEvents);
+    await playEvents(fireEvents, '航空攻撃');
     unhighlightShip(shot.rid, 'firing');
     placeAllShips();
   }
@@ -1701,11 +1729,12 @@ async function runAirStrike(side, area, lbaUsable, flowLabel, useCv = true){
 }
 
 // waitForTargetClick の拡張: 既ターゲット除外
-function waitForTargetClickIn(side, focusSea, excludeIds, mode){
+function waitForTargetClickIn(side, focusSea, excludeIds, mode, attacker){
+  const candidates = SHIPS.filter(s =>
+    s.side === side && !s.sunk && s.location === focusSea && (!excludeIds || !excludeIds.has(s.id)) && s.type !== 'UBOAT' && !s.disabledThisTurn
+  );
+  if(onlineGame()) return chooseOnlineTarget(side === 'axis' ? 'allies' : 'axis', candidates, focusSea, attacker);
   return new Promise(resolve => {
-    const candidates = SHIPS.filter(s =>
-      s.side === side && !s.sunk && s.location === focusSea && (!excludeIds || !excludeIds.has(s.id)) && s.type !== 'UBOAT' && !s.disabledThisTurn
-    );
     if(!candidates.length){ resolve(null); return; }
     if((aiMode && side === humanSide) || (humanSide === 'allies' && side === 'allies')){ // 人が連合の時は、枢軸AIの目標も自動
       const strength = s => ((s.type === 'CV' ? s.air : s.atk) || 0) + (s.def || 0);
@@ -1818,29 +1847,38 @@ async function resolveUboatCombatPhase(seaKey){
       setPhaseLabel('ドイツ軍の攻撃ボタンを押してください');
       await waitForCombatFlowBtn('ドイツ軍の攻撃');
       await playEvents([{type:'phase', sea:seaKey, label:'Uボート反撃'}]);
-      // 1) 目標宣言（全Uボートの目標を先に決める。同じ艦を複数で狙える。結果を見ての変更不可）
       const declared = [];
-      for(const u of uboats){
-        highlightShip(u.id, 'firing');
-        setPhaseLabel(`目標を選択してください（${u.name}）`);
-        const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat');
-        unhighlightShip(u.id, 'firing');
-        if(!target) break;
-        declared.push({ u, target });
-        const dcEl = document.getElementById(`cs-dc-${u.id}`);
-        if(dcEl) dcEl.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
-      }
-      // 人間側は攻撃ボタンで判定開始
-      if(declared.length && humanSide === 'axis'){
-        setPhaseLabel('攻撃ボタンを押してください');
-        await waitForAirAttackBtn();
+      if(onlineGame()){
+        const assignments = await askOnlineTargetPlans('Uボート反撃の目標を決める', [{
+          side: 'axis', shooters: uboats,
+          targets: allies.filter(ship => ship.type !== 'UBOAT' && !ship.disabledThisTurn)
+        }]);
+        for(const { ship, target } of assignments) declared.push({ u: ship, target });
+        await revealOnlineFireOrders(assignments, 'Uボート反撃の目標を確定');
+      } else {
+        // 1) 目標宣言（全Uボートの目標を先に決める。同じ艦を複数で狙える。結果を見ての変更不可）
+        for(const u of uboats){
+          highlightShip(u.id, 'firing');
+          setPhaseLabel(`目標を選択してください（${u.name}）`);
+          const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat', u);
+          unhighlightShip(u.id, 'firing');
+          if(!target) break;
+          declared.push({ u, target });
+          const dcEl = document.getElementById(`cs-dc-${u.id}`);
+          if(dcEl && !onlineGame()) dcEl.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
+        }
+        // 人間側は攻撃ボタンで判定開始
+        if(declared.length && humanSide === 'axis'){
+          setPhaseLabel('攻撃ボタンを押してください');
+          await waitForAirAttackBtn('axis');
+        }
       }
       // 2) 判定
       for(const { u, target } of declared){
         highlightShip(u.id, 'firing');
         const fireEvents = [];
         uboatFireAt(u, target, fireEvents, pending);
-        await playEvents(fireEvents);
+        await playEvents(fireEvents, 'Uボート反撃');
         unhighlightShip(u.id, 'firing');
       }
     }
@@ -1879,20 +1917,13 @@ async function resolveUboatCombatPhase(seaKey){
   cleanupCombatModal();
   await flushPendingAxisDisabledUI();
   placeAllShips();
-  runNextCombat();
+  return runNextCombat();
 }
 
-// 撃沈艦は表示削除、帰還艦はatDock=true、ダイス/ラベルクリア
+// 撃沈・帰還待ち・入港済みの艦を戦闘画面から外し、ダイス表示を消す
 function cleanupCombatModal(){
   SHIPS.forEach(s => {
-    if(s.sunk || s.returnPending){
-      const row = document.getElementById(`cs-${s.id}`);
-      if(row) row.remove();
-    } else if(s.location && PORTS[s.location]){
-      s.atDock = true;
-      const row = document.getElementById(`cs-${s.id}`);
-      if(row) row.remove();
-    }
+    if(s.sunk || s.returnPending || PORTS[s.location]) document.getElementById(`cs-${s.id}`)?.remove();
   });
   document.querySelectorAll('#combatModal [id^="cs-dc-"]').forEach(el => el.innerHTML = '');
   document.querySelectorAll('#combatModal .result-label').forEach(el => el.remove());
@@ -1910,12 +1941,12 @@ async function resolveUboatCounterPhase(seaKey){
   for(const u of uboats){
     highlightShip(u.id, 'firing');
     setPhaseLabel(`${u.name} の目標をクリック`);
-    const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat');
+    const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat', u);
     unhighlightShip(u.id, 'firing');
     if(!target) break;
     const fireEvents = [];
     uboatFireAt(u, target, fireEvents);
-    await playEvents(fireEvents);
+    await playEvents(fireEvents, 'Uボート反撃');
   }
   setPhaseLabel('━ Uボート反撃 終了 ━');
   endCombatLogEntry();
@@ -1944,7 +1975,7 @@ async function resolveSurfacePhase(seaKey){
   placeAllShips();
   renderCombatPane();
   await waitForCombatFlowBtn('次の戦闘へ');
-  runNextCombat();
+  return runNextCombat();
 }
 
 async function resolveCombatOne(seaKey){
@@ -1966,12 +1997,12 @@ async function resolveCombatOne(seaKey){
     for(const u of uboats){
       highlightShip(u.id, 'firing');
       setPhaseLabel(`${u.name} の目標をクリック`);
-      const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat');
+      const target = await waitForTargetClickIn('allies', seaKey, null, 'uboat', u);
       unhighlightShip(u.id, 'firing');
       if(!target) break;
       const fireEvents = [];
       uboatFireAt(u, target, fireEvents);
-      await playEvents(fireEvents);
+      await playEvents(fireEvents, 'Uボート反撃');
     }
   }
 
@@ -2076,13 +2107,13 @@ async function playAirPhase(side, seaKey, modalAlreadyOpen){
     }
     setPhaseLabel(`${label}: 目標をクリック`);
     highlightShip(attackerId, 'firing');
-    const target = await waitForTargetClickIn(enemyName, seaKey, targetedIds, mode);
+    const target = await waitForTargetClickIn(enemyName, seaKey, targetedIds, mode, { name: label });
     unhighlightShip(attackerId, 'firing');
     if(!target) return false;
     targetedIds.add(target.id);
     const events = [];
     airFireAt({id: attackerId, name: attackerName}, target, events);
-    await playEvents(events);
+    await playEvents(events, '航空攻撃');
     return true;
   };
 
@@ -2164,21 +2195,27 @@ async function resolveSurfaceCombat(seaKey, modalAlreadyOpen, oneRound = false){
     // === 目標の宣言（両軍とも先に全艦の目標を決め、結果を見てからは変えられない）===
     const decl = [];
     const pendDecl = { allies: newDeclPending(), axis: newDeclPending() };
-    // 連合の宣言
     setAiDecisionLabel('');
-    setPhaseLabel('連合軍の攻撃ボタンを押してください');
-    await waitForCombatFlowBtn('連合軍の攻撃');
-    setPhaseLabel(`連合: 各艦の目標をクリック`);
-    await declareSurfaceTargets(allies.filter(s => !s.sunk && !s.disabled), 'axis', seaKey, decl, pendDecl);
-    // 枢軸の宣言（撃沈/不能でも反撃可）
-    setPhaseLabel('ドイツ軍の攻撃ボタンを押してください');
-    await waitForCombatFlowBtn('ドイツ軍の攻撃');
-    setPhaseLabel(`枢軸: 各艦の目標をクリック`);
-    await declareSurfaceTargets(axisAtStart, 'allies', seaKey, decl, pendDecl);
-    // 判定: 宣言どおりに連合 → 枢軸の順にダイスを振る（損害は保留して同時に適用）
-    if(decl.length && humanSide === 'axis'){
-      setPhaseLabel('攻撃ボタンを押してください');
-      await waitForAirAttackBtn();
+    if(onlineGame()){
+      const alliedShooters = allies.filter(ship => !ship.sunk && !ship.disabled && canDeclareSurfaceFire(ship));
+      const axisShooters = axisAtStart.filter(canDeclareSurfaceFire);
+      await declareOnlineSurfaceFire(seaKey, alliedShooters, axisShooters, decl, pendDecl);
+    } else {
+      // 連合の宣言
+      setPhaseLabel('連合軍の攻撃ボタンを押してください');
+      await waitForCombatFlowBtn('連合軍の攻撃');
+      setPhaseLabel(`連合: 各艦の目標をクリック`);
+      await declareSurfaceTargets(allies.filter(s => !s.sunk && !s.disabled), 'axis', seaKey, decl, pendDecl);
+      // 枢軸の宣言（撃沈/不能でも反撃可）
+      setPhaseLabel('ドイツ軍の攻撃ボタンを押してください');
+      await waitForCombatFlowBtn('ドイツ軍の攻撃');
+      setPhaseLabel(`枢軸: 各艦の目標をクリック`);
+      await declareSurfaceTargets(axisAtStart, 'allies', seaKey, decl, pendDecl);
+      // 判定: 宣言どおりに連合 → 枢軸の順にダイスを振る（損害は保留して同時に適用）
+      if(decl.length && humanSide === 'axis'){
+        setPhaseLabel('攻撃ボタンを押してください');
+        await waitForAirAttackBtn();
+      }
     }
     await resolveDeclaredFire(decl, pending);
 
@@ -2223,8 +2260,7 @@ async function resolveSurfaceCombat(seaKey, modalAlreadyOpen, oneRound = false){
     }
 
     // === 撤退判定（12.x）: 両軍とも相手の判断を知らないまま決め、そろってから同時に公開する ===
-    const allyRetreat = await tryRetreat('allies', seaKey, { silent: true });
-    const axisRetreat = await tryRetreat('axis', seaKey, { enemyRetreating: false, silent: true });
+    const [allyRetreat, axisRetreat] = await chooseSurfaceWithdrawals(seaKey);
     const word = r => r ? `撤退（${r.length}グループ）` : '留まる';
     setPhaseLabel(`判断の公開 ─ 連合: ${word(allyRetreat)} ／ 枢軸: ${word(axisRetreat)}`);
     setAiDecisionLabel(`連合: ${word(allyRetreat)} ／ 枢軸: ${word(axisRetreat)}`);
@@ -2241,7 +2277,7 @@ async function resolveSurfaceCombat(seaKey, modalAlreadyOpen, oneRound = false){
         pursue = await chooseInPhaseLabel('枢軸: 連合が撤退します。追撃しますか？', [
           { label:'追撃する', value:true, bg:'#a55' },
           { label:'追撃しない', value:false, bg:'#446' }
-        ]);
+        ], 'axis');
       }
       const pursuits = pursue ? await tryPursuit('axis', seaKey, allyRetreat) : null;
       if(pursuits){
@@ -2290,7 +2326,7 @@ const protView = { sea: null, firedAt: { allies: new Set(), axis: new Set() } };
 function startProtectedView(seaKey){
   protView.sea = seaKey;
   protView.firedAt = { allies: new Set(), axis: new Set() };
-  updateProtectedRows();
+  if(!onlineGame()) updateProtectedRows();
 }
 function endProtectedView(){
   protView.sea = null;
@@ -2326,27 +2362,28 @@ function undoDeclared(decl, count, pendBySide){
     if(pd) pd.firedAtBy[sd] = new Set(ids);
     if(protView.sea) protView.firedAt[sd] = new Set(ids);
   }
-  if(protView.sea) updateProtectedRows();
+  if(protView.sea && !onlineGame()) updateProtectedRows();
 }
 // 宣言を記録し、戦闘画面の射撃側の欄に「→目標」を表示する
 function addDeclared(decl, ship, target, pendDecl){
   pendDecl.firedAtBy[ship.side].add(target.id);
-  if(protView.sea){ protView.firedAt[ship.side].add(target.id); updateProtectedRows(); }
+  if(protView.sea){ protView.firedAt[ship.side].add(target.id); if(!onlineGame()) updateProtectedRows(); }
   if(ship.side === aiSide) pendDecl.damage[target.id] = (pendDecl.damage[target.id] || 0) + expectedHitDamage(ship);
   decl.push({ ship, target });
   const el = document.getElementById(`cs-dc-${ship.id}`);
-  if(el) el.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
+  if(el && !onlineGame()) el.innerHTML = `<span style="color:#aac;margin-right:4px;">→${target.name}</span>`;
 }
 // 水上戦闘の1陣営分の宣言。撃たれると宣言された空母（攻撃力1以上）は、判定の前に撃ち返す目標も宣言する
+function canDeclareSurfaceFire(ship){
+  return !(ship.type === 'CV' && !ship._cvDeclared) && ship.atk !== 0;
+}
 async function declareSurfaceTargets(shooters, enemySide, seaKey, decl, pendDecl){
-  // 空母は、攻撃を宣言したときだけ撃つ。船団は全ラウンド撃てる（14.8 は撃たれる条件だけ。18章の例でも1ラウンド目に撃っている）
-  const canFire = ship => !(ship.type === 'CV' && !ship._cvDeclared) && ship.atk !== 0;
-  // 連合AI: 敵の全艦に割り振る計画を先に作る
-  const firing = shooters.filter(canFire);
+  // 空母は攻撃を宣言したときだけ通常の砲撃ができる。船団は全ラウンド撃てる。
+  const firing = shooters.filter(canDeclareSurfaceFire);
   const aiPlan = (firing.length && firing[0].side === 'allies' && aiSide === 'allies')
     ? planAlliedFire(firing, SHIPS.filter(s => s.location === seaKey && !s.sunk && !s.returnPending && s.side === enemySide && s.type !== 'UBOAT' && !s.disabledThisTurn))
     : null;
-  const list = shooters.filter(canFire);
+  const list = firing;
   const steps = []; // 人間が戻せるように、宣言した艦の位置と増えた件数
   for(let i = 0; i < list.length; ){
     const ship = list[i];
@@ -2386,13 +2423,13 @@ async function declareCarrierAttacks(seaKey){
     const go = await chooseInPhaseLabel(`${cv.name}: 攻撃しますか？（攻撃すると、この戦闘のあいだ通常の艦と同じ扱い。取り消せません）`, [
       { label:'攻撃しない', value:false, bg:'#446' },
       { label:'攻撃する', value:true, bg:'#a55' }
-    ]);
+    ], cv.side);
     unhighlightShip(cv.id, 'firing');
     if(go) cv._cvDeclared = true;
   }
 }
 // 宣言どおりにダイスを振る（損害は pending に保留し、あとで同時に適用）
-async function resolveDeclaredFire(decl, pending){
+async function resolveDeclaredFire(decl, pending, phase = '水上戦闘'){
   for(const d of decl){
     // 目標が保留中の損害だけで撃沈確定なら、振っても結果は変わらないので飛ばす（ユーザーの指示 2026-11-07）
     if(pending && d.target && ((d.target.damage || 0) + (pending.damage[d.target.id] || 0)) > d.target.def){
@@ -2402,7 +2439,7 @@ async function resolveDeclaredFire(decl, pending){
     highlightShip(d.ship.id, 'firing');
     const fireEvents = [];
     surfaceFireOne(d.ship, d.target, fireEvents, pending);
-    await playEvents(fireEvents);
+    await playEvents(fireEvents, phase);
     unhighlightShip(d.ship.id, 'firing');
   }
 }
@@ -2446,38 +2483,47 @@ async function runPursuitRound(pursuit, retreat){
     const pending = { damage: {}, disabled: new Set(), firedAtBy: { allies: new Set(), axis: new Set() } };
     // 目標の宣言（追う側 → 撤退する側。結果を見てからは変えられない）
     const decl = [];
-    const pendPur = newDeclPending(), pendRet = newDeclPending();
-    setPhaseLabel('追跡側 目標の宣言');
-    const aiPlanOf = (shooters, targets) => (shooters.length && shooters[0].side === 'allies' && aiSide === 'allies')
-      ? planAlliedFire(shooters.filter(x => x.atk !== 0), targets) : null;
-    const planPur = aiPlanOf(eligible, aliveRet), planRet = aiPlanOf(aliveRet, eligible);
-    const declLoop = async (shooters, getTarget, pend, label) => {
-      const list = shooters.filter(x => x.atk !== 0); // 追撃戦では船団も攻撃目標になるので撃てる
-      const steps = [];
-      for(let i = 0; i < list.length; ){
-        const ship = list[i];
-        highlightShip(ship.id, 'firing');
-        setPhaseLabel(`${ship.name}(${ship.atk}発): ${label}`);
-        const target = await getTarget(ship, steps.length > 0);
-        unhighlightShip(ship.id, 'firing');
-        if(target === 'UNDO'){ const st = steps.pop(); undoDeclared(decl, st.count, sd => (sd === pend.side ? pend.p : null)); i = st.i; continue; }
-        if(!target) break;
-        const before = decl.length;
-        addDeclared(decl, ship, target, pend.p);
-        steps.push({ i, count: decl.length - before });
-        i++;
+    if(onlineGame()){
+      const assignments = await askOnlineTargetPlans('追撃戦の目標を決める', [
+        { side: eligible[0].side, shooters: eligible.filter(ship => ship.atk !== 0), targets: aliveRet },
+        { side: aliveRet[0].side, shooters: aliveRet.filter(ship => ship.atk !== 0), targets: eligible }
+      ]);
+      decl.push(...assignments);
+      await revealOnlineFireOrders(assignments, '追撃戦の射撃目標を確定');
+    } else {
+      const pendPur = newDeclPending(), pendRet = newDeclPending();
+      setPhaseLabel('追跡側 目標の宣言');
+      const aiPlanOf = (shooters, targets) => (shooters.length && shooters[0].side === 'allies' && aiSide === 'allies')
+        ? planAlliedFire(shooters.filter(x => x.atk !== 0), targets) : null;
+      const planPur = aiPlanOf(eligible, aliveRet), planRet = aiPlanOf(aliveRet, eligible);
+      const declLoop = async (shooters, getTarget, pend, label) => {
+        const list = shooters.filter(x => x.atk !== 0); // 追撃戦では船団も攻撃目標になるので撃てる
+        const steps = [];
+        for(let i = 0; i < list.length; ){
+          const ship = list[i];
+          highlightShip(ship.id, 'firing');
+          setPhaseLabel(`${ship.name}(${ship.atk}発): ${label}`);
+          const target = await getTarget(ship, steps.length > 0);
+          unhighlightShip(ship.id, 'firing');
+          if(target === 'UNDO'){ const st = steps.pop(); undoDeclared(decl, st.count, sd => (sd === pend.side ? pend.p : null)); i = st.i; continue; }
+          if(!target) break;
+          const before = decl.length;
+          addDeclared(decl, ship, target, pend.p);
+          steps.push({ i, count: decl.length - before });
+          i++;
+        }
+      };
+      await declLoop(eligible, (ship, canUndo) => planPur ? Promise.resolve(planPur.get(ship.id) || null) : waitForTargetClickFromList(aliveRet, ship, pendPur, { undo: canUndo }),
+        { side: eligible[0] ? eligible[0].side : 'axis', p: pendPur }, '撤退艦から目標');
+      setPhaseLabel('撤退側 目標の宣言');
+      await declLoop(aliveRet, (ship, canUndo) => planRet ? Promise.resolve(planRet.get(ship.id) || null) : waitForTargetClickFromList(eligible, ship, pendRet, { undo: canUndo }),
+        { side: aliveRet[0] ? aliveRet[0].side : 'allies', p: pendRet }, '追跡艦から目標');
+      if(decl.length && humanSide === 'axis'){
+        setPhaseLabel('攻撃ボタンを押してください');
+        await waitForAirAttackBtn();
       }
-    };
-    await declLoop(eligible, (ship, canUndo) => planPur ? Promise.resolve(planPur.get(ship.id) || null) : waitForTargetClickFromList(aliveRet, ship, pendPur, { undo: canUndo }),
-      { side: eligible[0] ? eligible[0].side : 'axis', p: pendPur }, '撤退艦から目標');
-    setPhaseLabel('撤退側 目標の宣言');
-    await declLoop(aliveRet, (ship, canUndo) => planRet ? Promise.resolve(planRet.get(ship.id) || null) : waitForTargetClickFromList(eligible, ship, pendRet, { undo: canUndo }),
-      { side: aliveRet[0] ? aliveRet[0].side : 'allies', p: pendRet }, '追跡艦から目標');
-    if(decl.length && humanSide === 'axis'){
-      setPhaseLabel('攻撃ボタンを押してください');
-      await waitForAirAttackBtn();
     }
-    await resolveDeclaredFire(decl, pending);
+    await resolveDeclaredFire(decl, pending, '追撃戦');
     // 損害適用
     setPhaseLabel('━ 損害適用 ━');
     const applyEvents = [];
@@ -2519,7 +2565,7 @@ async function runPursuitRound(pursuit, retreat){
     const cont = (pursuerSide === aiSide) ? aiCont : await chooseInPhaseLabel('追跡を続けますか？', [
       { label:'追撃を続ける', value:true, bg:'#a55' },
       { label:'追撃をやめる（この海域に残る）', value:false, bg:'#666' }
-    ]);
+    ], pursuerSide);
     if(!cont){
       // 12.5 追撃をやめた艦はこの海域に残り、POC を取れる（帰還待ちにしない。ユーザーの指示 2026-11-06）
       for(const ship of stillPur){
@@ -2675,6 +2721,7 @@ function waitForTargetClickFromList(targetList, attacker, pending, opts){
   return new Promise(resolve => {
     const candidates = targetList.filter(s => !s.sunk && !s.returnPending);
     if(!candidates.length){ resolve(null); return; }
+    if(onlineGame()){ resolve(chooseOnlineTarget(attacker?.side, candidates, attacker?.location, attacker, opts)); return; }
     // AI側の射撃のみ自動選択。人間側はクリック待ち
     const isAiAttacker = attacker && attacker.side === aiSide;
     if(isAiAttacker && attacker.side === 'allies'){
@@ -2746,20 +2793,22 @@ function decideRetreatPort(ship){
   return ship.homePort;
 }
 
+function surfaceTargetPools(side, seaKey){
+  const enemies = SHIPS.filter(ship => ship.side === side && !ship.sunk && ship.location === seaKey &&
+    ship.type !== 'UBOAT' && !ship.disabledThisTurn && !ship.removed);
+  const protectedCarrier = ship => ship.type === 'CV' && !ship._cvDeclared;
+  const normal = enemies.filter(ship => !protectedCarrier(ship) && ship.type !== 'CONVOY');
+  const convoy = convoyOpenSides[side] ? enemies.filter(ship => ship.type === 'CONVOY') : [];
+  const cv = enemies.filter(protectedCarrier);
+  return { enemies, normal, convoy, cv };
+}
+
 // 水上戦闘の目標選択 (11.6 空母保護, 14.8 船団保護)
 function waitForSurfaceTarget(side, focusSea, attacker, pending, opts){
   return new Promise(resolve => {
     const isAiAttacker = attacker && attacker.side === aiSide;
     // 射撃宣言中の pending.damage は予想値。撃沈が確定するまでは目標にできる。
-    const enemies = SHIPS.filter(s =>
-      s.side === side && !s.sunk && s.location === focusSea && s.type !== 'UBOAT' && !s.disabledThisTurn && !s.removed
-    );
-    // 通常艦（CV/CONVOYでない）
-    // 攻撃を宣言した空母は、このラウンドは通常の艦と同じ扱い
-    const normal = enemies.filter(s => (s.type !== 'CV' || s._cvDeclared) && s.type !== 'CONVOY');
-    const cv = enemies.filter(s => s.type === 'CV' && !s._cvDeclared);
-    // 14.8 船団保護: 船団以外の味方が全部損害を受けた次のラウンドから狙える（ラウンドの始まりに判定）
-    const convoy = convoyOpenSides[side] ? enemies.filter(s => s.type === 'CONVOY') : [];
+    const { enemies, normal, convoy, cv } = surfaceTargetPools(side, focusSea);
     // 11.6 空母保護: 同ラウンドで攻撃側が通常の艦（と狙える船団）を全部砲撃対象にしたら空母も対象
     const attackerSide = attacker?.side || (side === 'allies' ? 'axis' : 'allies');
     const firedAt = (pending && pending.firedAtBy && pending.firedAtBy[attackerSide]) || new Set();
@@ -2768,6 +2817,7 @@ function waitForSurfaceTarget(side, focusSea, attacker, pending, opts){
     const candidates = [...normal, ...convoy];
     if(allNormalFired && allConvoyFired) candidates.push(...cv);
     if(!candidates.length){ resolve(null); return; }
+    if(onlineGame()){ resolve(chooseOnlineTarget(attackerSide, candidates, focusSea, attacker, opts)); return; }
     // デバックログ
     console.log('[waitForSurfaceTarget]', {
       side, focusSea, attacker: attacker?.name,
@@ -2847,12 +2897,13 @@ function clearRetreatGroups(){
   SHIPS.forEach(s => { delete s.group; });
   document.querySelectorAll('#combatModal .cs-group').forEach(el => el.remove());
 }
-function renderShipRow(s){
+function renderShipRow(s, showArea = false){
   const grp = s.group ? `<span class="cs-group" style="color:#fc4;font-weight:bold;margin-left:8px;">${s.group}</span>` : '';
+  const area = showArea === true ? `・${combatAreaLabel(s.location)}` : '';
   return `<div class="cs-row" id="cs-${s.id}">
     <div class="cs-img"><img src="images/${s.file}"></div>
     <div class="cs-name">${s.name}${grp}</div>
-    <div class="cs-status" id="cs-st-${s.id}">${s.atk}-${s.def}-${s.spd} ${s.type}${s.damage?` 損害${s.damage}`:''}</div>
+    <div class="cs-status" id="cs-st-${s.id}">${s.atk}-${s.def}-${s.spd} ${s.type}${s.damage?` 損害${s.damage}`:''}${area}</div>
     <div class="cs-dice" id="cs-dc-${s.id}"></div>
   </div>`;
 }
@@ -2914,9 +2965,10 @@ async function openCombatModal(focusSea, initialEvents, opts){
     checkId(e.target);
     checkId(e.ship);
   });
-  if(focusSea){
+  const areas = focusSea ? [focusSea] : opts.overviewAreas || [];
+  if(areas.length){
     SHIPS.forEach(s => {
-      if(s.location !== focusSea) return;
+      if(!areas.includes(s.location)) return;
       if(s.sunk) return;
       if(s.returnPending) return; // 帰還待ちは戦闘に不参加
       if(excludeUboat && s.type === 'UBOAT') return;
@@ -2928,15 +2980,16 @@ async function openCombatModal(focusSea, initialEvents, opts){
   const inv = SHIPS.filter(s => ids.has(s.id) && !s.sunk);
   const allies = inv.filter(s => s.side === 'allies');
   const axis   = inv.filter(s => s.side === 'axis');
-  document.getElementById('alliesShipList').innerHTML = allies.map(renderShipRow).join('') || '<div style="color:#aac;padding:6px;">―</div>';
-  document.getElementById('axisShipList').innerHTML   = axis.map(renderShipRow).join('')   || '<div style="color:#aac;padding:6px;">―</div>';
-  document.getElementById('combatTitle').textContent = focusSea ? `戦闘解決: ${SEA_LABEL[focusSea]}` : '戦闘解決';
+  const rows = ships => ships.map(ship => renderShipRow(ship, areas.length > 1)).join('') || '<div style="color:#aac;padding:6px;">―</div>';
+  document.getElementById('alliesShipList').innerHTML = rows(allies);
+  document.getElementById('axisShipList').innerHTML = rows(axis);
+  document.getElementById('combatTitle').textContent = focusSea ? `戦闘解決: ${combatAreaLabel(focusSea)}` : '戦闘解決';
   setPhaseLabel('━ 開始 ━');
 }
 
-async function playEvents(events){
+async function playEvents(events, dicePhase){
   for(const e of events){
-    await playOneEvent(e);
+    await playOneEvent(e, dicePhase);
   }
 }
 
@@ -3086,6 +3139,7 @@ function removeStrandedItalians(ships){
 async function showAxisReturnUI(allShips, options){
   options = options || {};
   allShips = removeStrandedItalians(allShips);
+  if(onlineGame()) return returnOnlineAxisShips(allShips, options);
   if(humanSide === 'allies'){ axisReturnAuto(allShips, options); return; }
   const autoDefault = !!options.autoDefault;
   const ships = autoDefault
@@ -3366,8 +3420,34 @@ function selectShipsMulti(candidates, prompt){
 
 // 撤退判定（連合/枢軸別、ラウンド終了時）
 // decision: 人間側の選択結果を受け取る（enemyRetreating=相手が撤退中 → 追撃を選択肢に追加、pursue=追撃を選んだか）
+function retreatCandidates(side, seaKey){
+  return SHIPS.filter(ship => ship.location === seaKey && !ship.sunk && ship.side === side &&
+    ship.type !== 'UBOAT' && !ship.returnPending);
+}
+
+async function chooseSurfaceWithdrawals(seaKey){
+  if(!onlineGame()){
+    const allied = await tryRetreat('allies', seaKey, { silent: true });
+    const axis = await tryRetreat('axis', seaKey, { enemyRetreating: false, silent: true });
+    return [allied, axis];
+  }
+  const sides = ['allies', 'axis'];
+  const targets = [{ id:'stay', label:wasL('留まる') }, { id:'retreat', label:wasL('撤退する') }];
+  const choices = targets.map(target => target.id);
+  const posture = await askOnlineGroupPlans(sides.map(side => ({
+    side, title:'撤退するか留まるかを決める', targets,
+    shooters: [{ id:`fleet-${side}`, label:wasL('自軍'), choices }]
+  })));
+  // 両陣営が決めてから、撤退する陣営のグループ選択をまとめて始める。
+  const retreating = sides.filter(side => posture[side][0] === 'retreat');
+  const groups = await assignOnlineRetreatGroups(retreating.map(side => ({
+    side, ships:retreatCandidates(side, seaKey), name:side === 'allies' ? '連合' : '枢軸'
+  })));
+  return sides.map(side => groups[side] || null);
+}
+
 async function tryRetreat(side, seaKey, decision){
-  const candidates = SHIPS.filter(s => s.location === seaKey && !s.sunk && s.side === side && s.type !== 'UBOAT' && !s.returnPending);
+  const candidates = retreatCandidates(side, seaKey);
   if(!candidates.length) return null;
   const sideName = side === 'allies' ? '連合' : '枢軸';
   // AI 側は自動判断
@@ -3394,7 +3474,7 @@ async function tryRetreat(side, seaKey, decision){
   if(decision && decision.enemyRetreating) choices.push({ label:'追撃する', value:'pursue', bg:'#a55' });
   choices.push({ label:'留まる', value:'stay', bg:'#446' });
   choices.push({ label:'撤退する', value:'retreat', bg:'#666' });
-  const choice = await chooseInPhaseLabel(`${sideName}: 行動を選んでください`, choices);
+  const choice = await chooseInPhaseLabel(`${sideName}: 行動を選んでください`, choices, side, { private: !!decision?.silent });
   if(decision) decision.pursue = (choice === 'pursue');
   if(choice !== 'retreat') return null;
   const groups = await splitIntoGroups(candidates, sideName);
@@ -3446,6 +3526,7 @@ function aiSplitGroups(candidates, seaKey){
 }
 
 function splitIntoGroups(ships, sideName){
+  if(onlineGame()) return splitOnlineRetreatGroups(ships, sideName);
   return new Promise(resolve => {
     let activeGroup = 'A';
     const assignments = {};
@@ -3599,6 +3680,7 @@ async function tryPursuit(pursuerSide, seaKey, retreatGroups){
 
 // 人間側の追撃グループ一括選択UI
 function selectPursuitAssignments(retreatGroups, seaKey, pursuerSide, sideName){
+  if(onlineGame()) return chooseOnlinePursuit(retreatGroups, seaKey, pursuerSide, sideName);
   return new Promise(resolve => {
     const groupsInfo = retreatGroups.map((group, i) => {
       const grpName = String.fromCharCode(65 + i);
@@ -3738,6 +3820,7 @@ function waitForTargetClick(side, focusSea){
       s.side === side && !s.sunk && s.location === focusSea
     );
     if(!candidates.length){ resolve(null); return; }
+    if(onlineGame()){ resolve(chooseOnlineTarget(side === 'axis' ? 'allies' : 'axis', candidates, focusSea)); return; }
     if(humanSide === 'allies' && side === 'allies'){ resolve(candidates[Math.floor(Math.random() * candidates.length)]); return; } // 枢軸AIの目標
     const handlers = [];
     candidates.forEach(s => {
@@ -3774,7 +3857,50 @@ async function rollAnimDice(diceEl, finalRoll, finalCls, durationMs=550){
 
 function diceClassByRoll(r){ return r===6 ? 'hit' : (r===5 ? 'dis' : 'miss'); }
 
-async function playOneEvent(e){
+function publishCombatDice(event, phase){
+  const area = SEA_LABEL[combatArea] || PORT_LABEL[combatArea];
+  if(event.type === 'asw_ship'){
+    const hits = event.dice.filter(value => value === 6).length;
+    const recalls = event.dice.filter(value => value === 5).length;
+    return window.WAS_ONLINE.publishDice({
+      actor: event.name,
+      target: 'Uボート',
+      phase: area ? `${area}・対潜戦闘` : '対潜戦闘',
+      rolls: event.dice.map(value => ({ value, kind: 'hit' })),
+      result: hits || recalls ? `6の出目 ${hits}・5の出目 ${recalls}` : '外れ'
+    });
+  }
+  const rolls = [];
+  for(const die of event.dice){
+    rolls.push({ value: die.r, kind: 'hit' });
+    if(die.dmgRoll) rolls.push({ value: die.dmgRoll, kind: 'damage' });
+  }
+  for(const value of event.damageRolls || []) rolls.push({ value, kind: 'damage' });
+  const results = [];
+  if(event.dmgTotal > 0) results.push(`損害${event.dmgTotal}`);
+  else if(event.dice.some(die => die.isHit ?? (die.r === 6))) results.push('命中・損害なし');
+  if(event.hasDisabled || event.disabled) results.push('即時帰還');
+  if(!results.length) results.push('外れ');
+  if(event.dice.some(die => die.undamagedDe)) results.push('ドイツ艦の命中判定 +1');
+  return window.WAS_ONLINE.publishDice({
+    actor: event.attackerName,
+    target: event.targetName,
+    phase: area ? `${area}・${phase}` : phase,
+    rolls,
+    result: results.join('・')
+  });
+}
+
+async function playOneEvent(e, dicePhase = '水上戦闘'){
+  if(onlineGame() && phaseIdx === 6 && combatInProgress &&
+     (e.type === 'asw_ship' || e.type === 'fire' || e.type === 'fire_volley')){
+    await publishCombatDice(e, dicePhase);
+  }
+  if(onlineGame() && (e.type === 'fire' || e.type === 'fire_volley')){
+    const result = e.dmgTotal > 0 ? `損害${e.dmgTotal}` : '損害なし';
+    const disabled = e.hasDisabled || e.disabled ? '・即時帰還' : '';
+    logCombatLine(`${e.attackerName} → ${e.targetName}：${result}${disabled}`);
+  }
   const phaseEl = document.getElementById('phaseLabel');
   switch(e.type){
     case 'phase':
@@ -6058,6 +6184,7 @@ function executeMove(){
   renderLocShipList(); renderDestButtons(); renderStatus(); renderSeaResetButtons();
   // ログ表示
   document.getElementById('moveStatus').innerHTML = log.join('<br>');
+  return log.length > 0;
 }
 function clearSelection(){
   selectedShipIds = [];
@@ -6065,6 +6192,7 @@ function clearSelection(){
   renderLocShipList(); renderDestButtons(); renderStatus();
 }
 function resetSea(seaKey, side){
+  if(onlineGame()) return;
   // 指定海域の指定陣営のみ母港に戻す
   const ships = SHIPS.filter(s => s.location === seaKey && s.side === side);
   if(!ships.length) return;
@@ -6247,6 +6375,14 @@ function getLocCoord(loc){
   return PORT_COORDS[loc] || SEA_COORDS[loc] || null;
 }
 
+function getRepairDockCoord(ship){
+  const loc = ship.location;
+  const coord = PORT_COORDS[loc];
+  if(!(ship.damage > 0) || PORTS[loc]?.side !== ship.side || !portRepairCapacity(loc) ||
+     !Number.isFinite(coord?.repairX) || !Number.isFinite(coord?.repairY)) return null;
+  return { x: coord.repairX, y: coord.repairY };
+}
+
 // 海域内では陣営/タイプ別の位置を返す
 function getShipCoord(ship){
   const loc = ship.location;
@@ -6264,12 +6400,7 @@ function getShipCoord(ship){
     }
     return SEA_COORDS[loc];
   }
-  // 港: atDock なら修理ドック座標
-  const portCoord = PORT_COORDS[loc];
-  if(portCoord && ship.atDock && portCoord.repairX !== undefined){
-    return { x: portCoord.repairX, y: portCoord.repairY };
-  }
-  return getLocCoord(loc);
+  return getRepairDockCoord(ship) || getLocCoord(loc);
 }
 
 // 陣営/タイプ別の配置キー（海域は陣営毎に分割）
@@ -6285,7 +6416,7 @@ function getPlaceKey(ship){
     else                            sub = 'axis';
     return `${loc}:${sub}`;
   }
-  return loc;
+  return getRepairDockCoord(ship) ? `${loc}:dock` : loc;
 }
 
 // 支配状態（ターン終了時のみ更新）
@@ -6321,29 +6452,36 @@ function convoyBarentsWeak(){
   const al = SHIPS.filter(x => x.side === 'allies' && !x.sunk && !x.removed && x.type !== 'CONVOY' && !(x.damage > 0) && x.location && PORTS[x.location] && reach(x));
   return !battleGeq(al, de);
 }
-function convoyPutIn(){
+async function convoyPutIn(){
   convoyPocPending = 0; convoyPocLog = [];
   SHIPS.filter(s => s.type === 'CONVOY' && s.side === 'allies' && !s.sunk && !s.removed && s.location === 'Barents').forEach(s => {
     s.removed = true; s.location = 'Russia'; s.landed = true; s.atDock = false;
     convoyPocPending += 3;
     convoyPocLog.push(`船団 ${s.name} ロシア上陸 +3POC(連合)`);
   });
-  SHIPS.filter(s => s.type === 'CONVOY' && s.side === 'allies' && !s.sunk && !s.removed && s.location === 'NorthAtlantic').forEach(s => {
+  const britishConvoys = SHIPS.filter(s => s.type === 'CONVOY' && s.side === 'allies' && !s.sunk && !s.removed && s.location === 'NorthAtlantic');
+  for(const s of britishConvoys){
     const lost = seaControl['Barents'] === 'axis';
     const weak = aiSide === 'allies' && !lost && SHIPS.filter(x => x.englandByChoice).length < 2 && convoyBarentsWeak();
-    if(aiSide === 'allies'){
-      if(!lost && !weak) return;
+    if(onlineGame()){
+      const land = await onlineAsk('allies', `${s.name}の入港`, [
+        { label: '英国に入港して1 POCを得る', value: true },
+        { label: '北大西洋にとどまる', value: false }
+      ]);
+      if(!land) continue;
+    } else if(aiSide === 'allies'){
+      if(!lost && !weak) continue;
     } else {
       const ja = typeof LANG === 'undefined' || LANG === 'ja';
       if(simMode || !confirm(ja
         ? `${s.name} を英国へ入港させますか？ 連合軍に1 POC入り、船団は除去されます。キャンセルで北大西洋に留まります。`
-        : `Deliver ${s.name} to Britain for 1 POC and remove it? Cancel to remain in the North Atlantic.`)) return;
+        : `Deliver ${s.name} to Britain for 1 POC and remove it? Cancel to remain in the North Atlantic.`)) continue;
     }
     if(weak) s.englandByChoice = true;
     s.removed = true; s.location = 'England'; s.landed = true; s.atDock = false;
     convoyPocPending += 1;
     convoyPocLog.push(`船団 ${s.name}: England へ入る +1POC(連合)`);
-  });
+  }
 }
 let medAxisStreak = 0;    // 地中海の枢軸連続支配ターン数（7.支配配置で判定）
 let italyHeldMed4 = false; // 15.7 地中海を枢軸が4ターン連続支配した。していなければターン8初めにイタリア艦隊接収
@@ -6379,6 +6517,7 @@ const combatDone = { uboat: new Set(), surface: new Set(), alliedAir: new Set(),
 // 9.0 陸上攻撃機（LBA）。各陣営1個、毎ターン1回。
 const lbaUsed = { allies: false, axis: false };
 let alliedLbaSelection = null;
+let alliedLbaReady = false;
 const LBA_TARGETS = {
   allies: ['Germany', 'France', 'Italy', 'Mediterranean'],
   axis:   ['Barents', 'Baltic', 'Leningrad', 'Malta', 'Mediterranean']
@@ -6421,7 +6560,8 @@ function placeAllShips(){
     if(!c) continue;
     const isTrack = key.startsWith('T') && !key.includes(':');
     const w = isTrack ? COUNTER_W : PORT_COUNTER_W;
-    placeStack(key, key === 'Germany:uboat' ? 'Uボート基地' : locLabel(ship0.location), byKey[key], c.x, c.y, w);
+    const label = key === 'Germany:uboat' ? 'Uボート基地' : locLabel(ship0.location);
+    placeStack(key, key.endsWith(':dock') ? `${label} ${wasL('修理ドック')}` : label, byKey[key], c.x, c.y, w);
   }
   placeForceLabels();
 }
@@ -6513,20 +6653,7 @@ let _combatConfirmResolve = null;
 let _roundEndResolve = null;
 let pendingAxisDisabledForUI = []; // 戦闘中に即時帰還した枢軸艦（戦闘解決後にUIで帰還港選択）
 function onCombatConfirm(){
-  // 撃沈/帰還艦をモーダルから除去、帰還艦は atDock=true でマップのドック表示、ダイス表示クリア
-  SHIPS.forEach(s => {
-    if(s.sunk || s.returnPending){
-      const row = document.getElementById(`cs-${s.id}`);
-      if(row) row.remove();
-    } else if(s.location && PORTS[s.location]){
-      // 戦闘で帰還した艦
-      s.atDock = true;
-      const row = document.getElementById(`cs-${s.id}`);
-      if(row) row.remove();
-    }
-  });
-  document.querySelectorAll('#combatModal [id^="cs-dc-"]').forEach(el => el.innerHTML = '');
-  document.querySelectorAll('#combatModal .result-label').forEach(el => el.remove());
+  cleanupCombatModal();
   placeAllShips();
   document.getElementById('combatConfirmBtn').style.display = 'none';
   if(_combatConfirmResolve){ const r = _combatConfirmResolve; _combatConfirmResolve = null; r(); }
@@ -6536,12 +6663,14 @@ function onRoundEnd(){
   if(_roundEndResolve){ const r = _roundEndResolve; _roundEndResolve = null; r(); }
 }
 function waitForCombatConfirm(){
+  if(onlineGame()) return onlineCombatContinue('戦闘確認').then(onCombatConfirm);
   return new Promise(resolve => {
     document.getElementById('combatConfirmBtn').style.display = 'inline-block';
     _combatConfirmResolve = resolve;
   });
 }
 function waitForRoundEnd(){
+  if(onlineGame()) return onlineCombatContinue('ラウンド終了');
   return new Promise(resolve => {
     document.getElementById('roundEndBtn').style.display = 'inline-block';
     _roundEndResolve = resolve;
@@ -6555,6 +6684,10 @@ function onCombatFlowBtn(){
   if(_combatFlowResolve){ const r = _combatFlowResolve; _combatFlowResolve = null; r(); }
 }
 function waitForCombatFlowBtn(label){
+  if(onlineGame()){
+    const side = label === '連合軍の攻撃' ? 'allies' : 'axis';
+    return onlineCombatContinue(label, side);
+  }
   return new Promise(resolve => {
     const btn = document.getElementById('combatFlowBtn');
     btn.textContent = label;
@@ -6569,7 +6702,8 @@ function onAirAttackBtn(){
   document.getElementById('airAttackBtn').style.display = 'none';
   if(_airAttackResolve){ const r = _airAttackResolve; _airAttackResolve = null; r(); }
 }
-function waitForAirAttackBtn(){
+function waitForAirAttackBtn(side){
+  if(onlineGame()) return onlineCombatContinue('攻撃', side);
   return new Promise(resolve => {
     document.getElementById('airAttackBtn').style.display = 'inline-block';
     _airAttackResolve = resolve;
@@ -6595,19 +6729,31 @@ async function chooseAlliedLbaArea(){
   const areas = LBA_TARGETS.allies.filter(area => airTargetsAt(area, 'axis'));
   alliedLbaSelection = null;
   if(!areas.length) return;
-  await openCombatModal(null, []);
+  if(onlineGame()){
+    await openCombatModal(areas.length === 1 ? areas[0] : null, [], { overviewAreas: areas, excludeUboat: true });
+  } else await openCombatModal(null, []);
   const ja = typeof LANG === 'undefined' || LANG === 'ja';
   const title = ja ? '連合軍の陸上航空を配置' : 'Place Allied land-based air';
   document.getElementById('combatTitle').textContent = title;
   alliedLbaSelection = await chooseInPhaseLabel(title, [
     ...areas.map(area => ({ label: wasL(combatAreaLabel(area)), value: area })),
     { label: ja ? '使用しない' : 'Do not use', value: null }
-  ]);
+  ], 'allies', { private: true });
+}
+
+async function runOnlineCombatPhase(){
+  if(!alliedLbaReady){
+    await chooseAlliedLbaArea();
+    alliedLbaReady = true;
+    await window.WAS_ONLINE.commit('axis');
+  }
+  await runNextCombat();
+  combatInProgress = false;
 }
 
 function alliedLbaArea(){
   if(lbaUsed.allies) return null;
-  if(humanSide === 'allies' && !simMode) return alliedLbaSelection;
+  if((onlineGame() || humanSide === 'allies') && !simMode) return alliedLbaSelection;
   const open = LBA_TARGETS.allies.filter(a => !combatDone.area.has(a));
   for(const prey of [isLbaPrey, isLbaPrey2]){
     let best = null, max = 0;
@@ -6630,7 +6776,7 @@ function alliedLbaArea(){
 }
 // ドイツAIはソ連艦を航空攻撃で帰還させず、バルト海では水上艦で仕留める。
 function axisSurfaceOnlyAt(area){
-  return (humanSide === 'allies' || aiSide === 'axis') && (area === 'Baltic' || area === 'Leningrad');
+  return !onlineGame() && (humanSide === 'allies' || aiSide === 'axis') && (area === 'Baltic' || area === 'Leningrad');
 }
 // そのエリアで次にする戦闘（なければ null）
 function nextCombatStep(area){
@@ -6659,23 +6805,32 @@ function axisAirOptionsAt(area){
 async function runNextCombat(){
   // 今のエリアの戦闘が残っていれば続ける
   if(combatArea && nextCombatStep(combatArea)) return runCombatStep(combatArea);
-  if(combatArea){ combatDone.area.add(combatArea); combatArea = null; }
+  if(combatArea){
+    combatDone.area.add(combatArea); combatArea = null;
+    if(onlineGame()) await window.WAS_ONLINE.commit('axis');
+  }
   const areas = [...Object.keys(SEAS), ...Object.keys(PORTS)].filter(a => !combatDone.area.has(a) && nextCombatStep(a));
   if(!areas.length){
     setPhaseLabel('━ 全戦闘 終了 ━');
     document.getElementById('combatCloseBtn').style.display = '';
     renderCombatPane();
     // 全部の戦闘が終わったら、少し見せてから自動で閉じる
-    setTimeout(() => { if(document.getElementById('phaseLabel').textContent.includes('全戦闘 終了')) closeCombatModal(); }, 1200);
+    if(onlineGame()){
+      if(document.getElementById('combatModal').classList.contains('show')){
+        await wait(1200);
+        closeCombatModal();
+        await window.WAS_ONLINE.flushCombatView?.();
+      }
+    } else setTimeout(() => { if(document.getElementById('phaseLabel').textContent.includes('全戦闘 終了')) closeCombatModal(); }, 1200);
     return;
   }
   let area = areas[0];
   // 次の海域は枢軸（人間）が選ぶ
-  if(areas.length > 1 && humanSide === 'axis'){
-    await openCombatModal(null, []);
+  if(areas.length > 1 && (onlineGame() || humanSide === 'axis')){
+    await openCombatModal(null, [], onlineGame() ? { overviewAreas: areas } : undefined);
     document.getElementById('combatTitle').textContent = '戦闘する海域の選択';
     area = await chooseInPhaseLabel('次に戦闘する海域を選んでください（戦闘は1つの海域ずつ、Uボート戦闘→航空攻撃→水上戦闘）',
-      areas.map(a => ({ label: combatAreaLabel(a), value: a, bg: SEA_COLOR[a] || '#444' })));
+      areas.map(a => ({ label: combatAreaLabel(a), value: a, bg: SEA_COLOR[a] || '#444' })), 'axis');
   }
   combatArea = area;
   renderCombatPane();
@@ -6691,7 +6846,8 @@ function runCombatStep(area){
 }
 
 // 戦闘画面の上部に選択ボタンを表示し、押されたボタンの値を返す
-function chooseInPhaseLabel(title, choices){
+function chooseInPhaseLabel(title, choices, side, options){
+  if(onlineGame() && side) return onlineAsk(side, title, choices, options);
   return new Promise(resolve => {
     const phaseEl = document.getElementById('phaseLabel');
     const btnStyle = 'color:#fff;border:none;padding:4px 12px;border-radius:3px;cursor:pointer;margin:2px 4px 0 0;';
@@ -6732,18 +6888,18 @@ function axisAirOptions(){
 // ドイツ軍の航空攻撃: 攻撃するエリアを1つの選択画面から選ぶ（終了も可）
 async function selectAxisAirStrike(options){
   // 人が連合の時は、枢軸AIが目標の多いエリアから使う（ユーザーの指示 2026-11-04）
-  if(humanSide === 'allies'){
+  if(!onlineGame() && humanSide === 'allies'){
     const count = a => SHIPS.filter(s => s.location === a && !s.sunk && s.side === 'allies' && s.type !== 'UBOAT' && !s.disabledThisTurn).length;
     options.sort((a, b) => count(b.area) - count(a.area) || (a.cvOnly ? 1 : 0) - (b.cvOnly ? 1 : 0));
     const o = options[0];
     return startLbaBombing('axis', o.area, o.cvOnly, o.useCv);
   }
-  await openCombatModal(null, []);
+  const _ar = options[0] && options[0].area;
+  await openCombatModal(onlineGame() ? _ar : null, [], { excludeUboat: true });
   document.getElementById('combatTitle').textContent = 'ドイツ軍 航空攻撃';
   const choices = options.map(o => ({ label: o.label, value: o, bg: SEA_COLOR[o.area] || '#444' }));
   choices.push({ label: 'ここでは航空攻撃をしない', value: null, bg: '#666' });
-  const _ar = options[0] && options[0].area;
-  const opt = await chooseInPhaseLabel(`ドイツ軍 航空攻撃（${combatAreaLabel(_ar)}）：攻撃のしかたを選んでください`, choices);
+  const opt = await chooseInPhaseLabel(`ドイツ軍 航空攻撃（${combatAreaLabel(_ar)}）：攻撃のしかたを選んでください`, choices, 'axis');
   if(!opt){
     if(_ar) combatDone.axisAir.add(_ar);
     return runNextCombat();
@@ -6850,6 +7006,7 @@ function endTurn(){
   // LBA使用フラグリセット
   lbaUsed.allies = false;
   lbaUsed.axis = false;
+  alliedLbaReady = false;
   // 戦闘完了フラグリセット
   combatDone.uboat.clear();
   combatDone.surface.clear();
@@ -6942,7 +7099,7 @@ function endTurn(){
   document.getElementById('moveStatus').innerHTML = log.join('<br>');
 
   // ターン8終了 → ゲーム終了 → レポートの保存画面（ターン7終了時の currentTurn=8 では表示しない）
-  if(wasAtLastTurn && typeof showReportSave === 'function'){
+  if(wasAtLastTurn && typeof showReportSave === 'function' && !onlineGame()){
     setTimeout(() => showReportSave(), 200);
   } else if(ALLIED_AUTO_RESIGN && !wasAtLastTurn && aiSide === 'allies' && !window.gameResigned && !simMode && !window.__noAutoResign && alliedCannotWin()){
     setTimeout(() => alliedResign(), 200);
@@ -7016,6 +7173,7 @@ function buildSaveData(){
   };
 }
 function saveGameToFile(){
+  if(onlineGame()) return;
   if(resignedGuard()) return;
   const why = saveBlockedReason();
   if(why){ alert(why); return; }
@@ -7032,11 +7190,13 @@ function saveGameToFile(){
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function pickLoadFile(){
+  if(onlineGame()) return;
   const inp = document.getElementById('loadFileInput');
   inp.value = '';
   inp.click();
 }
 function loadGameFromFile(inp){
+  if(onlineGame()) return;
   const f = inp.files && inp.files[0];
   if(!f) return;
   const reader = new FileReader();
@@ -7048,7 +7208,8 @@ function loadGameFromFile(inp){
   };
   reader.readAsText(f);
 }
-function applySaveData(data){
+function applySaveData(data, onlineSeat){
+  const fromNetwork = onlineSeat !== undefined;
   const v = data.vars;
   const before = { id: wasGameId, turn: currentTurn, phase: phaseIdx }; // 読む前の状態（記録用）
   // 艦: id で対応する艦の中身を入れ替える
@@ -7059,7 +7220,9 @@ function applySaveData(data){
     Object.assign(s, saved);
   });
   currentTurn = v.currentTurn; phaseIdx = v.phaseIdx;
-  humanSide = v.humanSide; aiSide = v.aiSide;
+  humanSide = fromNetwork ? (onlineSeat || 'axis') : v.humanSide;
+  aiSide = fromNetwork ? null : v.aiSide;
+  if(fromNetwork) alliedLbaSelection = v.alliedLbaSelection || null;
   italySurrendered = v.italySurrendered;
   Object.assign(optionRules, v.optionRules);
   Object.assign(convoyOpenSides, v.convoyOpenSides);
@@ -7075,7 +7238,7 @@ function applySaveData(data){
   Object.keys(combatDone).forEach(k => { combatDone[k].clear(); (v.combatDone[k] || []).forEach(x => combatDone[k].add(x)); });
   Object.assign(lbaUsed, v.lbaUsed);
   axisLbaChecked = v.axisLbaChecked;
-  pendingAxisDisabledForUI = (v.pendingAxisDisabledForUI || []).map(id => SHIPS.find(s => s.id === id)).filter(Boolean);
+  pendingAxisDisabledForUI = (v.pendingAxisDisabledForUI || []).map(id => fromNetwork ? {shipId: id} : SHIPS.find(s => s.id === id)).filter(Boolean);
   combatLog.length = 0; combatLog.push(...(v.combatLog || []));
   alliedTargetModeLog.length = 0; alliedTargetModeLog.push(...(v.alliedTargetModeLog || []));
   alliedPostureLog.length = 0; alliedPostureLog.push(...(v.alliedPostureLog || []));
@@ -7084,33 +7247,509 @@ function applySaveData(data){
     Object.keys(REP).forEach(k => { delete REP[k]; });
     Object.assign(REP, data.rep);
   }
-  // ロードの記録: セーブのゲーム番号で続ける（古いセーブは番号がないので、セーブした時刻で作る）
-  wasGameId = v.gameId || ('old-' + String(data.savedAt || '').replace(/[^0-9]/g, ''));
-  try {
-    const have = wasPlayLogGet(), seen = new Set(have.map(x => JSON.stringify(x)));
-    (Array.isArray(data.playLog) ? data.playLog : []).forEach(x => { if(!seen.has(JSON.stringify(x))){ have.push(x); seen.add(JSON.stringify(x)); } });
-    have.sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    localStorage.setItem('wasPlayLog:' + wasGameId, JSON.stringify(have));
-  } catch(e){}
-  wasPlayLogAdd({ k: 'load', at: new Date().toISOString(), savedAt: data.savedAt || null, toTurn: currentTurn, toPhase: phaseIdx,
-    fromTurn: before.turn, fromPhase: before.phase, sameGame: before.id === wasGameId });
+  if(!fromNetwork){
+    // セーブされたゲーム番号で、通常のロードの記録を引き継ぐ。
+    wasGameId = v.gameId || ('old-' + String(data.savedAt || '').replace(/[^0-9]/g, ''));
+    try {
+      const have = wasPlayLogGet(), seen = new Set(have.map(x => JSON.stringify(x)));
+      (Array.isArray(data.playLog) ? data.playLog : []).forEach(x => { if(!seen.has(JSON.stringify(x))){ have.push(x); seen.add(JSON.stringify(x)); } });
+      have.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      localStorage.setItem('wasPlayLog:' + wasGameId, JSON.stringify(have));
+    } catch(e){}
+    wasPlayLogAdd({ k: 'load', at: new Date().toISOString(), savedAt: data.savedAt || null, toTurn: currentTurn, toPhase: phaseIdx,
+      fromTurn: before.turn, fromPhase: before.phase, sameGame: before.id === wasGameId });
+  }
   // オプションルールは確定済みとして固定
   document.querySelectorAll('.optRule').forEach(cb => { cb.checked = !!optionRules[cb.dataset.opt]; });
   lockOptionRules();
   document.getElementById('optionStartModal').style.display = 'none';
-  if(typeof langCount === 'function') langCount();
+  if(!fromNetwork && typeof langCount === 'function') langCount();
   // 選択状態を解除して描画し直す
-  selectedLoc = null; selectedShipIds = []; selectedDest = null;
+  if(!fromNetwork) selectedLoc = null;
+  selectedShipIds = []; selectedDest = null;
   document.getElementById('turnLabel').textContent = currentTurn;
-  setPhase('move');
+  setPhase(fromNetwork && phaseIdx === 6 ? 'combat' : 'move');
   renderPhaseBar();
   placeAllShips();
   placeControlMarkers();
   renderPortButtons(); renderLocShipList(); renderDestButtons();
   renderStatus(); renderSeaResetButtons(); updatePOC();
   document.getElementById('moveStatus').innerHTML = '';
-  alert(`ロードしました（ターン${currentTurn}・${PHASE_NAMES[phaseIdx - 1]}）`);
+  if(!fromNetwork) alert(`ロードしました（ターン${currentTurn}・${PHASE_NAMES[phaseIdx - 1]}）`);
 }
+
+// The online adapter reuses the existing phase and combat engine.
+let onlineResolving = false;
+let onlineSetup = false;
+let hasEnded = false;
+let combatInProgress = false;
+const onlineGame = () => Boolean(window.WAS_ONLINE?.enabled);
+const onlineMayAct = () => onlineGame() && !hasEnded && window.WAS_ONLINE.canAct();
+const onlineActor = () => window.WAS_ONLINE.seat;
+const onlineShipDefaults = new Map(SHIPS.map(ship => [ship.id, { ...ship }]));
+
+function escapeOnlineText(value){
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function onlineAsk(side, question, choices, settings){
+  const options = choices.map(({ label, key }, index) => ({ label: wasL(label), value: key ?? index }));
+  const value = await window.WAS_ONLINE.ask(side || onlineActor(), wasL(question), options, settings);
+  const index = options.findIndex(option => option.value === value);
+  if(index < 0) throw new Error('無効な選択です');
+  return choices[index].value;
+}
+
+function onlineCombatContinue(label, side = 'axis'){
+  return onlineAsk(side, label, [{ label, value: true }]);
+}
+
+function chooseOnlineTarget(side, candidates, area, attacker, opts){
+  if(!candidates.length) return Promise.resolve(null);
+  candidates.forEach(ensureCombatRow);
+  const label = attacker?.name
+    ? attacker.atk ? `${attacker.name}（${attacker.atk}発）` : attacker.name
+    : wasL('航空・Uボート攻撃');
+  const choices = candidates.map(ship => ({
+    label: `${ship.name} ${ship.atk}-${ship.def}-${ship.spd}　損害 ${ship.damage || 0}`,
+    key: 'ship:' + ship.id,
+    value: ship
+  }));
+  if(opts?.undo) choices.push({ label: '目標を1つ戻す', value: 'UNDO' });
+  return onlineAsk(side, `${label} → ${combatAreaLabel(area)}で目標を選択`, choices, { private: true });
+}
+
+async function chooseOnlineBritishSetup(){
+  const modify = await onlineAsk('allies', '英国艦の初期配置（4.3）', [
+    { label: '現在の初期配置を使う', value: false },
+    { label: '英国本土・マルタを選ぶ', value: true }
+  ]);
+  if(!modify) return;
+  for(const ship of britishStartingShips()){
+    ship.location = await onlineAsk('allies', `${ship.name}の初期配置`, [
+      { label: PORT_LABEL.England, value: 'England' }, { label: PORT_LABEL.Malta, value: 'Malta' }
+    ]);
+    ship.homePort = ship.location;
+  }
+  placeAllShips();
+  renderLocShipList();
+}
+
+async function repairOnline(){
+  const log = [];
+  for(const port of Object.keys(PORTS)){
+    let capacity = portRepairCapacity(port);
+    if(capacity <= 0) continue;
+    const ships = SHIPS.filter(ship => canRepairInPort(ship, port));
+    for(const ship of ships){
+      const max = Math.min(capacity, ship.damage);
+      if(!max) break;
+      const repair = await onlineAsk(ship.side, `${PORT_LABEL[port]}・${ship.name}の修理（損害${ship.damage}、残り修理枠${capacity}）`,
+        Array.from({ length: max + 1 }, (_, i) => ({ label: i ? `${i}点修理` : '修理しない', value: i })));
+      if(!repair) continue;
+      ship.damage -= repair;
+      capacity -= repair;
+      ship.spd = Math.max(1, ship.spdOrig - ship.damage);
+      if(ship.damage < ship.def && ship.atkOrig > 0) ship.atk = ship.atkOrig;
+      log.push(`${ship.name}: -${repair} → 残${ship.damage}/${ship.def}`);
+    }
+  }
+  document.getElementById('repairStatus').textContent = log.length ? log.join(' / ') : '修理対象艦なし';
+  placeAllShips();
+  renderLocShipList();
+  return log;
+}
+
+function chooseOnlinePort(ship, ports){
+  if(ports.length < 2) return Promise.resolve(ports[0] || ship.homePort || HOME_PORT[ship.country]);
+  return onlineAsk(ship.side, `${ship.name}（${locLabel(ship.location)}）の帰還先`,
+    ports.map(port => ({ label: PORT_LABEL[port] || port, value: port })));
+}
+
+async function returnOnlineAxisShips(allShips, options){
+  const ships = options.autoDefault ? allShips.filter(ship => SEAS[ship.location]) : allShips;
+  for(const ship of ships){
+    const ports = getReturnPorts(ship);
+    const origin = ship.location;
+    const eligible = !ship.forcedReturn && ship.country === 'DE' && currentTurn <= 3 &&
+      (origin === 'NorthAtlantic' || origin === 'SouthAtlantic');
+    const choices = ports.map(port => ({
+      label: (PORT_LABEL[port] || port) + (port === 'France' && currentTurn === 6 ? '（次ターン除去）' : ''),
+      value: port
+    }));
+    if(eligible) choices.push({ label: '洋上補給を試みる', value: 'refuel' });
+    const port = choices.length > 1 ? await onlineAsk('axis', `${ship.name}（${locLabel(origin)}）の帰還先`, choices)
+      : choices[0]?.value || ship.homePort || HOME_PORT[ship.country];
+    if(port === 'refuel'){
+      const roll = rollD6();
+      if(roll <= 6 - currentTurn) ship.refuelTurn = currentTurn;
+      else ship.location = 'Neutral';
+      logCombatLine(`${ship.name}: 洋上補給 ⚂${roll} → ${locLabel(ship.location)}`);
+    } else {
+      ship.location = port;
+    }
+    if(ship.location === 'Neutral') ship.arrivedNeutralTurn = currentTurn;
+    ship.atDock = false;
+  }
+}
+
+async function askOnlineTargetPlans(title, orders){
+  const requests = orders.filter(order => order.shooters.length && order.targets.length);
+  if(!requests.length) return [];
+  const plans = {};
+  for(const { side, shooters, targets, lockedTargets = [], unlockAfter = [], uniqueTargets = false, choicesByShooter } of requests){
+    targets.forEach(ensureCombatRow);
+    shooters.filter(ship => ship.side).forEach(ensureCombatRow);
+    plans[side] = {
+      title: wasL(title), kind: 'targets',
+      shooters: shooters.map(ship => ({
+        id: ship.id, label: wasL(ship.atk ? `${ship.name}（${ship.atk}発）` : ship.name),
+        ...(choicesByShooter ? { choices: choicesByShooter.get(ship.id) } : {})
+      })),
+      targets: targets.map(ship => ({
+        id: ship.id, label: wasL(`${ship.name} ${ship.atk}-${ship.def}-${ship.spd}　損害 ${ship.damage || 0}`)
+      })),
+      lockedTargets, unlockAfter, uniqueTargets
+    };
+  }
+  setPhaseLabel(title);
+  const answers = await window.WAS_ONLINE.askPlans(plans, { share: false });
+  return requests.flatMap(({ side, shooters, targets }) => {
+    const chosen = answers[side];
+    const plan = plans[side];
+    const byId = new Map(targets.map(ship => [ship.id, ship]));
+    const seen = new Set();
+    if(!Array.isArray(chosen) || chosen.length !== shooters.length) throw new Error('射撃目標の数が一致しません。');
+    return shooters.map((ship, index) => {
+      const id = chosen[index];
+      const target = byId.get(id);
+      const choices = plan.shooters[index].choices;
+      if(!target || (choices && !choices.includes(id)) || (plan.uniqueTargets && seen.has(id)) ||
+         (plan.lockedTargets.includes(id) && !plan.unlockAfter.every(required => seen.has(required)))){
+        throw new Error('選択できない射撃目標です。');
+      }
+      seen.add(id);
+      return { ship, target };
+    });
+  });
+}
+
+async function revealOnlineFireOrders(assignments, title){
+  if(!assignments.length) return;
+  const targetsByShip = new Map();
+  for(const { ship, target } of assignments){
+    if(!targetsByShip.has(ship.id)) targetsByShip.set(ship.id, []);
+    targetsByShip.get(ship.id).push(target.name);
+  }
+  for(const [id, targets] of targetsByShip){
+    const slot = document.getElementById(`cs-dc-${id}`);
+    if(!slot) continue;
+    const arrow = document.createElement('span');
+    arrow.textContent = `→${targets.join('・')}`;
+    arrow.style.color = '#aac';
+    slot.replaceChildren(arrow);
+  }
+  setPhaseLabel(title);
+  await window.WAS_ONLINE.flushCombatView?.();
+  await wait(1100);
+}
+
+async function declareOnlineSurfaceFire(seaKey, alliedShooters, axisShooters, decl, pending){
+  const order = (side, shooters, enemySide) => {
+    const { normal, convoy, cv } = surfaceTargetPools(enemySide, seaKey);
+    const open = [...normal, ...convoy];
+    return {
+      side, shooters, targets: [...open, ...cv],
+      lockedTargets: cv.map(ship => ship.id), unlockAfter: open.map(ship => ship.id)
+    };
+  };
+  const assignments = await askOnlineTargetPlans('水上戦闘の射撃目標を決める', [
+    order('allies', alliedShooters, 'axis'), order('axis', axisShooters, 'allies')
+  ]);
+  async function addAttack({ ship, target:carrier }){
+    addDeclared(decl, ship, carrier, pending[ship.side]);
+    if(carrier.type !== 'CV' || carrier._cvDeclared || carrier.atk < 1 || carrier.sunk || carrier.disabled) return;
+    const { normal, convoy, cv } = surfaceTargetPools(ship.side, seaKey);
+    const targets = [...normal, ...convoy];
+    const fired = pending[carrier.side].firedAtBy[carrier.side];
+    if(targets.every(target => fired.has(target.id))) targets.push(...cv);
+    const [response] = await askOnlineTargetPlans('空母の即時反撃の目標を決める', [{
+      side: carrier.side, shooters: [carrier], targets
+    }]);
+    if(response) addDeclared(decl, response.ship, response.target, pending[carrier.side]);
+  }
+  // 通常射撃は両軍が確定してから、連合軍→枢軸軍の宣言順と空母の即時反撃を再現する。
+  for(const attack of assignments.filter(({ ship }) => ship.side === 'allies')) await addAttack(attack);
+  const axisOrders = assignments.filter(({ ship }) => ship.side === 'axis');
+  const replacements = await unlockOnlineCarrierTargets(seaKey, axisOrders, pending.axis.firedAtBy.axis);
+  for(const attack of axisOrders){
+    await addAttack({ ship:attack.ship, target:replacements.get(attack.ship.id) || attack.target });
+  }
+  const caption = new Set(assignments.map(({ ship }) => ship.side)).size === 2 ? '両軍の射撃目標を確定' : '射撃目標を確定';
+  await revealOnlineFireOrders(decl, caption);
+}
+
+async function unlockOnlineCarrierTargets(seaKey, orders, counterTargets){
+  const { normal, convoy, cv } = surfaceTargetPools('allies', seaKey);
+  if(!orders.length || !counterTargets.size || !cv.length) return new Map();
+  const required = [...normal, ...convoy].map(ship => ship.id);
+  const earlier = new Set();
+  const afterCounters = new Set(counterTargets);
+  const targets = new Map(cv.map(ship => [ship.id, ship]));
+  const shooters = [];
+  const choicesByShooter = new Map();
+  for(const { ship, target } of orders){
+    // すでに前の砲撃と即時反撃で通常目標がすべて覆われた場合だけ変更できる。
+    // 確定済みの後続射撃に必要な保護解除の条件は崩さない。
+    if(required.every(id => afterCounters.has(id)) && !required.every(id => earlier.has(id))){
+      shooters.push(ship);
+      targets.set(target.id, target);
+      choicesByShooter.set(ship.id, [target.id, ...cv.map(carrier => carrier.id)]);
+    }
+    earlier.add(target.id);
+    afterCounters.add(target.id);
+  }
+  const revised = await askOnlineTargetPlans('即時反撃で選べる空母が増えました。目標を確認', [{
+    side:'axis', shooters, targets:[...targets.values()], choicesByShooter
+  }]);
+  return new Map(revised.map(({ ship, target }) => [ship.id, target]));
+}
+
+async function askOnlineGroupPlans(requests){
+  const plans = Object.fromEntries(requests.filter(({ shooters }) => shooters.length).map(({ side, title, shooters, targets }) => [
+    side, { title:wasL(title), kind:'groups', shooters, targets, lockedTargets:[], unlockAfter:[], uniqueTargets:false }
+  ]));
+  if(!Object.keys(plans).length) return {};
+  setPhaseLabel('艦の行動を選択中');
+  const result = await window.WAS_ONLINE.askPlans(plans, { share: false });
+  for(const [side, { shooters }] of Object.entries(plans)){
+    const values = result[side];
+    if(!Array.isArray(values) || values.length !== shooters.length ||
+      values.some((value, index) => !shooters[index].choices.includes(value))){
+      throw new Error('選択できない割り当てです。');
+    }
+  }
+  return result;
+}
+
+async function assignOnlineRetreatGroups(fleets){
+  const ids = ['A', 'B', 'C'];
+  const targets = ids.map(id => ({ id, label: wasL(`グループ${id}`) }));
+  const assigned = await askOnlineGroupPlans(fleets.map(({ side, ships, name }) => {
+    ships.forEach(ensureCombatRow);
+    const shooters = ships.map(ship => ({ id:ship.id, label:ship.name, choices:ids }));
+    return { side, title:`${name}の撤退グループを決める`, shooters, targets };
+  }));
+  return Object.fromEntries(fleets.map(({ side, ships }) => {
+    const groups = new Map();
+    ships.forEach((ship, index) => {
+      const group = assigned[side][index];
+      ship.group = group;
+      if(!groups.has(group)) groups.set(group, []);
+      groups.get(group).push(ship);
+    });
+    return [side, [...groups.values()]];
+  }));
+}
+
+async function splitOnlineRetreatGroups(ships, sideName){
+  if(!ships.length) return [];
+  const side = ships[0].side;
+  return (await assignOnlineRetreatGroups([{ side, ships, name:sideName }]))[side];
+}
+
+async function chooseOnlinePursuit(retreatGroups, sea, side, sideName){
+  const ships = SHIPS.filter(ship => ship.location === sea && ship.side === side &&
+    !ship.sunk && !ship.returnPending && ship.type !== 'UBOAT');
+  const groupTargets = retreatGroups.map((group, index) => ({
+    id: String(index), label: wasL(`グループ${group[0]?.group || index + 1}（${group.map(enemy => enemy.name).join('・')}）`)
+  }));
+  const eligible = ships.map(ship => ({
+    ship, groups: groupTargets.filter(({ id }) => retreatGroups[Number(id)].some(enemy => ship.spd >= enemy.spd))
+  })).filter(entry => entry.groups.length);
+  if(!eligible.length) return {};
+  const includedGroups = new Set(eligible.flatMap(entry => entry.groups.map(group => group.id)));
+  const targets = [{ id:'stay', label:wasL('追撃しない') }, ...groupTargets.filter(group => includedGroups.has(group.id))];
+  const shooters = eligible.map(({ ship, groups }) => ({
+    id: ship.id, label: ship.name, choices: ['stay', ...groups.map(({ id }) => id)]
+  }));
+  eligible.forEach(({ ship }) => ensureCombatRow(ship));
+  const assigned = await askOnlineGroupPlans([{ side, title:`${sideName}の追撃先を決める`, shooters, targets }]);
+  const result = {};
+  assigned[side].forEach((id, index) => {
+    if(id !== 'stay') (result[Number(id)] ??= []).push(eligible[index].ship);
+  });
+  return result;
+}
+
+function publishOnlineAction(action){
+  if(!onlineMayAct() || onlineResolving) return;
+  return window.WAS_ONLINE.runAction(async () => {
+    onlineResolving = true;
+    renderOnlineControls(false);
+    try {
+      await action();
+    } finally {
+      onlineResolving = false;
+    }
+  });
+}
+
+function startWithOptionsCommand(){
+  if(!onlineGame()) return startWithOptions();
+  return publishOnlineAction(async () => {
+    startWithOptions();
+    onlineSetup = true;
+    await window.WAS_ONLINE.commit(onlineActor());
+  });
+}
+
+function advancePhaseCommand(){
+  if(resignedGuard()) return;
+  if(!onlineGame()) return advancePhase();
+  if(!onlineSetup || phaseIdx >= 9) return;
+  return publishOnlineAction(async () => {
+    if(phaseIdx === 6 && combatInProgress){
+      await runOnlineCombatPhase();
+      await window.WAS_ONLINE.commit('axis');
+      return;
+    }
+    const before = phaseIdx;
+    await advancePhase();
+    if(phaseIdx === before) return;
+    const next = phaseIdx === 2 ? 'allies' : 'axis';
+    await window.WAS_ONLINE.commit(next);
+  });
+}
+
+function executeMoveCommand(){
+  if(!onlineGame()) return executeMove();
+  if(!onlineSetup || ![2, 3].includes(phaseIdx)) return;
+  return publishOnlineAction(async () => {
+    if(executeMove()) await window.WAS_ONLINE.commit(onlineActor());
+  });
+}
+
+function endTurnCommand(){
+  if(resignedGuard() || phaseIdx < 9) return;
+  if(!onlineGame()) return endTurn();
+  return publishOnlineAction(async () => {
+    const finished = currentTurn >= 8;
+    endTurn();
+    hasEnded = finished;
+    await window.WAS_ONLINE.commit('axis', finished ? 'finished' : undefined);
+  });
+}
+
+function resignGameCommand(){
+  if(!onlineGame()) return resignGame();
+  return publishOnlineAction(async () => {
+    if(!confirm(wasL('投了しますか？'))) return;
+    window.gameResigned = { turn: currentTurn, side: onlineActor() };
+    hasEnded = true;
+    await window.WAS_ONLINE.commit(onlineActor(), 'finished');
+  });
+}
+
+function renderOnlineControls(active){
+  if(!onlineGame()) return;
+  const canPlay = active && !onlineResolving && !hasEnded && onlineSetup;
+  const advance = document.getElementById('onlineAdvanceBtn');
+  advance.disabled = !canPlay || phaseIdx >= 9;
+  advance.textContent = wasL(combatInProgress && phaseIdx === 6 ? '戦闘を再開' : '次フェイズ▶');
+  document.getElementById('endTurnBtn').disabled = !canPlay || phaseIdx < 9;
+  document.getElementById('onlineMoveBtn').disabled = !canPlay || ![2, 3].includes(phaseIdx);
+  document.getElementById('onlineResignBtn').disabled = !canPlay;
+  const outcome = document.getElementById('onlineOutcome');
+  outcome.hidden = !hasEnded;
+  if(hasEnded){
+    const resigned = window.gameResigned?.side;
+    const winner = resigned ? (resigned === 'axis' ? '連合の勝ち' : '枢軸の勝ち')
+      : (poc > 0 ? '連合の勝ち' : poc < 0 ? '枢軸の勝ち' : '引き分け');
+    outcome.textContent = `${wasL(winner)}（POC ${poc >= 0 ? '+' : ''}${poc}）`;
+  }
+}
+
+function setOnlineContext(seat, active, waiting){
+  if(!onlineGame()) return;
+  if(seat === 'axis' || seat === 'allies') humanSide = seat;
+  aiSide = null;
+  document.querySelectorAll('[onclick="saveGameToFile()"], [onclick="pickLoadFile()"], #seaResetHeading, #seaResetButtons, #soloSeatHeading, #soloSeatPicker').forEach(element => { element.style.display = 'none'; });
+  document.getElementById('onlineLogBtn').style.display = '';
+  document.getElementById('optionStartModal').style.display = active && !onlineSetup ? 'flex' : 'none';
+  document.getElementById('onlineSetupBtn').disabled = !active || onlineSetup;
+  if(active && !onlineSetup) showBritishSetupIfAvailable();
+  renderPhaseBar();
+  renderOnlineControls(active && !waiting);
+  renderPortButtons(); renderLocShipList(); renderDestButtons();
+}
+
+function snapshotOnlineGame(){
+  const data = buildSaveData();
+  delete data.rep;
+  delete data.vars.gameId;
+  delete data.vars.humanSide;
+  delete data.vars.aiSide;
+  data.vars.onlineSetup = onlineSetup;
+  data.vars.hasEnded = hasEnded;
+  data.vars.combatInProgress = combatInProgress;
+  data.vars.alliedLbaSelection = alliedLbaSelection;
+  data.vars.alliedLbaReady = alliedLbaReady;
+  const boardText = value => String(value).replace(/[<>"'&`\\\u0000-\u001f\u007f]/g, ' ').slice(0, 4096);
+  data.vars.combatLog = combatLog.map(entry => ({
+    turn: entry.turn, sea: boardText(entry.sea), type: boardText(entry.type),
+    lines: entry.lines.slice(-500).map(boardText)
+  })).slice(-120);
+  data.vars.convoyPocLog = convoyPocLog.map(boardText);
+  data.vars.pendingAxisDisabledForUI = pendingAxisDisabledForUI.map(entry => entry.shipId);
+  return data;
+}
+
+const onlineShipNumbers = ['atk', 'atkOrig', 'def', 'spd', 'spdOrig', 'air', 'damage', 'arrivedNeutralTurn', 'refuelTurn', 'turnsAtSea', 'airHitTurn'];
+const onlineShipFlags = ['_cvDeclared', '_toMalta', 'atDock', 'canMoveThisTurn', 'disabled', 'disabledThisTurn', 'englandByChoice', 'failedMove', 'forcedReturn', 'fromMalta', 'landed', 'movedThisTurn', 'oobRemoved', 'removed', 'returnPending', 'sunk', 'twoAreaPending', 'usEntered'];
+const onlineShipLocations = ['location', 'homePort', 'originThisTurn', 'sunkAt'];
+function restoreOnlineGame(snapshot, seat){
+  const vars = snapshot.vars;
+  const savedShips = new Map(snapshot.ships.map(ship => [ship.id, ship]));
+  const ships = [...onlineShipDefaults.values()].map(original => {
+    const saved = savedShips.get(original.id);
+    if(!saved) return { ...original };
+    const ship = { ...original };
+    for(const field of onlineShipNumbers) if(Number.isFinite(saved[field])) ship[field] = saved[field];
+    for(const field of onlineShipFlags) if(typeof saved[field] === 'boolean') ship[field] = saved[field];
+    for(const field of onlineShipLocations){
+      const location = saved[field];
+      if(location === null || Object.hasOwn(PORTS, location) || Object.hasOwn(SEAS, location) || /^(?:T[1-8]|sunk)$/.test(location)) ship[field] = location;
+    }
+    if(original.country === 'IT' && (saved.side === 'allies' || saved.side === 'axis')) ship.side = saved.side;
+    if(['allies', 'DE'].includes(saved.controlledBy)) ship.controlledBy = saved.controlledBy;
+    if(['A', 'B', 'C'].includes(saved.group)) ship.group = saved.group;
+    return ship;
+  });
+  onlineSetup = Boolean(vars.onlineSetup);
+  hasEnded = Boolean(vars.hasEnded);
+  combatInProgress = Boolean(vars.combatInProgress);
+  alliedLbaReady = Boolean(vars.alliedLbaReady);
+  combatArea = null;
+  closeCombatModal();
+  applySaveData({
+    ships,
+    vars: {
+      ...vars,
+      retreatedSeas: Array.isArray(vars.retreatedSeas) ? vars.retreatedSeas : [],
+      combatDone: vars.combatDone && typeof vars.combatDone === 'object' ? vars.combatDone : {},
+      combatLog: Array.isArray(vars.combatLog) ? vars.combatLog.filter(entry => Array.isArray(entry?.lines)) : [],
+      pendingAxisDisabledForUI: Array.isArray(vars.pendingAxisDisabledForUI) ? vars.pendingAxisDisabledForUI : []
+    }
+  }, seat || null);
+}
+
+window.WAS_GAME = {
+  snapshot: snapshotOnlineGame,
+  restore: restoreOnlineGame,
+  phase: () => phaseIdx,
+  setOnlineContext
+};
 
 // === 初期化呼び出し（全定義の後で実行） ===
 renderPortButtons();
@@ -7123,5 +7762,10 @@ placeAllShips();
 setPhase('move');
 renderPhaseBar();
 </script>
+<script src="../online-lobby/combat-plans.js"></script>
+<script src="../online-lobby/combat-view.js"></script>
+<script src="../online-lobby/online-saves.js"></script>
+<script src="../online-lobby/room-chat.js"></script>
+<script src="online.js"></script>
 </body>
 </html>

@@ -1,0 +1,532 @@
+(function () {
+  'use strict';
+
+  const params = new URLSearchParams(location.search);
+  const roomId = params.get('room');
+  const enabled = Boolean(roomId);
+  const spectating = params.get('spectate') === '1';
+  const demoSeat = params.get('demoSeat');
+  const english = () => (params.get('lang') || document.documentElement.lang).startsWith('en');
+  const tr = (ja, en) => english() ? en : ja;
+  const seatName = seat => seat === 'allies' ? tr('連合軍', 'Allies') : tr('枢軸軍', 'Axis');
+  const lobby = '../online-lobby/index.html' + (params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : '');
+  const endpoint = '/api/rooms/' + encodeURIComponent(roomId || '');
+  const sides = new Set(['allies', 'axis']);
+  const requestedSeat = sides.has(params.get('seat')) ? params.get('seat') : null;
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  let credentials = null;
+  let room = null;
+  let appliedRevision = -1;
+  let busy = false;
+  let online = false;
+  let polling = false;
+  let errorText = '';
+  let decisionText = '';
+  let dialog = null;
+  let status = null;
+  const playerNames = {};
+  let saveButton = null;
+  let loadButton = null;
+  let fileStatus = null;
+  let transferring = false;
+  let spectatorViewButton = null;
+  let joinNotice = null;
+  let joinNoticeText = null;
+  let titleBeforeJoin = null;
+  let titleWithNotice = null;
+  let activePrompt = null;
+  let clearAfterReconnect = false;
+  let combatView = null;
+  let chat = null;
+  let pollingPlans = false;
+
+  function readCredentials() {
+    if (spectating) return null;
+    if (!sides.has(demoSeat)) return window.WAS_ONLINE_SAVES.readSeat(roomId, requestedSeat);
+    try {
+      const key = 'wasOnlineRoom:' + roomId + ':demo:' + demoSeat;
+      const data = JSON.parse(sessionStorage.getItem(key));
+      return data && data.id === roomId && data.seat === demoSeat
+        && typeof data.token === 'string' ? data : null;
+    } catch {
+      return null;
+    }
+  }
+  function hasControl() {
+    if (!online || !room?.seat || room.seat !== room.activeSeat) return false;
+    return room.status === 'playing' || (room.status === 'waiting' && !room.snapshot);
+  }
+  function canAct() { return !enabled || (hasControl() && !busy); }
+  function make(tag, className, label) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (label) el.textContent = label;
+    return el;
+  }
+  function gameContext() {
+    window.WAS_GAME?.setOnlineContext(room?.seat || null, hasControl(), !room?.snapshot);
+  }
+  function setSpectatorMap(viewingMap) {
+    document.body.classList.toggle('was-spectator-map', viewingMap);
+    spectatorViewButton.textContent = viewingMap ? tr('戦闘画面へ', 'Return to battle') : tr('盤面を見る', 'View map');
+    spectatorViewButton.setAttribute('aria-pressed', String(viewingMap));
+    if (!viewingMap) document.getElementById('modal')?.classList.remove('show');
+  }
+  function dismissJoinNotice() {
+    joinNotice.hidden = true;
+    if (document.title === titleWithNotice) document.title = titleBeforeJoin;
+    titleWithNotice = null;
+  }
+  function showOpponentJoin(previous, next) {
+    if (!joinNotice || !next.seat || previous?.seat !== next.seat || previous.status !== 'waiting' || next.status !== 'playing') return;
+    const side = next.seat === 'axis' ? 'allies' : 'axis';
+    const name = next.seats?.[side]?.name;
+    if (!name || previous.seats?.[side]) return;
+    joinNoticeText.textContent = tr(`${name}さんが参加しました`, `${name} joined the match`);
+    joinNotice.hidden = false;
+    titleBeforeJoin = document.title;
+    titleWithNotice = tr('対戦相手が参加', 'Opponent joined') + ' ｜ ' + titleBeforeJoin;
+    document.title = titleWithNotice;
+  }
+  function updateStatus() {
+    if (!status) return;
+    let message = tr('オンラインの部屋に接続中', 'Connecting to the room');
+    if (room) {
+      const identity = room.seat ? seatName(room.seat) : tr('観戦', 'Spectator');
+      let progress = tr('対戦相手を待っています', 'Waiting for an opponent');
+      if (room.status === 'playing') {
+        if (!room.snapshot) progress = room.seat
+          ? tr('相手参加済み · 開始操作を待っています', 'Opponent joined · Waiting for setup')
+          : tr('ホストの開始操作を待っています', 'Waiting for the host to start');
+        else if (busy) progress = tr('処理中', 'Action in progress');
+        else progress = tr(seatName(room.activeSeat) + 'の操作待ち', seatName(room.activeSeat) + ' to act');
+      }
+      if (room.status === 'finished') progress = tr('対戦終了', 'Match finished');
+      message = identity + ' · ' + progress;
+    }
+    status.textContent = errorText || decisionText || message;
+    status.classList.toggle('connection-warning', Boolean(errorText));
+    for (const side of sides) {
+      const name = room?.seats?.[side]?.name ?? tr('参加待ち', 'Waiting');
+      if (playerNames[side].textContent !== name) playerNames[side].textContent = name;
+    }
+    if (saveButton) {
+      saveButton.disabled = transferring || !room?.seat || !room.snapshot || room.status === 'finished';
+      loadButton.disabled = transferring;
+    }
+    if (spectatorViewButton) {
+      const inCombat = room?.snapshot?.vars?.phaseIdx === 6 && room.snapshot.vars.combatInProgress;
+      spectatorViewButton.hidden = !inCombat;
+      if (!inCombat && document.body.classList.contains('was-spectator-map')) setSpectatorMap(false);
+    }
+  }
+  async function request(suffix, method = 'GET', payload) {
+    const headers = { Accept: 'application/json' };
+    if (credentials) headers.Authorization = 'Bearer ' + credentials.token;
+    if (payload !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(endpoint + suffix, {
+      method, headers, cache: 'no-store',
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+    const data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.message || ('HTTP ' + response.status)), { status: response.status });
+    return data;
+  }
+  function apply(data, restore = true) {
+    const previous = room;
+    if (!room || data.revision >= room.revision) room = data;
+    const authoritative = room;
+    if (restore && !busy && authoritative.snapshot && authoritative.revision !== appliedRevision) {
+      window.WAS_GAME?.restore(authoritative.snapshot, authoritative.seat || null);
+      appliedRevision = authoritative.revision;
+    }
+    online = true;
+    gameContext();
+    updateStatus();
+    showOpponentJoin(previous, authoritative);
+    combatView?.updateRoom(authoritative.prompt);
+    chat?.updateRoom(authoritative);
+    if (!busy) showIncomingPrompt(authoritative.prompt);
+  }
+  async function refresh() {
+    if (polling) return;
+    polling = true;
+    try {
+      const data = await request('');
+      if (clearAfterReconnect && data.status === 'playing' && data.seat && data.seat === data.activeSeat) {
+        if (data.prompt) {
+          await request('/prompt', 'DELETE', { revision: data.revision });
+          data.prompt = null;
+        }
+        if (data.snapshot?.vars?.combatInProgress) {
+          await request('/plans', 'DELETE', { revision: data.revision });
+          await request('/dice', 'DELETE', { revision: data.revision });
+          await request('/combat-view', 'POST', { revision: data.revision, frame: { visible: false } });
+        }
+      }
+      clearAfterReconnect = false;
+      errorText = '';
+      apply(data);
+    } catch (error) {
+      online = false;
+      if (error.status === 404) errorText = tr('部屋が見つかりません。ロビーに戻ってください。', 'Room not found. Return to the lobby.');
+      else if (error.status === 401 || error.status === 403) errorText = tr('参加情報を確認できません。ロビーに戻ってください。', 'Could not verify your seat. Return to the lobby.');
+      else errorText = tr('接続を確認しています。', 'Reconnecting…');
+      gameContext();
+      updateStatus();
+    } finally {
+      polling = false;
+    }
+  }
+  async function commit(nextSeat, statusName) {
+    if (!enabled) return;
+    const snapshot = window.WAS_GAME.snapshot();
+    const data = await request('/state', 'POST', {
+      revision: room.revision, snapshot, activeSeat: nextSeat || room.activeSeat, status: statusName,
+    });
+    appliedRevision = data.revision;
+    apply(data, false);
+  }
+  async function publishDice(check) {
+    if (!enabled) return;
+    return request('/dice', 'POST', {
+      revision: room.revision, actor: check.actor, target: check.target,
+      phase: check.phase, rolls: check.rolls, result: check.result,
+    });
+  }
+  async function refreshPlan() {
+    if (pollingPlans || !room?.seat || room.seat === room.activeSeat) return;
+    if (!combatView?.isCombat()) {
+      combatView?.updatePlan(null);
+      return;
+    }
+    pollingPlans = true;
+    try {
+      const plan = await request('/plans');
+      if (combatView.isCombat()) combatView.updatePlan(plan.id ? plan : null);
+    } catch {
+      // Keep the draft while the connection recovers.
+    } finally {
+      pollingPlans = false;
+    }
+  }
+
+  async function askPlans(plans) {
+    if (!plans.allies && !plans.axis) return { allies: [], axis: [] };
+    const revision = room.revision;
+    const started = await request('/plans', 'POST', { revision, plans });
+    combatView.updatePlan(started);
+    try {
+      for (const until = Date.now() + 10 * 60 * 1000; Date.now() < until;) {
+        await delay(450);
+        let plan;
+        try {
+          plan = await request('/plans');
+        } catch (error) {
+          if (!error.status || error.status >= 500) continue;
+          throw error;
+        }
+        if (plan.id !== started.id) throw new Error(tr('選択はすでに終了しました。', 'Planning has ended.'));
+        combatView.updatePlan(plan);
+        if (plan.answers) return plan.answers;
+      }
+      throw new Error(tr('相手の決定を待つ時間を超えました。', 'Timed out waiting for confirmation.'));
+    } finally {
+      combatView.updatePlan(null);
+      await request('/plans', 'DELETE', { revision }).catch(() => {});
+    }
+  }
+  async function runAction(action) {
+    if (!canAct()) return;
+    busy = true;
+    updateStatus();
+    try {
+      return await action();
+    } catch (error) {
+      // A failed or uncertain write must not leave an unsynchronized board playable.
+      clearAfterReconnect = true;
+      online = false;
+      if (room?.snapshot) {
+        window.WAS_GAME.restore(room.snapshot, room.seat);
+        appliedRevision = room.revision;
+      }
+      errorText = error.message || tr('操作を共有できませんでした。', 'Could not share the action.');
+      updateStatus();
+      console.error('War at Sea online:', error);
+    } finally {
+      busy = false;
+      gameContext();
+      updateStatus();
+      if (!online || !polling) void refresh();
+    }
+  }
+  function showQuestion(question, options, choose) {
+    const title = dialog.querySelector('h2');
+    const choices = dialog.querySelector('.was-online-choices');
+    title.textContent = question;
+    choices.replaceChildren();
+    for (const option of options) {
+      const button = make('button', '', String(option.label));
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        const all = [...choices.querySelectorAll('button')];
+        all.forEach(item => { item.disabled = true; });
+        try {
+          await choose(option.value);
+        } catch (error) {
+          errorText = error.message;
+          updateStatus();
+          dialog.querySelector('.was-online-question-error').textContent = error.message;
+          all.forEach(item => { item.disabled = false; });
+        }
+      });
+      choices.appendChild(button);
+    }
+    dialog.querySelector('.was-online-question-error').textContent = '';
+    if (!dialog.open) dialog.showModal();
+  }
+  function closeQuestion() {
+    if (dialog.open) dialog.close();
+  }
+  function showIncomingPrompt(prompt) {
+    if (combatView?.isCombat()) {
+      if (activePrompt !== null) closeQuestion();
+      activePrompt = null;
+      return;
+    }
+    if (!room?.seat || !prompt || prompt.seat !== room.seat || Object.hasOwn(prompt, 'answer')) {
+      if (activePrompt !== null) closeQuestion();
+      activePrompt = null;
+      return;
+    }
+    if (activePrompt === prompt.id) return;
+    activePrompt = prompt.id;
+    showQuestion(prompt.question, prompt.options, async value => {
+      await request('/answer', 'POST', { promptId: prompt.id, value });
+      closeQuestion();
+    });
+  }
+  async function ask(side, question, options, settings = {}) {
+    if (!options.length) throw new Error('No legal choice for ' + side);
+    const shared = combatView?.isCombat();
+    if (room.seat === side) {
+      if (shared) {
+        return new Promise(resolve => combatView.setDecision(side, question, options, {
+          ...settings, choose: value => { combatView.clearDecision(); resolve(value); },
+        }));
+      }
+      return new Promise(resolve => showQuestion(question, options, value => {
+        closeQuestion();
+        resolve(value);
+      }));
+    }
+    const { promptId } = await request('/prompt', 'POST', {
+      revision: room.revision, seat: side, question, options,
+    });
+    if (shared) {
+      combatView.setDecision(side, question, options, { ...settings, key: promptId });
+      await combatView.flush();
+    }
+    const until = Date.now() + 10 * 60 * 1000;
+    decisionText = tr(seatName(side) + 'に選択を依頼しました。', 'Waiting for a decision by ' + seatName(side));
+    updateStatus();
+    document.querySelector('.was-online-defer')?.remove();
+    const cancel = make('button', 'was-online-defer', tr('この操作を取り消す', 'Cancel this action'));
+    let canceled = false;
+    cancel.onclick = () => { canceled = true; cancel.disabled = true; };
+    status.after(cancel);
+    try {
+      while (Date.now() < until && !canceled) {
+        await delay(700);
+        const data = await request('');
+        if (data.prompt?.id !== promptId) throw new Error(tr('選択の依頼が終了しました。', 'The decision request was closed.'));
+        if (Object.hasOwn(data.prompt, 'answer')) return data.prompt.answer;
+      }
+      throw new Error(tr('選択を取り消しました。最後に共有した盤面に戻ります。', 'Decision canceled. Restoring the last shared board.'));
+    } finally {
+      cancel.remove();
+      if (shared) combatView.clearDecision();
+      decisionText = '';
+      updateStatus();
+    }
+  }
+  async function saveMatch() {
+    if (saveButton.disabled) return;
+    transferring = true;
+    fileStatus.textContent = tr('保存中', 'Saving…');
+    updateStatus();
+    try {
+      const save = await request('/save');
+      window.WAS_ONLINE_SAVES.download(save);
+      const vars = save.snapshot.vars;
+      fileStatus.textContent = vars.combatInProgress
+        ? tr(`第${vars.currentTurn}ターンの戦闘で、直前に確定した盤面を保存しました。`, 'Saved the latest confirmed battle position.')
+        : tr(`第${vars.currentTurn}ターンの確定盤面を保存しました。`, `Saved the confirmed Turn ${vars.currentTurn} position.`);
+    } catch (error) {
+      fileStatus.textContent = error.message;
+    } finally {
+      transferring = false;
+      updateStatus();
+    }
+  }
+  async function loadMatch(file) {
+    if (!file || transferring) return;
+    transferring = true;
+    fileStatus.textContent = tr('読み込み中', 'Loading…');
+    updateStatus();
+    try {
+      const restored = await window.WAS_ONLINE_SAVES.restore(file);
+      if (!window.WAS_ONLINE_SAVES.remember(restored)) {
+        throw new Error(tr('参加情報を保存できませんでした。', 'Could not save your seat in this browser.'));
+      }
+      const next = new URL(location.href);
+      next.searchParams.set('room', restored.id);
+      next.searchParams.set('seat', restored.seat);
+      next.searchParams.delete('demoSeat');
+      next.searchParams.delete('spectate');
+      let target = window;
+      if (sides.has(demoSeat)) {
+        try {
+          if (window.top.location.origin === location.origin &&
+             window.top.location.pathname.endsWith('/battle-demo.html')) target = window.top;
+        } catch {
+          // An embedded game may not have access to its parent page.
+        }
+      }
+      target.location.assign(next);
+    } catch (error) {
+      fileStatus.textContent = error.message;
+      transferring = false;
+      updateStatus();
+    }
+  }
+  function install() {
+    const top = document.getElementById('topbar') || document.getElementById('topBar');
+    const bar = make('div', 'was-online-bar');
+    const tools = make('div', 'was-online-tools');
+    const link = make('a', 'was-online-lobby-link', tr('オンラインロビー', 'Online lobby'));
+    link.href = lobby;
+    if (enabled) {
+      for (const id of ['toggleUnits', 'toggleForce', 'onlineLogBtn']) {
+        const control = document.getElementById(id);
+        if (control) tools.appendChild(control);
+      }
+      tools.appendChild(link);
+      status = make('span', 'was-online-status');
+      status.setAttribute('aria-live', 'polite');
+      bar.appendChild(status);
+      const names = make('div', 'was-online-player-names');
+      for (const side of sides) {
+        const player = make('span', 'was-online-player');
+        playerNames[side] = make('strong');
+        player.append(seatName(side) + ' ', playerNames[side]);
+        names.appendChild(player);
+      }
+      bar.appendChild(names);
+      if (!spectating) {
+        joinNotice = make('span', 'was-online-join-notice');
+        joinNotice.hidden = true;
+        joinNoticeText = make('span');
+        joinNoticeText.setAttribute('role', 'status');
+        const dismiss = make('button', 'locBtn', '×');
+        dismiss.type = 'button';
+        dismiss.setAttribute('aria-label', tr('参加通知を閉じる', 'Dismiss join notice'));
+        dismiss.onclick = dismissJoinNotice;
+        joinNotice.append(joinNoticeText, dismiss);
+        bar.appendChild(joinNotice);
+      }
+      if (spectating) {
+        spectatorViewButton = make('button', 'locBtn was-spectator-view');
+        spectatorViewButton.type = 'button';
+        spectatorViewButton.hidden = true;
+        spectatorViewButton.setAttribute('aria-controls', 'combatModal');
+        spectatorViewButton.onclick = () => setSpectatorMap(!document.body.classList.contains('was-spectator-map'));
+        setSpectatorMap(false);
+        tools.appendChild(spectatorViewButton);
+      } else {
+        saveButton = make('button', 'locBtn was-online-save', tr('保存', 'Save'));
+        saveButton.type = 'button';
+        saveButton.title = tr('対戦の確定済み盤面を保存します', 'Save the most recent confirmed game position');
+        saveButton.onclick = () => void saveMatch();
+        loadButton = make('button', 'locBtn was-online-load', tr('読み込み', 'Load'));
+        loadButton.type = 'button';
+        const file = make('input');
+        file.type = 'file';
+        file.accept = 'application/json,.json';
+        file.hidden = true;
+        loadButton.onclick = () => file.click();
+        file.onchange = () => {
+          const chosen = file.files[0];
+          file.value = '';
+          void loadMatch(chosen);
+        };
+        fileStatus = make('span', 'was-online-file-status');
+        fileStatus.setAttribute('role', 'status');
+        tools.append(saveButton, loadButton, file, fileStatus);
+      }
+      document.body.classList.add('was-online-sidebar');
+      document.getElementById('onlineResignBtn').parentElement.hidden = true;
+      document.getElementById('rightPane').appendChild(tools);
+      new ResizeObserver(() => {
+        document.body.style.setProperty('--was-online-tools-clearance', (tools.offsetHeight + 16) + 'px');
+      }).observe(tools);
+    } else {
+      bar.appendChild(link);
+    }
+    if (top) top.appendChild(bar);
+    else document.body.prepend(bar);
+    const css = make('style');
+    css.textContent = `
+      .was-online-bar {display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px; padding:5px 10px; background:#102b42; color:#e1f0f7; font-size:13px; position:relative; z-index:1101;}
+      .was-online-lobby-link {color:#b7e4ff; text-decoration:underline;}
+      body.was-online-sidebar #rightPane {display:flex;flex-direction:column;}
+      body.was-online-sidebar #rightPane > * {flex-shrink:0;}
+      .was-online-tools {position:sticky;bottom:0;z-index:1101;margin-top:auto;display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;
+        padding:6px 8px;border-top:1px solid #234;background:#13243a;font-size:13px;}
+      .was-online-tools button, .was-online-tools a {white-space:nowrap;}
+      .was-online-tools .was-online-file-status {flex-basis:100%;}
+      body.was-online-sidebar #combatModal {padding-bottom:var(--was-online-tools-clearance,48px);}
+      body.was-online-sidebar #combatModal .combat-box {max-height:min(88vh,calc(100% - 12px));}
+      .was-online-player-names {display:flex; flex-wrap:wrap; gap:3px 10px; min-width:0;}
+      .was-online-player {overflow-wrap:anywhere;}
+      .was-online-join-notice {display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border-radius:3px;background:#e7bf5b;color:#19202a;font-weight:bold;}
+      .was-online-join-notice[hidden] {display:none;}
+      .was-online-file-status:empty {display:none;}
+      .was-online-status.connection-warning {color:#ffd394;}
+      body.was-spectator-map #combatModal, body.was-spectator-map #combatOverlayFlash {display:none;}
+      .was-online-question {width:min(560px,calc(100% - 28px)); max-height:calc(100% - 28px); margin:auto; padding:20px; border:1px solid #5b819b; border-radius:8px; background:#102b42; color:#fff;}
+      .was-online-question::backdrop {background:#07151edb;}
+      .was-online-question h2 {font-size:18px; margin-bottom:10px; white-space:pre-line;}
+      .was-online-choices {display:grid; gap:6px;}
+      .was-online-choices button, .was-online-defer {padding:7px 10px; font:inherit; text-align:left; cursor:pointer;}
+      .was-online-question-error {color:#ffd394; margin-top:8px;}
+    `;
+    document.head.appendChild(css);
+    if (!enabled) return;
+    credentials = readCredentials();
+    dialog = make('dialog', 'was-online-question');
+    const heading = make('h2');
+    heading.id = 'was-online-question-heading';
+    dialog.setAttribute('aria-labelledby', heading.id);
+    dialog.addEventListener('cancel', event => event.preventDefault());
+    dialog.append(heading, make('div', 'was-online-choices'), make('p', 'was-online-question-error'));
+    document.body.appendChild(dialog);
+    combatView = window.WAS_COMBAT_VIEW.create({
+      request, currentRoom: () => room, translate: tr, seatName,
+      reportError: error => { errorText = error.message; updateStatus(); console.error(error); },
+    });
+    chat = window.WAS_ROOM_CHAT.create({ container: tools, request, translate: tr, seatName });
+    clearAfterReconnect = Boolean(credentials);
+    gameContext();
+    updateStatus();
+    void refresh();
+    setInterval(refresh, 1100);
+    setInterval(refreshPlan, 420);
+  }
+
+  window.WAS_ONLINE = { enabled, get seat() { return room?.seat || credentials?.seat || null; }, canAct, runAction, commit, ask, askPlans, publishDice, flushCombatView: () => combatView?.flush() };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
+  else install();
+})();

@@ -12,6 +12,7 @@ const LANG_EXACT = {
   '攻撃 ↓': 'Attack ↓',
   '防御 →': 'Defense →',
   '操作する側': 'Choose your side',
+  '操作する国': 'Choose your side',
   'シナリオ': 'Scenario',
   'シナリオを選ぶ': 'Choose a scenario',
   'エディタ': 'Editor',
@@ -1124,6 +1125,11 @@ const LANG_PATTERNS_SRC = [
   ["GROUP {0} が GROUP {1} を発見。夜間半減あり。", "GROUP {0} spotted GROUP {1}. Fire strength is still halved at night."],
   ["射撃カード {0#} → {1#}（{2}）", "Fire cards {0} → {1} ({2})"],
 ];
+const scenarioTitles = window.UF_I18N?.scenarioTitles || {};
+for (const [ja, en, it] of Object.values(scenarioTitles)) {
+  LANG_EXACT[ja] = en;
+  window.UF_I18N.it[en] = it;
+}
 for (const [ja, en, it] of window.UF_I18N?.scenarioUI || []) {
   LANG_PATTERNS_SRC.push([ja, en]);
   window.UF_I18N.it[en] = it;
@@ -1163,20 +1169,32 @@ const LANG_TERM_RE = new RegExp(
   Object.keys(LANG_TERMS).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const langCache = new Map();
 
-// ルールとセーブには元のシナリオ名を残し、表示名だけを日本語にする。
-function scenarioNameForDisplay(name) {
-  const titles = window.UF_I18N?.scenarioNamesJa;
-  const matchup = /^(.*) (US|GE|RUS|JAP|UK) vs (US|GE|RUS|JAP|UK)( JUNGLE RULES)?$/.exec(name);
-  const title = titles?.[matchup?.[1] ?? name];
-  if (!title) return name;
-  if (!matchup) {
-    LANG_EXACT[title] ??= name;
-    return title;
-  }
-  const sides = { US: 'アメリカ', GE: 'ドイツ', RUS: 'ソ連', JAP: '日本', UK: 'イギリス' };
+const scenarioNations = {
+  US: ['アメリカ', 'USA', 'Stati Uniti'],
+  GE: ['ドイツ', 'Germany', 'Germania'],
+  RUS: ['ソ連', 'Soviet Union', 'Unione Sovietica'],
+  JAP: ['日本', 'Japan', 'Giappone'],
+  UK: ['イギリス', 'Britain', 'Gran Bretagna'],
+  ITA: ['イタリア', 'Italy', 'Italia'],
+  FRA: ['フランス', 'France', 'Francia'],
+  FIN: ['フィンランド', 'Finland', 'Finlandia'],
+};
+
+// セーブとシナリオの定義には元の名前を残す。画面には翻訳切り替え用の日本語原文を渡す。
+function scenarioNameForDisplay(name, { includeMatchup = true } = {}) {
+  const matchup = /^(.*) ([A-Z]+) vs ([A-Z]+)( JUNGLE RULES)?$/.exec(name);
+  const title = matchup?.[1] ?? name;
+  if (!Object.hasOwn(scenarioTitles, title)) return name;
+  const [ja, en, it] = scenarioTitles[title];
+  if (!matchup || !includeMatchup) return ja;
   const [, , attacker, defender, jungle] = matchup;
-  const label = `${title}（${sides[attacker]}対${sides[defender]}${jungle ? '・ジャングル戦ルール' : ''}）`;
-  LANG_EXACT[label] = name;
+  const attack = scenarioNations[attacker];
+  const defense = scenarioNations[defender];
+  if (!attack || !defense) return ja;
+  const label = `${ja}（${attack[0]}対${defense[0]}${jungle ? '・ジャングル戦ルール' : ''}）`;
+  const english = `${en} (${attack[1]} vs ${defense[1]}${jungle ? ', jungle rules' : ''})`;
+  LANG_EXACT[label] = english;
+  window.UF_I18N.it[english] = `${it} (${attack[2]} contro ${defense[2]}${jungle ? ', regole della giungla' : ''})`;
   return label;
 }
 
@@ -1232,10 +1250,29 @@ try {
 
 // 文字ごとに元の日本語と英語を覚えておき、切り替えで戻せるようにする
 const langText = new WeakMap(), langAttributes = new WeakMap();
+const customScenarioTitles = new WeakMap();
+const customScenarioNameMarker = '\ue000';
+
+function setCustomScenarioTitle(element, source, name) {
+  const text = document.createTextNode('');
+  const custom = { source, name };
+  customScenarioTitles.set(text, custom);
+  applyCustomScenarioTitle(text, custom, LANG);
+  element.replaceChildren(text);
+}
+
+function applyCustomScenarioTitle(node, { source, name }, lang) {
+  const translated = lang === 'ja' ? source : langTranslate(source);
+  const value = translated.replace(customScenarioNameMarker, () => name);
+  if (node.nodeValue !== value) node.nodeValue = value;
+}
+
 const localizableAttributes = ['title', 'aria-label', 'placeholder', 'alt'];
 let langApplying = false;
 function langApplyText(node){
   if(node.parentNode && node.parentNode.classList && node.parentNode.classList.contains('lang-btn')) return; // 切り替えボタン自身は訳さない
+  const custom = customScenarioTitles.get(node);
+  if (custom) return applyCustomScenarioTitle(node, custom, LANG);
   const v = node.nodeValue;
   const rec = langText.get(node);
   if(rec && ((rec.lang === LANG && v === rec.en) || (v === rec.ja && LANG === 'ja'))) return;
@@ -1272,7 +1309,12 @@ function langApplyAll(){
 }
 function langRestoreAll(){
   langWalk(document.body, {
-    text: n => { const r = langText.get(n); if(r && n.nodeValue === r.en) n.nodeValue = r.ja; },
+    text: n => {
+      const custom = customScenarioTitles.get(n);
+      if (custom) return applyCustomScenarioTitle(n, custom, 'ja');
+      const r = langText.get(n);
+      if(r && n.nodeValue === r.en) n.nodeValue = r.ja;
+    },
     attribute: (el, name) => {
       const record = langAttributes.get(el)?.get(name);
       if(record && el.getAttribute(name) === record.en) el.setAttribute(name, record.ja);

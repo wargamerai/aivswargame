@@ -1,5 +1,9 @@
 // アップフロント: キャンペーンのシナリオ終了・戦間の画面
 // （index.html から切り出したもの。読み込む順番が大事: index.html の <script src> の順で読み込む）
+function campaignYearBattles(faction, year) {
+  return campaignRecords._meta?.yearBattles?.[faction]?.[year] ?? 0;
+}
+
 // ===== キャンペーン: シナリオ終了処理 (ルール準拠 §42) =====
 function endCampaignScenario(winner) {
   // 重複呼び出し防止（1シナリオ内で1回のみ集計）
@@ -12,6 +16,10 @@ function endCampaignScenario(winner) {
   if (!R || !C) return;
   const playerKey = getFactionKey(state.player);
   const playerWon = (winner === 'player');
+  const year = state.scenario?.campaignYear;
+  const battleNumber = state.scenario?.campaignBattleNumber;
+  // 対戦を途中保存して再開しても、同じ年・同じ戦は一度だけ集計する。
+  if (battleNumber && battleNumber !== campaignYearBattles(playerKey, year) + 1) return;
 
   // プレイヤー側の全兵士を集計
   const allCards = [];
@@ -73,6 +81,11 @@ function endCampaignScenario(winner) {
   // キャンペーン全体の戦数を加算
   if (!campaignRecords._meta) campaignRecords._meta = {};
   campaignRecords._meta.totalBattles = (campaignRecords._meta.totalBattles || 0) + 1;
+  if (battleNumber) {
+    const byFaction = campaignRecords._meta.yearBattles ??= {};
+    const byYear = byFaction[playerKey] ??= {};
+    byYear[year] = battleNumber;
+  }
   saveRecords();
   showInterimScreen(playerKey, playerWon);
 }
@@ -213,9 +226,9 @@ function showInterimScreen(factionKey, won) {
   });
   document.getElementById('interim-done').addEventListener('click', () => {
     ov.style.display = 'none';
-    // タイトルに戻る
     document.getElementById('game').classList.remove('active');
-    document.getElementById('faction-select').style.display = '';
+    if (state.scenario?.campaignBattleNumber) openCampaignScreen(factionKey);
+    else document.getElementById('faction-select').style.display = '';
   });
   // 気力使用ボタン
   document.querySelectorAll('.morale-spend-btn').forEach(btn => {
@@ -331,13 +344,20 @@ function interimRepair(factionKey) {
 
 function showFireResultOverlay(title, results, fireCard, cardLabels) {
   try { ufLogFire(title, results); } catch (e) {}
+  window.UF_ONLINE?.publishCombatResult?.('fire', title, results, fireCard, cardLabels);
+  return presentFireResultOverlay(title, results, fireCard, cardLabels);
+}
+function presentFireResultOverlay(title, results, fireCard, cardLabels, plainTitle = false) {
   // 直前のオーバーレイ処理を待ってから表示
   const next = (typeof _aiActionQueue !== 'undefined' ? _aiActionQueue : Promise.resolve())
-    .then(() => _showFireResultOverlayImpl(title, results, fireCard, cardLabels));
+    .then(() => _showFireResultOverlayImpl(title, results, fireCard, cardLabels, plainTitle));
   if (typeof _aiActionQueue !== 'undefined') _aiActionQueue = next.catch(() => {});
   return next;
 }
-function _showFireResultOverlayImpl(title, results, fireCard, cardLabels) {
+function _showFireResultOverlayImpl(title, results, fireCard, cardLabels, plainTitle = false) {
+  const escapeText = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
   return new Promise(resolve => {
     let ov = document.getElementById('fire-result-overlay');
     if (!ov) {
@@ -350,7 +370,7 @@ function _showFireResultOverlayImpl(title, results, fireCard, cardLabels) {
 
     let html = '<div style="display:flex;gap:12px;align-items:flex-start;max-height:90vh;">';
     html += '<div style="background:#222;border:2px solid #888;border-radius:8px;padding:20px;min-width:420px;max-width:700px;max-height:80vh;overflow-y:auto;">';
-    html += `<div style="font-size:16px;font-weight:bold;color:#ffeb3b;margin-bottom:10px;">${title}</div>`;
+    html += `<div style="font-size:16px;font-weight:bold;color:#ffeb3b;margin-bottom:10px;">${plainTitle ? escapeText(title).replace(/\n/g, '<br>') : title}</div>`;
     // ヘッダー行
     html += '<div style="display:flex;gap:4px;padding:2px 8px;font-size:11px;color:#888;margin-bottom:4px;">';
     html += '<span style="min-width:90px;">兵士</span>';
@@ -366,13 +386,13 @@ function _showFireResultOverlayImpl(title, results, fireCard, cardLabels) {
     results.forEach((r, idx) => {
       const pinLabel = r.wasPinned ? 'PIN' : '';
       html += `<div class="fire-row" style="display:flex;align-items:center;gap:4px;padding:5px 8px;margin-bottom:1px;background:#333;border-radius:3px;">`;
-      html += `<span style="color:#ccc;min-width:90px;font-size:13px;">${r.name}</span>`;
+      html += `<span style="color:#ccc;min-width:90px;font-size:13px;">${escapeText(r.name)}</span>`;
       html += `<span style="min-width:30px;text-align:center;font-size:11px;color:${r.wasPinned ? '#fd0' : '#555'};">${pinLabel}</span>`;
-      html += `<span style="min-width:35px;text-align:center;font-size:13px;color:#aaa;">${r.finalFP != null ? r.finalFP : ''}</span>`;
+      html += `<span style="min-width:35px;text-align:center;font-size:13px;color:#aaa;">${escapeText(r.finalFP)}</span>`;
       html += `<span class="rnc-cell" style="min-width:45px;text-align:center;font-weight:bold;font-size:13px;color:#888;">—</span>`;
       html += `<span class="sum-cell" style="min-width:35px;text-align:center;font-weight:bold;font-size:13px;color:#888;">—</span>`;
       html += `<span style="min-width:35px;text-align:center;font-size:13px;color:#adf;">${Number.isFinite(r.morale) ? r.morale : ''}</span>`;
-      html += `<span style="min-width:35px;text-align:center;font-size:13px;color:#faa;">${r.kia || ''}</span>`;
+      html += `<span style="min-width:35px;text-align:center;font-size:13px;color:#faa;">${escapeText(r.kia || '')}</span>`;
       html += `<span class="result-cell" style="min-width:70px;text-align:center;font-weight:bold;font-size:14px;color:#555;">—</span>`;
       html += '</div>';
     });
@@ -386,9 +406,9 @@ function _showFireResultOverlayImpl(title, results, fireCard, cardLabels) {
       html += '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;background:#222;border:2px solid #888;border-radius:8px;padding:16px;max-height:80vh;overflow-y:auto;">';
       if (!cardLabels) html += '<div style="font-size:12px;color:#aaa;">射撃カード</div>';
       for (const { card, label } of validFireCards) {
-        if (label) html += `<div style="font-size:14px;color:#eee;">${label}</div>`;
+        if (label) html += `<div style="font-size:14px;color:#eee;">${escapeText(label)}</div>`;
         const height = cardLabels && validFireCards.length > 1 ? 'min(260px, 32vh)' : '340px';
-        html += `<img src="${card.img}" style="height:${height};border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.5);">`;
+        html += `<img src="${escapeText(card.img)}" style="height:${height};border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,0.5);">`;
       }
       html += '</div>';
     }
@@ -1028,6 +1048,7 @@ async function _resolveFireActionInner() {
       (vehicle ? defMod + marshDefMod : 0);
     const judge = drawRandomReinforcementRnc('player');
     if (!judge) continue;
+    showJudgeCard(judge);
     const rncAbs = parseInt((judge.terrain && judge.terrain.range) || '0', 10) || 0;
     const isRed = judge.terrain && judge.terrain.rncColor === '赤';
     const rnc = isRed ? -rncAbs : rncAbs;
@@ -1061,8 +1082,7 @@ async function _resolveFireActionInner() {
     const tgtFac = tgt.side === 'player' ? state.player : state.ai;
     const tgtFlag = (tgtFac && tgtFac.flag) ? tgtFac.flag + ' ' : '';
     results.push({ i, name: tgtFlag + (def ? def.name : card.id), rnc, rncColor: isRed ? '赤' : '黒', result: actualResult, finalFP, sum: finalFP + rnc, morale, kia, wasPinned });
-    showJudgeCard(judge);
-    malfuncMod += checkMalfunction(judge, firingGroup, srcFacKey, distance, baseFP + malfuncMod);
+    malfuncMod += await checkMalfunction(judge, firingGroup, srcFacKey, distance, baseFP + malfuncMod);
     checkBreezeRemoveSmoke(judge); pushTerrainToDiscard(judge);
   }
 

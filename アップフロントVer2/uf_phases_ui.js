@@ -791,13 +791,21 @@ function endTerrainPlacementPhase() {
     return;
   }
   renderHands();
-  updateTurnBanner();
+  const banner = updateTurnBanner();
   if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced(true);
-  else if (state.currentTurn === 'ai') setTimeout(aiTurn, 800);
+  else if (state.currentTurn === 'ai') startAITurnAfterBanner(banner);
+  else {
+    offlinePlayerTurnStarting = true;
+    void banner.then(() => { offlinePlayerTurnStarting = false; });
+  }
 }
 
+let cancelTurnBanner;
+let offlinePlayerTurnStarting = false;
+
 function updateTurnBanner() {
-  if (state.phase !== 'play') return;
+  cancelTurnBanner?.();
+  if (state.phase !== 'play') return Promise.resolve();
   const isPlayer = state.currentTurn === 'player';
   const turnName = isPlayer ? state.player.name : state.ai.name;
   // オーバーレイ表示
@@ -812,7 +820,37 @@ function updateTurnBanner() {
   ov.style.border = isPlayer ? '2px solid #4af' : '2px solid #f66';
   ov.innerHTML = `<span style="font-size:16px;font-weight:bold;color:#fff;">${isPlayer ? '▶ あなたの手番' : '▶ ' + turnName + 'の手番'}</span>`;
   ov.style.opacity = '1';
-  setTimeout(() => { ov.style.opacity = '0'; }, 2500);
+  return new Promise(resolve => {
+    let fade;
+    const visible = setTimeout(() => {
+      ov.style.opacity = '0';
+      fade = setTimeout(finish, 400);
+    }, 2500);
+    function finish() {
+      clearTimeout(visible);
+      clearTimeout(fade);
+      ov.style.opacity = '0';
+      cancelTurnBanner = null;
+      resolve();
+    }
+    cancelTurnBanner = finish;
+  });
+}
+
+function startAITurnAfterBanner(banner) {
+  const deck = state.terrainDeck;
+  const turn = state.turnCount;
+  void banner.then(() => {
+    if (state.terrainDeck === deck && state.turnCount === turn &&
+        state.phase === 'play' && state.currentTurn === 'ai') return aiTurn();
+  }).catch(error => console.error('Up Front AI turn:', error));
+}
+
+function confirmUFJudgement(title, cards) {
+  const judge = Array.isArray(cards) ? cards.at(-1) : cards;
+  return presentAIAction(title, cards).then(() => {
+    if (judge) showJudgeCard(judge);
+  });
 }
 
 function getEffectiveHandMax(side) {
@@ -998,6 +1036,10 @@ function rallyAllWithPartner(side, index, card) {
     const key = side === 'player' ? 'actedGroups' : 'aiActedGroups';
     (state[key] ||= new Set()).add(partner);
   }
+  if (side === 'player') {
+    const names = indices.map(gi => `GROUP ${groups[gi].name}`).join('・');
+    window.UF_ONLINE?.publishAction(`${names} — 全回復`, card);
+  }
   return indices.length;
 }
 
@@ -1174,17 +1216,21 @@ function endPlayerTurn(draw = true) {
   (state.groups.player || []).forEach(g => { if (g) g.cards.forEach(c => { c._heroEnhanced = false; }); });
   (state.groups.ai || []).forEach(g => { if (g) g.cards.forEach(c => { c._heroEnhanced = false; }); });
   renderHands();
-  updateTurnBanner();
+  const banner = updateTurnBanner();
   // ターン終了時にシナリオ勝利判定
   if (typeof checkScenarioAVictory === 'function') checkScenarioAVictory();
   if (typeof checkScenarioCVictory === 'function') checkScenarioCVictory();
   if (typeof checkScenarioDVictory === 'function') checkScenarioDVictory();
   if (window.UF_ONLINE?.active) UF_ONLINE.phaseAdvanced();
-  else if (state.phase === 'play') setTimeout(aiTurn, 3000);
+  else if (state.phase === 'play') startAITurnAfterBanner(banner);
   else queueGameOverDisplay();
 }
 
 async function endAITurn() {
+  const deck = state.terrainDeck;
+  const turn = state.turnCount;
+  await _aiActionQueue;
+  if (state.terrainDeck !== deck || state.turnCount !== turn || state.currentTurn !== 'ai') return;
   if (state.phase !== 'play') return;
   // §14.4 AI がこのターンに狙撃した → 次のプレイヤーターンに狙撃兵チェックができる
   if (state.aiSnipeRncThisTurn != null) { state.aiSnipeCheckRnc = state.aiSnipeRncThisTurn; state.aiSnipeRncThisTurn = null; }
@@ -1235,21 +1281,27 @@ async function endAITurn() {
   (state.groups.player || []).forEach(g => { if (g) g.cards.forEach(c => { c._heroEnhanced = false; }); });
   (state.groups.ai || []).forEach(g => { if (g) g.cards.forEach(c => { c._heroEnhanced = false; }); });
   if (window.DISCARD_RULES) window.DISCARD_RULES.resetTurn();
-  checkWoundEndurance(); // §33.7 プレイヤーのターンの開始時
-  if (settleDeckTimeLimit() || state.phase !== 'play') return;
-  document.querySelectorAll('.action-btn').forEach(b => { b.disabled = false; });
-  renderField('player'); renderField('ai');
-  renderHands();
-  updateTurnBanner();
-  // ターン終了時にシナリオ勝利判定
-  if (typeof checkScenarioAVictory === 'function') checkScenarioAVictory();
-  if (typeof checkScenarioCVictory === 'function') checkScenarioCVictory();
-  if (typeof checkScenarioDVictory === 'function') checkScenarioDVictory();
-  if (state.phase !== 'play') { queueGameOverDisplay(); return; }
+  offlinePlayerTurnStarting = true;
+  try {
+    await updateTurnBanner();
+    if (state.terrainDeck !== deck || state.phase !== 'play' || state.currentTurn !== 'player') return;
+    checkWoundEndurance(); // §33.7 プレイヤーのターンの開始時
+    if (settleDeckTimeLimit() || state.phase !== 'play') return;
+    document.querySelectorAll('.action-btn').forEach(b => { b.disabled = false; });
+    renderField('player'); renderField('ai');
+    renderHands();
+    // ターン終了時にシナリオ勝利判定
+    if (typeof checkScenarioAVictory === 'function') checkScenarioAVictory();
+    if (typeof checkScenarioCVictory === 'function') checkScenarioCVictory();
+    if (typeof checkScenarioDVictory === 'function') checkScenarioDVictory();
+    if (state.phase !== 'play') { queueGameOverDisplay(); return; }
 
-  await runBerserkAtTurnStart('player');
-  if (state.phase !== 'play' || settleDeckTimeLimit()) return;
-  noteScenarioTurnStart('player'); // R4
-  await runBanzaiAtTurnStart('player'); // §45.422
+    await runBerserkAtTurnStart('player');
+    if (state.phase !== 'play' || settleDeckTimeLimit()) return;
+    noteScenarioTurnStart('player'); // R4
+    await runBanzaiAtTurnStart('player'); // §45.422
+  } finally {
+    offlinePlayerTurnStarting = false;
+  }
 }
 

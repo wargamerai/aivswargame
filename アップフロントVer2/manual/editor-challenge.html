@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>チャレンジ | Up Front 遊び方</title>
+  <link rel="stylesheet" href="manual.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">Up Front <span>遊び方</span></a>
+      <nav aria-label="説明書のページ"><a href="index.html">案内</a><a href="editors.html">エディタ</a><a href="scenarios.html">シナリオ一覧</a><a href="play.html">準備と手番</a><a href="online.html">オンライン対戦</a><a class="game-link" href="../index-6f3c9a82.html">ゲームを開く</a></nav>
+    </div>
+  </header>
+  <div class="container with-sidebar">
+    <main id="main"><nav class="crumb" aria-label="現在の位置"><a href="editors.html">エディタの使い方</a> <span aria-hidden="true">›</span> <span aria-current="page">チャレンジ</span></nav><article class="editor-content"><h1>チャレンジの設定</h1>
+<p class="lead">チャレンジはシナリオA「パトロール」を自分で組んだ部隊で試す一人用モードです。自軍が攻撃側で、AIの国と守備隊は「ゲーム開始」の時点で決まります。</p><nav class="editor-sections" aria-label="このページの項目"><ul><li><a href="#open">チャレンジを開く</a></li><li><a href="#settings">年代・部隊・AI予算を決める</a></li><li><a href="#example">作成例　1944年のドイツ軍・歩兵6枚</a></li><li><a href="#files">設定を保存・共有・読み込む</a></li><li><a href="#troubleshooting">編成や対戦開始で止まったとき</a></li></ul></nav>
+
+<h2 id="open">チャレンジを開く</h2>
+<p>タイトル画面で「チャレンジ」を選び、「スタート」を押します。シナリオエディタが開いている場合は、上部の「チャレンジ」タブからも設定できます。</p>
+
+<h2 id="settings">年代・部隊・AI予算を決める</h2>
+<ol class="steps">
+  <li><strong>「年代」</strong>に1936〜1945年の整数を入力します。その年に使用できるカードが自軍の候補になります。年代を後から変え、選択済みのカードに「指定年代の対象外」と出たら、そのカードの個数を0にするか年代を変更します。</li>
+  <li><strong>「陣営」</strong>で自軍の国を選び、カード一覧の数値欄に使用枚数を入れます。0は不使用で、同じカードを複数枚選べます。右側の「選択したカード」と、左側の「選択 … 枚 / DYO … pt」で確認します。陣営を切り替えるとカードと装備の選択は初期化されます。</li>
+  <li><strong>「持ち込む装備」</strong>で使う装備の個数を決めます。国によって選べる装備が異なります。装備の点数もDYOに加わるので、編成画面で装備を持てる兵を選びます。</li>
+  <li><strong>「AIのDYO倍率」</strong>を1.0以上、0.1刻みで設定します。AIの予算は自軍のDYOポイントに倍率を掛け、小数点以下を切り捨てた値です。1.0なら同額、1.5なら約1.5倍です。実際の敵は表示された予算以内で組まれます。</li>
+</ol>
+<p>エディタでは自軍の開始時のカードと装備を選びます。追加の増援、AIの国、守備隊のカードはここで指定しません。</p>
+
+<h2 id="example">作成例　1944年のドイツ軍・歩兵6枚</h2>
+<ol class="steps">
+  <li>年代を1944、陣営を「ドイツ」、AIのDYO倍率を1.0にします。装備はすべて0にします。</li>
+  <li>#1 DIETTINGER、#2 HESSEL、#4 SCHUMACHER、#5 SHULTZ、#6 BERNHOFF、#7 BECKの欄を各1にします。画面の表示は「選択 6枚 / DYO 147 pt」「AIの予算 147 pt」です。</li>
+  <li>「編成へ」を押します。配置先の「GROUP A」をクリックして #1・#4・#5・#6 を配置し、「GROUP B」をクリックして #2・#7 を配置します。</li>
+  <li>「ゲーム開始」を押します。AIが年代・自軍の戦力・予算から敵を組み、対戦が始まります。開始前に条件を修正する場合は、編成画面の「戻る」でチャレンジタブへ戻れます。</li>
+</ol>
+
+<h2 id="files">設定を保存・共有・読み込む</h2>
+<dl class="glossary">
+  <dt>「設定を保存」</dt>
+  <dd>入力中のチャレンジ設定を、このブラウザーに保存します。ゲームのページを開き直してチャレンジに入ると、保存した設定が読み込まれます。</dd>
+  <dt>「ファイルに書き出す」</dt>
+  <dd>年代、陣営、兵の枚数、装備の個数、倍率をJSONでダウンロードします。例では <code>up-front-challenge-1944-ger.json</code> です。配布するには、このファイルを渡します。</dd>
+  <dt>「ファイルから読み込む」</dt>
+  <dd>チャレンジ設定のJSONを選ぶと入力欄に反映されます。次回もこの設定を使うには、読み込んだあと「設定を保存」を押します。</dd>
+</dl>
+<p>「編成へ」はそのまま対戦準備へ進むボタンです。設定の保存やダウンロードは、上のボタンで別に行います。チャレンジのJSONに入るのはエディタの条件です。対戦中の盤面や手番を保存するときは、対戦画面のセーブを使います。</p>
+
+<h2 id="troubleshooting">編成や対戦開始で止まったとき</h2>
+<dl class="glossary">
+  <dt>「編成へ」で進めない</dt>
+  <dd>年代、倍率、個数が範囲内か確認します。編成は4グループ以内で、歩兵だけのグループなら2〜10枚です。車両は1両で1グループにします。装備を多く選んだ場合は、装備を減らすか分担できる兵を加えます。</dd>
+  <dt>「ゲーム開始」を押せない</dt>
+  <dd>未配置のカードが残っていないか、選んだ装備の配置先が決まっているか確認します。チャレンジではエディタで選んだカードをすべて配置します。</dd>
+  <dt>「AIの予算で対戦できる編成を作れません」と表示される</dt>
+  <dd>「戻る」からAIのDYO倍率を上げて試します。自軍に車両がいる場合、AIが選べる対抗兵器にも年代と予算の制約がかかります。</dd>
+</dl>
+</article></main>
+    <aside class="chapter-nav"><nav aria-label="エディタの使い方"><p>エディタの使い方</p><ul><li><a href="editors.html">エディタ一覧</a></li><li><a href="editor-scenario.html">シナリオエディタ</a></li><li><a href="editor-campaign.html">キャンペーンエディタ</a></li><li><a href="editor-challenge.html" aria-current="page">チャレンジ</a></li></ul></nav></aside>
+  </div>
+  <footer>Up Front ブラウザ版 ・ 年代別編成とエディタ設定の配布版に対応</footer>
+</body>
+</html>

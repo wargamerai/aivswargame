@@ -206,9 +206,21 @@ function pushTerrainWithFaction(grp, card) {
   }
   try {
     const _w = _ufSideOfGroup(grp), _ty = card.terrain && card.terrain.type;
-    if (_w && _ty === 'MOVEMENT') ufEvent(_w.side, `GROUP ${grp.name} が${{ advance: '前進', lateral: '横移動', retreat: '後退' }[card._moveMode || 'advance'] || '移動'}（距離 ${grp.distance}）`);
-    else if (_w && _ty && UF_TERR_NAME[_ty]) ufEvent(_w.side === state.currentTurn ? _w.side : state.currentTurn,
-      _w.side === state.currentTurn ? `GROUP ${grp.name} に「${UF_TERR_NAME[_ty]}」` : `敵の GROUP ${grp.name} に「${UF_TERR_NAME[_ty]}」を置いた`);
+    if (_w && _ty === 'MOVEMENT') {
+      const direction = { advance: '前進', lateral: '横移動', retreat: '後退' }[card._moveMode || 'advance'] || '移動';
+      const message = `GROUP ${grp.name} が${direction}（距離 ${grp.distance}）`;
+      ufEvent(_w.side, message);
+      if (_w.side === 'player') window.UF_ONLINE?.publishAction(message, card);
+    } else if (_w && _ty && UF_TERR_NAME[_ty]) {
+      const actor = state.phase === 'terrainPlacement' ? state.terrainTurn : state.currentTurn;
+      const sameSide = _w.side === actor;
+      const terrain = card._faceDown ? '平地' : UF_TERR_NAME[_ty];
+      ufEvent(actor, sameSide ? `GROUP ${grp.name} に「${terrain}」` : `敵の GROUP ${grp.name} に「${terrain}」を置いた`);
+      if (actor === 'player') {
+        const target = sameSide ? `GROUP ${grp.name}` : `あなたの GROUP ${grp.name}`;
+        window.UF_ONLINE?.publishAction(`地形配置 → ${target} に「${terrain}」`, card);
+      }
+    }
   } catch (e) {}
   // §27.2 卓上に残る移動カードを置いたグループは、捕捉している目標も、捕捉されている状態も失う
   if (type === 'MOVEMENT') {
@@ -492,7 +504,7 @@ function checkMortarMalfunction(judgeCard, group, shooter) {
 
 /** §19 射撃の各RNCで兵器故障を調べ、残りの射撃力への修正を返す。
  *  赤5は該当兵器のみ、赤6で複数の候補があるときは移送中を除く全員の位置でRPCを引く。 */
-function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, currentStrength) {
+async function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, currentStrength) {
   if (!judgeCard || !judgeCard.terrain) return 0;
   if (judgeCard.terrain.rncColor !== '赤') return 0;
   const rncVal = parseInt(judgeCard.terrain.range, 10) || 0;
@@ -537,8 +549,13 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
     def.isInfantryGun || R.isArtillery(def.weaponCat) || /^(バズーカ|パンツァーシュレック|PIAT)/i.test(def.weaponCat)) &&
     !soldierFP(card));
   const eligible = card => R.isAlive(card) && (!card.transfer || firingGroup.transferFire?.has(card));
-  const positionCheck = cards => {
+  const showCheck = extra => !window.UF_ONLINE?.active
+    ? confirmUFJudgement(`GROUP ${firingGroup.name} — 故障判定（赤${rncVal}${extra ? '・位置判定あり' : ''}）`,
+      extra ? [judgeCard, extra] : judgeCard)
+    : undefined;
+  const positionCheck = async cards => {
     const rpcCard = drawTerrainCard();
+    await showCheck(rpcCard);
     if (!rpcCard) return null;
     checkBreezeRemoveSmoke(rpcCard);
     pushTerrainToDiscard(rpcCard);
@@ -581,10 +598,9 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
   });
   if (flames.length > 0) {
     let t = flames[0];
-    if (flames.length > 1) {
-      const rc = drawRandomReinforcementRnc();
-      if (rc) { checkBreezeRemoveSmoke(rc); pushTerrainToDiscard(rc); if (rc.terrain.rncColor !== '赤') t = flames[1]; }
-    }
+    const rc = flames.length > 1 ? drawRandomReinforcementRnc() : null;
+    await showCheck(rc);
+    if (rc) { checkBreezeRemoveSmoke(rc); pushTerrainToDiscard(rc); if (rc.terrain.rncColor !== '赤') t = flames[1]; }
     breakWeapon(t, defOf(t), `火炎放射器・赤${rncVal} §22.3`);
     if (flames.length === 1 && !firing.length) state._malfStopAttack = true;
     return 0;
@@ -594,10 +610,9 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
   const captured = firing.filter(c => c.acquiredWeapon && c.acquiredWeapon.captured);
   if (captured.length > 0) {
     let t = captured[0];
-    if (captured.length > 1) {
-      const rc = drawRandomReinforcementRnc();
-      if (rc) { checkBreezeRemoveSmoke(rc); pushTerrainToDiscard(rc); if (rc.terrain.rncColor !== '赤') t = captured[1]; }
-    }
+    const rc = captured.length > 1 ? drawRandomReinforcementRnc() : null;
+    await showCheck(rc);
+    if (rc) { checkBreezeRemoveSmoke(rc); pushTerrainToDiscard(rc); if (rc.terrain.rncColor !== '赤') t = captured[1]; }
     const fp = soldierFP(t);
     const nm = nameOf(t, defOf(t));
     abandonCapturedWeapon(t); // §20.741
@@ -614,7 +629,9 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
     const japaneseLmg = factionKey === 'jpn' &&
       firingGroup.cards.filter(card => R.isAlive(card) && !card.destroyed && isLmg(card)).length === 1 &&
       candidates.find(isLmg);
-    const chosen = candidates.length === 1 ? candidates[0] : japaneseLmg || positionCheck(candidates);
+    const automatic = candidates.length === 1 ? candidates[0] : japaneseLmg;
+    if (automatic) await showCheck();
+    const chosen = automatic || await positionCheck(candidates);
     if (!chosen) return 0;
     const fp = soldierFP(chosen);
     breakWeapon(chosen, defOf(chosen), '赤5');
@@ -632,7 +649,8 @@ function checkMalfunction(judgeCard, firingGroup, factionKey, fireDistance, curr
     return isMGAssistant(card) || (regularWeapons.includes(card) && xOf(card, def).includes(6));
   });
   if (!candidates.length) return 0;
-  const chosen = candidates.length === 1 ? candidates[0] : positionCheck(participants);
+  if (candidates.length === 1) await showCheck();
+  const chosen = candidates.length === 1 ? candidates[0] : await positionCheck(participants);
   if (!candidates.includes(chosen)) return 0;
   const def = defOf(chosen);
   const label = `赤6${candidates.length > 1 ? ' RPC 位置' + (participants.indexOf(chosen) + 1) : ''}`;
@@ -767,10 +785,14 @@ function placePlainOnGroup(grp, card) {
     overlays.unshift(grp.terrain.pop());
   }
   while (grp.terrain.length > 0) pushTerrainToDiscard(grp.terrain.pop());
-  grp.terrain.push(placedOpenGround(card));
+  const plain = placedOpenGround(card);
+  grp.terrain.push(plain);
   overlays.forEach(c => grp.terrain.push(c));
   breakFlanksOn(grp); // §17.42 平地も地形カード
   onTerrainAccepted(grp); // §17.7/§17.92 平地も地形カード
+  if (_ufSideOfGroup(grp)?.side === 'player') {
+    window.UF_ONLINE?.publishAction(`平地として配置 → GROUP ${grp.name}`, plain);
+  }
 }
 
 /** グループの煙幕を全て捨て札にする（除去したら大きく表示）。戻り値: 除去枚数 */

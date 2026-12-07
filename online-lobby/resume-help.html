@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>保存した対戦の再開手順 | オンライン対戦ロビー</title>
+  <link rel="stylesheet" href="style.css?v=resume-help">
+</head>
+<body>
+  <header class="page-header">
+    <div class="wrap">
+      <a class="lobby-back" href="./">オンライン対戦ロビー</a>
+      <h1>保存した対戦の再開手順</h1>
+      <p>部屋を作る前にロビーでファイルを読み込みます。読み込むのは二人のうち一人です。</p>
+    </div>
+  </header>
+
+  <main class="wrap resume-guide">
+    <section class="panel" aria-labelledby="resume-steps-title">
+      <h2 id="resume-steps-title">再開するまでの流れ</h2>
+      <ol class="resume-steps">
+        <li>
+          <h3>保存ファイルを選ぶ</h3>
+          <p>ロビーで<strong>「保存した対戦を読み込む」</strong>を押し、オンライン対戦中に保存したJSONを選びます。再開用の部屋が新しく作られ、読み込んだ人はそのゲーム画面に移動します。ゲームは保存内容から決まり、Up Frontでは読み込んだ人の陣営も引き継ぎます。</p>
+        </li>
+        <li>
+          <h3>相手が募集一覧から参加する</h3>
+          <p>読み込んだ人はゲーム画面で待ちます。相手は同じロビーで名前を入力し、<strong>「対戦相手を募集中」</strong>に出た部屋の空席から参加します。Up Frontでは、空席に合わせて<strong>「攻撃側で参加」</strong>か<strong>「守備側で参加」</strong>を押します。</p>
+        </li>
+        <li>
+          <h3>保存したところから続ける</h3>
+          <p>二人の接続が完了すると、保存時点の盤面と手番から再開します。Up Frontでは、シナリオ選択や編成を最初からやり直す必要はありません。</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="panel" aria-labelledby="resume-files-title">
+      <h2 id="resume-files-title">読み込めるファイル</h2>
+      <p>共通ロビーに対応したUp Front、War at Sea、帆船の戦いのオンラインセーブが使えます。Up Frontのファイル名は <code>Up-Front-online-save.json</code> です。一人用のセーブやエディタ設定のJSONは対象外です。</p>
+      <p>Up Frontは、保存時と同じ保存鍵を持つサーバーで開きます。読み込みで止まったら、オンライン対戦中に作ったファイルか、保存したときのロビーに入っているかを確認してください。</p>
+    </section>
+
+    <a class="resume-link" href="./">ロビーを開く</a>
+  </main>
+</body>
+</html>

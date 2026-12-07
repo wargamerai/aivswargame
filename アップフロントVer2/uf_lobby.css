@@ -16,6 +16,16 @@
   letter-spacing: .07em;
 }
 
+.uf-version {
+  display: inline-block;
+  margin-inline-start: .7em;
+  color: #c3cbbf;
+  font-size: .42em;
+  font-weight: 400;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
 .uf-lobby {
   max-width: 850px;
   margin: 0 auto;
@@ -40,6 +50,28 @@
 .uf-lobby button:not(:disabled) { cursor: pointer; }
 .uf-lobby :is(button, select, input):focus-visible { outline: 2px solid #d6e2b8; outline-offset: 2px; }
 .uf-lobby-toolbar { margin-bottom: 10px; }
+
+.uf-manual-link { color: #d6e2b8; text-underline-offset: .18em; }
+.uf-manual-link:hover { color: #f4f8e7; }
+.uf-manual-link:focus-visible { outline: 2px solid #d6e2b8; outline-offset: 3px; }
+.uf-editor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .8rem;
+}
+.uf-editor-heading .uf-manual-link { margin-bottom: .5rem; }
+.uf-manual-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid #879873;
+  background: #2a322d;
+  border-radius: 5px;
+  text-decoration: none;
+}
 
 .uf-lobby-tabs {
   display: grid;
@@ -105,8 +137,15 @@
   background: transparent;
 }
 
-#uf-lobby-scenario-title {
+.uf-lobby-scenario-heading {
   grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem 1rem;
+}
+
+#uf-lobby-scenario-title {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 600;
@@ -168,6 +207,8 @@
 .uf-lobby-settings label { display: grid; gap: 5px; }
 .uf-lobby-settings select { width: 100%; min-width: 0; }
 .uf-lobby-footer { margin-top: 12px; }
+
+.uf-online-lobby .uf-manual-link { display: inline-block; margin: .6em 0 .15em; }
 
 #uf-lobby-start {
   min-width: 130px;

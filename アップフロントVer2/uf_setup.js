@@ -302,18 +302,26 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
   setupScreen.classList.toggle('campaign-setup', Boolean(isCampaign));
   const fac = FACTIONS[factionKey];
   const campaignMatch = document.getElementById('setup-campaign-match');
-  campaignMatch.hidden = !isCampaign;
-  if (isCampaign) {
-    const opponent = FACTIONS[secondSegment ? getFactionKey(state.ai) : setupState.aiFactionOverride];
+  const matchupYear = scenario.campaignYear ?? scenario.lobbyScenarioYear;
+  campaignMatch.hidden = !isCampaign && !matchupYear;
+  if (!campaignMatch.hidden) {
+    const opponentKey = secondSegment ? getFactionKey(state.ai) : setupState.aiFactionOverride;
+    const opponent = FACTIONS[opponentKey];
     const time = setupIsNight(scenario) ? '夜戦' : '昼戦';
     campaignMatch.textContent = `対戦相手 ${opponent.flag} ${opponent.name} ／ ${time}`;
-    if (scenario.campaignYear) campaignMatch.textContent += ` ／ ${scenario.campaignYear}年`;
+    if (matchupYear) campaignMatch.textContent += ` ／ ${matchupYear}年`;
+    const troopName = campaignOpponentTroopName(scenario, opponentKey, playerRole === 'defender');
+    if (troopName) campaignMatch.textContent += ` ／ ${troopName}`;
   }
   const roleLabel = (scenario.fixedAttackerFaction || scenario.id === 'C' || scenario.defenderInitialBuildings) ? (playerRole === 'attacker' ? '攻撃側・先攻' : '防御側・後攻') : '';
-  const scenarioName = scenario.id === 'custom' || scenario.challenge || scenario.dyo ? scenario.name : scenarioNameForDisplay(scenario.name);
-  document.getElementById('setup-title').textContent =
-    `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge || scenario.dyo ? scenarioName : `シナリオ${scenario.id}「${scenarioName}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
-  if (secondSegment) document.getElementById('setup-title').textContent += ' — 第2区間';
+  const customName = scenario.id === 'custom' && !scenario.challenge && !scenario.dyo;
+  const scenarioName = customName ? customScenarioNameMarker : scenario.challenge || scenario.dyo ?
+    scenario.name : scenarioNameForDisplay(scenario.name);
+  const heading = document.getElementById('setup-title');
+  const setupTitle = `${fac.flag} ${fac.name} 編成 — ${scenario.victoryPreset || scenario.challenge || scenario.dyo ? scenarioName : `シナリオ${scenario.id}「${scenarioName}」`}${roleLabel ? ' ['+roleLabel+']' : ''} (兵士 ${nums.length}名)`;
+  const title = secondSegment ? setupTitle + ' — 第2区間' : setupTitle;
+  if (customName) setCustomScenarioTitle(heading, title, scenario.name);
+  else heading.textContent = title;
   document.getElementById('setup-scenario-note').hidden =
     !(scenario.defenderInitialBuildings && playerRole === 'defender');
   renderSetup();
@@ -360,8 +368,18 @@ function showSetupScenarioInfo() {
   const { scenario, role } = setupState;
   const dialog = document.getElementById('setup-scenario-info');
   if (!scenario || dialog.open) return;
-  document.getElementById('setup-scenario-info-title').textContent =
-    scenario.id === 'custom' || scenario.challenge || scenario.dyo ? scenario.name : scenarioNameForDisplay(scenario.name);
+  const heading = document.getElementById('setup-scenario-info-title');
+  const hasGuide = scenario.id === 'S3' || [...document.getElementById('scenario-pick').options]
+    .some(option => option.value === scenario.id);
+  const guide = document.getElementById('setup-scenario-info-guide');
+  document.getElementById('setup-scenario-info-guide-row').hidden = !hasGuide;
+  if (hasGuide) guide.href = 'manual/scenario-' + scenario.id.toLowerCase() + '.html';
+  else guide.removeAttribute('href');
+  if (scenario.id === 'custom' && !scenario.challenge && !scenario.dyo) {
+    setCustomScenarioTitle(heading, customScenarioNameMarker, scenario.name);
+  } else {
+    heading.textContent = scenario.challenge || scenario.dyo ? scenario.name : scenarioNameForDisplay(scenario.name);
+  }
   const body = dialog.querySelector('[data-scenario-info-body]');
   body.replaceChildren();
   const summary = document.createElement('p');
