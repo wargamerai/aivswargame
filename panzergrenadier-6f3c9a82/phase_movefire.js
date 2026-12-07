@@ -2469,6 +2469,10 @@ function getMoveCost(unit, fromCol, fromRow, toCol, toRow, formation) {
 
   // 湖・崖は移動不可 (move=-1で表現)
   if (mod.move === -1) return { cost: Infinity, reason: '移動不可地形' };
+  // 夜間は入れない地図（シナリオ11の地図X、第1～2ターン。2026-12-07）
+  if (SCENARIO.noEntryZone && G.turn <= SCENARIO.noEntryZone.untilTurn && SCENARIO.noEntryZone.hexes.includes(toHex)) {
+    return { cost: Infinity, reason: SCENARIO.noEntryZone.reason || '進入できない' };
+  }
 
   // 道路チェック
   const hasRoad = ROAD_MAP && ROAD_MAP[toHex];

@@ -352,7 +352,7 @@ button.dice-btn:disabled { background:var(--pg-shade); color:var(--pg-muted); cu
 // シナリオに応じてマップデータを動的に読み込む
 (function() {
   var sid = parseInt(new URLSearchParams(window.location.search).get('scenario')) || 2;
-  var mapFile = sid === 3 ? 'mapdata3.js' : sid === 4 ? 'mapdata4.js' : sid === 5 ? 'mapdata5.js' : sid === 7 ? 'mapdata7.js?v=20261116-pg-move-los' : sid === 8 ? 'mapdata8.js' : sid === 9 ? 'mapdata9.js' : 'mapdata.js';
+  var mapFile = sid === 3 ? 'mapdata3.js' : sid === 4 ? 'mapdata4.js' : sid === 5 ? 'mapdata5.js' : sid === 7 ? 'mapdata7.js?v=20261116-pg-move-los' : sid === 8 ? 'mapdata8.js' : sid === 9 ? 'mapdata9.js' : sid === 6 ? 'mapdata6.js' : sid === 10 ? 'mapdata10.js' : sid === 11 ? 'mapdata11.js' : 'mapdata.js';
   document.write('<script src="' + mapFile + '"><\/script>');
 })();
 </script>
@@ -375,9 +375,14 @@ const _playerSide = _urlParams.get('side') || 'allied';
 const scenarioDefinitions = {
   2: () => SCENARIO_2,
   3: () => SCENARIO_3,
+  4: () => SCENARIO_4,
+  5: () => SCENARIO_5,
   7: () => SCENARIO_7,
   8: () => SCENARIO_8,
   9: () => SCENARIO_9,
+  6: () => SCENARIO_6,
+  10: () => SCENARIO_10,
+  11: () => SCENARIO_11,
 };
 const SCENARIO = window['SCENARIO_' + _scenarioId] || (scenarioDefinitions[_scenarioId] ?? scenarioDefinitions[2])();
 
@@ -2482,6 +2487,8 @@ async function _aiAutoDefMoveContinue() {
 
 
 function pgRegisterBreakthrough(unit) {
+  pgNoteTownControl(unit);
+  if (SCENARIO.victory && SCENARIO.victory.exitHexes) { pgRegisterExit(unit); return; }
   if (!pgOnMap(unit) || unit.side !== 'german' ||
       STACK_EXEMPT_TYPES.includes(unit.type) || !SCENARIO.victory.breakthroughTarget) return;
   const atExit = SCENARIO.id === 3
@@ -2494,6 +2501,82 @@ function pgRegisterBreakthrough(unit) {
   document.getElementById('breakthroughScore').textContent =
     `突破: ${G.breakthroughCount} / ${SCENARIO.victory.breakthroughTarget}`;
 }
+
+// ===== シナリオ6・10・11 の勝利条件（2026-12-07） =====
+// 町の占領: 最後に入った側の町とする
+function pgNoteTownControl(unit) {
+  if (!SCENARIO.victory || !SCENARIO.victory.townControl) return;
+  if (!pgOnMap(unit) || unit.status === 'eliminated' || STACK_EXEMPT_TYPES.includes(unit.type)) return;
+  if (!(typeof FACILITY_MAP !== 'undefined' && FACILITY_MAP[unit.hexId])) return;
+  G.townControl = G.townControl || {};
+  G.townControl[unit.hexId] = unit.side;
+}
+// 出口ヘクスから地図の入口の道路ヘクスまで、道路をたどった時に通る町
+function pgTownsOnRoad(fromHex, toHexes) {
+  const prev = { [fromHex]: null };
+  const queue = [fromHex];
+  let goal = null;
+  while (queue.length) {
+    const h = queue.shift();
+    if (toHexes.includes(h)) { goal = h; break; }
+    const p = fromHexId(h);
+    getHexNeighbors(p.col, p.row).forEach(n => {
+      const nid = toHexId(n.col, n.row);
+      if (nid in prev || !(ROAD_MAP[nid] || (FACILITY_MAP && FACILITY_MAP[nid]))) return;
+      prev[nid] = h; queue.push(nid);
+    });
+  }
+  const towns = [];
+  for (let h = goal; h; h = prev[h]) if (FACILITY_MAP && FACILITY_MAP[h]) towns.push(h);
+  return goal ? towns : null;
+}
+// 突破（地図から出る）
+function pgRegisterExit(unit) {
+  const rule = SCENARIO.victory;
+  if (!pgOnMap(unit) || unit.side !== (rule.exitSide || 'german') || STACK_EXEMPT_TYPES.includes(unit.type)) return;
+  if (!rule.exitHexes.includes(unit.hexId)) return;
+  if (rule.exitTypes && !rule.exitTypes.includes(unit.type)) return;
+  if (unit.status !== 'ok' || unit.outOfAmmo) return; // D・DD・弾薬不足は突破できない
+  if (rule.exitTownRoadFrom) {
+    const towns = pgTownsOnRoad(unit.hexId, rule.exitTownRoadFrom);
+    const open = (towns || []).filter(t => !(G.townControl && G.townControl[t] === unit.side));
+    if (open.length) {
+      addLog('breakthrough', `${unit.name} は突破できません（道路上の町 ${open.join(', ')} を占領していない）`);
+      return;
+    }
+  }
+  unit.status = 'eliminated';
+  unit.exited = true;
+  G.breakthroughCount++;
+  addLog('breakthrough', `★ ${unit.name} 突破！`);
+  pgShowScore();
+}
+// 得点（得点表）
+function pgUnitPoints(u) {
+  const t = SCENARIO.points || {};
+  if (u.type === 'leader') return t[u.unitName] || t['Leader ' + (u.unitName || '').slice(-1)] || 0;
+  return t[u.nation + '/' + u.unitName] || 0;
+}
+function pgPointsScore() {
+  const lost = side => testUnits.filter(u => u.side === side && u.status === 'eliminated' && !u.exited && u.type !== 'dummy')
+    .reduce((a, u) => a + pgUnitPoints(u), 0);
+  const exited = side => testUnits.filter(u => u.side === side && u.exited).reduce((a, u) => a + pgUnitPoints(u), 0);
+  return { german: lost('allied') + exited('german'), allied: lost('german') + exited('allied'), germanLost: lost('german') };
+}
+function pgShowScore() {
+  const el = document.getElementById('breakthroughScore');
+  const rule = SCENARIO.victory || {};
+  if (!el) return;
+  if (rule.type === 'points') {
+    const p = pgPointsScore();
+    el.textContent = rule.pointsMode === 'balance'
+      ? `ドイツ軍の得点: ${p.german - p.germanLost}`
+      : `得点 ドイツ軍${p.german} ／ 連合軍${p.allied}`;
+  } else if (rule.breakthroughTarget) {
+    el.textContent = `突破: ${G.breakthroughCount} / ${rule.breakthroughTarget}`;
+  }
+}
+window.addEventListener('load', () => { if (SCENARIO.id >= 6 && SCENARIO.id !== 7 && SCENARIO.id !== 8 && SCENARIO.id !== 9) pgShowScore(); });
 
 function pgVictoryResult() {
   const rule = SCENARIO.victory;
@@ -2513,6 +2596,19 @@ function pgVictoryResult() {
         allied >= target && allied > german ? 'allied' : null,
       detail: `目標ヘクスの占領　ドイツ軍 ${german} ／ 連合軍 ${allied}　必要数 ${target}`,
     };
+  }
+  if (rule.type === 'points') {
+    const p = pgPointsScore();
+    if (rule.pointsMode === 'balance') {
+      // シナリオ10: 壊滅させた敵の得点＋突破した自軍の得点−壊滅した自軍の得点
+      const score = p.german - p.germanLost;
+      return { winner: score >= rule.germanWinAt ? 'german' : score <= rule.alliedWinAt ? 'allied' : null,
+        detail: `ドイツ軍の得点: ${score}（${rule.germanWinAt}以上でドイツ軍、${rule.alliedWinAt}以下でアメリカ軍の勝利）` };
+    }
+    // シナリオ11: 壊滅させた敵の得点を比べる
+    const diff = p.german - p.allied;
+    return { winner: Math.abs(diff) <= (rule.drawWithin || 0) ? null : diff > 0 ? 'german' : 'allied',
+      detail: `壊滅させた敵の得点　ドイツ軍 ${p.german} ／ 連合軍 ${p.allied}（差が${rule.drawWithin}以下は引き分け）` };
   }
   if (!rule.breakthroughTarget) return { winner: null, detail: '勝利条件はシナリオ説明を参照' };
   if (SCENARIO.id === 3 && !troops.some(unit =>
@@ -3128,9 +3224,23 @@ function deployDiceReinforcements(scenario, turn, initiative) {
   const sideNames = { german: 'ドイツ軍', allied: '連合軍' };
   const _reinforceOverlayRows = [];
 
+  // 部隊ごとに毎ターン何回か振る表（シナリオ11。2026-12-07）は、1回ずつの表に展開して同じ処理にかける
+  const rolls = [];
   ['allied', 'german'].forEach(side => {
-    const drt = scenario.diceReinforcements[side];
+    const base = scenario.diceReinforcements[side];
+    if (!base) return;
+    if (!base.groups) { rolls.push([side, base]); return; }
+    base.groups.forEach(g => {
+      for (let i = 0; i < (g.rolls || 1); i++) {
+        rolls.push([side, { startTurn: base.startTurn, firstPlayerBonus: 0, nation: g.nation, groupName: g.name,
+          entryHexes: g.entryHexes, table: initiative === side ? g.tableOwnInitiative : g.tableEnemyInitiative,
+          leaderRanks: base.leaderRanks }]);
+      }
+    });
+  });
+  rolls.forEach(([side, drt]) => {
     if (!drt || turn < drt.startTurn) return;
+    const sideLabel = drt.groupName ? `${sideNames[side]}（${drt.groupName}）` : sideNames[side];
 
     const roll = Math.floor(Math.random() * 10);
     const bonus = (initiative === side) ? (drt.firstPlayerBonus || 0) : 0;
@@ -3138,9 +3248,9 @@ function deployDiceReinforcements(scenario, turn, initiative) {
 
     const entry = drt.table.find(e => effectiveRoll >= e.min && effectiveRoll <= e.max);
     if (!entry) {
-      addLog('turn', `${sideNames[side]} 援軍ダイス: ${roll}${bonus ? '+' + bonus : ''} = ${effectiveRoll} → なし`);
+      addLog('turn', `${sideLabel} 援軍ダイス: ${roll}${bonus ? '+' + bonus : ''} = ${effectiveRoll} → なし`);
       _reinforceOverlayRows.push({
-        label: sideNames[side],
+        label: sideLabel,
         roll: roll,
         detail: bonus ? `+${bonus}=${effectiveRoll}` : '',
         resultText: 'なし',
@@ -3149,9 +3259,9 @@ function deployDiceReinforcements(scenario, turn, initiative) {
       return;
     }
 
-    addLog('turn', `${sideNames[side]} 援軍ダイス: ${roll}${bonus ? '+' + bonus : ''} = ${effectiveRoll} → ${entry.label}`);
+    addLog('turn', `${sideLabel} 援軍ダイス: ${roll}${bonus ? '+' + bonus : ''} = ${effectiveRoll} → ${entry.label}`);
     _reinforceOverlayRows.push({
-      label: sideNames[side],
+      label: sideLabel,
       roll: roll,
       detail: bonus ? `+${bonus}=${effectiveRoll}` : '',
       resultText: entry.label,
@@ -3180,11 +3290,19 @@ function deployDiceReinforcements(scenario, turn, initiative) {
     if (!entry.units || entry.units.length === 0) return;
 
     // ユニットを生成
-    const entryHexes = entry.entryHexes || ['3106'];
-    const nationName = side === 'german' ? 'ドイツ軍' : 'アメリカ軍';
+    const entryHexes = entry.entryHexes || drt.entryHexes || ['3106'];
+    const nationName = entry.nation || drt.nation || (side === 'german' ? 'ドイツ軍' : 'アメリカ軍');
     const allNewUnits = [];
-    entry.units.forEach(u => {
-      for (let i = 0; i < u.count; i++) {
+    entry.units.forEach(u0 => {
+      for (let i = 0; i < u0.count; i++) {
+        // 指揮官のランクはダイスで決める（シナリオ11）
+        let u = u0;
+        if (u0.type === 'leader' && drt.leaderRanks && drt.leaderRanks[side]) {
+          const r = Math.floor(Math.random() * 10);
+          const rank = drt.leaderRanks[side].find(x => r >= x.min && r <= x.max).rank;
+          u = Object.assign({}, u0, { unitName: 'Leader ' + rank });
+          addLog('turn', `${sideLabel} 指揮官のランク ダイス${r} → ${rank}`);
+        }
         allNewUnits.push({
           src: scenario.getUnitImage(nationName, u.unitName),
           side, type: u.type, status: 'ok',
@@ -4500,8 +4618,8 @@ window.addEventListener('popstate', () => {
 <script src="phase_initiative.js"></script>
 <script src="phase_recovery.js"></script>
 <script src="phase_support.js?v=20261206-pg-support"></script>
-<script src="phase_movefire.js?v=20261207-pg-v04"></script>
-<script src="movement_orders.js?v=20261207-pg-v04"></script>
+<script src="phase_movefire.js?v=20261207-pg-v05"></script>
+<script src="movement_orders.js?v=20261207-pg-v05"></script>
 <script src="online.js?v=20261206-pg-support"></script>
 <script src="phase_air.js"></script>
 <script src="ai_placement.js"></script>
@@ -4519,7 +4637,7 @@ window.addEventListener('popstate', () => {
 (function() {
   var sid = parseInt(new URLSearchParams(window.location.search).get('scenario')) || 2;
   if (sid >= 3) {
-    document.write('<script src="ai_blackboard.js?v=20261207-pg-v04"><\/script>');
+    document.write('<script src="ai_blackboard.js?v=20261207-pg-v05"><\/script>');
   } else {
     document.write('<script src="ai_german_s2.js?v=20261120-pg-stack"><\/script>');
     document.write('<script src="ai_allied_s2.js?v=20261120-pg-stack"><\/script>');
@@ -4528,7 +4646,7 @@ window.addEventListener('popstate', () => {
 </script>
 <script>
 // API版（title.html?llm=1 から入った時だけ）: AI 側の判断を Claude に考えさせる（pg_llm.js）
-if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=20261207-pg-v04"><\/script>');
+if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=20261207-pg-v05"><\/script>');
 </script>
 
 <script>
@@ -4648,9 +4766,10 @@ function initGame() {
   initAirSupport(SCENARIO);
 
   // 連合軍AI配置（人間vsAIでドイツ操作、またはAI同士）
-  // シナリオ3は初期配置済みなのでスキップ
+  // この配置はカーンの逆襲（シナリオ2）専用。ほかのシナリオは初期配置済みなのでスキップ
+  // （以前はシナリオ3以外で動き、連合軍の初期配置をカーンの逆襲のイギリス軍に置き換えていた。2026-12-07）
   let aiPlacementText = '';
-  if (((G.gameMode === 'pvai' && G.playerSide === 'german') || G.gameMode === 'aivai') && SCENARIO.id !== 3) {
+  if (((G.gameMode === 'pvai' && G.playerSide === 'german') || G.gameMode === 'aivai') && SCENARIO.id === 2) {
     addLog('init', '連合軍AI: 配置決定中...');
     const chosen = runAIPlacement();
     applyAIPlacement(chosen);

@@ -1,6 +1,6 @@
 // pg_llm.js — 装甲擲弾兵 API版（ユーザーの指示 2026-12-03「あちらにガチで組み込んで」）
 //   hub.html?llm=1 の時だけ読み込む。AI 側の判断を Claude の API に考えさせる
-//   シナリオ「カーンの逆襲」（SCENARIO.id 2）と「サン・メール・エグリーズ」（3。2026-12-07 から）で働く。ほかのシナリオでは何もしない
+//   全シナリオで働く（2026-12-07 から。作戦の手引きがあるのは「カーンの逆襲」（SCENARIO.id 2）と「サン・メール・エグリーズ」（3）。ほかは手引きなし）
 //   強くなったかを見るため、対局の結果を「Claude の受け持ち」ごとに数える（AI 同士の対戦で Claude を片側に入れられる）
 //   第1段: 移動（先攻の移動・射撃フェイズの移動、後攻の移動）
 //     フェイズの初めに、AI 側の各スタックの行き先を Claude に聞き、これまでの AI の経路探索の代わりにその行き先へ向かう
@@ -15,8 +15,8 @@
   const MODELS = [['claude-haiku-5-5', 'Haiku 5.5（安い）'], ['claude-sonnet-5-5', 'Sonnet 5.5（かしこい・高め）']];
   const get = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const put = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 保存できなくても続ける */ } };
-  // シナリオ3（サン・メール・エグリーズ）でも使う（2026-12-07）
-  const scenarioOk = () => typeof SCENARIO !== 'undefined' && (SCENARIO.id === SCEN || SCENARIO.id === 3);
+  // 全シナリオで使う（ユーザーの指示 2026-12-07「そのすべてで API と接続して」）
+  const scenarioOk = () => typeof SCENARIO !== 'undefined';
   const active = () => scenarioOk() && !!get(KEY) && get(ON) !== 'off';
   /** Claude が受け持つ側。人間対 AI なら AI 側、AI 同士なら設定した側 */
   function claudeSide() {
@@ -480,7 +480,8 @@
   };
   function guideFor(side) {
     if (SCENARIO.id === 3) return GUIDE3[side] || '';
-    return GUIDE[side];
+    if (SCENARIO.id === SCEN) return GUIDE[side];
+    return ''; // ほかのシナリオの作戦の手引きは、あとで決める（2026-12-07）
   }
   /** シナリオ3のアメリカ軍は、近づかれても下がらない（D は除く）。敵との距離が今より開く行き先は捨てる */
   function holdGround(side) { return SCENARIO.id === 3 && side === 'allied'; }
@@ -532,7 +533,7 @@
     for (const u of movable(side)) (groups[u.hexId] = groups[u.hexId] || []).push(u);
     const L = header(side, phaseText);
     // ドイツ軍の行き先に先回りする考え方はカーンの逆襲用。シナリオ3では使わない（2026-12-07）
-    const lanes = side === 'allied' && !holdGround(side) ? germanLanes() : [];
+    const lanes = side === 'allied' && SCENARIO.id === SCEN ? germanLanes() : [];
     if (lanes.length) {
       L.push('ドイツ軍の行き先の予想（これまでの AI の経路）: ' + lanes.map(l => l.entry ? `入口${l.from}から入る` : `${l.from}→${l.destId}`).join('、'));
     }
