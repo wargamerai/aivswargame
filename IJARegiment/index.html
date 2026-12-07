@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本歩兵聯隊長</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <b>日本歩兵聯隊長</b><span class="ver">ver 2026.12.07-01</span>
+  <span id="scn">シナリオ1「討伐Ⅰ」</span>
+  <span id="turn"></span>
+  <span id="phase"></span>
+  <span class="zoom"><button id="zout" type="button" aria-label="縮小">－</button><span id="zlabel">100%</span><button id="zin" type="button" aria-label="拡大">＋</button></span>
+</header>
+<div id="main">
+  <section id="board">
+    <div class="camp" id="kmt">中国軍陣地</div>
+    <div id="map"></div>
+    <div class="camp" id="ija">日本軍陣地<div id="campUnits"></div></div>
+  </section>
+  <aside id="side">
+    <div id="prompt"></div>
+    <div id="regiment"></div>
+    <div id="log"></div>
+  </aside>
+</div>
+<div id="modal" hidden><div class="mbox"><div id="mtitle"></div><div id="mbody"></div><div id="mbtns"></div></div></div>
+<script src="game.js"></script>
+</body>
+</html>

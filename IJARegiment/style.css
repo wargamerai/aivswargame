@@ -1,0 +1,59 @@
+*{box-sizing:border-box}
+body{margin:0;background:#2b2a26;color:#eee;font:15px/1.5 "Hiragino Sans","Noto Sans JP",sans-serif}
+#top{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 14px;background:#1b1a17;border-bottom:2px solid #8a1c1c}
+#top b{font-size:18px}
+.ver{font-size:12px;color:#bbb}
+#turn,#phase{color:#ffd36b}
+.zoom{margin-left:auto;display:flex;align-items:center;gap:4px}
+.zoom button{min-height:34px;min-width:40px;margin:0;font-size:18px;font-weight:bold}
+#zlabel{min-width:46px;text-align:center}
+#main{display:flex;gap:10px;padding:10px;align-items:flex-start}
+#board{flex:1;min-width:0}
+.camp{background:#3d3a33;border:1px solid #6b665a;padding:6px 10px;text-align:center;color:#ddd;font-weight:bold}
+#kmt{border-color:#8a1c1c}
+#ija{min-height:64px}
+#campUnits{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+#map{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:4px 0}
+.cell{position:relative;aspect-ratio:680/460;background:#555 center/cover no-repeat;border:3px solid transparent;border-radius:6px;overflow:hidden}
+.cell .lbl{position:absolute;left:4px;bottom:2px;font-size:11px;color:#fff;text-shadow:0 0 3px #000;font-weight:bold}
+.cell .patch{position:absolute;right:4%;top:5%;width:16%;height:20%;background:#1d4f9c;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:3px}
+.cell .units{position:absolute;inset:18% 4% 14% 4%;display:flex;flex-wrap:wrap;gap:3px;align-content:center;justify-content:center}
+.cell.move{border-color:#3ce07a;cursor:pointer}
+.cell.march{border-color:#3fb0ff;cursor:pointer}
+.cell.target{border-color:#ff4b4b;cursor:pointer}
+.u{position:relative;width:44px;height:44px;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1.1;border:2px solid #222;cursor:default;color:#111;text-align:center}
+.u.kmt{background:#2f56a0;color:#fff;font-size:16px}
+.u.kmt.dummy{opacity:.5}
+.u.jp{cursor:pointer}
+.u.b1{background:#e7d3a6}.u.b2{background:#e2a23f}.u.b3{background:#cdc34a}.u.b21{background:#f4ea3c}
+.u.sel{outline:3px solid #fff;outline-offset:1px}
+.u.done{opacity:.55}
+.u .dis{position:absolute;right:-6px;top:-6px;background:#e8251a;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 3px;border:1px solid #fff}
+.u .str{font-size:15px}
+#side{width:360px;flex:none}
+#prompt{background:#3d3a33;border:1px solid #6b665a;border-radius:6px;padding:10px;margin-bottom:8px}
+#prompt .t{font-weight:bold;margin-bottom:6px}
+button{font:inherit;min-height:40px;padding:4px 14px;margin:3px 3px 3px 0;border-radius:6px;border:1px solid #888;background:#5a564c;color:#fff;cursor:pointer}
+button:hover{background:#6c675b}
+button.main{background:#8a1c1c;border-color:#c44}
+#regiment{background:#3d3a33;border:1px solid #6b665a;border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:14px}
+#regiment table{width:100%;border-collapse:collapse}
+#regiment td,#regiment th{border-bottom:1px solid #5b574d;padding:2px 4px;text-align:left}
+#regiment tr.off{opacity:.4;background:#2a2823}
+.cos{display:flex;gap:3px;flex-wrap:wrap}
+.co{display:inline-block;min-width:30px;padding:0 3px;border-radius:3px;background:#ddd;color:#111;font-size:12px;text-align:center}
+.co.flip{background:#777;color:#eee}
+.co.out{outline:2px dashed #ffd36b}
+#log{background:#1f1e1a;border:1px solid #6b665a;border-radius:6px;padding:8px;height:280px;overflow:auto;font-size:13px}
+#log div{border-bottom:1px solid #2f2d28;padding:1px 0}
+#log .h{color:#ffd36b;font-weight:bold}
+#modal{position:fixed;inset:0;background:#0006;display:flex;align-items:center;justify-content:center;z-index:50}
+#modal[hidden]{display:none}
+.mbox{background:#f4f1e8;color:#222;border-radius:10px;padding:18px 22px;max-width:560px;width:92%;box-shadow:0 6px 24px #000a}
+#mtitle{font-size:21px;font-weight:bold;margin-bottom:8px}
+#mbody{font-size:15px}
+#mbody div{margin:2px 0}
+#mbtns{margin-top:12px;display:flex;flex-wrap:wrap;gap:4px}
+#mbtns button{background:#3c4f69;border-color:#2a3a50}
+#mbtns button.main{background:#8a1c1c}
+@media(max-width:900px){#main{flex-direction:column}#side{width:100%}.u{width:36px;height:36px;font-size:10px}}
