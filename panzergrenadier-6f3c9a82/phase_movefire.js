@@ -916,36 +916,77 @@ function pgOffMapUnits(side) {
     u.reinforcement && u.reinforcement.offMap && !u.reinforcement.deployed);
 }
 
-function pgOffMapPanel(side) {
-  if (pgAIReview || !side || typeof pgHumanControls !== 'function' || !pgHumanControls(side)) return '';
+// 地図外の置き場（2026-12-08）: 入場前のユニットを置き場に自由に並べ替えてスタックを組み、
+//   置き場ごとに入口ヘクスから入場して移動する。置き場での並べ替えは移動にも移動済みにも数えない。
+function pgOffMapKey(u) {
+  return (u.reinforcement.entryHexes || [u.reinforcement.entryHex]).join(',');
+}
+
+function pgOffMapBoxes(side) {
   const waiting = pgOffMapUnits(side);
-  if (!waiting.length) return '';
   const byEntry = new Map();
   for (const u of waiting) {
-    const key = (u.reinforcement.entryHexes || [u.reinforcement.entryHex]).join(',');
+    const key = pgOffMapKey(u);
     if (!byEntry.has(key)) byEntry.set(key, []);
     byEntry.get(key).push(u);
   }
-  let html = `<div style="color:var(--pg-accent);font-weight:bold;font-size:0.85em;margin:6px 0 2px;">▼ 地図外（入場待ち）</div>`;
+  // 置き場が決まっていないユニットは、4ユニットずつ（指揮官などは数えない）仮の置き場に入れる
   for (const [key, list] of byEntry) {
-    html += `<div style="padding:4px;background:var(--pg-shade);border:1px dashed var(--pg-line);border-radius:4px;margin-bottom:2px;">`;
-    html += `<div style="color:var(--pg-muted);font-size:0.7em;">入口ヘクス ${key}</div>`;
+    const used = new Set(list.filter(u => u.reinforcement.box != null).map(u => u.reinforcement.box));
+    let box = 1;
+    let count = 0;
+    const nextFree = () => { while (used.has(box)) box++; };
+    nextFree();
     for (const u of list) {
-      const uid = u.id || u.name;
-      html += `<button type="button" class="btn-sm pg-unit-row pg-unit-pick" value="${pgCheckboxValue(uid)}" aria-pressed="${pgOffMapPick.has(uid)}" onclick="pgToggleOffMapPick(this.value)">`;
-      html += pgUnitLabel(u).outerHTML;
-      html += u.type === 'leader' ? '' : `<span style="color:var(--pg-muted);font-size:0.75em;">fp${u.fpAT}/${u.fpSoft} R${u.range} 移動${u.move}</span>`;
-      html += `</button>`;
+      if (u.reinforcement.box != null) continue;
+      const counts = !STACK_EXEMPT_TYPES.includes(u.type);
+      if (counts && count >= STACK_LIMIT) { used.add(box); box++; nextFree(); count = 0; }
+      u.reinforcement.box = box;
+      if (counts) count++;
     }
-    const picked = list.filter(u => pgOffMapPick.has(u.id || u.name));
-    if (picked.length && directFireState.mode !== 'moving') {
-      html += `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">`;
-      for (const hex of key.split(',')) {
-        html += `<button type="button" class="dice-btn" style="font-size:0.8em;padding:4px 10px;" onclick="pgEnterFromOffMap('${hex}')">${hex} から入場して移動</button>`;
+  }
+  return byEntry;
+}
+
+function pgOffMapPanel(side) {
+  if (pgAIReview || !side || typeof pgHumanControls !== 'function' || !pgHumanControls(side)) return '';
+  const byEntry = pgOffMapBoxes(side);
+  if (!byEntry.size) return '';
+  const moving = directFireState.mode === 'moving';
+  let html = `<div style="color:var(--pg-accent);font-weight:bold;font-size:0.85em;margin:6px 0 2px;">▼ 地図外の置き場（入場待ち）</div>`;
+  html += `<div style="color:var(--pg-muted);font-size:0.72em;margin-bottom:4px;">ユニットを選んで「ここへ移す」でスタックを組めます。置き場で動かしても移動済みになりません。</div>`;
+  for (const [key, list] of byEntry) {
+    const boxes = [...new Set(list.map(u => u.reinforcement.box))].sort((a, b) => a - b);
+    const newBox = (boxes.length ? Math.max(...boxes) : 0) + 1;
+    const anyPicked = list.some(u => pgOffMapPick.has(u.id || u.name));
+    html += `<div style="color:var(--pg-muted);font-size:0.72em;margin-top:4px;">入口ヘクス ${key}</div>`;
+    for (const box of [...boxes, ...(anyPicked ? [newBox] : [])]) {
+      const units = list.filter(u => u.reinforcement.box === box);
+      const n = units.filter(u => !STACK_EXEMPT_TYPES.includes(u.type)).length;
+      const over = n > STACK_LIMIT;
+      html += `<div style="padding:4px;background:var(--pg-shade);border:1px dashed ${over ? 'var(--pg-red)' : 'var(--pg-line)'};border-radius:4px;margin-bottom:3px;">`;
+      html += `<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.75em;color:var(--pg-muted);">`;
+      html += `<span>置き場 ${box}（${n}/${STACK_LIMIT}${over ? '・超過' : ''}）</span>`;
+      const pickedElsewhere = list.some(u => pgOffMapPick.has(u.id || u.name) && u.reinforcement.box !== box);
+      if (pickedElsewhere) html += `<button type="button" class="btn-sm" onclick="pgOffMapMoveTo('${key}', ${box})">ここへ移す</button>`;
+      html += `</div>`;
+      if (!units.length) html += `<div style="color:var(--pg-muted);font-size:0.72em;">（空き）</div>`;
+      for (const u of units) {
+        const uid = u.id || u.name;
+        html += `<button type="button" class="btn-sm pg-unit-row pg-unit-pick" value="${pgCheckboxValue(uid)}" aria-pressed="${pgOffMapPick.has(uid)}" onclick="pgToggleOffMapPick(this.value)">`;
+        html += pgUnitLabel(u).outerHTML;
+        html += u.type === 'leader' ? '' : `<span style="color:var(--pg-muted);font-size:0.75em;">fp${u.fpAT}/${u.fpSoft} R${u.range} 移動${u.move}</span>`;
+        html += `</button>`;
+      }
+      if (units.length && !moving) {
+        html += `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">`;
+        for (const hex of key.split(',')) {
+          html += `<button type="button" class="dice-btn" style="font-size:0.8em;padding:4px 10px;"${over ? ' disabled' : ''} onclick="pgEnterBoxFromOffMap('${key}', ${box}, '${hex}')">この置き場を ${hex} から入場して移動</button>`;
+        }
+        html += `</div>`;
       }
       html += `</div>`;
     }
-    html += `</div>`;
   }
   return html;
 }
@@ -955,6 +996,30 @@ function pgToggleOffMapPick(uid) {
   else pgOffMapPick.add(uid);
   renderMoveFirePhase();
   drawMap();
+}
+
+/** 選んだユニットを同じ入口の別の置き場へ移す（移動済みにしない） */
+function pgOffMapMoveTo(key, box) {
+  if (pgAIReview) return;
+  const side = directFireState.activeSide;
+  for (const u of pgOffMapUnits(side)) {
+    if (pgOffMapKey(u) !== key || !pgOffMapPick.has(u.id || u.name)) continue;
+    u.reinforcement.box = box;
+    pgOffMapPick.delete(u.id || u.name);
+  }
+  renderMoveFirePhase();
+  drawMap();
+}
+
+/** 置き場のユニットをまとめて入口ヘクスに入れて移動を始める */
+function pgEnterBoxFromOffMap(key, box, entryHex) {
+  if (pgAIReview || directFireState.mode === 'moving') return;
+  const side = directFireState.activeSide;
+  const group = pgOffMapUnits(side).filter(u => pgOffMapKey(u) === key && u.reinforcement.box === box);
+  if (!group.length) return;
+  pgOffMapPick.clear();
+  group.forEach(u => pgOffMapPick.add(u.id || u.name));
+  pgEnterFromOffMap(entryHex);
 }
 
 function pgEnterFromOffMap(entryHex) {

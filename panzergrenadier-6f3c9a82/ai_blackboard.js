@@ -1017,6 +1017,7 @@ async function aiMoveAllStacks(side, canFire) {
     u.side === side && u.status !== 'eliminated' &&
     u.type !== 'dummy' && u.type !== 'leader' && u.type !== 'fortification' && u.type !== 'ip' &&
     !params.excludeMoveFire.includes(u.type) &&
+    !(typeof pgArtilleryHolds === 'function' && pgArtilleryHolds(u)) &&
     u.col >= 0 && u.col < MAP_CONFIG.cols
   );
 

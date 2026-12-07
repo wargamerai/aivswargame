@@ -2,7 +2,7 @@
 // D-Day早朝、米第101空挺師団がユタ・ビーチ裏手に降下。
 // ドイツ軍第6降下猟兵連隊の第2大隊が反撃を開始する。
 //
-// 道路ヘクス対応: 1=0106, 2=0610, 3=1610, 4=2610, 5=3106, 6=2601
+// 道路ヘクス対応: 1=0107, 2=0610, 3=1610, 4=2610, 5=3106, 6=2601
 // 町A=0506, 町D=2105/2106/2205/2206/2306(都市群)
 const SCENARIO_3 = {
   id: 3,
@@ -101,10 +101,10 @@ const SCENARIO_3 = {
       hexId:'2306', count:2 },
   ],
 
-  // ===== 固定援軍: ドイツ軍第1ターン (道路ヘクス1=0106から登場) =====
+  // ===== 固定援軍: ドイツ軍第1ターン (道路ヘクス1=0107から登場) =====
   reinforcements: [
     // スタック1: FJ×4 + Leader A
-    { turn:1, side:'german', entryHexes:['0106'],
+    { turn:1, side:'german', entryHexes:['0107'],
       units: [
         { nation:'ドイツ軍', unitName:'FJ', type:'I',
           range:1, fpAT:1, fpSoft:2, def:6, closeAtk:4, closeDef:6, move:5, morale:6,
@@ -115,7 +115,7 @@ const SCENARIO_3 = {
       ]
     },
     // スタック2: FJ×4 + Leader B
-    { turn:1, side:'german', entryHexes:['0205'],
+    { turn:1, side:'german', entryHexes:['0107'],
       units: [
         { nation:'ドイツ軍', unitName:'FJ', type:'I',
           range:1, fpAT:1, fpSoft:2, def:6, closeAtk:4, closeDef:6, move:5, morale:6,
@@ -126,7 +126,7 @@ const SCENARIO_3 = {
       ]
     },
     // スタック3: FJ×4
-    { turn:1, side:'german', entryHexes:['0207'],
+    { turn:1, side:'german', entryHexes:['0107'],
       units: [
         { nation:'ドイツ軍', unitName:'FJ', type:'I',
           range:1, fpAT:1, fpSoft:2, def:6, closeAtk:4, closeDef:6, move:5, morale:6,
@@ -142,7 +142,7 @@ const SCENARIO_3 = {
       ]
     },
     // スタック5: 81 Mortar×3
-    { turn:1, side:'german', entryHexes:['0105'],
+    { turn:1, side:'german', entryHexes:['0107'],
       units: [
         { nation:'ドイツ軍', unitName:'81 Mortar', type:'A',
           range:8, fpAT:0, fpSoft:0, spSoft:2, def:1, closeAtk:0, closeDef:1, move:2, morale:5,
@@ -222,11 +222,11 @@ const SCENARIO_3 = {
         { min:9, max:9, units:[
           { unitName:'FJ', type:'I', range:1, fpAT:1, fpSoft:2, def:6,
             closeAtk:4, closeDef:6, move:5, morale:6, count:3 }
-        ], entryHexes:['0106'], label:'FJ×3 (道路ヘクス1)' },
+        ], entryHexes:['0107'], label:'FJ×3 (道路ヘクス1)' },
         { min:10, max:10, units:[
           { unitName:'STG III', type:'T', range:5, fpAT:6, fpSoft:3, def:6,
             closeAtk:4, closeDef:3, move:10, morale:6, count:1 }
-        ], entryHexes:['0106'], label:'STG III×1 (道路ヘクス1)' },
+        ], entryHexes:['0107'], label:'STG III×1 (道路ヘクス1)' },
       ],
     },
   },

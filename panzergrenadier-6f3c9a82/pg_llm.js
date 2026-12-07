@@ -463,7 +463,7 @@
   let plan = null; // unitId → 'stay' | hexId
   const movable = side => testUnits.filter(u => u.side === side && u.status !== 'eliminated' && u.status !== 'dd' &&
     !['dummy', 'leader', 'fortification', 'ip', 'AT'].includes(u.type) && pgOnMapSafe(u) && (u.move != null ? u.move : 1) > 0 &&
-    !guardsATGun(u));
+    !guardsATGun(u) && !(typeof pgArtilleryHolds === 'function' && pgArtilleryHolds(u)));
   /** 対戦車砲と同じヘクスの歩兵は動かさない。対戦車砲は突撃にとても弱く、歩兵は戦車にほぼ無力なので、
    *  スタックしたままのほうがお互いによい（ユーザーの指示 2026-12-05） */
   const guardsATGun = u => u.type === 'I' && testUnits.some(g => g.type === 'AT' && g.side === u.side && g.hexId === u.hexId &&

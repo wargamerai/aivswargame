@@ -1538,10 +1538,38 @@ function renderPhase() {
 }
 
 // ===== フェイズ進行 =====
+// フェイズの間違い送りを防ぐ（2026-12-08）: 人が操作する側が何もしないまま「次のフェイズ」を押したら確かめる
+function pgPhaseActingSide() {
+  const id = PHASES[G.phase] && PHASES[G.phase].id;
+  const other = G.initiative === 'german' ? 'allied' : 'german';
+  if (['supportAtk', 'moveFire', 'assault'].includes(id)) return G.initiative;
+  if (['supportDef', 'defMove'].includes(id)) return other;
+  return null;
+}
+function pgPhaseSignature() {
+  // 地図上のユニットの位置・状態・移動済み・射撃済みだけを見る（地図外の置き場や援軍の登場では変わらない）
+  const us = (typeof testUnits !== 'undefined' ? testUnits : []).filter(u => u.hexId && u.col >= 0).map(u =>
+    [u.id || u.name, u.hexId, u.status, u.moveComplete ? 1 : 0, u.firedThisTurn ? 1 : 0].join('|'));
+  const df = typeof directFireState !== 'undefined' ? directFireState : null;
+  return us.sort().join(';') + '#' + (df && df.firedUnits ? df.firedUnits.size : 0) + '/' + (df && df.movedUnits ? df.movedUnits.size : 0);
+}
+function pgMarkPhaseStart() {
+  G._phaseStart = { turn: G.turn, phase: G.phase, sig: pgPhaseSignature() };
+}
+function pgPhaseUntouched() {
+  const st = G._phaseStart;
+  if (!st || st.turn !== G.turn || st.phase !== G.phase) return false;
+  const side = pgPhaseActingSide();
+  if (!side || !pgHumanControls(side)) return false;
+  return st.sig === pgPhaseSignature();
+}
+
 function nextPhase() {
   if (G.gameMode === 'online' && !pgOnlineMayAdvance()) return;
   if (pgAIReview) { pgFinishAIReview(); return; }
   if ((['moveFire', 'defMove'].includes(PHASES[G.phase].id) && moveState.movingUnit)) return;
+  if (pgPhaseUntouched() &&
+      !confirm(`「${PHASES[G.phase].name}」でまだ何もしていません。\n次のフェイズへ進みますか？`)) return;
   pgReviewHex = null;
   pgReviewUnit = null;
   pgManualMoves.clear();
@@ -1578,6 +1606,7 @@ function nextPhase() {
   if (typeof fireArrowData !== 'undefined') fireArrowData = null;
   updatePhaseBar();
   renderPhase();
+  pgMarkPhaseStart();
 }
 
 // ===== AI同士の自動進行 =====
@@ -2241,6 +2270,13 @@ function isUnderEnemyThreat(col, row, side) {
   );
 }
 
+// AIの砲兵（迫撃砲など）は、射程内（間接射撃の3〜射程）に敵がいる間は動かずに撃つ（2026-12-08）
+function pgArtilleryHolds(u) {
+  if (!u || u.type !== 'A' || u.status !== 'ok' || !(u.col >= 0)) return false;
+  return testUnits.some(e => e.side !== u.side && e.status !== 'eliminated' && e.col >= 0 && e.hexId &&
+    !['dummy', 'leader', 'ip'].includes(e.type) && (d => d >= 3 && d <= (u.range || 0))(hexDistance(u.col, u.row, e.col, e.row)));
+}
+
 function isCoverTerrain(hexId) {
   const t = getHexTerrain(hexId);
   return t === 'f' || t === 'w' || t === 't';
@@ -2258,7 +2294,7 @@ async function _aiAutoDefMoveContinue() {
   testUnits.filter(u =>
     u.side === 'allied' && u.status !== 'eliminated' &&
     u.type !== 'dummy' && u.type !== 'leader' && u.type !== 'fortification' && u.type !== 'ip' &&
-    u.col >= 0 && u.col < MAP_CONFIG.cols
+    u.col >= 0 && u.col < MAP_CONFIG.cols && !pgArtilleryHolds(u)
   ).forEach(u => {
     if (!alliedStacks[u.hexId]) alliedStacks[u.hexId] = [];
     alliedStacks[u.hexId].push(u);
@@ -4617,8 +4653,8 @@ window.addEventListener('popstate', () => {
 <!-- フェイズ別JS読み込み -->
 <script src="phase_initiative.js"></script>
 <script src="phase_recovery.js"></script>
-<script src="phase_support.js?v=20261206-pg-support"></script>
-<script src="phase_movefire.js?v=20261207-pg-v05"></script>
+<script src="phase_support.js?v=20261208-pg-v06"></script>
+<script src="phase_movefire.js?v=20261208-pg-v06"></script>
 <script src="movement_orders.js?v=20261207-pg-v05"></script>
 <script src="online.js?v=20261206-pg-support"></script>
 <script src="phase_air.js"></script>
@@ -4637,7 +4673,7 @@ window.addEventListener('popstate', () => {
 (function() {
   var sid = parseInt(new URLSearchParams(window.location.search).get('scenario')) || 2;
   if (sid >= 3) {
-    document.write('<script src="ai_blackboard.js?v=20261207-pg-v05"><\/script>');
+    document.write('<script src="ai_blackboard.js?v=20261208-pg-v06"><\/script>');
   } else {
     document.write('<script src="ai_german_s2.js?v=20261120-pg-stack"><\/script>');
     document.write('<script src="ai_allied_s2.js?v=20261120-pg-stack"><\/script>');
@@ -4646,7 +4682,7 @@ window.addEventListener('popstate', () => {
 </script>
 <script>
 // API版（title.html?llm=1 から入った時だけ）: AI 側の判断を Claude に考えさせる（pg_llm.js）
-if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=20261207-pg-v05"><\/script>');
+if (new URLSearchParams(window.location.search).get('llm') === '1') document.write('<script src="pg_llm.js?v=20261208-pg-v06"><\/script>');
 </script>
 
 <script>
@@ -4822,6 +4858,7 @@ function startGamePhases() {
     setTimeout(() => runAIvAILoop(), 2000);
   } else {
     renderPhase();
+    pgMarkPhaseStart();
   }
 }
 

@@ -612,10 +612,52 @@ function applyDamageToUnit(unit, damage) {
   }
 }
 
+// AIの支援射撃（2026-12-08）: 地図上の砲兵（迫撃砲など）で、視認できて射程内の敵を撃つ。
+//   人と同じ resolveSupportAttack を使う。隣り合う砲兵は協同で撃つ。盤外砲兵はまだ使わない
+function aiPlanSupportFire(side) {
+  let left = testUnits.filter(u => u.side === side && canIndirectFire(u));
+  const hexes = [...new Set(testUnits.filter(u => pgOnMap(u) && u.side !== side &&
+    !['dummy', 'leader', 'ip'].includes(u.type)).map(u => u.hexId))];
+  const plans = [];
+  while (left.length) {
+    let best = null;
+    for (const hex of hexes) {
+      if (!isTargetSpottedByFriendly(hex, side)) continue;
+      const inRange = left.filter(u => isInIndirectRange(u, hex));
+      if (!inRange.length) continue;
+      let group = [inRange[0]];
+      for (const a of inRange) {
+        const g = inRange.filter(b => hexDistance(a.col, a.row, b.col, b.row) <= 1);
+        if (g.length > group.length && canCombineSupport(g)) group = g;
+      }
+      const targets = supportTargets(hex, side);
+      const score = targets.reduce((s, t) => s + supportFirepower(t, group, 0, 0) * (t.status === 'ok' ? 2 : 1), 0);
+      if (score > 0 && (!best || score > best.score)) best = {hex, group, score};
+    }
+    if (!best) break;
+    plans.push(best);
+    left = left.filter(u => !best.group.includes(u));
+  }
+  return plans;
+}
+
 function renderAISupportPhase() {
+  const side = currentSupportSide();
+  const attacks = [];
+  for (const plan of aiPlanSupportFire(side)) {
+    const attack = resolveSupportAttack(side, plan.hex, plan.group, []);
+    if (attack) attacks.push(attack);
+  }
   const notice = document.createElement('div');
   notice.className = 'phase-info';
-  notice.textContent = 'AIの支援射撃はありません。';
+  if (!attacks.length) {
+    notice.textContent = 'AIの支援射撃はありません（撃てる砲兵・目標がありません）。';
+  } else {
+    notice.textContent = 'AIの支援射撃: ' + attacks.map(a => `${a.firerName} → ${a.hex}`).join('、');
+    addLog('ai', notice.textContent);
+    const rows = attacks.flatMap(a => a.rows.map(r => ({...r, targetName: `${a.hex} ${r.targetName}`})));
+    showFireOverlay('AIの砲撃！', attacks.map(a => `${a.firerName} → ${a.hex}`).join(' / '), rows);
+  }
   document.getElementById('phaseContent').replaceChildren(notice);
   drawMap();
 }
