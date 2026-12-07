@@ -420,6 +420,22 @@
     victories: ["R"],
     special: ["R1", "R2", "R3", "R4", "R5"],
   };
+  // UPFRONT Online Scenarios 1.0（2016年）の OL6「IRON FIST IN THE CITY」。基本は米軍（攻撃）対ドイツ軍（守備）
+  // OL6.1 トーチカ・地雷原・湿地は萎縮カード扱い（非機能）。最初の森林4枚を除外。勝利条件はFと同じ（距離4で4枚、時間切れは守備側）
+  contributedScenarios.OL6 = {
+    name: "IRON FIST IN THE CITY",
+    player: {"faction": "us", "soldiers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 40], "reserves": [], "equipment": [], "pointLimit": null},
+    opponent: {"faction": "ger", "soldiers": [3, 4, 5, 6, 7, 8, 9, 10, 23, 24], "reserves": [], "equipment": ["panzerfaustHolders", "panzerfaustHolders"], "pointLimit": null},
+    formationYear: null,
+    deckCycles: 3,
+    timeOfDay: "day",
+    treatAsPlain: ["PILLBOX", "MINEFIELD", "MARSH"],
+    treatAsPlainAttacker: [],
+    treatAsPlainDefender: [],
+    terrainRemovalCounts: {"WOODS": 4},
+    victories: ["F"],
+    special: [],
+  };
   for (const [id, config] of Object.entries(contributedScenarios)) {
     const { scenario } = buildEditorScenario(config);
     const allowSecondPanzerfaust = scenario.secondaryEquipment.ger?.filter(kind => kind === panzerfaustKind).length === 1;
@@ -592,6 +608,11 @@
     V: { ger: ['1-6,8,11,14,15,19,27', '1-7'], rus: ['2-9,11-15,17,18,26,27;dc=2', '1-12'], us: ['3-8,11-13,16-20,44', '1-9'],
       uk: ['1-6,14-17,20,25;dc', '1-7'], fra: ['1-4,6-12,14-17,20,25;dc', '1-9'], ita: ['3-18,22-26,28;dc=2', '1-16'],
       jpn: ['1-15,17,23,28;dc', '1-10'], fin: ['1,3-5,10,14,17,18,20,22,24,25', '1-6'] },
+    // OL6 の表（A=米 B=英 F=仏 G=独 I=伊 J=日 R=ソ）。[攻撃側, 守備側]
+    OL6: { us: ['1-9,11,40', '1-10,13,22'], uk: ['1-6,8,16,17,24,31', '1,2,6-12'],
+      fra: ['3,5-10,16,17,19,21,22,35', '1-11,18;dc'], ger: ['3-7,9,18,22-24,38', '3-10,23,24;pzf=2'],
+      ita: ['1,3-15,18,22,34', '3-7,9,10,12-19,21,22,28;dc'], jpn: ['3-8,10,20,21,25,31', '1-13,28;atmm=3'],
+      rus: ['2-8,11-13,15,22-24,26,36', '1-15,18;atmm=3'] },
   };
   // シナリオ表の alt（相手国ごとの編成）。文書にない組み合わせだけに使う
   const altSheetPairs = {
