@@ -177,12 +177,38 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
     return { ready, stop };
   }
   const catalog = id => at('catalog', id);
+  // 履歴：部屋が立った・対局が始まった・終わった時刻を、部屋の一覧とは別に30日残す（ロビー見張り番が読む）
+  const history = id => at('history', id);
+  const historyDays = 30 * 24 * hour;
+  function historyFields(value) {
+    const data = metadata(value);
+    const fields = { name: data.name, comment: data.comment };
+    if (Object.keys(data.seats).length) fields.seats = data.seats;
+    return { data, fields };
+  }
+  async function recordHistory(id, value, created) {
+    const ref = history(id);
+    const { data, fields } = historyFields(value);
+    if (created) {
+      await sdk.set(ref, { game: data.game, owner: uid, createdAt: now(), ...fields,
+        ...(data.status === 'playing' ? { startedAt: now() } : {}) });
+      return;
+    }
+    const saved = await get(ref);
+    if (saved?.owner !== uid) return;
+    if (data.status === 'playing' && !saved.startedAt) fields.startedAt = now();
+    if (data.status === 'finished' && !saved.finishedAt) fields.finishedAt = now();
+    await sdk.update(ref, fields);
+  }
   const cleanupPaths = id => Object.fromEntries(['catalog', 'inbox', 'outbox', 'changes'].map(path => [path + '/' + id, null]));
 
   async function pruneExpired() {
     const expired = sdk.query(catalog(), sdk.orderByChild('activeUntil'), sdk.endAt(now() - hour - 1000), sdk.limitToFirst(20));
     const rows = await get(expired);
     await Promise.all(Object.keys(rows || {}).filter(id => roomPattern.test(id)).map(id => sdk.update(root, cleanupPaths(id))));
+    const old = sdk.query(history(), sdk.orderByChild('createdAt'), sdk.endAt(now() - historyDays - 1000), sdk.limitToFirst(20));
+    const records = await get(old).catch(() => null);
+    await Promise.all(Object.keys(records || {}).filter(id => roomPattern.test(id)).map(id => sdk.set(history(id), null).catch(() => {})));
   }
 
   async function listRooms() {
@@ -204,6 +230,7 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
       return { ...metadata(value), owner: uid, activeUntil: now() + leaseDuration };
     }, transactionOptions);
     if (!result.committed) throw new Error('この部屋番号はすでに使用されています。');
+    void recordHistory(roomId(id), value, true).catch(() => {});
   }
 
   async function publishRoom(id, value) {
@@ -213,6 +240,7 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
     if (saved?.owner !== uid) return;
     if (JSON.stringify(metadata(saved)) === JSON.stringify(next)) return;
     await sdk.update(ref, next);
+    void recordHistory(roomId(id), value, false).catch(() => {});
   }
 
   function invalidateRoom(id) {
