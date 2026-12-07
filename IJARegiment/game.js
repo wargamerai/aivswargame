@@ -216,10 +216,10 @@ function renderRegiment() {
     const cos = S.cos.filter(x => x.bn === bn).map(x => `<span class="co${x.flipped ? ' flip' : ''}${x.role === 'direct' ? ' out' : ''}${x.role === 'off' ? ' rest' : ''}">第${x.co}中隊 ${x.flipped ? 2 : 3}${x.flipped ? '(裏)' : ''}<br><small>${x.role === 'box' ? '大隊の駒に入る' : x.role === 'direct' ? '単独の駒' : '出ていない'}</small></span>`).join('');
     const st = S.bnStatus?.[bn] || '';
     const off = st === '不参加';
-    return `<tr${off ? ' class="off"' : ''}><td>${BN_NAME[bn]}${st ? '（' + st + '）' : ''}${S.gun === bn ? '<br><small>聯隊砲配属</small>' : ''}<br><small>${esc(c.name)} ${c.cc}${c.shift >= 0 ? '+' : ''}${c.shift}</small></td><td>${c.discontent}<br><small>DR≦${discontentDR(c.discontent)}</small></td><td>${c.damage}</td><td><div class="cos">${cos}</div></td></tr>`;
+    return `<tr${off ? ' class="off"' : ''}><td>${BN_NAME[bn]}${st ? '（' + st + '）' : ''}${S.gun === bn ? '<br><small>聯隊砲配属</small>' : ''}<br><small>大隊長 ${esc(c.name)}<br>指揮${c.cc}・攻撃${c.shift >= 0 ? '+' : ''}${c.shift}</small></td><td>${c.discontent}<br><small>DR≦${discontentDR(c.discontent)}</small></td><td>${c.damage}</td><td><div class="cos">${cos}</div></td></tr>`;
   }).join('');
   R.innerHTML = `<div>聯隊長 西　威厳 <b>${S.dignity}</b>（DR≦${dignityDR(S.dignity)}）　撃破 ${S.kills}/2</div>
-    <table><tr><th>大隊（大隊長 能力）</th><th>不満</th><th>損害</th><th>中隊</th></tr>${rows}</table>
+    <table><tr><th>大隊</th><th>不満</th><th>損害</th><th>中隊</th></tr>${rows}</table>
     <small>数字は中隊の戦闘力（表3・裏2）。点線の中隊は大隊から抜き出して単独の駒で地図に出ています。</small>`;
 }
 function highlight(list, cls) { for (const { r, c } of list) document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`)?.classList.add(cls); }
