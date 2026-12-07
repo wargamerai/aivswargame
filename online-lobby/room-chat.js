@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  function create({ container, request, translate: tr, seatName, collapsibleLog = false }) {
+  function create({ container, request, translate: tr, seatName, collapsibleLog = false, onIncoming = null }) {
     function element(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -65,6 +65,7 @@
     let polling = false;
     let sending = false;
     let pending = null;
+    let loaded = false; // 最初の読み込みが済んだら、それ以降に来た発言で知らせる
     const published = new Set();
 
     function ingest(incoming) {
@@ -94,8 +95,11 @@
       polling = true;
       try {
         const data = await request('/chat?after=' + cursor);
+        const fresh = loaded ? data.messages.filter(m => Number.isSafeInteger(m.seq) && !published.has(m.seq)) : [];
         ingest(data.messages);
+        if (fresh.length && onIncoming) onIncoming(fresh); // 開いた時の既読分では鳴らさない
         cursor = Math.max(cursor, data.cursor);
+        loaded = true;
       } catch {
         // Resume the read from the last cursor after a connection interruption.
       } finally {

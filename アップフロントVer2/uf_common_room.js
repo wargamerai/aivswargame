@@ -63,6 +63,27 @@
     return url;
   }
 
+  let chimeContext = null;
+  function ufChatChime() {
+    try {
+      chimeContext = chimeContext || new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = chimeContext;
+      if (ctx.state === 'suspended') void ctx.resume();
+      [880, 1320].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t = ctx.currentTime + i * 0.12;
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
+    } catch (e) { /* 音が出せない環境では鳴らさない */ }
+  }
+
   function mount() {
     document.body.dataset.ufCommon = spectating ? 'observer' : 'player';
     const header = element('header', '', 'uf-common-bar');
@@ -83,7 +104,9 @@
     document.body.prepend(header);
     const aside = element('aside', '', 'uf-common-chat');
     document.body.append(aside);
-    chat = window.WAS_ROOM_CHAT.create({ container: aside, request, translate: tr, seatName: nameOf, collapsibleLog: true });
+    // チャットは右の枠ごと左右にたためるので、上下のたたみはやめる。相手の発言が来たら音を鳴らす（2026-12-08）
+    chat = window.WAS_ROOM_CHAT.create({ container: aside, request, translate: tr, seatName: nameOf,
+      onIncoming: messages => { if (messages.some(m => m.seat !== room?.seat)) { ufChatChime(); window.ufLogPaneNotify?.(); } } });
     if (spectating) {
       observer = window.UF_COMMON_VIEW.create();
     } else {

@@ -7,7 +7,7 @@
 <title>Up Front</title>
 <link rel="stylesheet" href="uf_bid_dyo.css">
 <link rel="stylesheet" href="uf_online.css?v=online-guide-20261202">
-<link rel="stylesheet" href="uf_common_room.css?v=fold-logs">
+<link rel="stylesheet" href="uf_common_room.css?v=2026.12.08-02">
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -337,17 +337,32 @@
   .ap-controls > * { flex-shrink: 0; }
   #uf-save-controls { gap: 4px; margin-top: 4px; }
   #uf-save-controls:not([hidden]) { display: flex; }
+  /* チャット・行動ログの枠（アクションボタンの右。左右にたたむ・幅を変えられる） */
+  #log-pane {
+    flex: 0 0 auto; width: 260px; height: 100%; position: relative;
+    background: #1c1c1c; border-left: 2px solid #555; box-sizing: border-box;
+    display: flex; flex-direction: column;
+  }
+  #log-pane.collapsed { width: 24px !important; }
+  #log-pane-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; touch-action: none; }
+  #log-pane.collapsed #log-pane-resize { display: none; }
+  #log-pane-toggle {
+    flex: 0 0 auto; align-self: flex-start; margin: 4px; padding: 2px 5px;
+    background: #2f5576; color: #fff; border: 1px solid #6a8da8; border-radius: 4px; cursor: pointer; font-size: 12px;
+  }
+  #log-pane-toggle.unread { background: #c77700; border-color: #ffb84d; }
+  #log-pane-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 0 6px 6px; }
+  #log-pane.collapsed #log-pane-body { display: none; }
+  #log-pane-body > .uf-common-chat { flex: 0 0 auto; }
   .ap-action-log {
-    flex: 0 0 auto; min-height: 0; margin-top: 6px;
+    flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
     background: #222; border: 1px solid #555; border-radius: 4px;
     color: #eee; font-size: 12px;
   }
-  .ap-action-log > summary { padding: 4px 6px; font-weight: bold; cursor: pointer; }
-  .ap-action-log > summary:focus-visible { outline: 2px solid #d6e2b8; outline-offset: -2px; }
-  .ap-action-log[open] > summary { border-bottom: 1px solid #555; }
-  .ap-action-log-body { display: flex; flex-direction: column; height: clamp(64px, 19vh - 24px, 131px); }
+  .ap-action-log > h3 { margin: 0; padding: 4px 6px; font-size: 12px; font-weight: bold; border-bottom: 1px solid #555; }
+  .ap-action-log-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
   .ap-action-log-tools { display: flex; align-items: center; gap: 8px; padding: 2px 6px; }
-  #action-pane .ap-action-log .action-btn { height: auto; } /* 投了・ログをコピーは小さいまま */
+  #log-pane .ap-action-log .action-btn { height: auto; } /* 投了・ログをコピーは小さいまま */
   #uf-action-log-list { user-select: text; -webkit-user-select: text; }
   #uf-action-log-text { display: block; width: min(70ch, 75vw); height: 45vh; user-select: text; -webkit-user-select: text; }
   #uf-action-log-dialog::backdrop { background: #0008; }
@@ -899,7 +914,7 @@
 <!-- 陣営選択 -->
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
-  <h1>Up Front <span class="uf-version" translate="no">ver 2026.12.08-01</span></h1>
+  <h1>Up Front <span class="uf-version" translate="no">ver 2026.12.08-02</span></h1>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <a class="uf-manual-link uf-manual-button" href="manual/index.html" target="_blank" rel="noopener">遊び方</a>
@@ -1288,20 +1303,60 @@
       </script>
     </div>
     </div><!-- /.ap-controls -->
-    <details class="ap-action-log" open>
-      <summary id="uf-action-log-title">行動ログ</summary>
-      <div class="ap-action-log-body">
-        <div class="ap-action-log-tools">
-          <button id="uf-resign" class="action-btn" style="width:auto;height:auto;padding:1px 6px;font-size:11px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
-          <span id="uf-action-log-copy-status" role="status"></span>
-          <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
-        </div>
-        <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
-        <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
-      </div>
-    </details>
+  </div>
+  <!-- チャット・行動ログの枠: アクションボタンの右。左右にたたむ・幅を変えられる（ユーザーの指示 2026-12-08） -->
+  <div id="log-pane">
+    <div id="log-pane-resize" title="ドラッグで幅を変える" aria-hidden="true"></div>
+    <button type="button" id="log-pane-toggle" title="チャット・行動ログをたたむ／開く" aria-expanded="true" aria-controls="log-pane-body">▶</button>
+    <div id="log-pane-body">
+        <section class="ap-action-log">
+          <h3 id="uf-action-log-title">行動ログ</h3>
+          <div class="ap-action-log-body">
+            <div class="ap-action-log-tools">
+              <button id="uf-resign" class="action-btn" style="width:auto;height:auto;padding:1px 6px;font-size:11px;background:#822;border-color:#c44;" onclick="ufResign()" title="負けを認めてゲームを終わり、ここまでのレポートを保存できる">投了</button>
+              <span id="uf-action-log-copy-status" role="status"></span>
+              <button type="button" class="action-btn" style="width:auto" onclick="ufCopyActionLog()">ログをコピー</button>
+            </div>
+            <ol id="uf-action-log-list" role="log" aria-labelledby="uf-action-log-title" tabindex="0"></ol>
+            <p class="ap-action-log-empty">まだ行動の記録はありません。</p>
+          </div>
+        </section>
+    </div>
   </div>
 </div>
+<script>
+  // チャット・行動ログの枠のたたみ・幅（開け閉めと幅は覚えておく）
+  (function () {
+    const pane = document.getElementById('log-pane');
+    const toggle = document.getElementById('log-pane-toggle');
+    const grip = document.getElementById('log-pane-resize');
+    const load = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
+    const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+    const setWidth = w => { w = Math.max(160, Math.min(700, Math.round(w))); pane.style.width = w + 'px'; return w; };
+    setWidth(Number(load('ufLogPaneWidth', 260)) || 260);
+    const setOpen = open => {
+      pane.classList.toggle('collapsed', !open);
+      toggle.textContent = open ? '▶' : '◀';
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) toggle.classList.remove('unread');
+      save('ufLogPaneOpen', open ? '1' : '0');
+    };
+    setOpen(load('ufLogPaneOpen', '1') !== '0');
+    toggle.addEventListener('click', () => setOpen(pane.classList.contains('collapsed')));
+    grip.addEventListener('pointerdown', e => {
+      if (pane.classList.contains('collapsed')) return;
+      e.preventDefault();
+      grip.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, w0 = pane.getBoundingClientRect().width;
+      const move = ev => setWidth(w0 + (x0 - ev.clientX));
+      const up = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); save('ufLogPaneWidth', parseInt(pane.style.width, 10)); };
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+    });
+    // たたんでいる間にチャットが来たら、つまみに印を付ける
+    window.ufLogPaneNotify = () => { if (pane.classList.contains('collapsed')) toggle.classList.add('unread'); };
+  })();
+</script>
 
 <dialog id="uf-action-log-dialog" aria-labelledby="uf-action-log-copy-label">
   <p id="uf-action-log-copy-label">行動ログを選択しました。コピーしてください。</p>
@@ -1430,9 +1485,9 @@ ufApplyZoom();
 <script src="uf_online_lobby.js?v=2026.12.07-01"></script>
 <script src="../online-lobby/firebase-lobby-mode.js?v=spark-public-v1"></script>
 <script src="../online-lobby/online-saves.js?v=firebase-spark"></script>
-<script src="../online-lobby/room-chat.js?v=fold-logs"></script>
+<script src="../online-lobby/room-chat.js?v=2026.12.08-02"></script>
 <script src="uf_common_view.js"></script>
-<script src="uf_common_room.js?v=firebase-spark"></script>
+<script src="uf_common_room.js?v=2026.12.08-02"></script>
 <script src="uf_online.js?v=fold-logs"></script>
 <script src="uf_lobby.js?v=top-lobby-entry"></script>
 </body>

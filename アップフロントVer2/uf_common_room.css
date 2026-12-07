@@ -1,6 +1,6 @@
 body[data-uf-common] #faction-select { display: none !important; }
 body[data-uf-common] #game.active { flex: 1; min-height: 0; height: auto; }
-body[data-uf-common="player"] #action-pane :has(> #uf-resign) { display: none; }
+body[data-uf-common="player"] #log-pane :has(> #uf-resign) { display: none; }
 .uf-common-bar {
   display: flex;
   flex: 0 0 auto;

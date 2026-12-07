@@ -144,6 +144,17 @@
             padding: 0;
         }
 
+        #lobby-live {
+            margin: -4px 0 10px; padding: 8px 12px;
+            background: #1d3a2a; border: 1px solid #5fbf7f; border-radius: 6px;
+            color: #e8fff0; font-size: 0.95em; text-align: center;
+        }
+        #lobby-live[hidden] { display: none; }
+        #lobby-live .lobby-live-dot {
+            display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%;
+            background: #5fe08a; vertical-align: middle;
+        }
+
         #online-lobby-entry img {
             display: block;
             width: 100%;
@@ -256,6 +267,44 @@
             <img src="./online-wargame-lobby-banner.jpg" width="1500" height="500" decoding="async"
                  alt="Online Wargame Lobby – War at Sea, Up Front, Wooden Ships &amp; Iron Men">
         </a>
+        <!-- ロビーで募集中・対戦中の部屋の数だけを出す（部屋がない時は出さない。2026-12-08） -->
+        <div id="lobby-live" role="status" hidden></div>
+        <script type="module">
+            const box = document.getElementById('lobby-live');
+            const names = { 'up-front': 'Up Front', 'war-at-sea': 'War at Sea', 'sail': 'Wooden Ships &amp; Iron Men' };
+            try {
+                const { firebaseDeployment } = await import('../online-lobby/firebase-deployment.mjs?v=spark-public-v1');
+                const base = 'https://www.gstatic.com/firebasejs/13.4.0/';
+                const [appSdk, authSdk, db] = await Promise.all(['app', 'auth', 'database'].map(n => import(base + 'firebase-' + n + '.js')));
+                const app = appSdk.initializeApp(firebaseDeployment.config, 'lobby-live');
+                const auth = authSdk.getAuth(app);
+                await auth.authStateReady();
+                if (!auth.currentUser) await authSdk.signInAnonymously(auth);
+                const database = db.getDatabase(app);
+                async function refresh() {
+                    const now = Date.now();
+                    const q = db.query(db.ref(database, 'commonLobbyV1/catalog'), db.orderByChild('activeUntil'), db.startAt(now), db.limitToFirst(100));
+                    const rows = (await db.get(q)).val() || {};
+                    const counts = {};
+                    for (const row of Object.values(rows)) {
+                        if (!row || !row.host || !(row.activeUntil > now) || !names[row.game]) continue;
+                        const c = counts[row.game] ||= { waiting: 0, playing: 0 };
+                        if (row.status === 'waiting') c.waiting++;
+                        else if (row.status === 'playing') c.playing++;
+                    }
+                    const parts = Object.entries(counts).map(([game, c]) => {
+                        const bits = [];
+                        if (c.waiting) bits.push(c.waiting + ' waiting for an opponent');
+                        if (c.playing) bits.push(c.playing + (c.playing === 1 ? ' match' : ' matches') + ' in progress');
+                        return bits.length ? '<b>' + names[game] + '</b>: ' + bits.join(', ') : '';
+                    }).filter(Boolean);
+                    box.innerHTML = parts.length ? '<span class="lobby-live-dot"></span>Now in the lobby — ' + parts.join(' · ') : '';
+                    box.hidden = !parts.length;
+                }
+                await refresh();
+                setInterval(() => refresh().catch(() => {}), 60000);
+            } catch (e) { box.hidden = true; }
+        </script>
         <a href="../postcard-games/gulf-war-en-6f3c9a82.html" class="theater-btn has-language-flags" target="_blank" rel="noopener">
             Gulf Wars
             <span>An easy-to-learn card game · You against four AI opponents</span>
