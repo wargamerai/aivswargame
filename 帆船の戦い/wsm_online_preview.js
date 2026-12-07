@@ -194,34 +194,9 @@ async function submitOnlinePlots() {
   if (onlinePrepared) void refreshOnlineRoom();
 }
 
-async function connectOnlineRoom(mode) {
-  const code = document.getElementById('onlineCode').value.trim().toLowerCase();
-  if (mode !== 'create' && !/^[a-f0-9]{10}$/.test(code)) {
-    setOnlineStatus('部屋コードを10文字で入力してください。');
-    return;
-  }
-  const controls = document.getElementById('onlineRoomControls');
-  controls.inert = true;
-  try {
-    if (mode === 'watch') {
-      await onlineRequest('/online/rooms/' + code + '?watch=1');
-      onlineRoom = {code, side:null};
-    } else {
-      onlineRoom = await onlineRequest('/online/rooms' + (mode === 'join' ? '/' + code + '/join' : ''), 'POST');
-    }
-    enterSailOnlineRoom();
-  } catch (error) {
-    const messages = { roomNotFound: '部屋が見つかりません。', roomFull: 'その部屋には既に相手が参加しています。' };
-    setOnlineStatus(messages[error.code] || '接続できませんでした。再試行してください。');
-  } finally {
-    controls.inert = false;
-  }
-}
-
 function enterSailOnlineRoom() {
   state.plotSide = onlineRoom.side;
   renderFleetLists();
-  document.getElementById('onlineRoomControls').hidden = true;
   document.getElementById('onlineProgress').hidden = false;
   onlinePollTimer = setInterval(refreshOnlineRoom, 380);
   void refreshOnlineRoom();
@@ -241,11 +216,7 @@ function startOnlinePlotPreview() {
     button.hidden = true;
   }
   document.querySelector('#plotPanel button[onclick="executeAllPlots()"]').textContent = '移動命令を提出';
-  document.getElementById('onlineCreate').onclick = () => connectOnlineRoom('create');
-  document.getElementById('onlineJoin').onclick = () => connectOnlineRoom('join');
-  document.getElementById('onlineWatch').onclick = () => connectOnlineRoom('watch');
   if (!globalThis.crypto?.subtle) {
-    document.getElementById('onlineRoomControls').inert = true;
     setOnlineStatus('localhost または HTTPS で開いてください。');
   } else {
     connectSailLobbyRoom();

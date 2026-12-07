@@ -158,13 +158,7 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
   <section id="onlinePlotRoom" hidden>
     <strong>オンライン対戦 · Mars 対 Hercule</strong>
     <a id="onlineLobbyLink" href="../online-lobby/">共通ロビー</a>
-    <div id="onlineRoomControls">
-      <button id="onlineCreate" class="act" type="button">部屋を作る</button>
-      <label>部屋コード <input id="onlineCode" size="12" maxlength="10" autocomplete="off" spellcheck="false"></label>
-      <button id="onlineJoin" class="act" type="button">参加</button>
-      <button id="onlineWatch" class="act" type="button">観戦</button>
-    </div>
-    <div id="onlineStatus" role="status">部屋コードで対戦・観戦。砲撃と白兵戦の判定を同じ画面で見られます。</div>
+    <div id="onlineStatus" role="status">募集・参加・観戦は共通ロビーから行います。</div>
     <div class="was-online-player-names no-lang" id="sailOnlinePlayers" hidden></div>
     <div id="onlineProgress" hidden role="status">
       <div id="onlineSubmissions"></div>
@@ -309,9 +303,9 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
 <script src="../online-lobby/online-saves.js"></script>
 <script src="../online-lobby/room-chat.js"></script>
 <script src="wsm_online_plots.js"></script>
-<script src="wsm_online_preview.js?v=fleet-perspective"></script>
+<script src="wsm_online_preview.js?v=top-lobby-entry"></script>
 <script src="wsm_online_combat.js?v=fleet-perspective"></script>
-<script src="wsm_online_lobby.js"></script>
+<script src="wsm_online_lobby.js?v=top-lobby-entry"></script>
 
 <!-- WSMロジック（hexヘルパーを先に定義するため順序重要） -->
 <script>

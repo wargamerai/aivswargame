@@ -898,7 +898,7 @@
       <button id="uf-lobby-tab-scenario" role="tab" type="button" aria-selected="true" aria-controls="uf-lobby-panel-scenario">シナリオ</button>
       <button id="uf-lobby-tab-dyo" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-dyo" tabindex="-1">入札型DYO</button>
       <button id="uf-lobby-tab-challenge" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-challenge" tabindex="-1">チャレンジ</button>
-      <button id="uf-lobby-tab-online" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-online" tabindex="-1">オンライン対戦</button>
+      <button id="uf-lobby-tab-online" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-online" tabindex="-1" hidden>オンライン対戦</button>
       <button id="uf-lobby-tab-campaign" role="tab" type="button" aria-selected="false" aria-controls="uf-lobby-panel-campaign" tabindex="-1">キャンペーン</button>
     </div>
     <section id="uf-lobby-panel-scenario" role="tabpanel" aria-labelledby="uf-lobby-tab-scenario">
@@ -972,8 +972,7 @@
       <p>自軍を編成します。相手国と敵の編成は対戦開始時に決まります。</p>
     </section>
     <section id="uf-lobby-panel-online" role="tabpanel" aria-labelledby="uf-lobby-tab-online" hidden>
-      <p><a id="uf-lobby-online-open" class="uf-manual-link uf-manual-button" href="../online-lobby/?game=up-front">共通ロビーに入る</a></p>
-      <p id="uf-lobby-direct-invite" hidden><button type="button">招待リンクで対戦</button></p>
+      <p><button id="uf-lobby-direct-invite" type="button">招待リンクで対戦</button></p>
       <p><a class="uf-manual-link" href="manual/online.html" target="_blank" rel="noopener">オンライン対戦の説明</a></p>
     </section>
     <section id="uf-lobby-panel-campaign" role="tabpanel" aria-labelledby="uf-lobby-tab-campaign" hidden>
@@ -1421,6 +1420,6 @@ ufApplyZoom();
 <script src="uf_common_view.js"></script>
 <script src="uf_common_room.js?v=fold-logs"></script>
 <script src="uf_online.js?v=fold-logs"></script>
-<script src="uf_lobby.js?v=2026.12.07-01"></script>
+<script src="uf_lobby.js?v=top-lobby-entry"></script>
 </body>
 </html>

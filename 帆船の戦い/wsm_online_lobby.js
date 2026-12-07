@@ -10,7 +10,6 @@ function connectSailLobbyRoom() {
   const params = new URLSearchParams(location.search);
   const code = params.get('room');
   if (!code) return;
-  document.getElementById('onlineRoomControls').hidden = true;
   if (!/^[a-f0-9]{10}$/.test(code)) {
     setOnlineStatus('部屋が見つかりません。共通ロビーから開き直してください。');
     return;

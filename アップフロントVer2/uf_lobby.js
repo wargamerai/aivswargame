@@ -1,6 +1,8 @@
 (() => {
   const lobby = document.querySelector('.uf-lobby');
-  const tabs = [...lobby.querySelectorAll('[role="tab"]')];
+  const canInviteDirectly = location.protocol === 'file:' || location.hostname === 'wargamerai.github.io';
+  document.getElementById('uf-lobby-tab-online').hidden = !canInviteDirectly;
+  const tabs = [...lobby.querySelectorAll('[role="tab"]:not([hidden])')];
   const startButton = document.getElementById('uf-lobby-start');
   const countryColumns = document.getElementById('uf-lobby-country-columns');
   const countryRows = document.getElementById('uf-lobby-country-rows');
@@ -14,20 +16,14 @@
   const yearStatus = document.getElementById('uf-lobby-scenario-year-status');
   const firstPlayer = document.getElementById('first-player-pick');
   const campaignFaction = document.getElementById('uf-lobby-campaign-faction');
-  const onlineLobby = document.getElementById('uf-lobby-online-open');
-  const directInvite = document.getElementById('uf-lobby-direct-invite');
   const countries = Object.entries(FACTIONS);
   const pairs = [];
   let activeTab = tabs[0];
   let matchup;
   let datedScenario;
 
-  if (location.protocol === 'file:') {
-    onlineLobby.href = 'http://127.0.0.1:8080/online-lobby/?game=up-front';
-  }
-  if (location.protocol === 'file:' || location.hostname === 'wargamerai.github.io') {
-    directInvite.hidden = false;
-    directInvite.querySelector('button').addEventListener('click', () => UF_ONLINE_LOBBY.open());
+  if (canInviteDirectly) {
+    document.getElementById('uf-lobby-direct-invite').addEventListener('click', () => UF_ONLINE_LOBBY.open());
   }
   for (let year = 1936; year <= 1945; year++) yearPicker.add(new Option(String(year), String(year)));
 
