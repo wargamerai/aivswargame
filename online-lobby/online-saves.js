@@ -2,6 +2,7 @@
   'use strict';
 
   const sides = ['allies', 'axis'];
+  const credentialPrefix = window.WAS_FIREBASE_LOBBY?.credentialPrefix || '';
   const formats = new Map([
     ['war-at-sea-online-save', { game: 'war-at-sea', path: '/api/rooms/restore', maxSize: 800 * 1024 }],
     ['sail-online-save', { game: 'sail', path: '/online/lobby-rooms/restore', maxSize: 800 * 1024 }],
@@ -12,8 +13,8 @@
   function remember({ id, token, seat }) {
     const value = JSON.stringify({ id, token, seat });
     const keys = {
-      sessionStorage: 'wasOnlineRoom:' + id,
-      localStorage: 'wasOnlineSeat:' + id + ':' + seat,
+      sessionStorage: credentialPrefix + 'wasOnlineRoom:' + id,
+      localStorage: credentialPrefix + 'wasOnlineSeat:' + id + ':' + seat,
     };
     let saved = false;
     for (const [storage, key] of Object.entries(keys)) {
@@ -37,10 +38,10 @@
         return null;
       }
     };
-    const session = read('sessionStorage', 'wasOnlineRoom:' + id, seat);
+    const session = read('sessionStorage', credentialPrefix + 'wasOnlineRoom:' + id, seat);
     if (session) return session;
     const candidates = (seat ? [seat] : sides)
-      .map(side => read('localStorage', 'wasOnlineSeat:' + id + ':' + side, side))
+      .map(side => read('localStorage', credentialPrefix + 'wasOnlineSeat:' + id + ':' + side, side))
       .filter(Boolean);
     return candidates.length === 1 ? candidates[0] : null;
   }
@@ -76,7 +77,7 @@
     if (!format || (game && game !== format.game) || file.size > format.maxSize ||
         save.version !== 1 || save.game !== format.game ||
         !sides.includes(save.seat)) throw invalid();
-    const response = await fetch(format.path, {
+    const response = await (window.WAS_ROOM_FETCH || fetch)(format.path, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ save }),
@@ -92,5 +93,5 @@
     return data;
   }
 
-  window.WAS_ONLINE_SAVES = { remember, readSeat, download, restore };
+  window.WAS_ONLINE_SAVES = { remember, readSeat, download, restore, credentialPrefix };
 })();

@@ -44,7 +44,7 @@
     const headers = { Accept: 'application/json' };
     if (credentials) headers.Authorization = 'Bearer ' + credentials.token;
     if (data !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(endpoint + suffix, {
+    const response = await (window.WAS_ROOM_FETCH || fetch)(endpoint + suffix, {
       method, headers, cache: 'no-store', signal: AbortSignal.timeout(6000),
       body: data === undefined ? undefined : JSON.stringify(data),
     });
@@ -68,6 +68,7 @@
     const header = element('header', '', 'uf-common-bar');
     const link = element('a', tr('共通ロビー', 'Game lobby'));
     link.href = '../online-lobby/index.html';
+    window.WAS_FIREBASE_LOBBY?.lobbyLink(link, link.href, id);
     const players = element('strong');
     const message = element('span');
     message.setAttribute('role', 'status');
@@ -148,7 +149,7 @@
         if (!window.WAS_ONLINE_SAVES.remember(restored)) {
           throw new Error(tr('参加情報を保存できませんでした。', 'Could not remember the restored seat.'));
         }
-        const url = new URL(location.pathname, location.href);
+        const url = window.WAS_FIREBASE_LOBBY?.urlForFirebase(location.pathname) || new URL(location.pathname, location.href);
         url.searchParams.set('room', restored.id);
         url.searchParams.set('seat', restored.seat);
         location.assign(url);
@@ -161,7 +162,9 @@
     if (!ui.files) return;
     const { controls, save, load } = ui.files;
     controls.hidden = !room?.seat;
-    save.disabled = transferringFile || !connected || room?.status === 'finished';
+    const canSave = !window.WAS_FIREBASE_LOBBY || window.WAS_FIREBASE_LOBBY.ownsRoom(id);
+    save.disabled = !canSave || transferringFile || !connected || room?.status === 'finished';
+    if (!canSave) save.title = tr('Firebase 版では募集者が保存します。', 'In the Firebase lobby, the host saves the match.');
     load.disabled = transferringFile;
   }
 

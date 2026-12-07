@@ -38,6 +38,7 @@ const refreshButton = document.getElementById('refresh-rooms');
 const restoreButton = document.getElementById('restore-room');
 const saveFile = document.getElementById('room-save-file');
 const storageNames = ['sessionStorage', 'localStorage'];
+const credentialPrefix = window.WAS_ONLINE_SAVES.credentialPrefix;
 const lists = {
   waiting: document.getElementById('waiting-rooms'),
   playing: document.getElementById('playing-rooms'),
@@ -79,7 +80,7 @@ async function api(path, { method = 'GET', data, token, endpoint = '/api/rooms' 
   const headers = { Accept: 'application/json' };
   if (data) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
-  const reply = await fetch(endpoint + path, {
+  const reply = await (window.WAS_ROOM_FETCH || fetch)(endpoint + path, {
     method,
     headers,
     body: data ? JSON.stringify(data) : undefined,
@@ -109,10 +110,11 @@ function storedRoomSeats() {
       const storage = window[storageName];
       for (let index = 0; index < storage.length; index++) {
         const key = storage.key(index);
+        if (!key?.startsWith(credentialPrefix)) continue;
         const pattern = storageName === 'sessionStorage'
           ? /^wasOnlineRoom:([a-f0-9]{10}|[a-f0-9]{16})$/
           : /^wasOnlineSeat:([a-f0-9]{10}|[a-f0-9]{16}):(?:allies|axis)$/;
-        const id = pattern.exec(key)?.[1];
+        const id = pattern.exec(key.slice(credentialPrefix.length))?.[1];
         if (id) saved.push({ storage, id, key, value: storage.getItem(key) });
       }
     } catch {
@@ -167,7 +169,7 @@ function gameURL(gameId, roomId, { seat, spectate } = {}) {
   if (gameId === 'sail') url.searchParams.set('online', '1');
   if (seat) url.searchParams.set(gameId === 'sail' ? 'lobbySeat' : 'seat', seat);
   if (spectate) url.searchParams.set('spectate', '1');
-  return url;
+  return window.WAS_FIREBASE_LOBBY?.urlForFirebase(url) || url;
 }
 
 function joinGame(gameId, credentials) {
@@ -428,7 +430,7 @@ for (const field of [playerName, roomComment]) {
 }
 refreshButton.addEventListener('click', refreshRooms);
 window.addEventListener('storage', event => {
-  if (rooms && (event.key === null || event.key.startsWith('wasOnlineSeat:'))) {
+  if (rooms && (event.key === null || event.key.startsWith(credentialPrefix + 'wasOnlineSeat:'))) {
     renderRooms();
     syncButtons();
   }

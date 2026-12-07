@@ -69,7 +69,7 @@ async function onlineRequest(path, method = 'GET', body) {
   const headers = {};
   if (onlineRoom?.token) headers.Authorization = 'Bearer ' + onlineRoom.token;
   if (body) headers['Content-Type'] = 'application/json';
-  const response = await fetch(path, { method, headers, body: body && JSON.stringify(body),
+  const response = await (window.WAS_ROOM_FETCH || fetch)(path, { method, headers, body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(5000) });
   if (!response.ok) {
     const { error } = await response.json();

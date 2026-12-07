@@ -9,6 +9,8 @@ let sailFilesBusy = false;
 function connectSailLobbyRoom() {
   const params = new URLSearchParams(location.search);
   const code = params.get('room');
+  const link = document.getElementById('onlineLobbyLink');
+  window.WAS_FIREBASE_LOBBY?.lobbyLink(link, link.href, code);
   if (!code) return;
   if (!/^[a-f0-9]{10}$/.test(code)) {
     setOnlineStatus('部屋が見つかりません。共通ロビーから開き直してください。');
@@ -114,7 +116,7 @@ async function loadSailOnlineGame(file) {
       status.textContent = 'ブラウザに参加情報を保存できませんでした。';
       return;
     }
-    const url = new URL(location.pathname, location.origin);
+    const url = window.WAS_FIREBASE_LOBBY?.urlForFirebase(location.pathname) || new URL(location.pathname, location.origin);
     url.searchParams.set('online', '1');
     url.searchParams.set('room', room.id);
     url.searchParams.set('lobbySeat', room.seat);

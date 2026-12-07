@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>オンライン対戦ロビー</title>
   <link rel="stylesheet" href="style.css?v=resume-help">
+  <script src="firebase-lobby-mode.js"></script>
 </head>
 <body>
   <header class="page-header">
@@ -69,17 +70,32 @@
   </main>
   </template>
   <script>
-    if (location.hostname !== 'wargamerai.github.io') {
+    async function openLobby() {
+      const firebase = window.WAS_FIREBASE_LOBBY;
+      if (firebase) {
+        document.getElementById('lobby-intro').textContent = 'Firebase 版のロビーに接続しています。';
+        try {
+          await firebase.ready;
+        } catch {
+          document.getElementById('lobby-intro').textContent = location.hostname === 'wargamerai.github.io'
+            ? '共通ロビーは準備中です。募集・参加・観戦はまだ利用できません。'
+            : 'Firebase 版のロビーに接続できませんでした。';
+          return;
+        }
+      } else if (location.hostname === 'wargamerai.github.io') {
+        return;
+      }
       document.getElementById('lobby-intro').textContent = '対戦相手を募集したり、進行中の対戦を観戦したりできます。';
       const template = document.getElementById('lobby-content');
       template.replaceWith(template.content);
-      for (const src of ['online-saves.js', 'lobby.js?v=2026.12.07-01']) {
+      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=firebase-spark']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;
         document.head.append(script);
       }
     }
+    void openLobby();
   </script>
 </body>
 </html>

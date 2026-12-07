@@ -125,7 +125,7 @@
     const headers = { Accept: 'application/json' };
     if (credentials) headers.Authorization = 'Bearer ' + credentials.token;
     if (payload !== undefined) headers['Content-Type'] = 'application/json';
-    const response = await fetch(endpoint + suffix, {
+    const response = await (window.WAS_ROOM_FETCH || fetch)(endpoint + suffix, {
       method, headers, cache: 'no-store',
       body: payload === undefined ? undefined : JSON.stringify(payload),
       signal: AbortSignal.timeout(5000),
@@ -408,6 +408,7 @@
     const tools = make('div', 'was-online-tools');
     const link = make('a', 'was-online-lobby-link', tr('オンラインロビー', 'Online lobby'));
     link.href = lobby;
+    window.WAS_FIREBASE_LOBBY?.lobbyLink(link, lobby, roomId);
     if (enabled) {
       for (const id of ['toggleUnits', 'toggleForce', 'onlineLogBtn']) {
         const control = document.getElementById(id);
