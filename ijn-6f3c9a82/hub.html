@@ -146,7 +146,7 @@ button:disabled { background: #e8e8e8; color: #999; cursor: default; }
   <h1>決戦連合艦隊</h1>
   <div id="turnInfo">第<span id="combatTurn">1</span>ターン</div>
   <!-- 版（公開して直すたびに上げる） -->
-  <div id="gameVersion" style="font-size:0.75em;color:#889;white-space:nowrap;">Ver.1.1</div>
+  <div id="gameVersion" style="font-size:0.75em;color:#889;white-space:nowrap;">Ver.1.2</div>
   <div id="initInfo"></div>
   <div id="phaseBar">
     <span class="ph" data-ph="init">①判定</span>
@@ -1973,7 +1973,7 @@ function updateDeployPanel() {
     rows += `<div class="ship ${cls}">${i+1}. ${s.name}（${s.type}）${colTag}${mark}`
       + `<div class="st">火${s.capG} 甲${s.capM} 速${s.spd||4} 雷${NO_TORPEDO_SHIPS.includes(s.name) ? '-' : (TORPEDOES[s.type]||'-')}</div></div>`;
   });
-  const html = `<!DOCTYPE html><html><head><style>
+  const html = `<!DOCTYPE html><html><head><script src="../nv_i18n.js"><\/script><script src="../nv_lang.js"><\/script><style>
 body{background:#080818;color:#e0e0e0;font-family:monospace;padding:8px;font-size:0.95em;margin:0}
 h3{color:#66ccff;font-size:1em;margin:0 0 6px}
 .col-bar{margin:6px 0;display:flex;gap:4px}

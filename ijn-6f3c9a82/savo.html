@@ -48,6 +48,8 @@
             text-decoration: none;
         }
         .btn-back:hover { background: #444; color: #ddd; }
+        /* 遊び方ボタンの文字: 日本語のときは日本語、それ以外は英語 */
+        html[lang="ja"] .lang-en, html:not([lang="ja"]) .lang-ja { display: none; }
     </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
 <script defer src="../peasant/banner.js" data-peasant-before=".container &gt; h1"></script>
@@ -99,6 +101,7 @@
             <button type="button" id="btnFog" onclick="toggleFog()" style="padding:8px 16px;font-size:0.95em;border:1px solid #555;border-radius:4px;cursor:pointer;margin:0 4px;"></button>
         </div>
         <button class="btn-start" onclick="startBattle()">戦闘開始</button>
+        <a class="btn-back" href="savo_howto.html" onclick="this.href='savo_howto.html?lang='+document.documentElement.lang"><span class="lang-ja">遊び方</span><span class="lang-en">How to play</span></a>
     </div>
 </div>
 

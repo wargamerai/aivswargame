@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../nobrowserback.js"></script>
+<script src="../nv_i18n.js"></script>
+<script src="../nv_lang.js"></script>
+<!-- アクセス解析（GoatCounter） -->
+<script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遊び方 - サボ島沖海戦</title>
+<style>
+  body {
+    font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+    background-color: #1a1a2a; color: #d0d3d4;
+    margin: 0; padding: 20px 0; line-height: 1.7;
+  }
+  .container {
+    background: #222233; border: 2px solid #333; border-radius: 8px;
+    padding: 24px 36px; max-width: 800px; width: 90%; margin: 0 auto;
+    box-sizing: border-box; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+  }
+  h1 { color: #ffd700; font-size: 1.6em; text-align: center; margin: 0 0 4px; }
+  .sub { color: #aab; text-align: center; margin: 0 0 18px; }
+  h2 { color: #ffd700; font-size: 1.15em; border-bottom: 1px solid #556; padding-bottom: 4px; margin-top: 26px; }
+  ul, ol { padding-left: 1.4em; }
+  li { margin: 4px 0; }
+  .btn { display: inline-block; background: #333; color: #ccc; border: 1px solid #555; border-radius: 4px; padding: 0 6px; font-size: 0.92em; white-space: nowrap; }
+  .key { display: inline-block; background: #ddd; color: #222; border-radius: 3px; padding: 0 6px; font-family: monospace; font-weight: bold; }
+  .pad { border-collapse: collapse; margin: 8px 0; }
+  .pad td { border: 1px solid #556; width: 64px; height: 34px; text-align: center; font-size: 0.9em; }
+  .tip { background: #18182a; border-left: 4px solid #cc6600; padding: 8px 12px; border-radius: 4px; margin: 10px 0; }
+  .back { text-align: center; margin-top: 28px; }
+  .back a { background: #cc6600; color: #fff; text-decoration: none; padding: 10px 30px; border-radius: 4px; font-weight: bold; }
+  .back a:hover { background: #dd7711; }
+  /* 日本語のときは日本語、それ以外の言語は英語を表示する */
+  html[lang="ja"] .lang-en, html:not([lang="ja"]) .lang-ja { display: none; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+</head>
+<body>
+<div class="container">
+
+<!-- ===== 日本語 ===== -->
+<div class="lang-ja">
+  <h1>遊び方</h1>
+  <p class="sub">サボ島沖海戦（1942年10月11日）</p>
+
+  <h2>ゲームの目的</h2>
+  <p>あなたは日本軍の第六戦隊（重巡3隻・駆逐艦2隻）を指揮します。米軍（スコット部隊）はコンピューターが動かします。</p>
+  <ul>
+    <li>10ターンが終わるか、どちらかの艦隊が全滅すると戦闘は終わり、結果が表示されます。</li>
+    <li>途中でやめるときは、画面上の <span class="btn">帰投</span> を押すと、その時点の結果が表示されます。</li>
+  </ul>
+
+  <h2>1. 始める前の設定（スタート画面）</h2>
+  <ul>
+    <li><span class="btn">移動: 旗艦操作</span> … 旗艦だけを動かし、他の艦は後ろについて来ます。押すと <span class="btn">移動: 全艦手動</span>（1隻ずつ動かす）に切り替わります。</li>
+    <li><span class="btn">戦場の霧</span> … 押すたびに「OFF → 霧1（敵は不明）→ 霧2（味方も不明）」と切り替わります。</li>
+    <li>設定したら <span class="btn">戦闘開始</span> を押します。</li>
+  </ul>
+
+  <h2>2. 艦隊の配置</h2>
+  <ol>
+    <li>右パネルで、置く艦隊（<span class="btn">第1艦隊</span>〜<span class="btn">第3艦隊</span>）と、艦の向き（<span class="btn">→右</span> など）を選びます。</li>
+    <li>地図の<strong>青い線より左</strong>のマスをクリックすると、右パネルで黄色になっている艦がそこに置かれます。</li>
+    <li>各艦隊で最初に置いた艦が旗艦（先頭艦）になります。</li>
+    <li>間違えたら <span class="btn">◀ 1つ戻す</span> で取り消せます。</li>
+    <li>5隻すべて置くと、自動でイニシアチブ（どちらが先に動くか）が決まります。</li>
+  </ol>
+
+  <h2>3. ターンの流れ</h2>
+  <p>画面上の帯に、いまのフェイズが表示されます。</p>
+  <p>①判定 → ②先攻移動 → ③砲撃 → ④雷撃 → ⑤後攻移動 → ⑥砲撃 → ⑦修理</p>
+  <div class="tip">敵が見つかるまでは、艦隊は自動でまっすぐ進みます。敵を見つけると、画面上に「敵発見」と出て、自分で操作するフェイズが始まります。</div>
+
+  <h2>4. 移動</h2>
+  <ol>
+    <li>動かす艦を、右パネルの一覧か地図でクリックします（<span class="key">Tab</span> キーで次の艦へ）。</li>
+    <li>テンキーで動かします。<span class="key">5</span> で1マス直進、他の数字でその方向へ向きを変えます（1回に60度まで）。
+      <table class="pad">
+        <tr><td><span class="key">7</span> 左上</td><td></td><td><span class="key">9</span> 右上</td></tr>
+        <tr><td><span class="key">4</span> 左</td><td><span class="key">5</span> 直進</td><td><span class="key">6</span> 右</td></tr>
+        <tr><td><span class="key">1</span> 左下</td><td></td><td><span class="key">3</span> 右下</td></tr>
+      </table>
+    </li>
+    <li>動かし終わったら <span class="btn">次フェーズへ</span> を押します。まだ動かしていない艦は直進します。</li>
+  </ol>
+  <div class="tip">キーが効かないときは、<strong>右パネルの中を一度クリック</strong>してからキーを押してください。地図をクリックした直後は、キーが効きません。</div>
+  <ul>
+    <li><span class="btn">◀ やり直し</span>（<span class="key">Backspace</span> / <span class="key">Z</span>）… 1手戻します。</li>
+    <li><span class="btn">◀◀ 全リセット</span> … このフェイズの移動をすべて戻します。</li>
+    <li><span class="btn">全艦直進 ▶</span> … 全艦をまっすぐ進めます。</li>
+    <li><span class="btn">全軍離脱</span> … 全艦で戦場から離脱します。</li>
+    <li><span class="btn">ここで分割</span> / <span class="btn">合流</span> … 艦隊を分けたり、まとめたりします。</li>
+    <li>前のマスに艦がいると、入る前に確認が出ます。入ると衝突判定（ダイス）があります。</li>
+  </ul>
+
+  <h2>5. 砲撃</h2>
+  <ol>
+    <li>「▼ 射撃艦を選択」で撃つ艦、「▼ 目標を選択」で狙う敵艦を選びます（地図の艦をクリックしても選べます）。</li>
+    <li><span class="btn">射撃！</span> で撃ちます。</li>
+    <li>撃ち終わったら <span class="btn">射撃終了 →</span>。結果が出たら <span class="btn">確認</span> を押します。</li>
+  </ol>
+  <ul>
+    <li><span class="btn">このフェイズの砲撃はお任せ</span> … このフェイズの砲撃をコンピューターに任せます。</li>
+    <li>艦の向きによって撃てない方向があります。画面上の <span class="btn">射界</span> を押してから艦をクリックすると、撃てる範囲が見えます。</li>
+  </ul>
+
+  <h2>6. 雷撃</h2>
+  <ol>
+    <li>「▼ 雷撃艦」と「▼ 目標」をクリックで選び、<span class="btn">🐟 雷撃！</span> で魚雷を撃ちます。</li>
+    <li>終わったら <span class="btn">雷撃完了</span> を押します。</li>
+  </ol>
+  <div class="tip">このターンに砲撃した艦は、雷撃できません。魚雷を使いたい艦は、砲撃を控えておきましょう。</div>
+
+  <h2>7. 修理</h2>
+  <p>損傷（火災・航行不能など）だけが修理の対象で、ダイスでゾロ目が出ると直ります。G・M の損害は回復しません。確認したら <span class="btn">ターン終了</span> を押します。</p>
+
+  <h2>画面の見方</h2>
+  <ul>
+    <li>左の一覧 … 両軍の艦と、受けた損害（G・M）が表示されます。<span class="btn">艦隊一覧</span> で表示／非表示。</li>
+    <li>画面上の「視認 ○hex」… 敵を見つけられる距離です。</li>
+    <li><span class="btn">−</span> <span class="btn">＋</span> とスライダーで地図の大きさを変えられます。</li>
+    <li>右パネル上の <span class="btn">地図を見る</span> で、パネルを小さくして地図を広く見られます。</li>
+  </ul>
+
+  <div class="back"><a href="savo.html">スタート画面へ戻る</a></div>
+</div>
+
+<!-- ===== English ===== -->
+<div class="lang-en">
+  <h1>How to Play</h1>
+  <p class="sub">Battle of Cape Esperance (Savo Island, October 11, 1942)</p>
+
+  <h2>Goal</h2>
+  <p>You command the Japanese 6th Cruiser Division (3 heavy cruisers and 2 destroyers). The US force under Rear Admiral Scott is controlled by the computer.</p>
+  <ul>
+    <li>The battle ends after 10 turns, or when one fleet is wiped out, and the result is shown.</li>
+    <li>To stop early, press <span class="btn">Return to base</span> at the top. The result at that point is shown.</li>
+  </ul>
+
+  <h2>1. Settings (start screen)</h2>
+  <ul>
+    <li><span class="btn">Move: flagship control</span> — you move only the flagship and the other ships follow it. Press it to switch to <span class="btn">Move: all ships manual</span> (move each ship yourself).</li>
+    <li><span class="btn">Fog of war</span> — each press switches OFF → Fog 1 (enemy unknown) → Fog 2 (friends unknown too).</li>
+    <li>Then press <span class="btn">Battle start</span>.</li>
+  </ul>
+
+  <h2>2. Setting up your fleet</h2>
+  <ol>
+    <li>In the right panel, choose the fleet (<span class="btn">No.1 Fleet</span> to <span class="btn">No.3 Fleet</span>) and the facing (<span class="btn">→right</span> etc.).</li>
+    <li>Click a hex <strong>left of the blue line</strong> on the map. The ship shown in yellow in the right panel is placed there.</li>
+    <li>The first ship you place in each fleet becomes its flagship (lead ship).</li>
+    <li>Press <span class="btn">◀ 1 back one</span> to undo a placement.</li>
+    <li>When all 5 ships are placed, the initiative (who moves first) is decided automatically.</li>
+  </ol>
+
+  <h2>3. Turn sequence</h2>
+  <p>The bar at the top shows the current phase.</p>
+  <p>① Check → ② First move → ③ Gunnery → ④ Torpedo → ⑤ Second move → ⑥ Gunnery → ⑦ Repair</p>
+  <div class="tip">Until the enemy is found, your fleet sails straight ahead automatically. Once the enemy is found, the phases where you give orders begin.</div>
+
+  <h2>4. Movement</h2>
+  <ol>
+    <li>Click the ship to move in the right panel list or on the map (<span class="key">Tab</span> selects the next ship).</li>
+    <li>Use the numeric keypad. <span class="key">5</span> moves one hex straight ahead; the other numbers turn the ship to that direction (60 degrees at a time).
+      <table class="pad">
+        <tr><td><span class="key">7</span> up-left</td><td></td><td><span class="key">9</span> up-right</td></tr>
+        <tr><td><span class="key">4</span> left</td><td><span class="key">5</span> straight</td><td><span class="key">6</span> right</td></tr>
+        <tr><td><span class="key">1</span> down-left</td><td></td><td><span class="key">3</span> down-right</td></tr>
+      </table>
+    </li>
+    <li>When finished, press <span class="btn">To next phase</span>. Ships you did not move go straight ahead.</li>
+  </ol>
+  <div class="tip">If the keys do nothing, <strong>click once inside the right panel</strong> and press the key again. Right after you click the map, the keys do not work.</div>
+  <ul>
+    <li><span class="btn">◀ Redo</span> (<span class="key">Backspace</span> / <span class="key">Z</span>) — take back one step.</li>
+    <li><span class="btn">◀◀ Reset all</span> — undo all movement in this phase.</li>
+    <li><span class="btn">All ships straight ▶</span> — move every ship straight ahead.</li>
+    <li><span class="btn">All Ships Withdraw</span> — withdraw the whole fleet from the battle.</li>
+    <li><span class="btn">Split Here</span> / <span class="btn">Rejoin</span> — split a fleet or join fleets together.</li>
+    <li>If a ship is in the hex ahead, you are asked first. Entering it causes a collision check (dice).</li>
+  </ul>
+
+  <h2>5. Gunnery</h2>
+  <ol>
+    <li>Choose the firing ship under "▼ Select firing ship" and the enemy ship under "▼ Select target" (you can also click ships on the map).</li>
+    <li>Press <span class="btn">Fire!</span>.</li>
+    <li>When done, press <span class="btn">End firing →</span>. When the results appear, press <span class="btn">Confirm</span>.</li>
+  </ol>
+  <ul>
+    <li><span class="btn">Auto-fire this phase</span> — let the computer fire for you in this phase.</li>
+    <li>A ship cannot fire in every direction. Press <span class="btn">Arcs</span> at the top and click a ship to see where it can fire.</li>
+  </ul>
+
+  <h2>6. Torpedoes</h2>
+  <ol>
+    <li>Click a torpedo ship and a target, then press <span class="btn">🐟 Torpedoes away!</span>.</li>
+    <li>When done, press <span class="btn">Torpedo attack complete</span>.</li>
+  </ol>
+  <div class="tip">A ship that fired its guns this turn cannot launch torpedoes. Hold fire with ships you want to use torpedoes.</div>
+
+  <h2>7. Repair</h2>
+  <p>Only critical damage (fire, dead in the water, etc.) can be repaired. It is repaired on doubles. G and M damage is permanent. Press <span class="btn">End turn</span> to continue.</p>
+
+  <h2>Reading the screen</h2>
+  <ul>
+    <li>Left list — ships of both sides and the damage they have taken (G and M). <span class="btn">Fleet list</span> shows or hides it.</li>
+    <li>"Sighted ○hex" at the top — the range at which the enemy can be spotted.</li>
+    <li>Use <span class="btn">−</span> <span class="btn">＋</span> and the slider to zoom the map.</li>
+    <li><span class="btn">View Map</span> at the top of the right panel makes the panel smaller so you can see more of the map.</li>
+  </ul>
+
+  <div class="back"><a href="savo.html">Back to the start screen</a></div>
+</div>
+
+</div>
+</body>
+</html>
