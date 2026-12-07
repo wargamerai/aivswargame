@@ -5,17 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>オンライン対戦ロビー</title>
   <link rel="stylesheet" href="style.css?v=resume-help">
-  <script src="online-saves.js" defer></script>
-  <script src="lobby.js?v=2026.12.07-01" defer></script>
 </head>
 <body>
   <header class="page-header">
     <div class="wrap">
       <h1>オンライン対戦ロビー</h1>
-      <p>対戦相手を募集したり、進行中の対戦を観戦したりできます。</p>
+      <p id="lobby-intro">共通ロビーは準備中です。募集・参加・観戦はまだ利用できません。</p>
     </div>
   </header>
 
+  <template id="lobby-content">
   <main class="wrap layout">
     <section class="registration panel" aria-labelledby="registration-title">
       <h2 id="registration-title">対戦を募集</h2>
@@ -68,5 +67,19 @@
       </section>
     </div>
   </main>
+  </template>
+  <script>
+    if (location.hostname !== 'wargamerai.github.io') {
+      document.getElementById('lobby-intro').textContent = '対戦相手を募集したり、進行中の対戦を観戦したりできます。';
+      const template = document.getElementById('lobby-content');
+      template.replaceWith(template.content);
+      for (const src of ['online-saves.js', 'lobby.js?v=2026.12.07-01']) {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        document.head.append(script);
+      }
+    }
+  </script>
 </body>
 </html>
