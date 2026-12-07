@@ -44,6 +44,7 @@ button.main{background:#8a1c1c;border-color:#c44}
 .co{display:inline-block;min-width:30px;padding:0 3px;border-radius:3px;background:#ddd;color:#111;font-size:12px;text-align:center}
 .co.flip{background:#777;color:#eee}
 .co.out{outline:2px dashed #ffd36b}
+.co.rest{opacity:.45}
 #log{background:#1f1e1a;border:1px solid #6b665a;border-radius:6px;padding:8px;height:280px;overflow:auto;font-size:13px}
 #log div{border-bottom:1px solid #2f2d28;padding:1px 0}
 #log .h{color:#ffd36b;font-weight:bold}

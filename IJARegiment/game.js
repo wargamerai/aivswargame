@@ -108,7 +108,7 @@ class GameOver extends Error {}
 const card = (r, c) => S.map[r][c];
 const kmtAt = (r, c) => S.kmt.filter(u => u.r === r && u.c === c);
 const jpAt = (r, c) => S.jp.filter(u => u.r === r && u.c === c);
-const inRange = (fr, fc, tr, tc) => (fr === tr && fc === tc) || (TERRAIN[card(fr, fc).t].range && Math.abs(fr - tr) <= 1 && Math.abs(fc - tc) <= 1);
+const inRange = (fr, fc, tr, tc) => (fr === tr && fc === tc) || (!card(fr, fc).down && TERRAIN[card(fr, fc).t].range && Math.abs(fr - tr) <= 1 && Math.abs(fc - tc) <= 1);
 function moveDir(c, die, dy) {
   let dx;
   if (c === 0) dx = die <= 3 ? 0 : 1; else if (c === 4) dx = die === 1 ? -1 : die <= 3 ? -1 : 0;
@@ -120,7 +120,7 @@ const dirName = (dx, dy) => ({ '-1,-1': '左上', '0,-1': '上', '1,-1': '右上
 
 // ===== 日本軍ユニット =====
 const jpName = u => u.kind === 'bn' ? BN_NAME[u.bn] : `第${u.co}中隊`;
-function bnStrength(bn) { return S.cos.filter(c => c.bn === bn && !c.direct).reduce((t, c) => t + (c.flipped ? 2 : 3), 0); }
+function bnStrength(bn) { return S.cos.filter(c => c.bn === bn && c.role === 'box').reduce((t, c) => t + (c.flipped ? 2 : 3), 0); }
 const strength = u => u.kind === 'bn' ? bnStrength(u.bn) : (S.cos.find(c => c.co === u.co).flipped ? 2 : 3);
 function addDamage(u, n) {
   const bn = u.bn; const cmd = S.cmd[bn];
@@ -133,7 +133,7 @@ async function applyLaps(bn, laps) {
     const left = S.cos.filter(c => c.bn === bn && !c.flipped);
     if (left.length) {
       const co = left.length === 1 ? left[0].co : await ask(`${BN_NAME[bn]}の損害が一周しました`, ['裏返す中隊を選んでください（戦闘力3→2）'],
-        left.map(c => ({ label: `第${c.co}中隊${c.direct ? '（聯隊直轄）' : ''}`, value: c.co })));
+        left.map(c => ({ label: `第${c.co}中隊${c.role === 'direct' ? '（聯隊直轄）' : ''}`, value: c.co })));
       S.cos.find(c => c.co === co).flipped = true; log(`第${co}中隊を裏返した`);
     }
     addDiscontent(bn, 1, '損害記録が一周');
@@ -147,8 +147,8 @@ function render() {
   const map = $('map'); map.replaceChildren();
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
     const cd = card(r, c); const el = document.createElement('div'); el.className = 'cell'; el.dataset.r = r; el.dataset.c = c;
-    el.style.backgroundImage = `url(img/card_${String(cd.img).padStart(2, '0')}.jpg)`;
-    if (cd.patch) { const p = document.createElement('div'); p.className = 'patch'; p.textContent = A[cd.a]; el.append(p); }
+    el.style.backgroundImage = `url(img/card_${cd.down ? 'back' : String(cd.img).padStart(2, '0')}.jpg)`;
+    if (cd.patch && !cd.down) { const p = document.createElement('div'); p.className = 'patch'; p.textContent = A[cd.a]; el.append(p); }
     const l = document.createElement('div'); l.className = 'lbl'; l.textContent = cellName(r, c); el.append(l);
     const box = document.createElement('div'); box.className = 'units';
     for (const u of kmtAt(r, c)) box.append(kmtToken(u));
@@ -175,9 +175,10 @@ function renderRegiment() {
   const R = $('regiment');
   const rows = [1, 2, 3, 21].map(bn => {
     const c = S.cmd[bn];
-    const cos = S.cos.filter(x => x.bn === bn).map(x => `<span class="co${x.flipped ? ' flip' : ''}${x.direct ? ' out' : ''}">${x.co}:${x.flipped ? 2 : 3}</span>`).join('');
-    const off = bn !== S.bn;
-    return `<tr${off ? ' class="off"' : ''}><td>${BN_NAME[bn]}${off ? '（不参加）' : ''}<br><small>${esc(c.name)} ${c.cc}${c.shift >= 0 ? '+' : ''}${c.shift}</small></td><td>${c.discontent}<br><small>DR≦${discontentDR(c.discontent)}</small></td><td>${c.damage}</td><td><div class="cos">${cos}</div></td></tr>`;
+    const cos = S.cos.filter(x => x.bn === bn).map(x => `<span class="co${x.flipped ? ' flip' : ''}${x.role === 'direct' ? ' out' : ''}${x.role === 'off' ? ' rest' : ''}">${x.co}:${x.flipped ? 2 : 3}</span>`).join('');
+    const st = S.bnStatus?.[bn] || '';
+    const off = st === '不参加';
+    return `<tr${off ? ' class="off"' : ''}><td>${BN_NAME[bn]}${st ? '（' + st + '）' : ''}${S.gun === bn ? '<br><small>聯隊砲配属</small>' : ''}<br><small>${esc(c.name)} ${c.cc}${c.shift >= 0 ? '+' : ''}${c.shift}</small></td><td>${c.discontent}<br><small>DR≦${discontentDR(c.discontent)}</small></td><td>${c.damage}</td><td><div class="cos">${cos}</div></td></tr>`;
   }).join('');
   R.innerHTML = `<div>聯隊長 西　威厳 <b>${S.dignity}</b>（DR≦${dignityDR(S.dignity)}）　撃破 ${S.kills}/2</div>
     <table><tr><th>大隊（大隊長 能力）</th><th>不満</th><th>損害</th><th>中隊</th></tr>${rows}</table>
@@ -218,6 +219,21 @@ async function kmtAttack(k, target, kind) {
   await ask(res === 'NE' ? '効果なし' : `${jpName(target)}に損害`, lines);
   await applyLaps(target.bn, laps); render();
 }
+// 5.6 裏面のカード：日本軍ユニットが移動を終えたら、1つ上の段の全カードを表にして配兵する
+async function revealAbove(u) {
+  const r = u.r - 1; if (r < 0 || u.r > 4) return;
+  const row = [0, 1, 2, 3, 4].filter(c => card(r, c).down); if (!row.length) return;
+  const lines = [];
+  for (const c of row) {
+    const cd = card(r, c); cd.down = false;
+    let t = `${cellName(r, c)}：${T[cd.t]}`;
+    if (cd.mark) { const k = S.pool.shift(); if (k) { k.r = r; k.c = c; S.kmt.push(k); t += '（配兵マーク：中国軍ユニットを配置）'; } }
+    for (const k of kmtAt(r, c)) if (cd.t === 'river' && !k.revealedRiver) { k.revealedRiver = true; if (!disruptKmt(k, 1, '河川')) t += '（河川にいた中国軍は混乱+1）'; }
+    lines.push(t);
+  }
+  lines.forEach(l => log(l)); render();
+  await ask(`${r + 1}段目のカードを表にしました`, lines);
+}
 async function reactionAttack(u) {
   if (u.r === 5) return;
   const attackers = S.kmt.filter(k => !k.dis && inRange(k.r, k.c, u.r, u.c));
@@ -238,10 +254,10 @@ function moveTargets(u) {
   if (canStart) {
     for (const [mr, mc] of step) {
       const m = card(mr, mc);
-      if (['river', 'woods', 'hill'].includes(m.t) || kmtAt(mr, mc).length) continue;
+      if (m.down || ['river', 'woods', 'hill'].includes(m.t) || kmtAt(mr, mc).length) continue;
       for (const [r, c] of neighbors(mr, mc)) {
         if (u.r !== 5 && r === u.r && c === u.c) continue;
-        if (['river', 'woods'].includes(card(r, c).t)) continue;
+        if (card(r, c).down || ['river', 'woods'].includes(card(r, c).t)) continue;
         if (normal.some(x => x.r === r && x.c === c) || march.some(x => x.r === r && x.c === c)) continue;
         march.push({ r, c, march: true });
       }
@@ -274,8 +290,9 @@ async function jpMove(u) {
   u.r = pick.r; u.c = pick.c;
   log(`${jpName(u)}：${from} → ${cellName(u.r, u.c)}${pick.march ? '（強行軍）' : ''}`);
   if (pick.march) { u.dis++; log(`${jpName(u)}は強行軍で混乱+1`); if (u.kind === 'bn') addDiscontent(u.bn, 1, '強行軍'); }
-  if (card(u.r, u.c).t === 'river') { u.dis++; log(`${jpName(u)}は河川に入って混乱+1`); }
+  if (card(u.r, u.c).t === 'river' && !card(u.r, u.c).down) { u.dis++; log(`${jpName(u)}は河川に入って混乱+1`); }
   render();
+  await revealAbove(u);
   await reactionAttack(u);
 }
 
@@ -294,7 +311,7 @@ async function jpAttack(u) {
   if (u.kind === 'bn') {
     const cmd = S.cmd[u.bn]; const dr = discontentDR(cmd.discontent); const ro = roll2(); const ok = ro.sum <= dr;
     log(`${jpName(u)}の攻撃判定 ${ro.text}（不満${cmd.discontent}：DR≦${dr}）${ok ? '成功' : '失敗'}`);
-    if (u.bn !== 21 && !S.gun) addDiscontent(u.bn, 1, '攻撃判定');
+    if (u.bn !== 21 && S.gun !== u.bn) addDiscontent(u.bn, 1, '攻撃判定');
     if (!ok) {
       const v = await ask(`${jpName(u)}の攻撃判定は失敗`, [`ダイス ${ro.text}（DR≦${dr}）`, '攻撃命令を出すと、大隊長の不満+1、聯隊長の威厳−1で攻撃できます。'],
         [{ label: '攻撃命令を出す', value: true, main: true }, { label: '攻撃しない', value: false }]);
@@ -312,12 +329,12 @@ async function jpAttack(u) {
   const targets = kmtAt(pick.r, pick.c);
   if (!targets.length) {
     await ask('ダミーでした', ['目標の中国軍ユニットはダミーだけでした。攻撃は行われたものとして扱います。']);
-    if (mode === 'assault' && u.kind === 'bn') addDiscontent(u.bn, S.gun ? 3 : 4, '突撃'); render(); return;
+    if (mode === 'assault' && u.kind === 'bn') addDiscontent(u.bn, S.gun === u.bn ? 3 : 4, '突撃'); render(); return;
   }
   const att = strength(u); const def = targets.reduce((t, k) => t + k.v, 0);
   let shift = ter.shift; const shifts = [];
   if (ter.shift) shifts.push(`${T[cd.t]} ${ter.shift}`);
-  if (u.kind === 'bn') { shift += 1; shifts.push('大隊 +1'); const s = S.cmd[u.bn].shift; if (s) { shift += s; shifts.push(`大隊長 ${s > 0 ? '+' : ''}${s}`); } }
+  if (u.kind === 'bn') { shift += 1; shifts.push('大隊 +1'); if (S.gun === u.bn) { shift += 1; shifts.push('聯隊砲 +1'); } const s = S.cmd[u.bn].shift; if (s) { shift += s; shifts.push(`大隊長 ${s > 0 ? '+' : ''}${s}`); } }
   const die = d6(); const fdie = clamp(die + ter.dice, -1, 6);
   let col, colName, res;
   if (mode === 'normal') {
@@ -341,7 +358,7 @@ async function jpAttack(u) {
   render();
   await ask(`${mode === 'normal' ? '通常攻撃' : '突撃'}の結果`, lines);
   await applyLaps(u.bn, laps);
-  if (mode === 'assault' && u.kind === 'bn') addDiscontent(u.bn, S.gun ? 3 : 4, '突撃');
+  if (mode === 'assault' && u.kind === 'bn') addDiscontent(u.bn, S.gun === u.bn ? 3 : 4, '突撃');
   render();
 }
 async function applyKmtResult(kres, targets) {
@@ -355,7 +372,7 @@ async function applyKmtResult(kres, targets) {
       const die = d6(); const { dx, dy } = moveDir(k.c, die, -1); const nr = k.r + dy, nc = k.c + dx;
       if (nr < 0) { out.push(`中国軍：${at}の戦闘力${k.v}は退却（ダイス${die}）で地図外へ → 撃破`); destroy(k, '地図外へ退却'); continue; }
       k.r = nr; k.c = nc; let n = 1; if (S.jp.some(j => j.r < 5 && inRange(j.r, j.c, nr, nc))) n++;
-      if (card(nr, nc).t === 'river') n++;
+      if (card(nr, nc).t === 'river' && !card(nr, nc).down) n++;
       out.push(`中国軍：${at}の戦闘力${k.v}はダイス${die}で${dirName(dx, dy)}の${cellName(nr, nc)}へ退却、混乱+${n}`);
       if (disruptKmt(k, n)) out.push('　→ 混乱レベル3で撃破');
     }
@@ -392,7 +409,7 @@ async function kmtPhase() {
       if (nr < 0) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 中国軍陣地へ脱出`); continue; }
       if (nr > 4) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 日本軍陣地へ突破`); addDignity(-1, '中国軍の突破'); continue; }
       k.r = nr; k.c = nc; let t = `${from}：ダイス${die} ${dirName(dx, my)}の${cellName(nr, nc)}へ`;
-      if (card(nr, nc).t === 'river') { t += '（河川で混乱+1）'; if (disruptKmt(k, 1, '河川')) t += ' → 撃破'; }
+      if (card(nr, nc).t === 'river' && !card(nr, nc).down) { t += '（河川で混乱+1）'; if (disruptKmt(k, 1, '河川')) t += ' → 撃破'; }
       lines.push(t);
     }
     if (!lines.length) lines.push('動ける中国軍ユニットはいなかった');
@@ -437,51 +454,231 @@ async function attackPhase() {
 }
 function checkMission() { if (S.kills >= 2 && !S.missionDone) { S.missionDone = true; log('任務達成：中国軍ユニットを2個撃破した', 'h'); } }
 
-async function play() {
-  try {
-    for (S.turn = 1; S.turn <= 10; S.turn++) {
-      log(`━━ ターン${S.turn} ━━`, 'h');
-      await movePhase();
-      S.phase = '日本軍回復フェイズ'; render(); await recovery();
-      await attackPhase();
-      S.phase = '中国軍行動フェイズ'; render(); await kmtPhase();
-      checkMission(); render();
-      if (S.missionDone && S.turn < 10 && !S.extended) {
-        const v = await ask('任務を達成しました', ['ここでシナリオを終えるか、続けるかを選んでください。', '続けると、以後中国軍ユニットを1個撃破するごとに威厳が1上がります（延長ボーナス）。'],
-          [{ label: 'シナリオを終える', value: 'end', main: true }, { label: '続ける', value: 'go' }]);
-        if (v === 'end') break; S.extended = true;
-      } else if (S.extended && S.turn < 10) {
-        const v = await ask(`ターン${S.turn}終了`, ['延長中です。ここで終えますか。'], [{ label: '続ける', value: 'go', main: true }, { label: 'シナリオを終える', value: 'end' }]);
-        if (v === 'end') break;
-      }
-    }
-    await finish();
-  } catch (e) {
-    if (!(e instanceof GameOver)) { console.error(e); throw e; }
-    render(); await ask('ゲーム・オーバー', ['聯隊長の威厳が0になりました。', '「部下を掌握できていない」として、聯隊長を更迭されました。'], [{ label: 'もう一度', value: 1, main: true }]);
-    start();
-  }
+// ===== シナリオ（書いていない所は前のシナリオのものを引き継ぐ） =====
+// 参加部隊：bns=大隊ユニット（box を付けたものはその中隊だけが大隊にいる）、direct=聯隊直轄中隊
+const PART_1 = { 1: { bns: [[1, [2, 3, 4]]], direct: [1] }, 2: { bns: [[1, [2, 3, 4]]], direct: [1] },
+  3: { bns: [[2, [6, 7, 8]]], direct: [5] }, 4: { bns: [[2, [6, 7, 8]]], direct: [5] },
+  5: { bns: [[3, [10, 11, 12]]], direct: [9] }, 6: { bns: [[3, [10, 11, 12]]], direct: [9] } };
+const PART_3 = { 1: { bns: [[1], [2], [21]], direct: [] }, 2: { bns: [[2], [3]], direct: [3, 4] }, 3: { bns: [[1]], direct: [9, 10, 11, 12] },
+  4: { bns: [[1], [2], [3], [21]], direct: [] }, 5: { bns: [[1], [3]], direct: [5, 6] }, 6: { bns: [[3], [21]], direct: [] } };
+const PART_5 = { 1: { bns: [[1], [3, [10, 11, 12]], [21]], direct: [9] }, 2: { bns: [[1], [3], [21]], direct: [5, 6, 7, 8] },
+  3: { bns: [[1], [21]], direct: [11, 12] }, 4: { bns: [[2], [3]], direct: [1, 2, 3, 4] },
+  5: { bns: [[2], [3, [10, 11, 12]], [21]], direct: [9] }, 6: { bns: [[1], [2], [3, [10, 11, 12]]], direct: [9] } };
+const PART_8 = { 1: { bns: [[2], [3, [10, 11, 12]], [21]], direct: [9] }, 2: { bns: [[2], [3], [21]], direct: [1, 2, 3, 4] },
+  3: { bns: [[2], [21]], direct: [11, 12] }, 4: { bns: [[1], [3]], direct: [5, 6, 7, 8] },
+  5: { bns: [[1], [3, [10, 11, 12]], [21]], direct: [9] }, 6: { bns: [[1], [2], [3, [10, 11, 12]]], direct: [9] } };
+const SCENARIOS = [
+  { n: 1, name: '討伐Ⅰ', map: 'open', part: PART_1, gun: false },
+  { n: 2, name: '討伐Ⅱ', map: 'open', part: PART_1, gun: false, after: { event: 1 } },
+  { n: 3, name: 'ピストン作戦', map: 'open', part: PART_3, gun: true },
+  { n: 4, name: '反転', map: 'open', part: PART_3, gun: true, after: { event: 2, supply: 3 } },
+  { n: 5, name: '侵攻作戦Ⅰ', map: 'river', part: PART_5, gun: true },
+  { n: 6, name: '救出作戦', map: 'river', part: PART_5, gun: true, after: { supply: 3 } },
+  { n: 7, name: '侵攻作戦Ⅱ', map: 'river', part: PART_5, gun: true, after: { event: 3, supply: 3 } },
+  { n: 8, name: '本製十万Ⅰ', map: 'hidden', part: PART_8, gun: true },
+  { n: 9, name: '本製十万Ⅱ', map: 'hidden', part: PART_8, gun: true },
+  { n: 10, name: '本製十万Ⅲ', map: 'final', part: PART_8, gun: true },
+];
+// 幕間悲喜劇（ダイス2個。書いてあるのは「2」の目だけで、ほかの目は何も起きない）
+const EVENTS = {
+  1: { text: '部下が猪を献上してくれたが、第一大隊長が食べてしまったのでぶん殴った。', run: () => { addDignity(-1, '幕間悲喜劇'); addDiscontent(1, 3, '幕間悲喜劇'); } },
+  2: { text: '作戦中「肉が食べたい、魚を食べたい」と我儘を言って皆を困らせた。', run: () => addDignity(-2, '幕間悲喜劇') },
+  3: { text: '作戦終了後、将兵をねぎらう為慰労会を開いた。', run: () => { addDignity(1, '幕間悲喜劇'); [1, 2, 3].forEach(b => addDiscontent(b, -3, '幕間悲喜劇')); } },
+};
+
+// ===== 保存（シナリオの合間ごと） =====
+const SAVE_KEY = 'ijaRegimentCampaign';
+function save(next) {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ next, dignity: S.dignity, cmd: S.cmd, flips: S.cos.filter(c => c.flipped).map(c => c.co) })); } catch {}
 }
-async function finish() {
+function loadSave() { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { return null; } }
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} }
+
+// ===== 1本のシナリオ =====
+function buildMap(sc) {
+  const deck = [];
+  for (const [t, a, m, img, n] of CARD_LIST) for (let i = 0; i < n; i++) deck.push({ t, a, mark: !!m, img, patch: t === 'hill' && a === 'advance', down: false });
+  shuffle(deck);
+  const take = pred => deck.splice(deck.findIndex(pred), 1)[0];
+  const fixed = {};
+  if (sc.map === 'river' || sc.map === 'final') for (let c = 0; c < 5; c++) fixed['2,' + c] = take(x => x.t === 'river');
+  if (sc.map === 'final') fixed['1,2'] = take(x => x.t === 'town');
+  const map = [];
+  for (let r = 0; r < 5; r++) {
+    const row = [];
+    for (let c = 0; c < 5; c++) {
+      const cd = fixed[r + ',' + c] || deck.shift();
+      if ((sc.map === 'hidden' || sc.map === 'final') && r < 4 && !fixed[r + ',' + c]) cd.down = true;
+      row.push(cd);
+    }
+    map.push(row);
+  }
+  return { deck, map };
+}
+async function runScenario(sc) {
+  const { deck, map } = buildMap(sc);
+  Object.assign(S, { sc, turn: 0, phase: '準備', deck, map, kmt: [], jp: [], kills: 0, gun: null, sel: null, missionDone: false, extended: false, bnStatus: {} });
+  S.cos.forEach(c => c.role = 'off');
+  $('scn').textContent = `シナリオ${sc.n}「${sc.name}」`;
+  log(`━━━━ シナリオ${sc.n}「${sc.name}」 ━━━━`, 'h');
+  S.pool = shuffle(KMT_VALUES.map(v => ({ v, revealed: false, dis: 0 })));
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) if (S.map[r][c].mark && !S.map[r][c].down) { const u = S.pool.shift(); u.r = r; u.c = c; S.kmt.push(u); }
+  const lines = [];
+  lines.push(sc.map === 'open' ? 'マップ：5段5列すべて表' : sc.map === 'river' ? 'マップ：3段目の全列に河川、ほかは表' :
+    sc.map === 'hidden' ? 'マップ：4段目までは裏、5段目だけ表' : 'マップ：C-2に町、3段目の全列に河川、ほかの4段目までは裏、5段目だけ表');
+  lines.push(`中国軍ユニット：表のカードの配兵マークに${S.kmt.length}個${sc.map === 'hidden' || sc.map === 'final' ? '（裏のカードは表にした時に配置）' : ''}`);
+  const pd = d6(); const part = sc.part[pd];
+  const involved = new Set();
+  for (const [bn, box] of part.bns) {
+    for (const co of BN_COS[bn]) S.cos.find(c => c.co === co).role = !box || box.includes(co) ? 'box' : 'off';
+    S.jp.push({ kind: 'bn', bn, r: 5, c: 0, dis: 0 }); involved.add(bn); S.bnStatus[bn] = '参加';
+  }
+  for (const co of part.direct) { const c = S.cos.find(x => x.co === co); c.role = 'direct'; S.jp.push({ kind: 'co', bn: c.bn, co, r: 5, c: 0, dis: 0 }); involved.add(c.bn); S.bnStatus[c.bn] ||= '中隊を直轄に'; }
+  for (const bn of [1, 2, 3, 21]) S.bnStatus[bn] ||= '不参加';
+  const desc = [...part.bns.map(([bn, box]) => BN_NAME[bn] + (box ? `（第${box.join('・')}中隊）` : '')), ...(part.direct.length ? [`第${part.direct.join('・')}中隊（聯隊直轄）`] : [])];
+  lines.push(`参加部隊決定：ダイス${pd} → ${desc.join('、')}`);
+  lines.push('任務：中国軍ユニットを2個撃破せよ（達成で威厳+4／未達成で威厳−1・関わった大隊の不満+2）');
+  lines.forEach(l => log(l)); render();
+  await ask(`シナリオ${sc.n}「${sc.name}」の準備`, lines, [{ label: '次へ', value: 1, main: true }]);
+  // 10.1 聯隊総予備
+  const full = part.bns.filter(([bn, box]) => !box && BN_COS[bn].every(co => S.cos.find(c => c.co === co).role === 'box')).map(([bn]) => bn);
+  if (part.bns.length > 1 && full.length) {
+    const v = await ask('聯隊総予備', ['4個中隊そろった大隊を1つ、聯隊総予備にできます。総予備の大隊はこのシナリオに出ませんが、大隊長の不満が3下がります。'],
+      [...full.map(bn => ({ label: `${BN_NAME[bn]}を総予備にする（${S.cmd[bn].name} 不満${S.cmd[bn].discontent}）`, value: bn })), { label: '総予備は置かない', value: 0, main: true }]);
+    if (v) { S.jp = S.jp.filter(u => !(u.kind === 'bn' && u.bn === v)); BN_COS[v].forEach(co => S.cos.find(c => c.co === co).role = 'off');
+      S.bnStatus[v] = '聯隊総予備'; addDiscontent(v, -3, '聯隊総予備'); }
+  }
+  // 8.8 聯隊砲の配属
+  if (sc.gun) {
+    const bns = S.jp.filter(u => u.kind === 'bn').map(u => u.bn);
+    if (bns.length) {
+      const g = bns.length === 1 ? bns[0] : await ask('聯隊砲の配属', ['聯隊砲を配属する大隊を選んでください。攻撃判定で不満が上がらず、突撃の不満は4でなく3、攻撃のコラム・シフト+1になります。'],
+        bns.map(bn => ({ label: BN_NAME[bn], value: bn })));
+      S.gun = g; log(`聯隊砲を${BN_NAME[g]}に配属`);
+    }
+  }
+  S.involved = involved; render();
+  for (S.turn = 1; S.turn <= 10; S.turn++) {
+    log(`━━ ターン${S.turn} ━━`, 'h');
+    await movePhase();
+    S.phase = '日本軍回復フェイズ'; render(); await recovery();
+    await attackPhase();
+    S.phase = '中国軍行動フェイズ'; render(); await kmtPhase();
+    checkMission(); render();
+    if (S.missionDone && S.turn < 10 && !S.extended) {
+      const v = await ask('任務を達成しました', ['ここでシナリオを終えるか、続けるかを選んでください。', '続けると、以後中国軍ユニットを1個撃破するごとに威厳が1上がります（延長ボーナス）。'],
+        [{ label: 'シナリオを終える', value: 'end', main: true }, { label: '続ける', value: 'go' }]);
+      if (v === 'end') break; S.extended = true;
+    } else if (S.extended && S.turn < 10) {
+      const v = await ask(`ターン${S.turn}終了`, ['延長中です。ここで終えますか。'], [{ label: '続ける', value: 'go', main: true }, { label: 'シナリオを終える', value: 'end' }]);
+      if (v === 'end') break;
+    }
+  }
   S.phase = 'シナリオ終了'; render();
-  const lines = [`撃破した中国軍ユニット：${S.kills}個`];
-  if (S.kills >= 2) { addDignity(4, '任務達成'); lines.push('任務達成：威厳+4'); }
-  else { addDignity(-1, '任務未達成'); addDiscontent(S.bn, 2, '任務未達成'); lines.push('任務未達成：威厳−1、参加大隊の不満+2'); }
-  lines.push(`聯隊長の威厳：${S.dignity}`, ...[1, 2, 3, 21].map(b => `${S.cmd[b].name}（${BN_NAME[b]}長）の不満：${S.cmd[b].discontent}`));
-  render();
-  await ask('シナリオ1「討伐Ⅰ」終了', lines, [{ label: 'もう一度遊ぶ', value: 1, main: true }]);
-  start();
+  const res = [`撃破した中国軍ユニット：${S.kills}個`];
+  if (S.kills >= 2) { addDignity(4, '任務達成'); res.push('任務達成：威厳+4'); }
+  else { addDignity(-1, '任務未達成'); for (const bn of [1, 2, 3, 21]) if (S.bnStatus[bn] !== '不参加') addDiscontent(bn, 2, '任務未達成'); res.push('任務未達成：威厳−1、関わった大隊の不満+2'); }
+  res.push(`聯隊長の威厳：${S.dignity}`, ...[1, 2, 3, 21].map(b => `${S.cmd[b].name}（${BN_NAME[b]}長）の不満：${S.cmd[b].discontent}`));
+  S.jp = []; S.kmt = []; render();
+  await ask(`シナリオ${sc.n}「${sc.name}」終了`, res, [{ label: '次へ', value: 1, main: true }]);
 }
 
-// ===== 準備 =====
+// ===== 幕間悲喜劇と補給 =====
+async function interlude(after) {
+  if (after.event) {
+    const ro = roll2(); const ev = EVENTS[after.event];
+    S.phase = `幕間悲喜劇${after.event}`; render();
+    if (ro.sum === 2) { ev.run(); render(); await ask(`幕間悲喜劇${after.event}`, [`ダイス ${ro.text}`, ev.text]); }
+    else { log(`幕間悲喜劇${after.event}：ダイス${ro.text} 何も起きなかった`); await ask(`幕間悲喜劇${after.event}`, [`ダイス ${ro.text}`, '何も起きなかった。']); }
+  }
+  if (after.supply) {
+    let pts = after.supply; S.phase = '補給'; render();
+    while (pts > 0) {
+      const opts = [1, 2, 3, 21].filter(b => S.cmd[b].discontent > 0).map(b => ({ label: `${S.cmd[b].name}（${BN_NAME[b]}長）の不満を1下げる（今${S.cmd[b].discontent}）`, value: 'd' + b }));
+      if (pts >= 3) for (const c of S.cos.filter(x => x.flipped)) opts.push({ label: `第${c.co}中隊を表に戻す（3ポイント）`, value: 'c' + c.co });
+      if (!opts.length) break;
+      opts.push({ label: '補給を終える（残りは失われる）', value: 'end', main: true });
+      const v = await ask(`補給：残り${pts}ポイント`, ['1ポイントで大隊長1人の不満を1下げる、3ポイントで裏返った中隊1個を表に戻す、のどちらかに使います。'], opts);
+      if (v === 'end') break;
+      if (v[0] === 'd') { addDiscontent(+v.slice(1), -1, '補給'); pts -= 1; }
+      else { S.cos.find(c => c.co === +v.slice(1)).flipped = false; log(`補給：第${v.slice(1)}中隊を表に戻した`); pts -= 3; }
+      render();
+    }
+  }
+}
+
+// ===== あなたのその後、戦後 =====
+const FATE_ROWS = (() => {
+  const L = ['SSS', 'SS', 'S', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+  // 一番上の行（不満が最も少ない）の左端は F、右端は SSS。3行ごとに1つずつ悪くなり、最後の行（73以上）は O〜G
+  const rows = [];
+  for (let i = 0; i < 25; i++) {
+    const shift = i === 24 ? 9 : Math.floor(i / 3);
+    rows.push(Array.from({ length: 9 }, (_, j) => L[Math.min(L.length - 1, 8 - j + shift)]));
+  }
+  return rows;
+})();
+const FATE_TEXT = {
+  SSS: ['伝説の聯隊長', '昭和18年、第11軍作戦参謀に転属。昭和20年、内地の独立混成第113旅団長（少将）に着任。そのまま終戦を迎える。戦後は生活が困窮するも、それを聞いたかつての部下が助けようと大勢駆け付ける。その縁で中規模商社へ部長待遇で入社。昭和34年、退職後の暇つぶしに書いた聯隊長時代の手記を戦記雑誌に投稿したところ大反響を呼び、単行本化され大ヒット。折しも戦記ブームであり、戦闘指揮と戦果から「伝説の聯隊長」との評価が定着。昭和40年から昭和55年までの15年間、防衛大学校で臨時講師として「指揮官としての心構え」を説く。昭和42年と昭和44年には米国陸軍士官学校（ウェストポイント）での講演も行っている。昭和60年、老衰のため死去。その訃報に接したほとんどの部下たちが葬儀に訪れ、盛大な事実上の聯隊葬となった。'],
+  SS: ['偉大な聯隊長', '昭和18年、参謀本部第一部作戦課に着任。終戦時は陸軍大佐。戦後はGHQの戦史調査に協力。その縁もあって昭和27年、警察予備隊に一等警察正として入隊。昭和33年陸将補（少将。第6師団長）で退官。退官後は防衛大学校講師。その戦歴とGHQ時代の縁から米陸軍の依頼があり、昭和40年から昭和50年までの10年間、米国陸軍士官学校（ウェストポイント）で「戦闘指揮について」の講義を行う。この講義に感銘を受けた士官学校生徒から「偉大な聯隊長（Great Regimental Commander）」と呼ばれるようになり、昭和50年の最終講義後はその貢献により「米国陸軍名誉大佐」の名誉称号を送られる。昭和55年病没。旧軍・自衛隊の元部下が参じた盛大な葬儀で送られた。'],
+  S: ['立派な聯隊長', '昭和18年、留守第5師団司令部附、広島文理科大学の配属将校に着任。昭和20年、補独立混成第113旅団長。終戦時は陸軍少将。戦後は郷里に戻り、文房具の会社を設立。昭和28年、仕事の片手間に書いた陸軍時代の手記を戦記雑誌に投稿。この中で聯隊長時代の手記が評判を呼ぶ。昭和40年には社長職を息子に譲り、改めて聯隊長時代の手記を数年にわたって寄稿。詳細な戦況図と指揮官でしか知りえない心理描写が高い評価を受け、後年単行本化（通称「聯隊長シリーズ」）。皆から「立派な聯隊長」と呼ばれるようになる。昭和58年老衰のため逝去。郷里では郷土の英雄として今でも尊敬の対象となっており、市役所前にはあなたの銅像が建っている。'],
+  A: ['凄い聯隊長', '昭和18年、参謀本部第一部作戦課に着任。終戦時は陸軍大佐。戦後はGHQの戦史調査に協力。その縁もあって昭和27年、警察予備隊に一等警察正として入隊。昭和33年陸将補（少将）で退官。退官後は防衛研修所（現、防衛研究所）勤務。戦史研究に励む。中支戦線が専門。昭和40年には研究結果の集大成として「中支戦線の実相（全5巻）」を発表。聯隊長ならではの視点で描かれたその内容は、一級の研究資料とされ、その視点の鋭さから「凄い聯隊長」と呼ばれるようになる。昭和61年病没。旧軍・自衛隊の元部下が参じた盛大な葬儀で送られた。'],
+  B: ['頑張った聯隊長', '昭和18年、留守第5師団司令部附、広島文理科大学の配属将校に着任。そのまま陸軍大佐として終戦を迎える。戦後はかつての部下のつてをたどって銀行の守衛として勤務。昭和38年定年退職。引退後に聯隊長時代の手記を戦記雑誌に投稿。聯隊長としての苦労っぷりが評判を呼び、後年単行本化。異色の戦記としてヒット。上からの無理難題と部下からの突き上げに悩む異色の戦記として高く評価され「頑張った聯隊長」と呼ばれるようになる。昭和58年老衰のため死去。かつての部下はそこそこ集まった。'],
+  C: ['普通の聯隊長', '昭和18年、留守第5師団司令部附、広島文理科大学の配属将校に着任。そのまま陸軍大佐として終戦。戦後は郷里に戻り農業に従事。旧軍との関わりは毎年行われる聯隊の戦友会に参加する程度。戦友会ではかつての部下から「今だから言いますけどねぇ～」と苦言を言われて「あの時はスマンかった」と謝り倒すのが常だった。昭和55年老衰のため死去。かつての部下は少し集まった。'],
+  D: ['あまり良くない聯隊長', '昭和18年、留守第5師団司令部附、広島文理科大学の配属将校に着任。そのまま陸軍大佐として終戦。戦後は郷里に戻るも職がなく、かつての部下が営業部長として勤務する地方デパートに職を求めるも、復讐とばかりに「平社員でなら」との条件で就職。以後、昭和38年までかつての部下にコキ使われることになる。昭和40年、心労により逝去。かつての部下はあまり集まらなかった。'],
+  E: ['良くない聯隊長', '昭和18年、歩兵235聯隊長に転任。終戦時は陸軍大佐。中国大陸で武装解除、2年間抑留生活を送る。帰国後かつての部下が勤務する銀行に職を求め、守衛として採用される。毎朝元部下と顔を合わせたが、その元部下は一度も挨拶をしなかった。昭和38年定年退職。聯隊の戦友会には一度も呼ばれることなく、寂しい晩年を送った。昭和45年逝去。葬儀にかつての部下は一人も参加しなかった。'],
+  F: ['残念な聯隊長', '昭和18年、留守第5師団司令部附、広島文理科大学の配属将校に着任。そのまま陸軍大佐として終戦を迎える。戦後はかつての部下を頼って仕事を探すも、誰もが会うことを拒んだ。昭和22年、上野の闇市でチンピラに刺されて死亡。'],
+  G: ['期待外れな聯隊長', '昭和18年、部下を掌握できていないとして更迭。第40師団司令部付。同年、満州の独立守備隊長に着任。終戦時は陸軍大佐。ソヴィエト軍の捕虜となりシベリア抑留。昭和25年に帰国するも体を壊しており、昭和26年ひっそりと逝去。'],
+  H: ['とても期待外れな聯隊長', '昭和18年、部下を掌握できていないとして更迭。第40師団司令部付。同年、満州の独立守備隊長に着任。終戦時は陸軍大佐。ソヴィエト軍の捕虜となりシベリア抑留。昭和25年、シベリアで病没。'],
+  I: ['駄目な聯隊長', '昭和18年、部下を掌握できていないとして更迭。第40師団司令部付。同年、満州の独立守備隊長に着任。終戦時は陸軍大佐。ソヴィエト軍の捕虜となりシベリア抑留。昭和22年、収容所を牛耳る旧軍下士官兵グループからリンチにあい死亡。'],
+  J: ['悪い聯隊長', '昭和18年、部下を掌握できていないとして更迭。予備役編入。昭和20年、根こそぎ動員により現役復帰。新編の独立大隊の大隊長に着任するも、ここでも問題を起こし昭和20年6月再び予備役編入。そのまま終戦を迎える。郷里に戻り雑貨屋を始めるが、昭和23年、元部下の闇討ちにより死亡。'],
+  K: ['最低な聯隊長', '昭和20年、中国軍の猛攻により、配下大隊と旗護小隊が聯隊本部を見捨てて逃亡。その後聯隊本部将兵もあなたを見捨てて逃亡し、あなたはなんとか逃げましたが、前代未聞の不祥事として師団に知られてしまい「戦死扱いにはしてやるから」と自決を強要され死亡。'],
+  L: ['とても最低な聯隊長', '昭和19年、中国軍の猛攻により、配下大隊と旗護小隊が聯隊本部を見捨てて逃亡。その後聯隊本部将兵もあなたを見捨てて逃亡し、あなたは戦死しました。'],
+  M: ['ものすごく最低な聯隊長', '昭和20年、たまりかねた部下から狙撃され死亡。中国軍の攻撃による戦死として処理。'],
+  N: ['最悪な聯隊長', '昭和19年、就寝中部下に惨殺され埋められる。師団には「前線視察中に戦死」として報告、処理される。'],
+  O: ['史上最悪な聯隊長', '昭和18年、就寝中部下に惨殺され埋められる。師団には「前線視察中に中国軍の捕虜となる」と報告。そのため、現在でも戦死認定されず行方不明扱い。'],
+};
+async function aftermath() {
+  const total = [1, 2, 3, 21].reduce((t, b) => t + S.cmd[b].discontent, 0);
+  const d = S.dignity; const col = d <= 12 ? 0 : d >= 41 ? 8 : 1 + Math.floor((d - 13) / 4);
+  const row = total <= 3 ? 0 : total >= 73 ? 24 : Math.min(23, Math.ceil((total - 3) / 3));
+  const code = FATE_ROWS[row][col]; const [title, text] = FATE_TEXT[code];
+  clearSave();
+  await ask(`あなたの戦後「${title}」（${code}）`, [`威厳 ${d}、大隊長の不満の合計 ${total}`, text], [{ label: '最初から遊ぶ', value: 1, main: true }]);
+}
+
+// ===== キャンペーン =====
+async function campaign(from) {
+  try {
+    for (let i = from; i < SCENARIOS.length; i++) {
+      const sc = SCENARIOS[i];
+      save(i);
+      await runScenario(sc);
+      if (sc.after) await interlude(sc.after);
+      save(i + 1);
+    }
+    S.phase = '戦後'; render();
+    await aftermath();
+  } catch (e) {
+    if (!(e instanceof GameOver)) { console.error(e); throw e; }
+    clearSave(); render();
+    await ask('ゲーム・オーバー', ['聯隊長の威厳が0になりました。', '「部下を掌握できていない」として、聯隊長を更迭されました。'], [{ label: '最初から遊ぶ', value: 1, main: true }]);
+  }
+  start();
+}
 async function start() {
   $('log').replaceChildren();
-  const deck = [];
-  for (const [t, a, m, img, n] of CARD_LIST) for (let i = 0; i < n; i++) deck.push({ t, a, mark: !!m, img, patch: t === 'hill' && a === 'advance' });
-  shuffle(deck);
+  S = { turn: 0, phase: '準備', map: blankMap(), kmt: [], jp: [], kills: 0, cmd: {}, cos: [], gun: null, sel: null, bnStatus: {} };
   const names = { 1: '玉田', 2: '細見', 3: '福田', 21: '平井' };
-  S = { turn: 0, phase: '準備', deck, map: [], kmt: [], jp: [], kills: 0, cmd: {}, cos: [], gun: false, sel: null };
-  for (let r = 0; r < 5; r++) S.map.push(deck.splice(0, 5));
+  for (const bn of [1, 2, 3, 21]) for (const co of BN_COS[bn]) S.cos.push({ bn, co, flipped: false, role: 'off' });
+  const saved = loadSave();
+  if (saved && saved.next > 0 && saved.next < SCENARIOS.length) {
+    S.dignity = saved.dignity; S.cmd = saved.cmd; saved.flips.forEach(co => S.cos.find(c => c.co === co).flipped = true); render();
+    const v = await ask('続きから遊びますか', [`保存されているのは、シナリオ${saved.next + 1}「${SCENARIOS[saved.next].name}」の前の状態です。`, `威厳 ${saved.dignity}`],
+      [{ label: '続きから', value: 'go', main: true }, { label: '最初から', value: 'new' }]);
+    if (v === 'go') { log('保存した続きから始めます', 'h'); return campaign(saved.next); }
+    clearSave(); S.cos.forEach(c => c.flipped = false);
+  }
   const lines = [];
   const dd = d6(); S.dignity = DIGNITY_TABLE[dd - 1]; lines.push(`聯隊長（西）の威厳：ダイス${dd} → ${S.dignity}`);
   const rolls = [];
@@ -491,20 +688,13 @@ async function start() {
     const [cc, shift] = ABILITY_TABLE[d - 1]; rolls.push([cc, shift].join());
     S.cmd[bn] = { name: names[bn], cc, shift, discontent: 0, damage: 0 };
     lines.push(`${BN_NAME[bn]}長（${names[bn]}）：ダイス${d} → 指揮統制${cc}・戦闘修整${shift >= 0 ? '+' : ''}${shift}`);
-    for (const co of BN_COS[bn]) S.cos.push({ bn, co, flipped: false, direct: false });
   }
-  const pool = shuffle(KMT_VALUES.map(v => ({ v, revealed: false, dis: 0 })));
-  for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) if (S.map[r][c].mark) { const u = pool.shift(); u.r = r; u.c = c; S.kmt.push(u); }
-  lines.push(`中国軍ユニット：配兵マークのあるカードに${S.kmt.length}個（5段目には置かない）`);
-  const pd = d6(); const bn = pd <= 2 ? 1 : pd <= 4 ? 2 : 3; const direct = BN_COS[bn][0];
-  S.bn = bn; S.cos.find(c => c.co === direct).direct = true;
-  S.jp.push({ kind: 'bn', bn, r: 5, c: 0, dis: 0 }, { kind: 'co', bn, co: direct, r: 5, c: 0, dis: 0 });
-  lines.push(`参加部隊決定：ダイス${pd} → ${BN_NAME[bn]}（第${BN_COS[bn].slice(1).join('・')}中隊）と第${direct}中隊（聯隊直轄）`);
-  lines.push('任務：中国軍ユニットを2個撃破せよ（達成で威厳+4／未達成で威厳−1・参加大隊の不満+2）');
   lines.forEach(l => log(l)); render();
-  await ask('シナリオ1「討伐Ⅰ」の準備', lines, [{ label: '始める', value: 1, main: true }]);
-  play();
+  await ask('聯隊の準備', [...lines, 'シナリオ1から10までを続けて遊びます。シナリオの合間ごとに自動で保存します。'], [{ label: '始める', value: 1, main: true }]);
+  campaign(0);
 }
+function blankMap() { return Array.from({ length: 5 }, () => Array.from({ length: 5 }, () => ({ t: 'open', a: 'withdraw', img: 'back', down: true }))); }
+
 // ===== ズーム（地図の大きさ） =====
 let zoom = 100;
 try { zoom = Number(localStorage.getItem('ijaZoom')) || 100; } catch {}
