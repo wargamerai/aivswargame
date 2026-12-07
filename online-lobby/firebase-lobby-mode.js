@@ -2,9 +2,9 @@
   'use strict';
 
   const query = new URLSearchParams(location.search);
-  if (query.get('firebase') !== '1') return;
-
   const script = new URL(document.currentScript.src);
+  const publicLobby = location.hostname === 'wargamerai.github.io' && document.currentScript.hasAttribute('data-public-lobby');
+  if (query.get('firebase') !== '1' && !publicLobby) return;
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   const requestedClient = query.get('firebaseTestClient');
   const testClient = loopback && /^[a-z0-9-]{1,24}$/i.test(requestedClient || '') ? requestedClient : null;
@@ -12,7 +12,7 @@
   const ownerKey = id => credentialPrefix + 'firebaseLobbyHost:v1:' + id;
   const importLocal = name => import(new URL(name, script));
   const ready = Promise.all([
-    importLocal('firebase-deployment.mjs'),
+    importLocal('firebase-deployment.mjs?v=spark-public-v1'),
     importLocal('firebase-lobby-bridge.mjs'),
     importLocal('firebase-transport.mjs'),
   ]).then(async ([deployment, bridge, firebase]) => {

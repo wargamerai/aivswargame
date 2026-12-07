@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>オンライン対戦ロビー</title>
   <link rel="stylesheet" href="style.css?v=resume-help">
-  <script src="firebase-lobby-mode.js"></script>
+  <script src="firebase-lobby-mode.js?v=spark-public-v1" data-public-lobby></script>
 </head>
 <body>
   <header class="page-header">
     <div class="wrap">
       <h1>オンライン対戦ロビー</h1>
-      <p id="lobby-intro">共通ロビーは準備中です。募集・参加・観戦はまだ利用できません。</p>
+      <p id="lobby-intro" role="status">共通ロビーに接続しています。</p>
     </div>
   </header>
 
@@ -73,16 +73,15 @@
     async function openLobby() {
       const firebase = window.WAS_FIREBASE_LOBBY;
       if (firebase) {
-        document.getElementById('lobby-intro').textContent = 'Firebase 版のロビーに接続しています。';
         try {
           await firebase.ready;
-        } catch {
-          document.getElementById('lobby-intro').textContent = location.hostname === 'wargamerai.github.io'
-            ? '共通ロビーは準備中です。募集・参加・観戦はまだ利用できません。'
-            : 'Firebase 版のロビーに接続できませんでした。';
+        } catch (error) {
+          console.warn('Online lobby connection failed:', error.code || error.message);
+          document.getElementById('lobby-intro').textContent = '共通ロビーに接続できませんでした。ページを再読み込みしてください。';
           return;
         }
       } else if (location.hostname === 'wargamerai.github.io') {
+        document.getElementById('lobby-intro').textContent = '共通ロビーを読み込めませんでした。ページを再読み込みしてください。';
         return;
       }
       document.getElementById('lobby-intro').textContent = '対戦相手を募集したり、進行中の対戦を観戦したりできます。';
