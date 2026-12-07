@@ -454,7 +454,14 @@ const UF_ONLINE_LOBBY = (() => {
           if (modal.open) modal.close();
         });
       });
-      host.append(hostOptions, start);
+      // 先に決めずに募集し、相手が来てから決めることもできる（上の「シナリオを選ぶ」でいつでも開き直せる）
+      const later = button(tr('相手が来てから決める', 'Decide after an opponent joins'), () => {
+        if (modal.open) modal.close();
+      });
+      const note = element('p', tr('ここで決めると、ロビーの募集一覧にシナリオと陣営が出ます。',
+        'If you decide now, the lobby list shows the scenario and sides.'));
+      note.className = 'uf-online-status';
+      host.append(hostOptions, note, start, later);
       modal.replaceChildren(header, help, host, status);
       controls = { status };
       updateMatchups();

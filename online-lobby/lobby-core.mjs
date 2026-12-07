@@ -205,13 +205,23 @@ function restoredRoom(save) {
   };
 }
 
+// アップフロントで募集者が先に決めたシナリオと陣営は、コメントの頭に見えない印で付けてロビーの一覧に出す
+// （Firebase の部屋一覧の欄を増やさずに済むようにするため。ロビーは印を読んで表示し、印そのものは見せない）
+const presetMark = '\u2063';
+const presetPattern = /^[A-Za-z0-9_]{1,12}\|[a-z]{2,8}>[a-z]{2,8}\|(day|night)$/;
+function listedComment(room) {
+  if (!room.preset) return room.comment;
+  const head = presetMark + 'uf:' + room.preset + presetMark;
+  return (head + room.comment).slice(0, 160);
+}
+
 function publicRoom(room) {
   return {
     id: room.id,
     game: room.game,
     scenario: room.scenario,
     name: room.name,
-    comment: room.comment,
+    comment: listedComment(room),
     status: room.status,
     seats: Object.fromEntries(sideNames.map(side => [
       side, room.seats[side] ? { name: room.seats[side].name } : null,
@@ -808,7 +818,7 @@ export function createLobbyHandler({
     try {
       verifyOrigin(req);
       const method = req.method;
-      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|up-front-view|up-front-checkpoint))?$/.exec(pathname);
+      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|preset|up-front-view|up-front-checkpoint))?$/.exec(pathname);
       const list = pathname === '/api/rooms';
       const restore = pathname === '/api/rooms/restore';
       if (!list && !match && !restore) throw new RequestError(404, 'notFound', '該当するページがありません。');
@@ -938,6 +948,19 @@ export function createLobbyHandler({
       if (method === 'GET' && !action) {
         if (seat && room.status !== 'finished') activity(room);
         return showJson(res, 200, roomDetail(room, seat));
+      }
+      if (method === 'POST' && action === 'preset') {
+        if (room.game !== 'up-front' || !seat || seat !== room.hostSeat) {
+          throw new RequestError(403, 'hostRequired', '募集した人だけが設定できます。');
+        }
+        if (room.status !== 'waiting') throw new RequestError(409, 'roomStarted', '対戦はもう始まっています。');
+        const preset = body.preset;
+        if (preset !== null && (typeof preset !== 'string' || !presetPattern.test(preset))) {
+          throw new RequestError(400, 'invalidPreset', '対戦設定が正しくありません。');
+        }
+        room.preset = preset;
+        activity(room);
+        return showJson(res, 200, { ok: true });
       }
       if (method === 'GET' && action === 'chat') {
         const after = readCursor(searchParams, 'invalidChatCursor', 'チャットの読取位置が正しくありません。');

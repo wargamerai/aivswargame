@@ -28,6 +28,7 @@
   let seenPublicView = false;
   let publishing = Promise.resolve();
   let transferringFile = false;
+  let autoSetupShown = false; // 部屋を作ったら、最初に一度だけシナリオ選びを開く
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -227,6 +228,9 @@
       hostSide: room.seat === 'allies' ? 'attacker' : 'defender',
       async start(config) {
         await postOffer(config);
+        // 決めたシナリオと陣営を、ロビーの募集一覧に出す（相手が来る前だけ）
+        const preset = [config.scenarioId, config.attacker + '>' + config.defender, config.timeOfDay].join('|');
+        if (room?.status === 'waiting') await request('/preset', 'POST', { preset }).catch(() => {});
         void refresh();
       },
     });
@@ -303,6 +307,10 @@
       }
       ui.observe.hidden = spectating || (Boolean(room.seat) && (!seenPublicView || connected));
       ui.setup.hidden = !room.seat || room.seat !== room.hostSeat || room.restored || postedOffer || seenPublicView;
+      if (!ui.setup.hidden && !autoSetupShown && room.status === 'waiting' && api?.openSetup) {
+        autoSetupShown = true;
+        openSetup();
+      }
       updateFileButtons();
       roomStatus();
       if (!spectating && !seenPublicView) await syncSignal();

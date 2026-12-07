@@ -293,6 +293,36 @@ function updateJoinNotices(previous, current) {
   }
 }
 
+// アップフロント：募集者が先に決めたシナリオと陣営（コメントの頭の見えない印）を読む
+const presetMark = '\u2063';
+const upFrontScenarios = {
+  A: ['A: パトロール（遭遇戦）', 'A: Patrol (meeting engagement)'], B: ['B: 市街戦', 'B: Street Fighting'],
+  C: ['C: 要塞強襲（非対称）', 'C: Fortress Assault (asymmetric)'], D: ['D: 後衛戦（非対称）', 'D: Rear Guard (asymmetric)'],
+  E: ['E: 機甲偵察（AFV、非対称）', 'E: Armored Recon Patrol (AFV, asymmetric)'],
+  F: "F: INFANTRY'S IRON FIST", G: 'G: BLOCK CLEARING', H: 'H: ARMORED ADVANCE', I: 'I: PARTISANS',
+  K: 'K: ELITE TROOP ON THE ATTACK', L: 'L: OUTPOST LINE', M: 'M: PATROL US vs GE',
+  N: 'N: JUNGLE MEETING ENGAGEMENT US vs JAP', O: 'O: ASSAULTING A PILBOX US vs JAP JUNGLE RULES',
+  P: 'P: EVACUATION US vs GE', Q: 'Q: DELAYING ACTION US vs GE', R: 'R: PARACHUTE DROP RUS vs GE',
+  S: 'S: JUNGLE ASSAULT US vs JAP JUNGLE RULES', T: 'T: ARMOR PATROL US vs GE', U: 'U: ARMOR US vs GE',
+  V: 'V: AMBUSH US vs GE', W: 'W: SURPRISE ATTACK US vs GE', OL6: 'OL6: IRON FIST IN THE CITY',
+};
+const upFrontNations = {
+  ger: ['🇩🇪 ドイツ', '🇩🇪 Germany'], rus: ['🇷🇺 ソ連', '🇷🇺 Soviet Union'], us: ['🇺🇸 アメリカ', '🇺🇸 USA'],
+  jpn: ['🇯🇵 日本', '🇯🇵 Japan'], uk: ['🇬🇧 イギリス', '🇬🇧 Britain'], ita: ['🇮🇹 イタリア', '🇮🇹 Italy'],
+  fra: ['🇫🇷 フランス', '🇫🇷 France'], fin: ['🇫🇮 フィンランド', '🇫🇮 Finland'],
+};
+function splitPreset(room) {
+  const comment = typeof room.comment === 'string' ? room.comment : '';
+  if (room.game !== 'up-front' || !comment.startsWith(presetMark + 'uf:')) return { preset: null, comment };
+  const end = comment.indexOf(presetMark, 1);
+  if (end < 0) return { preset: null, comment };
+  const [scenario, matchup, time] = comment.slice(4, end).split('|');
+  const [attacker, defender] = (matchup || '').split('>');
+  return { preset: { scenario, attacker, defender, time }, comment: comment.slice(end + 1) };
+}
+const pick = value => Array.isArray(value) ? copy(value[1], value[0]) : value;
+const nationName = key => pick(upFrontNations[key]) || String(key || '').toUpperCase();
+
 function renderRoom(room) {
   const game = games[room.game];
   const sideNames = game.sides;
@@ -305,18 +335,31 @@ function renderRoom(room) {
   info.className = 'room-info';
   const title = document.createElement('strong');
   title.className = 'room-title';
-  title.textContent = game.scenarioTitle
-    ? description + copy(` (${game.scenarioTitle})`, `（${game.scenarioTitle}）`)
+  const { preset, comment: shownComment } = splitPreset(room);
+  const scenarioTitle = preset
+    ? (pick(upFrontScenarios[preset.scenario]) || copy('Scenario ', 'シナリオ ') + preset.scenario) +
+      copy(preset.time === 'night' ? ', night' : ', day', preset.time === 'night' ? '・夜' : '・昼')
+    : game.scenarioTitle;
+  title.textContent = scenarioTitle
+    ? description + copy(` (${scenarioTitle})`, `（${scenarioTitle}）`)
     : description;
   const seats = document.createElement('p');
   seats.className = 'room-seats';
+  const nations = preset ? { allies: nationName(preset.attacker), axis: nationName(preset.defender) } : {};
   seats.textContent = Object.entries(sideNames)
-    .map(([side, label]) => `${label} ${room.seats?.[side]?.name || copy('Open', '募集中')}`).join(copy(' / ', ' ／ '));
+    .map(([side, label]) => `${label}${nations[side] ? ' ' + nations[side] : ''} ${room.seats?.[side]?.name || copy('Open', '募集中')}`)
+    .join(copy(' / ', ' ／ '));
   info.append(title, seats);
-  if (typeof room.comment === 'string' && room.comment.trim()) {
+  if (room.game === 'up-front' && room.status === 'waiting' && !preset) {
+    const undecided = document.createElement('p');
+    undecided.className = 'room-comment';
+    undecided.textContent = copy('Scenario: decided after an opponent joins', 'シナリオ：相手が来てから決めます');
+    info.append(undecided);
+  }
+  if (shownComment.trim()) {
     const comment = document.createElement('p');
     comment.className = 'room-comment';
-    comment.textContent = room.comment;
+    comment.textContent = shownComment;
     info.append(comment);
   }
   const actions = document.createElement('div');

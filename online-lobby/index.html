@@ -123,7 +123,7 @@
       }
       lobbyIntro.textContent = lobbyCopy('Find an opponent, host a match, or watch a game in progress.', '対戦相手を募集したり、進行中の対戦を観戦したりできます。');
       lobbyTemplate.replaceWith(lobbyTemplate.content);
-      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=lobby-languages']) {
+      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=lobby-preset-1']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;
