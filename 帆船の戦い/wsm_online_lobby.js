@@ -10,7 +10,22 @@ function connectSailLobbyRoom() {
   const params = new URLSearchParams(location.search);
   const code = params.get('room');
   const link = document.getElementById('onlineLobbyLink');
-  window.WAS_FIREBASE_LOBBY?.lobbyLink(link, link.href, code);
+  if (params.get('direct') === '1') {
+    const english = params.get('lang') === 'en';
+    link.hidden = true;
+    if (!window.WAS_DIRECT_PLAY) {
+      setOnlineStatus(english ? 'Open the match from the invitation page.' : '招待リンクのページから対戦を開いてください。');
+      return;
+    }
+    const title = document.getElementById('sailOnlineTitle');
+    title.textContent = english ? 'Online match by invitation · Mars vs. Hercule' : '招待リンク対戦 · Mars 対 Hercule';
+    const exit = document.getElementById('sailDirectExit');
+    exit.textContent = english ? 'Leave match' : '対戦から退出';
+    exit.hidden = false;
+    exit.onclick = () => window.WAS_DIRECT_PLAY.exit();
+  } else {
+    window.WAS_FIREBASE_LOBBY?.lobbyLink(link, link.href, code);
+  }
   if (!code) return;
   if (!/^[a-f0-9]{10}$/.test(code)) {
     setOnlineStatus('部屋が見つかりません。共通ロビーから開き直してください。');
@@ -60,10 +75,13 @@ function updateSailLobbyRoom(room) {
 
   const save = files.querySelector('.was-online-save');
   const load = files.querySelector('.was-online-load');
-  const file = files.querySelector('input');
   save.disabled = sailFilesBusy || !room.board || Boolean(room.board.gameEnded);
-  load.disabled = sailFilesBusy;
   save.onclick = saveSailOnlineGame;
+  const direct = Boolean(window.WAS_DIRECT_PLAY);
+  load.hidden = direct;
+  load.disabled = direct || sailFilesBusy;
+  if (direct) return;
+  const file = files.querySelector('input');
   load.onclick = () => file.click();
   file.onchange = () => {
     const selected = file.files[0];
@@ -100,7 +118,7 @@ async function saveSailOnlineGame() {
 }
 
 async function loadSailOnlineGame(file) {
-  if (!onlineRoom?.side || sailFilesBusy) return;
+  if (window.WAS_DIRECT_PLAY || !onlineRoom?.side || sailFilesBusy) return;
   const status = document.getElementById('sailOnlineFileStatus');
   sailFilesBusy = true;
   updateSailLobbyRoom(onlineSnapshot);

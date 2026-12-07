@@ -11,6 +11,10 @@
   const maxSize = Math.max(...Array.from(formats.values(), format => format.maxSize));
 
   function remember({ id, token, seat }) {
+    if (window.WAS_DIRECT_PLAY) {
+      const active = window.WAS_DIRECT_PLAY.credentials;
+      return active?.id === id && active.token === token && active.seat === seat;
+    }
     const value = JSON.stringify({ id, token, seat });
     const keys = {
       sessionStorage: credentialPrefix + 'wasOnlineRoom:' + id,
@@ -29,6 +33,10 @@
   }
 
   function readSeat(id, seat) {
+    if (window.WAS_DIRECT_PLAY) {
+      const active = window.WAS_DIRECT_PLAY.credentials;
+      return active?.id === id && (!seat || active.seat === seat) ? active : null;
+    }
     const read = (storage, key, expected) => {
       try {
         const value = JSON.parse(window[storage].getItem(key) || 'null');

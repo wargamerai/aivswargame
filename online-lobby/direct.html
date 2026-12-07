@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Direct online play</title>
+  <link rel="stylesheet" href="style.css?v=lobby-languages">
+  <style>
+    .direct-setup { width: min(100% - 2rem, 40rem); margin: 1.4rem auto 3rem; }
+    .direct-setup label { display: block; font-weight: 700; margin: 0.8rem 0 0.25rem; }
+    .direct-setup textarea { display: block; width: 100%; min-height: 4.5rem; padding: 0.55rem; resize: vertical; font: 0.9rem monospace; }
+    .direct-setup input[type="file"] { margin-bottom: 1rem; }
+    .direct-setup form + form, .direct-setup .exchange { margin-top: 1rem; border-top: 1px solid var(--edge); padding-top: 1rem; }
+    .direct-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.65rem; }
+    #direct-match { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    #direct-match[hidden] { display: none; }
+    #direct-match iframe { width: 100%; flex: 1; min-height: 0; border: 0; }
+    #match-notice { padding: 0.4rem 0.8rem; background: var(--navy); color: white; }
+    #match-notice button { margin-inline-start: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div id="direct-setup">
+    <header class="page-header">
+      <div class="wrap">
+        <h1 id="direct-title" data-ja="直接対戦">Direct online play</h1>
+        <p id="direct-intro"></p>
+        <nav class="lobby-nav" aria-label="Game">
+          <a id="back-to-game" href="../海の戦い/index-6f3c9a82.html" data-ja="ゲームに戻る">Back to the game</a>
+        </nav>
+      </div>
+    </header>
+    <main class="panel direct-setup">
+      <form id="prepare-match">
+        <div id="player-details">
+          <label for="direct-name" data-ja="名前">Name</label>
+          <input id="direct-name" autocomplete="nickname" maxlength="24" required>
+          <div id="side-details">
+            <label for="direct-side" data-ja="担当する陣営">Side</label>
+            <select id="direct-side"></select>
+          </div>
+        </div>
+        <div id="direct-resume">
+          <label for="direct-save" data-ja="保存した対戦から再開（任意）">Resume from a save (optional)</label>
+          <input type="file" id="direct-save" accept=".json,application/json">
+        </div>
+        <div class="direct-actions">
+          <button id="prepare-direct" type="submit" class="primary" disabled></button>
+        </div>
+      </form>
+      <section id="show-code" class="exchange" hidden>
+        <label for="outgoing-code" id="outgoing-label"></label>
+        <textarea id="outgoing-code" readonly spellcheck="false" rows="3"></textarea>
+        <div class="direct-actions">
+          <button type="button" id="copy-direct" data-ja="コピー">Copy</button>
+        </div>
+      </section>
+      <form id="accept-reply" hidden>
+        <label for="reply-code" data-ja="相手から受け取った返答コード">Reply code from your opponent</label>
+        <textarea id="reply-code" rows="3" spellcheck="false" maxlength="65536" required></textarea>
+        <div class="direct-actions">
+          <button type="submit" class="primary" data-ja="返答コードで接続">Connect with reply code</button>
+        </div>
+      </form>
+      <p id="direct-status" class="message" role="status"></p>
+      <button type="button" id="retry-direct" hidden data-ja="接続をやり直す">Start over</button>
+    </main>
+  </div>
+  <main id="direct-match" hidden>
+    <div id="match-notice" hidden>
+      <span id="match-status" role="status"></span>
+      <button type="button" id="exit-direct" data-ja="直接対戦を終了">Leave direct match</button>
+    </div>
+  </main>
+  <script src="../アップフロントVer2/uf_online_transport.js"></script>
+  <script type="module" src="direct.js"></script>
+</body>
+</html>

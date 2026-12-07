@@ -13,12 +13,18 @@
 // ブラウザの「戻る」でゲームの画面を離れないようにする。離れる・再読み込みするときは確認を出す
 //   ブラウザは操作の前の履歴の追加を無視することがあるので、最初の操作のときに追加する
 window.addEventListener('pointerdown', () => {
+  if (window.WAS_DIRECT_PLAY) return;
   try { history.pushState(null, '', location.href); } catch(e){}
 }, { once: true });
 window.addEventListener('popstate', () => {
+  if (window.WAS_DIRECT_PLAY) return;
   try { history.pushState(null, '', location.href); } catch(e){}
 });
-window.addEventListener('beforeunload', e => { e.preventDefault(); e.returnValue = ''; });
+window.addEventListener('beforeunload', e => {
+  if (window.WAS_DIRECT_PLAY) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 </script>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
@@ -91,6 +97,10 @@ body.was-zoomed { zoom: var(--was-zoom); height: calc(100vh / var(--was-zoom)); 
 .locBtn.sel { background:#3377dd; border-color:#88ccff; font-weight:bold; }
 .locBtn.port { border-color:#6a8; }
 .locBtn.sea  { border-color:#68a; }
+#wasDirectEntry { margin:0 0 12px; }
+#wasDirectEntry a { display:inline-block; padding:6px 18px; text-decoration:none; }
+html:lang(ja) #wasDirectEntry [lang="en"],
+html:not(:lang(ja)) #wasDirectEntry [lang="ja"] { display:none; }
 
 #mapArea {
   flex:1; overflow:auto; background:#051020; position:relative;
@@ -352,6 +362,10 @@ body.hide-force .force-label { display:none; }
         <label><input type="radio" name="langPick" value="ko" onchange="setLang(this.value)"> 한국어</label>
         <label><input type="radio" name="langPick" value="ru" onchange="setLang(this.value)"> Русский</label>
       </div>
+    </div>
+    <div id="wasDirectEntry" class="no-lang" hidden>
+      <a class="locBtn" lang="ja" href="../online-lobby/direct.html?game=war-at-sea&amp;lang=ja">招待リンクで対戦</a>
+      <a class="locBtn" lang="en" href="../online-lobby/direct.html?game=war-at-sea&amp;lang=en">Play by invitation</a>
     </div>
     <h3 id="soloSeatHeading">担当する軍</h3>
     <div id="soloSeatPicker" style="display:flex;flex-direction:column;gap:6px;color:#cde;margin:6px 0 12px;">
@@ -7765,8 +7779,9 @@ renderPhaseBar();
 <script src="../online-lobby/combat-plans.js"></script>
 <script src="../online-lobby/combat-view.js"></script>
 <script src="../online-lobby/firebase-lobby-mode.js?v=spark-public-v1"></script>
-<script src="../online-lobby/online-saves.js?v=firebase-spark"></script>
+<script src="../online-lobby/direct-game-mode.js"></script>
+<script src="../online-lobby/online-saves.js?v=direct-play"></script>
 <script src="../online-lobby/room-chat.js"></script>
-<script src="online.js?v=firebase-spark"></script>
+<script src="online.js?v=direct-play"></script>
 </body>
 </html>

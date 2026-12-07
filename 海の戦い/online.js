@@ -6,6 +6,7 @@
   const enabled = Boolean(roomId);
   const spectating = params.get('spectate') === '1';
   const demoSeat = params.get('demoSeat');
+  const directPlay = window.WAS_DIRECT_PLAY;
   const english = () => (params.get('lang') || document.documentElement.lang).startsWith('en');
   const tr = (ja, en) => english() ? en : ja;
   const seatName = seat => seat === 'allies' ? tr('連合軍', 'Allies') : tr('枢軸軍', 'Axis');
@@ -113,8 +114,8 @@
     }
     if (saveButton) {
       saveButton.disabled = transferring || !room?.seat || !room.snapshot || room.status === 'finished';
-      loadButton.disabled = transferring;
     }
+    if (loadButton) loadButton.disabled = transferring;
     if (spectatorViewButton) {
       const inCombat = room?.snapshot?.vars?.phaseIdx === 6 && room.snapshot.vars.combatInProgress;
       spectatorViewButton.hidden = !inCombat;
@@ -171,8 +172,12 @@
       apply(data);
     } catch (error) {
       online = false;
-      if (error.status === 404) errorText = tr('部屋が見つかりません。ロビーに戻ってください。', 'Room not found. Return to the lobby.');
-      else if (error.status === 401 || error.status === 403) errorText = tr('参加情報を確認できません。ロビーに戻ってください。', 'Could not verify your seat. Return to the lobby.');
+      if (error.status === 404) errorText = directPlay
+        ? tr('対戦が見つかりません。直接対戦の設定へ戻ってください。', 'Match not found. Return to direct play setup.')
+        : tr('部屋が見つかりません。ロビーに戻ってください。', 'Room not found. Return to the lobby.');
+      else if (error.status === 401 || error.status === 403) errorText = directPlay
+        ? tr('参加情報を確認できません。直接対戦の設定へ戻ってください。', 'Could not verify your seat. Return to direct play setup.')
+        : tr('参加情報を確認できません。ロビーに戻ってください。', 'Could not verify your seat. Return to the lobby.');
       else errorText = tr('接続を確認しています。', 'Reconnecting…');
       gameContext();
       updateStatus();
@@ -372,7 +377,7 @@
     }
   }
   async function loadMatch(file) {
-    if (!file || transferring) return;
+    if (directPlay || !file || transferring) return;
     transferring = true;
     fileStatus.textContent = tr('読み込み中', 'Loading…');
     updateStatus();
@@ -406,15 +411,27 @@
     const top = document.getElementById('topbar') || document.getElementById('topBar');
     const bar = make('div', 'was-online-bar');
     const tools = make('div', 'was-online-tools');
-    const link = make('a', 'was-online-lobby-link', tr('オンラインロビー', 'Online lobby'));
-    link.href = lobby;
-    window.WAS_FIREBASE_LOBBY?.lobbyLink(link, lobby, roomId);
+    const hasDirectShell = typeof directPlay?.exit === 'function';
+    const returnControl = directPlay
+      ? make('button', 'locBtn was-direct-exit no-lang', hasDirectShell
+        ? tr('直接対戦を退出', 'Leave direct match')
+        : tr('直接対戦の設定へ', 'Direct play setup'))
+      : make('a', 'was-online-lobby-link', tr('オンラインロビー', 'Online lobby'));
+    if (directPlay) {
+      returnControl.type = 'button';
+      returnControl.onclick = hasDirectShell
+        ? () => directPlay.exit()
+        : () => location.assign('../online-lobby/direct.html?game=war-at-sea&lang=' + tr('ja', 'en'));
+    } else {
+      returnControl.href = lobby;
+      window.WAS_FIREBASE_LOBBY?.lobbyLink(returnControl, lobby, roomId);
+    }
     if (enabled) {
       for (const id of ['toggleUnits', 'toggleForce', 'onlineLogBtn']) {
         const control = document.getElementById(id);
         if (control) tools.appendChild(control);
       }
-      tools.appendChild(link);
+      tools.appendChild(returnControl);
       status = make('span', 'was-online-status');
       status.setAttribute('aria-live', 'polite');
       bar.appendChild(status);
@@ -451,21 +468,25 @@
         saveButton.type = 'button';
         saveButton.title = tr('対戦の確定済み盤面を保存します', 'Save the most recent confirmed game position');
         saveButton.onclick = () => void saveMatch();
-        loadButton = make('button', 'locBtn was-online-load', tr('読み込み', 'Load'));
-        loadButton.type = 'button';
-        const file = make('input');
-        file.type = 'file';
-        file.accept = 'application/json,.json';
-        file.hidden = true;
-        loadButton.onclick = () => file.click();
-        file.onchange = () => {
-          const chosen = file.files[0];
-          file.value = '';
-          void loadMatch(chosen);
-        };
+        tools.appendChild(saveButton);
+        if (!directPlay) {
+          loadButton = make('button', 'locBtn was-online-load', tr('読み込み', 'Load'));
+          loadButton.type = 'button';
+          const file = make('input');
+          file.type = 'file';
+          file.accept = 'application/json,.json';
+          file.hidden = true;
+          loadButton.onclick = () => file.click();
+          file.onchange = () => {
+            const chosen = file.files[0];
+            file.value = '';
+            void loadMatch(chosen);
+          };
+          tools.append(loadButton, file);
+        }
         fileStatus = make('span', 'was-online-file-status');
         fileStatus.setAttribute('role', 'status');
-        tools.append(saveButton, loadButton, file, fileStatus);
+        tools.appendChild(fileStatus);
       }
       document.body.classList.add('was-online-sidebar');
       document.getElementById('onlineResignBtn').parentElement.hidden = true;
@@ -474,7 +495,8 @@
         document.body.style.setProperty('--was-online-tools-clearance', (tools.offsetHeight + 16) + 'px');
       }).observe(tools);
     } else {
-      bar.appendChild(link);
+      document.getElementById('wasDirectEntry')?.removeAttribute('hidden');
+      bar.appendChild(returnControl);
     }
     if (top) top.appendChild(bar);
     else document.body.prepend(bar);

@@ -156,8 +156,9 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
     <span class="ph" data-ph="fullSail"  title="FULL SAIL">J:全帆</span>
   </div><div id="phaseHint" style="color:#ffcc88;font-size:0.9em;margin-top:3px;min-height:1.2em;"></div></div>
   <section id="onlinePlotRoom" hidden>
-    <strong>オンライン対戦 · Mars 対 Hercule</strong>
+    <strong id="sailOnlineTitle">オンライン対戦 · Mars 対 Hercule</strong>
     <a id="onlineLobbyLink" href="../online-lobby/">共通ロビー</a>
+    <button type="button" class="act no-lang" id="sailDirectExit" hidden>対戦から退出</button>
     <div id="onlineStatus" role="status">募集・参加・観戦は共通ロビーから行います。</div>
     <div class="was-online-player-names no-lang" id="sailOnlinePlayers" hidden></div>
     <div id="onlineProgress" hidden role="status">
@@ -301,12 +302,13 @@ button.back { background:#555; color:#fff; border:none; padding:5px 10px; border
 <script src="criticaldata.js"></script>
 <script src="chartsdata.js"></script>
 <script src="../online-lobby/firebase-lobby-mode.js?v=spark-public-v1"></script>
-<script src="../online-lobby/online-saves.js?v=firebase-spark"></script>
+<script src="../online-lobby/direct-game-mode.js"></script>
+<script src="../online-lobby/online-saves.js?v=direct-play"></script>
 <script src="../online-lobby/room-chat.js"></script>
 <script src="wsm_online_plots.js"></script>
 <script src="wsm_online_preview.js?v=firebase-spark"></script>
 <script src="wsm_online_combat.js?v=fleet-perspective"></script>
-<script src="wsm_online_lobby.js?v=firebase-spark"></script>
+<script src="wsm_online_lobby.js?v=direct-play"></script>
 
 <!-- WSMロジック（hexヘルパーを先に定義するため順序重要） -->
 <script>

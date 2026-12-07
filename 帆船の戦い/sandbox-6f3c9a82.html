@@ -20,6 +20,7 @@
   .scen-btn .sides { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
   .side-btn { background:#13243a; color:#fff; border:1px solid #88ccff; padding:6px 10px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:0.85em; }
   .side-btn:hover { background:#3377dd; }
+  #sailDirectEntry { text-decoration:none; }
   /* 画面全体を 80%（ブラウザで2段階縮小した大きさ）で表示する */
   html { zoom: 0.8; }
 </style>
@@ -29,6 +30,7 @@
 <body>
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
   <h1 style="margin:0;flex:1;">⚓ 帆船の戦い - シナリオ選択</h1>
+  <a id="sailDirectEntry" class="side-btn no-lang" href="../online-lobby/direct.html?game=sail&amp;lang=ja">招待リンクで対戦</a>
 </div>
 
 <!-- 言語の切り替え（ここで選んだ言語で戦闘画面も表示する） -->
@@ -163,6 +165,19 @@ function resumeFromFile() {
 }
 
 renderScenarios();
+
+const sailDirectEntry = document.getElementById('sailDirectEntry');
+function updateSailDirectEntry() {
+  const lang = document.documentElement.lang === 'ja' ? 'ja' : 'en';
+  const url = new URL(sailDirectEntry.href);
+  url.searchParams.set('lang', lang);
+  sailDirectEntry.href = url.href;
+  sailDirectEntry.textContent = lang === 'ja' ? '招待リンクで対戦' : 'Play by invitation';
+}
+new MutationObserver(updateSailDirectEntry).observe(document.documentElement, {
+  attributes: true, attributeFilter: ['lang'],
+});
+updateSailDirectEntry();
 </script>
 <script src="lang.js"></script>
 <script defer src="../game-analytics.js"></script>
