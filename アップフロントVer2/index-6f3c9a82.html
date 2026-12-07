@@ -462,6 +462,18 @@
     overflow: hidden;
     border-radius: 3px;
   }
+  .hand-block-mask {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 3px;
+  }
+  .hand-block-off {
+    background: repeating-linear-gradient(135deg, rgb(0 0 0 / 90%) 0 2px, rgb(0 0 0 / 54%) 2px 5px);
+  }
+  .hand-block-later {
+    background: repeating-linear-gradient(135deg, rgb(30 110 255 / 85%) 0 2px, rgb(30 110 255 / 40%) 2px 5px);
+  }
   .national-card-mask {
     position: absolute;
     inset: 0;
@@ -887,7 +899,7 @@
 <!-- 陣営選択 -->
 <input type="file" id="uf-load-file" accept=".json,application/json" style="display:none;" onchange="ufLoadFromFile(this)">
 <div id="faction-select">
-  <h1>Up Front <span class="uf-version" translate="no">ver 2026.12.07-02</span></h1>
+  <h1>Up Front <span class="uf-version" translate="no">ver 2026.12.08-01</span></h1>
   <main class="uf-lobby">
     <div class="uf-lobby-toolbar">
       <a class="uf-manual-link uf-manual-button" href="manual/index.html" target="_blank" rel="noopener">遊び方</a>
@@ -1389,7 +1401,7 @@ ufApplyZoom();
 <script src="uf_setup.js?v=2026.12.07-01"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="uf_report_save.js?v=2026.12.07-01"></script>
-<script src="uf_field.js?v=bid-dyo"></script>
+<script src="uf_field.js?v=2026.12.08-01"></script>
 <script src="uf_national_rules.js"></script>
 <script src="uf_actions.js?v=2026.12.07-01"></script>
 <script src="uf_fire_status.js?v=bid-dyo"></script>

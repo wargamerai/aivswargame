@@ -765,6 +765,28 @@ function drawNationalHandFace(wrapper, img, card) {
   wrapper.appendChild(art);
 }
 
+// 使えない手札の網掛け: 黒 = ずっと使えない（非機能・シナリオで使えない・狙撃兵チェック後の狙撃）、
+// 青 = 条件を満たせば使える（奇襲シナリオの狙撃・回復など）。国別の両面カードは drawNationalHandFace が網掛けする。
+function handCardBlockKind(card, side) {
+  if (!card?.terrain || card.nationalFaces) return null;
+  if (handCardIsCower(card, side)) return 'off';
+  if (card.terrain.type === 'SNIPER' && !surpriseCanSnipe(side)) return 'later';
+  if (isRallyActionCard(card) && !surpriseCanRally(side, card)) return 'later';
+  return null;
+}
+
+function drawHandBlockMask(wrapper, card) {
+  const kind = handCardBlockKind(card, 'player');
+  if (!kind) return;
+  const mask = document.createElement('span');
+  mask.className = 'hand-block-mask hand-block-' + kind;
+  mask.setAttribute('aria-hidden', 'true');
+  wrapper.appendChild(mask);
+  wrapper.title = card.id + ' · ' + (kind === 'off'
+    ? radioText('使えないカード', 'Unusable card')
+    : radioText('今は使えない（条件を満たせば使える）', 'Not usable yet'));
+}
+
 function renderHands() {
   window.UF_ONLINE?.syncSoon();
   updateHandRefillOptions();
@@ -794,6 +816,7 @@ function renderHands() {
     img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'contain'; img.style.borderRadius = '4px';
     img.onerror = () => { c.textContent = card.id; img.remove(); };
     drawNationalHandFace(c, img, card);
+    drawHandBlockMask(c, card);
     c.addEventListener('click', e => {
       if (e.shiftKey) {
         hideHandPreview();
