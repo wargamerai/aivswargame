@@ -13,7 +13,7 @@ body{margin:0;background:#2b2a26;color:#eee;font:15px/1.5 "Hiragino Sans","Noto 
 #kmt{border-color:#8a1c1c}
 #ija{min-height:64px}
 #campUnits{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:4px}
-#map{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:4px 0}
+#map{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:4px 0}
 .cell{position:relative;aspect-ratio:680/460;background:#555 center/cover no-repeat;border:3px solid transparent;border-radius:6px;overflow:hidden}
 .cell .lbl{position:absolute;left:4px;bottom:2px;font-size:11px;color:#fff;text-shadow:0 0 3px #000;font-weight:bold}
 .cell .patch{position:absolute;right:4%;top:5%;width:16%;height:20%;background:#1d4f9c;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:3px}
@@ -58,3 +58,12 @@ button.main{background:#8a1c1c;border-color:#c44}
 #mbtns button{background:#3c4f69;border-color:#2a3a50}
 #mbtns button.main{background:#8a1c1c}
 @media(max-width:900px){#main{flex-direction:column}#side{width:100%}.u{width:36px;height:36px;font-size:10px}}
+svg.arrows{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;z-index:5}
+.u.flash{box-shadow:0 0 0 3px #fff,0 0 14px 6px #ffd400;animation:fl 0.8s ease-in-out infinite alternate}
+@keyframes fl{from{box-shadow:0 0 0 3px #fff,0 0 6px 2px #ffd400}to{box-shadow:0 0 0 3px #fff,0 0 18px 9px #ffd400}}
+#modal.big #mtitle{font-size:30px;color:#8a1c1c}
+#mimg{display:block;width:240px;max-width:60%;margin:4px auto 10px;border-radius:6px;box-shadow:0 2px 8px #0006}
+#mimg[hidden]{display:none}
+#modal.peek{background:transparent;align-items:flex-end;justify-content:flex-end;pointer-events:none;padding:0 12px 12px 0}
+#modal.peek .mbox{width:380px;max-height:70vh;overflow:auto}
+#modal.peek .mbox{pointer-events:auto;border:3px solid #8a1c1c}

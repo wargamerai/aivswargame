@@ -69,9 +69,13 @@ let S = null;
 function log(t, cls) { const d = document.createElement('div'); d.textContent = t; if (cls) d.className = cls; $('log').append(d); $('log').scrollTop = 1e9; }
 
 // ===== 中央の確認・選択 =====
-function ask(title, lines = [], buttons = [{ label: '確認', value: true, main: true }]) {
+function ask(title, lines = [], buttons = [{ label: '確認', value: true, main: true }], opt = {}) {
+  if (!Array.isArray(buttons)) { opt = buttons; buttons = [{ label: '確認', value: true, main: true }]; }
   return new Promise(res => {
+    if (opt.big) $('prompt').replaceChildren();
+    $('modal').classList.toggle('peek', !!opt.peek); $('modal').classList.toggle('big', !!opt.big);
     $('mtitle').textContent = title;
+    $('mimg').hidden = !opt.img; if (opt.img) $('mimg').src = opt.img;
     $('mbody').replaceChildren(...lines.map(l => { const d = document.createElement('div'); d.textContent = l; return d; }));
     $('mbtns').replaceChildren(...buttons.map(b => { const e = document.createElement('button'); e.textContent = b.label; if (b.main) e.className = 'main';
       e.onclick = () => { $('modal').hidden = true; res(b.value); }; return e; }));
@@ -141,6 +145,29 @@ async function applyLaps(bn, laps) {
 }
 
 // ===== 描画 =====
+// 盤上の矢印（中国軍の移動・攻撃）と光る駒
+function marks(arrows = [], flash = []) { S.arrows = arrows; S.flash = flash; render(); }
+function drawArrows() {
+  const map = $('map'); const list = S.arrows || []; if (!list.length) return;
+  const W = map.clientWidth, H = map.clientHeight;
+  const pt = (r, c) => {
+    if (r < 0) return [W * (c + .5) / 5, -26];
+    if (r > 4) return [W * (c + .5) / 5, H + 26];
+    const el = map.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`); return [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + el.offsetHeight / 2];
+  };
+  const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('class', 'arrows');
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.innerHTML = '<defs><marker id="ah-r" markerWidth="5" markerHeight="5" refX="3.5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5z" fill="#ff3b30"/></marker><marker id="ah-b" markerWidth="5" markerHeight="5" refX="3.5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5z" fill="#4fc3ff"/></marker></defs>';
+  for (const a of list) {
+    const [x1, y1] = pt(a.fr, a.fc), [x2, y2] = pt(a.tr, a.tc); const col = a.atk ? 'r' : 'b';
+    const d = Math.hypot(x2 - x1, y2 - y1) || 1; const k = Math.min(30, d * .3);
+    const l = document.createElementNS(ns, 'line');
+    Object.entries({ x1: x1 + (x2 - x1) / d * k, y1: y1 + (y2 - y1) / d * k, x2: x2 - (x2 - x1) / d * k, y2: y2 - (y2 - y1) / d * k,
+      stroke: a.atk ? '#ff3b30' : '#4fc3ff', 'stroke-width': 7, 'marker-end': `url(#ah-${col})`, 'stroke-linecap': 'round' }).forEach(([n, v]) => l.setAttribute(n, v));
+    svg.append(l);
+  }
+  map.append(svg);
+}
 function render() {
   $('turn').textContent = S.turn ? `ターン ${S.turn}/10` : '';
   $('phase').textContent = S.phase || '';
@@ -156,16 +183,17 @@ function render() {
     el.append(box); map.append(el);
   }
   const camp = $('campUnits'); camp.replaceChildren(...S.jp.filter(u => u.r === 5).map(jpToken));
+  drawArrows();
   renderRegiment();
 }
 function kmtToken(u) {
-  const e = document.createElement('div'); e.className = 'u kmt' + (u.revealed && u.v === 'D' ? ' dummy' : '');
+  const e = document.createElement('div'); e.className = 'u kmt' + (u.revealed && u.v === 'D' ? ' dummy' : '') + (S.flash?.includes(u) ? ' flash' : '');
   e.textContent = u.revealed ? u.v : '?'; e.title = '中国軍' + (u.revealed ? ' 戦闘力' + u.v : '');
   if (u.dis) { const b = document.createElement('span'); b.className = 'dis'; b.textContent = u.dis; e.append(b); }
   return e;
 }
 function jpToken(u) {
-  const e = document.createElement('div'); e.className = `u jp b${u.bn}` + (S.sel === u ? ' sel' : '') + (u.done ? ' done' : '');
+  const e = document.createElement('div'); e.className = `u jp b${u.bn}` + (S.sel === u ? ' sel' : '') + (u.done ? ' done' : '') + (S.flash?.includes(u) ? ' flash' : '');
   e.innerHTML = `<span>${esc(jpName(u))}</span><span class="str">${strength(u)}</span>`;
   if (u.dis) { const b = document.createElement('span'); b.className = 'dis'; b.textContent = u.dis; e.append(b); }
   e.onclick = ev => { ev.stopPropagation(); S.onUnit?.(u); };
@@ -215,8 +243,9 @@ async function kmtAttack(k, target, kind) {
   let laps = 0;
   if (dmg) { laps = addDamage(target, dmg); lines.push(`${BN_NAME[target.bn]}の損害 +${dmg}`); }
   if (dis) { target.dis += dis; lines.push(`${jpName(target)}は混乱（混乱レベル${target.dis}）`); }
-  render();
-  await ask(res === 'NE' ? '効果なし' : `${jpName(target)}に損害`, lines);
+  marks([{ fr: k.r, fc: k.c, tr: target.r, tc: target.c, atk: true }], [k, target]);
+  await ask(res === 'NE' ? `${kind}：効果なし` : `${kind}：${jpName(target)}に損害`, lines, { peek: true });
+  marks();
   await applyLaps(target.bn, laps); render();
 }
 // 5.6 裏面のカード：日本軍ユニットが移動を終えたら、1つ上の段の全カードを表にして配兵する
@@ -382,40 +411,52 @@ async function applyKmtResult(kres, targets) {
 
 // ===== 回復 =====
 async function recovery() {
-  const lines = [];
-  for (const u of S.jp.filter(x => x.dis && x.r < 5)) {
+  S.phase = '日本軍回復フェイズ'; S.jp.forEach(u => u.done = false);
+  const lines = []; const ok1 = [];
+  const tg = S.jp.filter(x => x.dis && x.r < 5);
+  if (!tg.length) { render(); await ask('日本軍回復フェイズ', ['混乱している日本軍ユニットはいません。回復するものはありません。'], { big: true }); return; }
+  for (const u of tg) {
     const n = u.dis;
     for (let i = 0; i < n; i++) {
       const dr = u.kind === 'bn' ? S.cmd[u.bn].cc : dignityDR(S.dignity); const ro = roll2(); const ok = ro.sum <= dr;
-      if (ok) u.dis--; lines.push(`${jpName(u)}：${ro.text}（DR≦${dr}）${ok ? '回復' : '失敗'}`);
+      if (ok) { u.dis--; if (!ok1.includes(u)) ok1.push(u); }
+      lines.push(`${jpName(u)}：2ダイス ${ro.text}（${dr}以下で回復）→ ${ok ? '混乱が1つ取れた' : '失敗'}`);
     }
   }
-  lines.forEach(l => log(l)); render();
-  if (lines.length) await ask('回復フェイズの結果', lines);
+  lines.forEach(l => log(l));
+  lines.unshift('混乱している日本軍ユニットが、混乱を取れるか判定しました。');
+  marks([], tg);
+  await ask('日本軍回復フェイズ', lines, { big: true, peek: true });
+  marks();
 }
 
 // ===== 中国軍行動フェイズ =====
 async function kmtPhase() {
   const cd = S.deck.shift();
   log(`中国軍の行動カード：${T[cd.t]}「${A[cd.a]}」`, 'h');
-  await ask(`中国軍の行動：${A[cd.a]}`, [`引いたカード：${T[cd.t]}（${A[cd.a]}）`]);
-  const lines = [];
-  if (cd.a === 'refit') { S.kmt.forEach(k => k.dis = 0); lines.push('全ての中国軍ユニットの混乱を取り除いた'); }
+  const EXPL = { refit: '混乱している中国軍ユニットは、すべて混乱が取れます。', withdraw: '混乱していない中国軍ユニットが、ダイスで決まった方向へ1マス下がります（日本軍と同じマスにいるものは動きません）。',
+    advance: '混乱していない中国軍ユニットが、ダイスで決まった方向へ1マス進みます（日本軍と同じマスにいるものは動きません）。日本軍陣地まで抜けると威厳−1。', attack: '日本軍ユニットを射程に入れている中国軍ユニットが攻撃します。' };
+  S.phase = '中国軍行動フェイズ'; S.jp.forEach(u => u.done = false); render();
+  await ask(`中国軍行動フェイズ：${A[cd.a]}`, ['山札から中国軍の行動カードを1枚引きました。', `「${A[cd.a]}」　${EXPL[cd.a]}`], { big: true, img: `img/card_${String(cd.img).padStart(2, '0')}.jpg` });
+  const lines = []; const arrows = []; const flash = [];
+  if (cd.a === 'refit') { const d = S.kmt.filter(k => k.dis); d.forEach(k => k.dis = 0); flash.push(...d);
+    lines.push(d.length ? `光っている中国軍ユニット${d.length}個の混乱が取れました。` : '混乱している中国軍ユニットはいませんでした。'); }
   if (cd.a === 'withdraw' || cd.a === 'advance') {
     const dy = cd.a === 'withdraw' ? -1 : 1;
     for (const k of [...S.kmt]) {
       if (k.dis || jpAt(k.r, k.c).some(j => j.r < 5)) continue;
       const die = d6(); const { dx, dy: my } = moveDir(k.c, die, dy); const nr = k.r + my, nc = k.c + dx; const from = cellName(k.r, k.c);
-      if (nr < 0) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 中国軍陣地へ脱出`); continue; }
-      if (nr > 4) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 日本軍陣地へ突破`); addDignity(-1, '中国軍の突破'); continue; }
-      k.r = nr; k.c = nc; let t = `${from}：ダイス${die} ${dirName(dx, my)}の${cellName(nr, nc)}へ`;
+      arrows.push({ fr: k.r, fc: k.c, tr: nr, tc: nc });
+      if (nr < 0) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 中国軍陣地へ脱出（盤から消えた）`); continue; }
+      if (nr > 4) { S.kmt = S.kmt.filter(x => x !== k); lines.push(`${from}：ダイス${die} 日本軍陣地へ突破（盤から消えた・威厳−1）`); addDignity(-1, '中国軍の突破'); continue; }
+      k.r = nr; k.c = nc; flash.push(k); let t = `${from}：ダイス${die} ${dirName(dx, my)}の${cellName(nr, nc)}へ`;
       if (card(nr, nc).t === 'river' && !card(nr, nc).down) { t += '（河川で混乱+1）'; if (disruptKmt(k, 1, '河川')) t += ' → 撃破'; }
       lines.push(t);
     }
     if (!lines.length) lines.push('動ける中国軍ユニットはいなかった');
   }
-  lines.forEach(l => log(l)); render();
-  if (lines.length) await ask(`中国軍の${A[cd.a]}`, lines);
+  lines.forEach(l => log(l));
+  if (lines.length) { marks(arrows, flash); await ask(`中国軍の${A[cd.a]}：結果`, lines, { peek: true }); marks(); }
   if (cd.a === 'attack') {
     const attackers = S.kmt.filter(k => !k.dis && S.jp.some(j => j.r < 5 && inRange(k.r, k.c, j.r, j.c)));
     if (!attackers.length) { await ask('中国軍の攻撃', ['攻撃できる中国軍ユニットはいなかった']); return; }
@@ -431,7 +472,8 @@ async function kmtPhase() {
 
 // ===== フェイズ =====
 async function movePhase() {
-  S.phase = '日本軍移動フェイズ'; S.jp.forEach(u => { u.moved = false; u.done = false; });
+  S.phase = '日本軍移動フェイズ'; S.jp.forEach(u => { u.moved = false; u.done = false; }); render();
+  await ask(`ターン${S.turn}　日本軍移動フェイズ`, ['日本軍ユニットを動かします。明るい駒を選んでください。'], { big: true });
   while (true) {
     const can = S.jp.filter(u => !u.moved && !u.dis && !(u.r < 5 && kmtAt(u.r, u.c).length));
     S.jp.forEach(u => u.done = !can.includes(u)); S.sel = null; render();
@@ -442,7 +484,9 @@ async function movePhase() {
   }
 }
 async function attackPhase() {
-  S.phase = '日本軍攻撃フェイズ'; S.jp.forEach(u => { u.attacked = false; });
+  S.phase = '日本軍攻撃フェイズ'; S.jp.forEach(u => { u.attacked = false; u.done = false; }); render();
+  const any = S.jp.some(u => !u.dis && u.r < 5 && attackTargets(u).length);
+  await ask('日本軍攻撃フェイズ', [any ? '攻撃できる日本軍ユニットが明るく表示されます。' : '攻撃できる日本軍ユニットはいません。'], { big: true });
   while (true) {
     const can = S.jp.filter(u => !u.attacked && !u.dis && u.r < 5 && attackTargets(u).length);
     S.jp.forEach(u => u.done = !can.includes(u)); S.sel = null; render();
@@ -561,9 +605,9 @@ async function runScenario(sc) {
   for (S.turn = 1; S.turn <= 10; S.turn++) {
     log(`━━ ターン${S.turn} ━━`, 'h');
     await movePhase();
-    S.phase = '日本軍回復フェイズ'; render(); await recovery();
+    await recovery();
     await attackPhase();
-    S.phase = '中国軍行動フェイズ'; render(); await kmtPhase();
+    await kmtPhase();
     checkMission(); render();
     if (S.missionDone && S.turn < 10 && !S.extended) {
       const v = await ask('任務を達成しました', ['ここでシナリオを終えるか、続けるかを選んでください。', '続けると、以後中国軍ユニットを1個撃破するごとに威厳が1上がります（延長ボーナス）。'],
