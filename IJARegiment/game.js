@@ -78,6 +78,7 @@ function ask(title, lines = [], buttons = [{ label: '確認', value: true, main:
     $('mimg').hidden = !opt.img; if (opt.img) $('mimg').src = opt.img;
     $('mbody').replaceChildren(...lines.map(l => { const d = document.createElement('div'); d.textContent = l; return d; }));
     $('mbtns').replaceChildren(...buttons.map(b => { const e = document.createElement('button'); e.textContent = b.label; if (b.main) e.className = 'main';
+      if (b.hover) { e.onmouseenter = b.hover; e.onfocus = b.hover; }
       e.onclick = () => { $('modal').hidden = true; res(b.value); }; return e; }));
     $('modal').hidden = false; $('mbtns').querySelector('button')?.focus();
   });
@@ -136,8 +137,12 @@ async function applyLaps(bn, laps) {
   for (let i = 0; i < laps; i++) {
     const left = S.cos.filter(c => c.bn === bn && !c.flipped);
     if (left.length) {
-      const co = left.length === 1 ? left[0].co : await ask(`${BN_NAME[bn]}の損害が一周しました`, ['裏返す中隊を選んでください（戦闘力3→2）'],
-        left.map(c => ({ label: `第${c.co}中隊${c.role === 'direct' ? '（聯隊直轄）' : ''}`, value: c.co })));
+      const pieceOf = c => S.jp.find(j => c.role === 'box' ? (j.kind === 'bn' && j.bn === bn) : (j.kind === 'co' && j.co === c.co));
+      const effect = c => { const p = pieceOf(c); if (!p) return '（地図に出ていない中隊）';
+        const now = strength(p); return c.role === 'box' ? `→ ${BN_NAME[bn]}の駒（第${S.cos.filter(x => x.bn === bn && x.role === 'box').map(x => x.co).join('・')}中隊）が戦闘力 ${now}→${now - 1}` : `→ 単独の第${c.co}中隊の駒が戦闘力 ${now}→${now - 1}`; };
+      const co = left.length === 1 ? left[0].co : await ask(`${BN_NAME[bn]}の損害が一周しました`, ['裏返す中隊を選んでください。裏返った中隊は戦闘力が3から2になります。', 'ボタンにマウスを乗せると、弱くなる駒が盤上で光ります。'],
+        left.map(c => ({ label: `第${c.co}中隊　${effect(c)}`, value: c.co, hover: () => { const p = pieceOf(c); marks([], p ? [p] : []); } })), { peek: true });
+      marks();
       S.cos.find(c => c.co === co).flipped = true; log(`第${co}中隊を裏返した`);
     }
     addDiscontent(bn, 1, '損害記録が一周');
@@ -192,9 +197,14 @@ function kmtToken(u) {
   if (u.dis) { const b = document.createElement('span'); b.className = 'dis'; b.textContent = u.dis; e.append(b); }
   return e;
 }
+// 駒の中身：大隊は入っている中隊、中隊はどの大隊から出ているか
+function unitSub(u) {
+  if (u.kind === 'bn') { const cs = S.cos.filter(c => c.bn === u.bn && c.role === 'box'); return cs.length ? '第' + cs.map(c => c.co + (c.flipped ? '(裏)' : '')).join('・') + '中隊' : '中隊なし'; }
+  const c = S.cos.find(x => x.co === u.co); return BN_NAME[u.bn] + 'から単独' + (c.flipped ? '(裏)' : '');
+}
 function jpToken(u) {
   const e = document.createElement('div'); e.className = `u jp b${u.bn}` + (S.sel === u ? ' sel' : '') + (u.done ? ' done' : '') + (S.flash?.includes(u) ? ' flash' : '');
-  e.innerHTML = `<span>${esc(jpName(u))}</span><span class="str">${strength(u)}</span>`;
+  e.innerHTML = `<span>${esc(jpName(u))}</span><span class="sub">${esc(unitSub(u))}</span><span class="str">戦闘力${strength(u)}</span>`;
   if (u.dis) { const b = document.createElement('span'); b.className = 'dis'; b.textContent = u.dis; e.append(b); }
   e.onclick = ev => { ev.stopPropagation(); S.onUnit?.(u); };
   return e;
@@ -203,14 +213,14 @@ function renderRegiment() {
   const R = $('regiment');
   const rows = [1, 2, 3, 21].map(bn => {
     const c = S.cmd[bn];
-    const cos = S.cos.filter(x => x.bn === bn).map(x => `<span class="co${x.flipped ? ' flip' : ''}${x.role === 'direct' ? ' out' : ''}${x.role === 'off' ? ' rest' : ''}">${x.co}:${x.flipped ? 2 : 3}</span>`).join('');
+    const cos = S.cos.filter(x => x.bn === bn).map(x => `<span class="co${x.flipped ? ' flip' : ''}${x.role === 'direct' ? ' out' : ''}${x.role === 'off' ? ' rest' : ''}">第${x.co}中隊 ${x.flipped ? 2 : 3}${x.flipped ? '(裏)' : ''}<br><small>${x.role === 'box' ? '大隊の駒に入る' : x.role === 'direct' ? '単独の駒' : '出ていない'}</small></span>`).join('');
     const st = S.bnStatus?.[bn] || '';
     const off = st === '不参加';
     return `<tr${off ? ' class="off"' : ''}><td>${BN_NAME[bn]}${st ? '（' + st + '）' : ''}${S.gun === bn ? '<br><small>聯隊砲配属</small>' : ''}<br><small>${esc(c.name)} ${c.cc}${c.shift >= 0 ? '+' : ''}${c.shift}</small></td><td>${c.discontent}<br><small>DR≦${discontentDR(c.discontent)}</small></td><td>${c.damage}</td><td><div class="cos">${cos}</div></td></tr>`;
   }).join('');
   R.innerHTML = `<div>聯隊長 西　威厳 <b>${S.dignity}</b>（DR≦${dignityDR(S.dignity)}）　撃破 ${S.kills}/2</div>
     <table><tr><th>大隊（大隊長 能力）</th><th>不満</th><th>損害</th><th>中隊</th></tr>${rows}</table>
-    <small>点線の中隊は聯隊直轄で地図に出ています。</small>`;
+    <small>数字は中隊の戦闘力（表3・裏2）。点線の中隊は大隊から抜き出して単独の駒で地図に出ています。</small>`;
 }
 function highlight(list, cls) { for (const { r, c } of list) document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`)?.classList.add(cls); }
 function waitCell(cands) {

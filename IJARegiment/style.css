@@ -24,12 +24,13 @@ body{margin:0;background:#2b2a26;color:#eee;font:15px/1.5 "Hiragino Sans","Noto 
 .u{position:relative;width:44px;height:44px;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:bold;line-height:1.1;border:2px solid #222;cursor:default;color:#111;text-align:center}
 .u.kmt{background:#2f56a0;color:#fff;font-size:16px}
 .u.kmt.dummy{opacity:.5}
-.u.jp{cursor:pointer}
+.u.jp{cursor:pointer;width:auto;min-width:64px;height:auto;min-height:44px;padding:2px 5px}
+.u .sub{font-size:10px;font-weight:normal}
 .u.b1{background:#e7d3a6}.u.b2{background:#e2a23f}.u.b3{background:#cdc34a}.u.b21{background:#f4ea3c}
 .u.sel{outline:3px solid #fff;outline-offset:1px}
 .u.done{opacity:.55}
 .u .dis{position:absolute;right:-6px;top:-6px;background:#e8251a;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 3px;border:1px solid #fff}
-.u .str{font-size:15px}
+.u .str{font-size:13px}
 #side{width:360px;flex:none}
 #prompt{background:#3d3a33;border:1px solid #6b665a;border-radius:6px;padding:10px;margin-bottom:8px}
 #prompt .t{font-weight:bold;margin-bottom:6px}
@@ -41,7 +42,7 @@ button.main{background:#8a1c1c;border-color:#c44}
 #regiment td,#regiment th{border-bottom:1px solid #5b574d;padding:2px 4px;text-align:left}
 #regiment tr.off{opacity:.4;background:#2a2823}
 .cos{display:flex;gap:3px;flex-wrap:wrap}
-.co{display:inline-block;min-width:30px;padding:0 3px;border-radius:3px;background:#ddd;color:#111;font-size:12px;text-align:center}
+.co{display:inline-block;min-width:30px;padding:1px 4px;line-height:1.2;border-radius:3px;background:#ddd;color:#111;font-size:12px;text-align:center}
 .co.flip{background:#777;color:#eee}
 .co.out{outline:2px dashed #ffd36b}
 .co.rest{opacity:.45}
