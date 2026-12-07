@@ -87,7 +87,7 @@
       document.getElementById('lobby-intro').textContent = '対戦相手を募集したり、進行中の対戦を観戦したりできます。';
       const template = document.getElementById('lobby-content');
       template.replaceWith(template.content);
-      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=firebase-spark']) {
+      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=spark-public-v1']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;

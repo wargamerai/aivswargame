@@ -386,10 +386,7 @@ async function refreshRooms() {
     notice(connection, connected.size === endpoints.length ? '接続済み' : '一部のゲームの一覧を更新できません。');
   } catch {
     connected.clear();
-    const unavailable = location.hostname === 'wargamerai.github.io'
-      ? '対戦・観戦・再開には、共通ロビー用サーバーが必要です。'
-      : 'ロビーに接続できません。';
-    notice(connection, rooms ? '更新できません。前回の一覧を表示中。' : unavailable, true);
+    notice(connection, rooms ? '更新できません。前回の一覧を表示中。' : 'ロビーに接続できません。「一覧を更新」を押して再試行してください。', true);
     if (!rooms) for (const blank of Object.values(emptyLabels)) blank.textContent = '接続後に部屋が表示されます。';
   } finally {
     refreshPending = false;
