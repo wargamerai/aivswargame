@@ -16,7 +16,7 @@ let onlineFinishReported = false;
 
 function onlinePhaseAction(snapshot, opponent) {
   if (state.gameEnded) return '対戦終了';
-  if (!snapshot.joined) return '相手が部屋コードで参加すると、移動を記入できます。';
+  if (!snapshot.joined) return '相手が共通ロビーから参加すると、移動を記入できます。';
   if (snapshot.phase !== 'moveNote') {
     return snapshot.phaseComplete ? '次のフェイズへの進行を待っています。' : '両方の画面で判定・選択を共有しています。';
   }
