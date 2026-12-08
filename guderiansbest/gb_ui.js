@@ -1,6 +1,6 @@
 // グデーリアンズ・ベスト — 画面（パットンズベストの画面を元にしたもの）
 'use strict';
-const VERSION = 'v1.2';
+const VERSION = 'v1.3';
 const $ = id => document.getElementById(id);
 const E = ENGINE;
 var VIEW = 'map';
@@ -13,7 +13,7 @@ var JUDGELOG = (() => { try { return JSON.parse(localStorage.getItem('gb_judge')
 function keepJudge() { try { if (JUDGELOG.length > 60000) JUDGELOG = JUDGELOG.slice(-60000); localStorage.setItem('gb_judge', JSON.stringify(JUDGELOG)); } catch (e) {} }
 function showLine(t, c) { if (c === 'judge') { JUDGELOG.push(t); return; } if (c === 'date' || c === 'head' || c === 'evening') JUDGELOG.push(t); if (c === 'bad') flash('hit'); ALLLOG.push({ t, c }); if (c === 'date') DAYSTART = ALLLOG.length - 1; const d = document.createElement('div'); d.textContent = t; if (c) d.className = c; const el = $('log'); el.insertBefore(d, $('lb') || $('lbplay') || null); while (el.childNodes.length > 5000) el.removeChild(el.firstChild); el.scrollTop = el.scrollHeight; }
 function inlineBox(html) { const old = $('lb'); if (old) old.remove(); const d = document.createElement('div'); d.id = 'lb'; d.className = 'logbox'; d.innerHTML = html; const el = $('log'); el.insertBefore(d, $('lbplay') || null); el.scrollTop = el.scrollHeight; }
-function renderPlayBtn() { const old = $('lbplay'); if (old) old.remove(); if (!PLAY) return; const d = document.createElement('div'); d.id = 'lbplay'; d.className = 'logbox'; d.innerHTML = `<button class="go" onclick="stepPlay()">${esc(PLAY.label || '続ける')}</button>`; const el = $('log'); el.appendChild(d); el.scrollTop = el.scrollHeight; }
+function renderPlayBtn() { const old = $('lbplay'); if (old) old.remove(); if (!PLAY) return; const d = document.createElement('div'); d.id = 'lbplay'; d.className = 'logbox'; d.innerHTML = `<button class="go" onclick="stepPlay()">${esc(PLAY.label || L('続ける', 'Go on'))}</button>`; const el = $('log'); el.appendChild(d); el.scrollTop = el.scrollHeight; }
 var BUF = null, PLAY = null, AUTO = false;
 E.setLogger((t, c) => { if (BUF) BUF.push({ t, c }); else showLine(t, c); });
 E.setPause(label => { if (BUF) BUF.push({ pause: label, snap: JSON.stringify(E.G) }); });
@@ -55,13 +55,13 @@ E.setJudge(true);
 function judgeBox() {
   keepJudge();
   $('over').style.display = 'flex';
-  $('over').innerHTML = `<div class="box"><h2>判定の記録</h2><p class="small">全${JUDGELOG.length}行。新しいものが下です。</p><div id="jlist" style="max-height:60vh;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:.82em;white-space:pre-wrap">${JUDGELOG.slice(-3000).map(esc).join('\n')}</div><p><button class="go" onclick="closeOver()">閉じる</button> <button onclick="saveJudge()">ファイルに保存</button> <button onclick="if(confirm('記録を消しますか？')){JUDGELOG=[];keepJudge();closeOver()}">記録を消す</button></p></div>`;
+  $('over').innerHTML = `<div class="box"><h2>${L('判定の記録', 'Dice record')}</h2><p class="small">${L(`全${JUDGELOG.length}行。新しいものが下です。`, `${JUDGELOG.length} lines, newest at the bottom.`)}</p><div id="jlist" style="max-height:60vh;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:.82em;white-space:pre-wrap">${JUDGELOG.slice(-3000).map(esc).join('\n')}</div><p><button class="go" onclick="closeOver()">${L('閉じる', 'Close')}</button> <button onclick="saveJudge()">${L('ファイルに保存', 'Save to file')}</button> <button onclick="if(confirm('${L('記録を消しますか？', 'Clear the record?')}')){JUDGELOG=[];keepJudge();closeOver()}">${L('記録を消す', 'Clear')}</button></p></div>`;
   const j = $('jlist'); j.scrollTop = j.scrollHeight;
 }
 function saveJudge() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([typeof GameReportLimit !== 'undefined' ? GameReportLimit.text(JUDGELOG.join('\n')) : JUDGELOG.join('\n')], { type: 'text/plain;charset=utf-8' })); a.download = 'guderians_best_dice.txt'; a.click(); }
 function renderLogHead() {
-  const saveFile = !E.G.day && !PLAY ? `<button onclick="exportGameFile()">セーブファイルを保存</button>` : '';
-  $('logh').innerHTML = `<b>戦闘ログ</b> ${saveFile} <button onclick="judgeBox()">判定の記録</button> <button onclick="saveAllReports()">レポート一式</button> <label class="small"><input type="checkbox" ${AUTO ? 'checked' : ''} onchange="AUTO=this.checked;if(AUTO)stepPlay()"> 自動で進める</label>`;
+  const saveFile = !E.G.day && !PLAY ? `<button onclick="exportGameFile()">${L('セーブファイルを保存', 'Save game file')}</button>` : '';
+  $('logh').innerHTML = `<b>${L('戦闘ログ', 'Battle log')}</b> ${saveFile} <button onclick="judgeBox()">${L('判定の記録', 'Dice record')}</button> <button onclick="saveAllReports()">${L('レポート一式', 'All reports')}</button> <label class="small"><input type="checkbox" ${AUTO ? 'checked' : ''} onchange="AUTO=this.checked;if(AUTO)stepPlay()"> ${L('自動で進める', 'Auto')}</label>`;
 }
 // ===== 開始の画面 =====
 function startScreen() {
@@ -70,15 +70,18 @@ function startScreen() {
   $('over').innerHTML = `<div class="box">
   <h2>Guderian's Best <span class="small">${VERSION}</span></h2>
   <p>${L('言語', 'Language')}: <button onclick="setLang('ja')" ${LANG === 'ja' ? 'class="go"' : ''}>日本語</button> <button onclick="setLang('en')" ${LANG === 'en' ? 'class="go"' : ''}>English</button></p>
-  <p>1941年6月、東部戦線。あなたはドイツ装甲師団の戦車の車長です。III号戦車から始まり、IV号、パンター、ティーガーへ。ソ連軍の BT や T-34、KV、そして JS 重戦車を相手に、生き残ってください。</p>
-  <p>一人用のキャンペーンです。出撃のたびに乗員は腕を上げ、戦車は新しい型に代わっていきます。乗員も車長も、死ねば戻ってきません。</p>
-  <p style="color:var(--mute);font-size:.9em">原作: Guderian's Best（Nigel Hodge 作。Patton's Best〈Avalon Hill〉を東部戦線のドイツ軍用に書き直したもの）のルールをもとに作りました。</p>
-  <p>あなたの名前: <input id="fName" value="Hartmann" size="12"> 戦車の名前: <input id="fTank" value="Greta" size="12"></p>
-  <p>キャンペーンの長さ: <select id="fLen" onchange="lenChange()"><option value="all">全期間（1941年6月第4週〜1945年5月第2週）</option><option value="year">1年</option><option value="q">3か月</option></select>
-  <span id="fYearBox" style="display:none">年: <select id="fYear">${yrs.map(y => `<option>${y}</option>`).join('')}</select></span>
-  <span id="fMonBox" style="display:none">始める月: <select id="fMon">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `<option>${m}</option>`).join('')}</select></span></p>
-  <p><button class="go" onclick="newGame()">出撃する</button> <button onclick="chooseSaveFile()">セーブファイルを読み込む</button></p>
-  <p><button onclick="loadGame()">ブラウザの自動保存から再開</button> <button onclick="exportGameFile(true)">自動保存をファイルに保存</button></p>
+  <p>${L('1941年6月、東部戦線。あなたはドイツ装甲師団の戦車の車長です。III号戦車から始まり、IV号、パンター、ティーガーへ。ソ連軍の BT や T-34、KV、そして JS 重戦車を相手に、生き残ってください。',
+    'June 1941, the Eastern Front. You command a tank in a German panzer division. Start in a Panzer III, then move up to the Panzer IV, Panther and Tiger. Face Soviet BTs, T-34s, KVs and finally JS heavy tanks, and survive.')}</p>
+  <p>${L('一人用のキャンペーンです。出撃のたびに乗員は腕を上げ、戦車は新しい型に代わっていきます。乗員も車長も、死ねば戻ってきません。',
+    'A solo campaign. Your crew grows with each day of combat, and newer tanks arrive as the war goes on. But the dead, crew or commander, do not come back.')}</p>
+  <p style="color:var(--mute);font-size:.9em">${L('原作: Guderian\'s Best（Nigel Hodge 作。Patton\'s Best〈Avalon Hill〉を東部戦線のドイツ軍用に書き直したもの）のルールをもとに作りました。',
+    'Based on the rules of Guderian\'s Best by Nigel Hodge (a rewrite of Avalon Hill\'s Patton\'s Best for the German side on the Eastern Front).')}</p>
+  <p>${L('あなたの名前', 'Your name')}: <input id="fName" value="Hartmann" size="12"> ${L('戦車の名前', 'Tank name')}: <input id="fTank" value="Greta" size="12"></p>
+  <p>${L('キャンペーンの長さ', 'Campaign length')}: <select id="fLen" onchange="lenChange()"><option value="all">${L('全期間（1941年6月第4週〜1945年5月第2週）', 'Whole war (June 1941 wk 4 – May 1945 wk 2)')}</option><option value="year">${L('1年', '1 year')}</option><option value="q">${L('3か月', '3 months')}</option></select>
+  <span id="fYearBox" style="display:none">${L('年', 'Year')}: <select id="fYear">${yrs.map(y => `<option>${y}</option>`).join('')}</select></span>
+  <span id="fMonBox" style="display:none">${L('始める月', 'Start month')}: <select id="fMon">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `<option>${m}</option>`).join('')}</select></span></p>
+  <p><button class="go" onclick="newGame()">${L('出撃する', 'Roll out')}</button> <button onclick="chooseSaveFile()">${L('セーブファイルを読み込む', 'Open game file')}</button></p>
+  <p><button onclick="loadGame()">${L('ブラウザの自動保存から再開', 'Resume browser autosave')}</button> <button onclick="exportGameFile(true)">${L('自動保存をファイルに保存', 'Export browser autosave')}</button></p>
   <p id="save-file-message" role="alert"></p></div>`;
 }
 function lenChange() { const v = $('fLen').value; $('fYearBox').style.display = v === 'all' ? 'none' : ''; $('fMonBox').style.display = v === 'q' ? '' : 'none'; }
@@ -96,17 +99,17 @@ function period() {
 }
 function newGame() {
   const p = period();
-  if (p.start[0] * 100 + p.start[1] > p.end[0] * 100 + p.end[1]) { alert('その期間には戦闘がありません。'); return; }
+  if (p.start[0] * 100 + p.start[1] > p.end[0] * 100 + p.end[1]) { alert(L('その期間には戦闘がありません。', 'There is no combat in that period.')); return; }
   E.newCampaign({ name: $('fName').value || 'Hartmann', tank: $('fTank').value || 'Greta', start: p.start, end: p.end });
   $('over').style.display = 'none';
   const g = E.G;
-  showLine(`${g.y}年${g.m}月、東部戦線。${E.pz().name}「${g.tankName}」の車長 ${GB.RANKS[0]} ${g.crew.C.name}、着任。`, 'head');
-  showLine(`砲手${g.crew.G.name}（技量${g.crew.G.rating}）、装填手${g.crew.L.name}（${g.crew.L.rating}）、操縦手${g.crew.D.name}（${g.crew.D.rating}）、無線手${g.crew.A.name}（${g.crew.A.rating}）。`);
-  if (g.schurzen.T) showLine(`この戦車にはシュルツェンが付いている（${g.schurzen.H ? '車体と砲塔' : '砲塔'}）。`);
+  showLine(L(`${g.y}年${g.m}月、東部戦線。${E.pz().name}「${g.tankName}」の車長 ${GB.RANKS[0]} ${g.crew.C.name}、着任。`, `${MONTH_EN[g.m - 1]} ${g.y}, the Eastern Front. ${GB.RANKS[0]} ${g.crew.C.name} takes command of the ${E.pz().name} "${g.tankName}".`), 'head');
+  showLine(L(`砲手${g.crew.G.name}（技量${g.crew.G.rating}）、装填手${g.crew.L.name}（${g.crew.L.rating}）、操縦手${g.crew.D.name}（${g.crew.D.rating}）、無線手${g.crew.A.name}（${g.crew.A.rating}）。`, `Gunner ${g.crew.G.name} (rating ${g.crew.G.rating}), Loader ${g.crew.L.name} (${g.crew.L.rating}), Driver ${g.crew.D.name} (${g.crew.D.rating}), Radio Operator ${g.crew.A.name} (${g.crew.A.rating}).`));
+  if (g.schurzen.T) showLine(L(`この戦車にはシュルツェンが付いている（${g.schurzen.H ? '車体と砲塔' : '砲塔'}）。`, `This tank has Schürzen (${g.schurzen.H ? 'hull and turret' : 'turret'}).`));
   render();
   if (g.aamgAvail) aamgBox();
 }
-function aamgBox() { inlineBox(`<h2>対空機銃</h2><p>対空機銃（MG34）を付けられます。付けると主砲弾が2発減ります。</p><p><button class="go" onclick="E.G.aamg=true;closeOver()">付ける</button> <button onclick="E.G.aamg=false;closeOver()">付けない</button></p>`); }
+function aamgBox() { inlineBox(`<h2>${L('対空機銃', 'AA MG')}</h2><p>${L('対空機銃（MG34）を付けられます。付けると主砲弾が2発減ります。', 'You may mount an AA MG (MG 34). It costs 2 main gun rounds.')}</p><p><button class="go" onclick="E.G.aamg=true;closeOver()">${L('付ける', 'Mount it')}</button> <button onclick="E.G.aamg=false;closeOver()">${L('付けない', 'No thanks')}</button></p>`); }
 function save() {
   const g = E.G;
   if (!g || g.day) return false;
@@ -119,9 +122,9 @@ function validCampaign(g) {
     Array.isArray(g.medals) && Array.isArray(g.wounded) && Array.isArray(g.journal);
 }
 function saveFileMessage(message) { const status = $('save-file-message'); if (status) status.textContent = message; else alert(message); }
-function readAutosave() { const game = JSON.parse(localStorage.getItem('gb_save')); if (!game) throw new Error('このブラウザには自動保存がありません。'); return game; }
+function readAutosave() { const game = JSON.parse(localStorage.getItem('gb_save')); if (!game) throw new Error(L('このブラウザには自動保存がありません。', 'There is no autosave in this browser.')); return game; }
 function resumeCampaign(g) {
-  if (!validCampaign(g)) throw new Error('セーブデータを読み込めませんでした。');
+  if (!validCampaign(g)) throw new Error(L('セーブデータを読み込めませんでした。', 'Could not load the saved game.'));
   E.G = g; g.phase = g.over ? 'over' : 'week'; g.day = null; g.bb = null;
   $('over').style.display = 'none';
   if (g.over) showOver();
@@ -135,29 +138,30 @@ function downloadGameFile(game) {
   try { link.click(); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 function exportGameFile(fromBrowser = false) {
-  try { const g = fromBrowser ? readAutosave() : E.G; if (!validCampaign(g) || PLAY) throw new Error('セーブファイルを作成できませんでした。'); downloadGameFile(g); } catch (error) { saveFileMessage(error.message); }
+  try { const g = fromBrowser ? readAutosave() : E.G; if (!validCampaign(g) || PLAY) throw new Error(L('セーブファイルを作成できませんでした。', 'Could not create a save file.')); downloadGameFile(g); } catch (error) { saveFileMessage(error.message); }
 }
 function chooseSaveFile() { const input = $('save-file-input'); input.value = ''; input.click(); }
 $('save-file-input').addEventListener('change', async event => {
   const file = event.currentTarget.files[0]; if (!file) return;
   try { const saved = JSON.parse((await file.text()).replace(/^﻿/, '')); if (saved?.format !== CAMPAIGN_FILE_FORMAT) throw new Error(); resumeCampaign(saved.game); }
-  catch { saveFileMessage('グデーリアンズ・ベストのセーブファイル（.json）を選んでください。'); }
+  catch { saveFileMessage(L('グデーリアンズ・ベストのセーブファイル（.json）を選んでください。', "Choose a Guderian's Best save file (.json).")); }
 });
 
 // ===== 上の帯 =====
 const weatherStr = w => E.weatherText(w);
+const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const clockStr = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function renderBar() {
   const g = E.G, d = g.day, t = E.pz();
-  $('bar').innerHTML = `<b>Guderian's Best</b><span class="s">${VERSION}</span><span>${g.y}年${g.m}月 第${g.w}週</span>${d ? `<span>${clockStr(d.time)} / 日没 ${clockStr(d.set)}</span><span>${weatherStr(d.w)}</span><span class="s">${{ A: '進撃', B: '会戦', C: '反撃阻止' }[d.sc]}・抵抗 ${{ L: '軽', M: '中', H: '重' }[d.res]}・盤${d.board}</span>` : ''}
-    <span class="s">${esc(g.tankName)}（${t.name}）</span><span>${GB.RANKS[g.rank]} ${esc(g.crew.C.name)}</span><span class="s">戦車の累計 ${g.totalVP}点</span>${g.medals.length ? `<span class="s">🎖${g.medals.length}</span>` : ''}
-    <span style="margin-left:auto"><button onclick="zoom(-1)" title="文字を小さく">A−</button> <button onclick="zoom(1)" title="文字を大きく">A＋</button> <button onclick="helpBox()">遊び方</button></span>`;
+  $('bar').innerHTML = `<b>Guderian's Best</b><span class="s">${VERSION}</span><span>${L(`${g.y}年${g.m}月 第${g.w}週`, `${MONTH_EN[g.m - 1]} ${g.y}, wk ${g.w}`)}</span>${d ? `<span>${clockStr(d.time)} / ${L('日没', 'sunset')} ${clockStr(d.set)}</span><span>${weatherStr(d.w)}</span><span class="s">${{ A: L('進撃', 'Advance'), B: L('会戦', 'Battle'), C: L('反撃阻止', 'Counterattack') }[d.sc]}${L('・', ' · ')}${L('抵抗', 'resist.')} ${{ L: L('軽', 'L'), M: L('中', 'M'), H: L('重', 'H') }[d.res]}${L('・', ' · ')}${L('盤', 'board ')}${d.board}</span>` : ''}
+    <span class="s">${L(`${esc(g.tankName)}（${t.name}）`, `${esc(g.tankName)} (${t.name})`)}</span><span>${GB.RANKS[g.rank]} ${esc(g.crew.C.name)}</span><span class="s">${L(`戦車の累計 ${g.totalVP}点`, `Tank total ${g.totalVP} VP`)}</span>${g.medals.length ? `<span class="s">🎖${g.medals.length}</span>` : ''}
+    <span style="margin-left:auto"><button onclick="zoom(-1)" title="${L('文字を小さく', 'Smaller text')}">A−</button> <button onclick="zoom(1)" title="${L('文字を大きく', 'Larger text')}">A＋</button> <button onclick="helpBox()">${L('遊び方', 'Help')}</button></span>`;
 }
 function renderTabs() {
   const g = E.G;
-  $('tabs').innerHTML = `<button class="${VIEW === 'map' ? 'on' : ''}" onclick="VIEW='map';render()">移動盤</button>
-  <button class="${VIEW === 'battle' ? 'on' : ''}" onclick="VIEW='battle';render()">戦闘盤</button>
-  <span style="color:var(--mute);font-size:.9em;margin-left:8px">${VIEW === 'map' ? '進む区域を選びます' : (g.bb && g.phase === 'battle' ? `第${g.bb.round}ラウンド。敵を押すと主砲の目標になります` : '')}</span>`;
+  $('tabs').innerHTML = `<button class="${VIEW === 'map' ? 'on' : ''}" onclick="VIEW='map';render()">${L('移動盤', 'Map')}</button>
+  <button class="${VIEW === 'battle' ? 'on' : ''}" onclick="VIEW='battle';render()">${L('戦闘盤', 'Battlefield')}</button>
+  <span style="color:var(--mute);font-size:.9em;margin-left:8px">${VIEW === 'map' ? L('進む区域を選びます', 'Choose where to go') : (g.bb && g.phase === 'battle' ? L(`第${g.bb.round}ラウンド。敵を押すと主砲の目標になります`, `Round ${g.bb.round}. Click an enemy to target it`) : '')}</span>`;
 }
 // ===== 移動盤 =====
 const MW = 913, MH = 1227;
@@ -171,7 +175,7 @@ function renderMap() {
   for (const i of near) { const a = m.areas[i]; h += `<line x1="${cur.x}" y1="${cur.y}" x2="${a.x}" y2="${a.y}" stroke="#ffe27a" stroke-width="3" stroke-dasharray="10 8" opacity=".85"/>`; }
   for (const a of m.areas) {
     const isN = near.includes(a.id), isS = SEL === a.id, isX = a.id === m.exit;
-    const txt = a.res ? { L: '軽', M: '中', H: '重' }[a.res] : '';
+    const txt = a.res ? { L: L('軽', 'L'), M: L('中', 'M'), H: L('重', 'H') }[a.res] : '';
     const rc = a.res ? { L: '#fff4a8', M: '#ffb25a', H: '#ff6a4a' }[a.res] : null, scout = rc && !a.us;
     const R = isN ? 30 : 24;
     h += `<g ${isN ? `style="cursor:pointer" onclick="SEL=${a.id};render()"` : ''}>
@@ -194,16 +198,16 @@ function bbPos(i, r, off) { const a = (SEC_ANG(i) + off) * Math.PI / 180, k = SE
 const CNT = { TANK: 'TANK', SPG: 'SPG', ATG: 'ATG', LW: 'LW', MG: 'MG', TRUCK: 'TRUCK', RECON: 'RECON' };
 const cntImg = u => `img/u/${CNT[u.cls]}${u.identified === false ? '_B' : ''}.png`;
 const picOf = t => t ? `img/s/${t.replace('/', '_').replace(/ /g, '_')}.jpg` : null;
-const TERR_WORD = { hull: '車体隠蔽', woods: '森', building: '建物', fort: '陣地', open: '' };
+const TERR_WORD = { hull: L('車体隠蔽', 'hull down'), woods: L('森', 'woods'), building: L('建物', 'building'), fort: L('陣地', 'fort'), open: '' };
 function unitTip(u) {
-  if (u.spot !== 'spotted') return u.spot === 'hidden' ? '隠れている（どちらかが動くまで探せない）' : '未発見';
+  if (u.spot !== 'spotted') return u.spot === 'hidden' ? L('隠れている（どちらかが動くまで探せない）', 'hidden (cannot be spotted until one side moves)') : L('未発見', 'not spotted');
   const s = E.stat(u), parts = [E.unitLabel(u)];
-  if (u.identified === false) parts.push(`（${(u.shown || '').replace(/^ATG /, '')}として扱う）`);
-  if (s.hull) parts.push(`装甲 車体${s.hull.join('-')} 砲塔${s.tur.join('-')}`);
-  if (s.gun) parts.push(`砲 ${s.gun}`);
-  if (s.size) parts.push(`大きさ ${s.size > 0 ? '大' : '小'}`);
-  if (u.disabled) parts.push('動けない');
-  return parts.join(' ／ ');
+  if (u.identified === false) parts.push(L(`（${(u.shown || '').replace(/^ATG /, '')}として扱う）`, `(treated as ${(u.shown || '').replace(/^ATG /, '')})`));
+  if (s.hull) parts.push(L(`装甲 車体${s.hull.join('-')} 砲塔${s.tur.join('-')}`, `Armor hull ${s.hull.join('-')} turret ${s.tur.join('-')}`));
+  if (s.gun) parts.push(`${L('砲', 'Gun')} ${s.gun}`);
+  if (s.size) parts.push(`${L('大きさ', 'Size')} ${s.size > 0 ? L('大', 'large') : L('小', 'small')}`);
+  if (u.disabled) parts.push(L('動けない', 'immobilized'));
+  return parts.join(L(' ／ ', ' / '));
 }
 function renderBattle() {
   const g = E.G, b = g.bb;
@@ -211,11 +215,11 @@ function renderBattle() {
   if (!b) { $('board').innerHTML = `<svg viewBox="0 0 ${BW} ${BH}">${h}</svg>`; return; }
   GB.SECTORS.forEach((s, i) => {
     const [lx, ly] = bbPos(i, 2, 22); h += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="40" font-weight="bold" fill="#3a3624" opacity=".7" style="pointer-events:none">${GB.SECTOR_NAME[s]}</text>`;
-    if (b.us[s]) { const [x, y] = bbPos(i, 0, 22); h += `<image href="img/u/cross.png" x="${x - 34}" y="${y - 34}" width="68" height="68" data-uimg="img/u/cross.png" data-uname="ドイツ軍が支配しているセクター"><title>ドイツ軍が支配しているセクター</title></image>`; }
-    for (let r = 0; r < 3; r++) { const v = b.smoke[`${s}:${r}`] || 0, n = Math.min(4, v); if (n) { const [x, y] = bbPos(i, r, -20); h += `<image href="img/u/smoke${n}.png" x="${x - 55}" y="${y - 55}" width="110" height="110" opacity=".92"><title>煙 ${v}</title></image>`; } }
+    if (b.us[s]) { const [x, y] = bbPos(i, 0, 22); h += `<image href="img/u/cross.png" x="${x - 34}" y="${y - 34}" width="68" height="68" data-uimg="img/u/cross.png" data-uname="${L('ドイツ軍が支配しているセクター', 'Sector held by German forces')}"><title>${L('ドイツ軍が支配しているセクター', 'Sector held by German forces')}</title></image>`; }
+    for (let r = 0; r < 3; r++) { const v = b.smoke[`${s}:${r}`] || 0, n = Math.min(4, v); if (n) { const [x, y] = bbPos(i, r, -20); h += `<image href="img/u/smoke${n}.png" x="${x - 55}" y="${y - 55}" width="110" height="110" opacity=".92"><title>${L('煙', 'Smoke')} ${v}</title></image>`; } }
     if (b.advFire) for (let r = 0; r < 3; r++) if (b.advFire[`${s}:${r}`]) { const [x, y] = bbPos(i, r, 25); h += `<text x="${x}" y="${y}" font-size="40" text-anchor="middle" style="pointer-events:none">💥</text>`; }
   });
-  if (b.smokeOnTank) { const n = Math.min(4, b.smokeOnTank); h += `<image href="img/u/smoke${n}.png" x="${BCX + 40}" y="${BCY - 150}" width="100" height="100" opacity=".92"><title>自分の戦車に煙</title></image>`; }
+  if (b.smokeOnTank) { const n = Math.min(4, b.smokeOnTank); h += `<image href="img/u/smoke${n}.png" x="${BCX + 40}" y="${BCY - 150}" width="100" height="100" opacity=".92"><title>${L('自分の戦車に煙', 'Smoke on your tank')}</title></image>`; }
   h += `<g transform="translate(${BCX},${BCY}) rotate(${60 * b.facing})"><rect x="-26" y="-40" width="52" height="76" rx="6" fill="${b.hull ? '#4b4b4b' : '#6b6b5b'}" stroke="#111" stroke-width="3"/><polygon points="0,-58 -13,-40 13,-40" fill="#111"/></g>`;
   h += `<g transform="translate(${BCX},${BCY}) rotate(${60 * b.turret})"><circle r="19" fill="#4a4a3a" stroke="#111" stroke-width="3"/><rect x="-4" y="-64" width="8" height="52" fill="#111"/></g>`;
   h += `<defs><marker id="arw" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#fff" stroke="#000" stroke-width="1.2"/></marker></defs>`;
@@ -224,7 +228,7 @@ function renderBattle() {
   const ghost = (g0, x, y, op) => `<g opacity="${op}" style="pointer-events:none"><rect x="${x - 50}" y="${y - 40}" width="100" height="80" rx="6" fill="#000"/><image href="${cntImg(g0)}" x="${x - 46}" y="${y - 36}" width="92" height="72" preserveAspectRatio="xMidYMid meet"/></g>`;
   const goneMark = (gg, op) => {
     const [x, y] = P(gg.s, gg.r); let t = ghost(gg, x, y, op * .55);
-    if (gg.how === 'out') { const dx = x - BCX, dy = y - BCY, k = Math.hypot(dx, dy) || 1; const x2 = x + dx / k * 230, y2 = y + dy / k * 230; t += line(x, y, x2, y2, op, false) + `<text x="${x2}" y="${y2 + 50}" text-anchor="middle" font-size="30" font-weight="bold" fill="#fff" stroke="#000" stroke-width="2" opacity="${op}" style="pointer-events:none">盤の外へ</text>`; }
+    if (gg.how === 'out') { const dx = x - BCX, dy = y - BCY, k = Math.hypot(dx, dy) || 1; const x2 = x + dx / k * 230, y2 = y + dy / k * 230; t += line(x, y, x2, y2, op, false) + `<text x="${x2}" y="${y2 + 50}" text-anchor="middle" font-size="30" font-weight="bold" fill="#fff" stroke="#000" stroke-width="2" opacity="${op}" style="pointer-events:none">${L('盤の外へ', 'off the board')}</text>`; }
     else t += `<text x="${x}" y="${y + 34}" text-anchor="middle" font-size="110" font-weight="bold" fill="#fff" stroke="#000" stroke-width="4" opacity="${op}" style="pointer-events:none">×</text>`;
     return t;
   };
@@ -242,16 +246,16 @@ function renderBattle() {
       const n = groups[k].length, off = (j - (n - 1) / 2) * (rr === 0 ? 36 : rr === 1 ? 22 : 15);
       const [x, y] = bbPos(i, rr, off);
       const seen = u.spot === 'spotted', hid = u.spot === 'hidden';
-      const face = INFU(u) ? '' : ['正面', '側面', '背面'][u.facing];
+      const face = INFU(u) ? '' : (LANG === 'en' ? ['front', 'side', 'rear'] : ['正面', '側面', '背面'])[u.facing];
       const ter = TERR_WORD[u.terr] || '';
       const bd = sel === u.id ? '#ffd84a' : (b.acq && b.acq.id === u.id ? '#e8312a' : seen ? '#2ecc40' : hid ? '#9a9a9a' : '#000');
       const pic = seen && u.identified !== false ? picOf(u.type) : null;
       const terr = ['woods', 'building', 'fort', 'hull'].includes(u.terr) ? u.terr : null;
       if (terr) h += `<image href="img/u/${terr}.png" x="${x - 84}" y="${y - 20}" width="70" height="70" style="pointer-events:none"/>`;
-      const label = seen ? `${E.unitLabel(u)}${face ? ' ' + face : ''}${ter ? ' ' + ter : ''}${u.moving ? ' 移動' : ''}` : (hid ? `隠蔽 ${u.id}` : `未確認 ${u.id}`);
+      const label = seen ? `${E.unitLabel(u)}${face ? ' ' + face : ''}${ter ? ' ' + ter : ''}${u.moving ? L(' 移動', ' mv') : ''}` : (hid ? `${L('隠蔽', 'Hidden')} ${u.id}` : `${L('未確認', 'Unknown')} ${u.id}`);
       h += `<g style="cursor:pointer" onclick="pickTarget(${u.id})" data-uimg="${pic || cntImg(u)}" data-uname="${esc(unitTip(u))}"><rect x="${x - 62}" y="${y - 50}" width="124" height="96" rx="6" fill="#000" stroke="${bd}" stroke-width="${sel === u.id ? 12 : 9}" ${hid && sel !== u.id ? 'stroke-dasharray="16 10"' : ''}/><image href="${cntImg(u)}" x="${x - 58}" y="${y - 46}" width="116" height="88" preserveAspectRatio="xMidYMid meet" opacity="${hid ? .6 : 1}"/>`
         + `<text x="${x}" y="${y + 74}" text-anchor="middle" font-size="26" font-weight="bold" fill="#fff" stroke="#000" stroke-width="5" paint-order="stroke" style="pointer-events:none">${esc(label)}</text>`
-        + `${b.enemyAcq && b.enemyAcq[u.id] ? `<rect x="${x - 100}" y="${y - 88}" width="70" height="36" rx="4" fill="#d80000"/><text x="${x - 65}" y="${y - 61}" text-anchor="middle" fill="#fff" font-size="28" font-weight="bold">照準</text>` : ''}</g>`;
+        + `${b.enemyAcq && b.enemyAcq[u.id] ? `<rect x="${x - 100}" y="${y - 88}" width="70" height="36" rx="4" fill="#d80000"/><text x="${x - 65}" y="${y - 61}" text-anchor="middle" fill="#fff" font-size="28" font-weight="bold">${L('照準', 'AIM')}</text>` : ''}</g>`;
     });
   }
   $('board').innerHTML = `<svg viewBox="0 0 ${BW} ${BH}" preserveAspectRatio="xMidYMid meet">${h}</svg>`;
@@ -274,35 +278,35 @@ function ensureOrders() {
   return ORD;
 }
 // ===== 戦車（乗員の命令）=====
-const POSN = { C: '車長', G: '砲手', L: '装填手', D: '操縦手', A: '無線手' };
+const POSN = { C: L('車長', 'Commander'), G: L('砲手', 'Gunner'), L: L('装填手', 'Loader'), D: L('操縦手', 'Driver'), A: L('無線手', 'Radio Operator') };
 function crewOptions(p) {
   const t = E.pz(), g = E.G, d = g.day, m = g.crew[p];
   const O = {
-    C: [['none', '索敵'], ['dirmove', '操縦を指示'], ['dirfire', '射撃を指揮'], ['sub', 'MP40'], ['grenade', '発煙手榴弾']],
-    G: [['none', '待機・索敵'], ['fire', '主砲を撃つ'], ['rotfire', '砲塔を回して撃つ'], ['rotate', '砲塔を回す'], ['repair', '主砲の修理を手伝う']],
-    L: [['load', '装填'], ['change', '弾を替える'], ['restock', '弾架に補充'], ['repairmain', '主砲の修理']],
-    D: [['stop', '停止'], ['fwd', '前進'], ['fwdHD', '前進して車体隠蔽'], ['rev', '後退'], ['revHD', '後退して車体隠蔽'], ['pivot', '車体の向きを変える']],
-    A: [['none', '索敵'], ['bow', '車体機銃'], ['pass', '弾を手渡す'], ['repairbow', '車体機銃の修理']],
+    C: [['none', L('索敵', 'Spot')], ['dirmove', L('操縦を指示', 'Direct driver')], ['dirfire', L('射撃を指揮', 'Direct fire')], ['sub', 'MP40'], ['grenade', L('発煙手榴弾', 'Smoke grenade')]],
+    G: [['none', L('待機・索敵', 'Spot')], ['fire', L('主砲を撃つ', 'Fire main gun')], ['rotfire', L('砲塔を回して撃つ', 'Rotate & fire')], ['rotate', L('砲塔を回す', 'Rotate turret')], ['repair', L('主砲の修理を手伝う', 'Assist repair')]],
+    L: [['load', L('装填', 'Load')], ['change', L('弾を替える', 'Change load')], ['restock', L('弾架に補充', 'Restock rack')], ['repairmain', L('主砲の修理', 'Repair main')]],
+    D: [['stop', L('停止', 'Stop')], ['fwd', L('前進', 'Forward')], ['fwdHD', L('前進して車体隠蔽', 'Forward to hull down')], ['rev', L('後退', 'Reverse')], ['revHD', L('後退して車体隠蔽', 'Reverse to hull down')], ['pivot', L('車体の向きを変える', 'Pivot')]],
+    A: [['none', L('索敵', 'Spot')], ['bow', L('車体機銃', 'Bow MG')], ['pass', L('弾を手渡す', 'Pass ammo')], ['repairbow', L('車体機銃の修理', 'Repair bow')]],
   }[p].slice();
-  if (p === 'C' && g.aamg) O.push(['aa', '対空機銃'], ['repairaa', '対空機銃の修理']);
-  if ((p === 'C' || p === 'L') && t.sd) O.push(['sd', `発煙弾発射機（残り${d ? d.sd : 0}）`]);
-  if (p === 'G' && t.coax) O.splice(4, 0, ['coax', '同軸機銃']);
-  if (p === 'L' && t.coax) O.push(['repaircoax', '同軸機銃の修理']);
-  if (p === 'L' && g.aamg) O.push(['repairaa', '対空機銃の修理']);
-  if ((p === 'G' || p === 'L') && E.hasHatch(p)) O.push(['sub', 'MP40'], ['grenade', '発煙手榴弾']);
-  if (p === 'A' && ['C', 'G', 'L', 'D'].some(q => g.crew[q].status !== 'ok')) O.push(['swap', '負傷者の席へ移る']);
-  if (m.periscope === false && d && d.periscopes > 0) O.push(['periscope', 'ペリスコープ交換']);
+  if (p === 'C' && g.aamg) O.push(['aa', L('対空機銃', 'AA MG')], ['repairaa', L('対空機銃の修理', 'Repair AA')]);
+  if ((p === 'C' || p === 'L') && t.sd) O.push(['sd', L(`発煙弾発射機（残り${d ? d.sd : 0}）`, `Smoke discharger (${d ? d.sd : 0} left)`)]);
+  if (p === 'G' && t.coax) O.splice(4, 0, ['coax', L('同軸機銃', 'Coax MG')]);
+  if (p === 'L' && t.coax) O.push(['repaircoax', L('同軸機銃の修理', 'Repair coax')]);
+  if (p === 'L' && g.aamg) O.push(['repairaa', L('対空機銃の修理', 'Repair AA')]);
+  if ((p === 'G' || p === 'L') && E.hasHatch(p)) O.push(['sub', 'MP40'], ['grenade', L('発煙手榴弾', 'Smoke grenade')]);
+  if (p === 'A' && ['C', 'G', 'L', 'D'].some(q => g.crew[q].status !== 'ok')) O.push(['swap', L('負傷者の席へ移る', 'Move to an empty post')]);
+  if (m.periscope === false && d && d.periscopes > 0) O.push(['periscope', L('ペリスコープ交換', 'Replace periscope')]);
   return O;
 }
 function ordBlocked(k, p) {
   const d = E.G.day; if (!d) return '';
   const j = d.jam, br = d.broken, b = E.G.bb;
-  if (k === 'fire' || k === 'rotfire') return br.main ? '主砲破損' : j.main ? '主砲故障' : '';
-  if (['coax', 'bow', 'aa'].includes(k)) return br[k] ? '破損' : j[k] ? '故障中' : d.mg <= 0 ? '弾切れ' : '';
-  if (k === 'sub') return d.mp40 <= 0 ? '弾切れ' : (ORD && !ORD.hatch[p]) ? 'ハッチ閉' : '';
-  if (k === 'grenade') return d.grenades <= 0 ? '残りなし' : (ORD && !ORD.hatch[p]) ? 'ハッチ閉' : '';
-  if (k === 'sd') return d.sd <= 0 ? '残りなし' : '';
-  if (k === 'aa') return (ORD && !ORD.hatch.C) ? 'ハッチ閉' : '';
+  if (k === 'fire' || k === 'rotfire') return br.main ? L('主砲破損', 'gun broken') : j.main ? L('主砲故障', 'gun jammed') : '';
+  if (['coax', 'bow', 'aa'].includes(k)) return br[k] ? L('破損', 'broken') : j[k] ? L('故障中', 'jammed') : d.mg <= 0 ? L('弾切れ', 'no ammo') : '';
+  if (k === 'sub') return d.mp40 <= 0 ? L('弾切れ', 'no ammo') : (ORD && !ORD.hatch[p]) ? L('ハッチ閉', 'hatch shut') : '';
+  if (k === 'grenade') return d.grenades <= 0 ? L('残りなし', 'none left') : (ORD && !ORD.hatch[p]) ? L('ハッチ閉', 'hatch shut') : '';
+  if (k === 'sd') return d.sd <= 0 ? L('残りなし', 'none left') : '';
+  if (k === 'aa') return (ORD && !ORD.hatch.C) ? L('ハッチ閉', 'hatch shut') : '';
   void b;
   return '';
 }
@@ -311,18 +315,18 @@ const needFix = k => { const d = E.G.day; return !!(d && FIX_OF[k] && d.jam[FIX_
 function cmdTip(p, k) {
   const g = E.G, R = q => g.crew[q].rating, d = g.day;
   const T = {
-    C: { none: ['敵を探す。車長は展望塔から全方向を見られる（ハッチ閉は +1 で見つけにくい）'], dirmove: ['操縦手の移動の判定に車長の技量を足す（ハッチ閉は半分）', '敵を探すこともできる'], dirfire: [`主砲の命中に車長の技量${R('C')}を足す（砲手と合わせて8ごとに +1）`, 'ハッチ開なら、新しい目標への最初の一発の −1 がなくなる', '敵を探すこともできる'], aa: ['ハッチ開が必要。全セクターへ撃てる', '機銃弾を1箱使う'], sub: ['ハッチ開が必要。近距離だけ（11以上で撃破）'], grenade: ['自分の戦車に煙を2つ出す（ハッチ開が必要）'], sd: ['自分の戦車に煙を2つ出す'], repairaa: ['2D6 + 技量8ごとに+1。10以上で修理、2-3で破損'] },
-    G: { none: ['撃たずに、砲塔の正面（ハッチ開なら左側も）を見る'], fire: ['砲塔の正面のセクターの目標だけ', `砲手の技量${R('G')}（車長が射撃を指揮すれば足す）8ごとに +1`, '新しい目標への最初の一発は −1（車長がハッチ開で指揮なら無し）', '同じ目標の2発目から照準 +1〜+4', '自分が動いた・旋回したら −4（歩兵へは −2）', '煙1つごとに −1', '撃つ間は索敵しない。修正前の2で主砲故障'], rotfire: ['砲塔を目標へ回してから撃つ', '回すセクター1つごとに −1', 'パンター・ティーガーは1セクターしか回らない'], rotate: ['砲塔を回す（撃たない）', '回したあと、その向きを見られる'], coax: ['砲塔の正面のセクターだけ。機銃弾1箱'], repair: [`装填手の主砲の修理に、砲手の技量${R('G')}を足す`], sub: ['ハッチ開が必要。近距離だけ'], grenade: ['自分の戦車に煙を2つ（ハッチ開が必要）'] },
-    L: { load: ['装填に専念する。主砲を撃たなかったラウンドは敵を探せる'], change: ['込めてある弾を、選んだ弾に替える'], restock: ['即応弾架を残っている弾で埋める', '即応弾架から取ると、続けて撃つ判定に +1'], repairmain: ['2D6 + 技量8ごとに+1（砲手が手伝えば足す）。10以上で修理、2-3で破損'], repaircoax: ['2D6 + 技量8ごとに+1。10以上で修理'], repairaa: ['2D6 + 技量8ごとに+1。10以上で修理'], sd: ['自分の戦車に煙を2つ出す'], sub: ['ハッチ開が必要。近距離だけ'], grenade: ['自分の戦車に煙を2つ（ハッチ開が必要）'] },
-    D: { stop: ['動かない。敵を探せる'], fwd: ['敵との距離や位置が変わることがある', '走行中: 敵弾の命中 −3、自分の主砲 −4', `事故: 操縦手の技量${R('D')}が8ごとに +1、ハッチ閉 −1、積雪 −1、深雪・泥濘 −2`], fwdHD: ['前進と同じ。さらに10以上なら車体隠蔽', '車体隠蔽: 車体や履帯への命中は外れになる。車体機銃は撃てない'], rev: ['後退。敵との距離や位置が変わることがある'], revHD: ['後退と同じ。さらに10以上なら車体隠蔽'], pivot: ['車体を選んだセクターへ向ける', '車体隠蔽と照準が外れる。このラウンドの主砲 −4'] },
-    A: { none: ['敵を探す。ハッチ閉なら車体の正面だけ、開なら真後ろ以外'], bow: ['車体の正面のセクターの近距離だけ。車体隠蔽中は撃てない。機銃弾1箱'], pass: [`続けて撃つ判定に、無線手の技量${R('A')}を足す（即応弾架を使わない時）`], repairbow: ['2D6 + 技量8ごとに+1。10以上で修理'], swap: ['負傷者の席へ移る。操縦手の席以外は技量が半分'] },
+    C: { none: [L('敵を探す。車長は展望塔から全方向を見られる（ハッチ閉は +1 で見つけにくい）', 'Spot. The commander sees all around from the cupola (hatch shut: +1, harder to spot)')], dirmove: [L('操縦手の移動の判定に車長の技量を足す（ハッチ閉は半分）', "Adds the commander's rating to the driver's move roll (half with hatch shut)"), L('敵を探すこともできる', 'Can also spot')], dirfire: [L(`主砲の命中に車長の技量${R('C')}を足す（砲手と合わせて8ごとに +1）`, `Adds the commander's rating ${R('C')} to main gun to-hit (+1 per 8, combined with the gunner)`), L('ハッチ開なら、新しい目標への最初の一発の −1 がなくなる', 'Hatch open: removes the −1 for the first shot at a new target'), L('敵を探すこともできる', 'Can also spot')], aa: [L('ハッチ開が必要。全セクターへ撃てる', 'Hatch must be open. Can fire into any sector'), L('機銃弾を1箱使う', 'Uses 1 box of MG ammo')], sub: [L('ハッチ開が必要。近距離だけ（11以上で撃破）', 'Hatch must be open. Close range only (kills on 11+)')], grenade: [L('自分の戦車に煙を2つ出す（ハッチ開が必要）', 'Puts 2 smoke on your tank (hatch must be open)')], sd: [L('自分の戦車に煙を2つ出す', 'Puts 2 smoke on your tank')], repairaa: [L('2D6 + 技量8ごとに+1。10以上で修理、2-3で破損', '2D6, +1 per 8 rating. Fixed on 10+, broken on 2-3')] },
+    G: { none: [L('撃たずに、砲塔の正面（ハッチ開なら左側も）を見る', 'Do not fire; watch the turret sector (and the left one with hatch open)')], fire: [L('砲塔の正面のセクターの目標だけ', 'Only targets in the turret sector'), L(`砲手の技量${R('G')}（車長が射撃を指揮すれば足す）8ごとに +1`, `Gunner rating ${R('G')} (plus the commander's if directing fire): +1 per 8`), L('新しい目標への最初の一発は −1（車長がハッチ開で指揮なら無し）', 'First shot at a new target −1 (not with commander directing, hatch open)'), L('同じ目標の2発目から照準 +1〜+4', 'Same target from the 2nd shot: aim +1 to +4'), L('自分が動いた・旋回したら −4（歩兵へは −2）', 'You moved or pivoted: −4 (−2 vs infantry)'), L('煙1つごとに −1', '−1 per smoke'), L('撃つ間は索敵しない。修正前の2で主砲故障', 'No spotting while firing. Natural 2: main gun jams')], rotfire: [L('砲塔を目標へ回してから撃つ', 'Traverse to the target, then fire'), L('回すセクター1つごとに −1', '−1 per sector turned'), L('パンター・ティーガーは1セクターしか回らない', 'Panther and Tiger turn only 1 sector')], rotate: [L('砲塔を回す（撃たない）', 'Turn the turret (no firing)'), L('回したあと、その向きを見られる', 'Then watches the new sector')], coax: [L('砲塔の正面のセクターだけ。機銃弾1箱', 'Turret sector only. 1 box of MG ammo')], repair: [L(`装填手の主砲の修理に、砲手の技量${R('G')}を足す`, `Adds gunner rating ${R('G')} to the loader's main gun repair`)], sub: [L('ハッチ開が必要。近距離だけ', 'Hatch must be open. Close range only')], grenade: [L('自分の戦車に煙を2つ（ハッチ開が必要）', 'Puts 2 smoke on your tank (hatch must be open)')] },
+    L: { load: [L('装填に専念する。主砲を撃たなかったラウンドは敵を探せる', 'Concentrate on loading; can spot in a round the main gun did not fire')], change: [L('込めてある弾を、選んだ弾に替える', 'Swap the loaded round for the one you choose')], restock: [L('即応弾架を残っている弾で埋める', 'Refill the ready rack'), L('即応弾架から取ると、続けて撃つ判定に +1', 'Firing from the ready rack: +1 rate of fire')], repairmain: [L('2D6 + 技量8ごとに+1（砲手が手伝えば足す）。10以上で修理、2-3で破損', '2D6, +1 per 8 rating (plus the gunner if assisting). Fixed on 10+, broken on 2-3')], repaircoax: [L('2D6 + 技量8ごとに+1。10以上で修理', '2D6, +1 per 8 rating. Fixed on 10+')], repairaa: [L('2D6 + 技量8ごとに+1。10以上で修理', '2D6, +1 per 8 rating. Fixed on 10+')], sd: [L('自分の戦車に煙を2つ出す', 'Puts 2 smoke on your tank')], sub: [L('ハッチ開が必要。近距離だけ', 'Hatch must be open. Close range only')], grenade: [L('自分の戦車に煙を2つ（ハッチ開が必要）', 'Puts 2 smoke on your tank (hatch must be open)')] },
+    D: { stop: [L('動かない。敵を探せる', 'Stay put; can spot')], fwd: [L('敵との距離や位置が変わることがある', 'Range and position to the enemy may change'), L('走行中: 敵弾の命中 −3、自分の主砲 −4', 'Moving: enemy fire at you −3, your main gun −4'), L(`事故: 操縦手の技量${R('D')}が8ごとに +1、ハッチ閉 −1、積雪 −1、深雪・泥濘 −2`, `Mishap: +1 per 8 of driver rating ${R('D')}, hatch shut −1, snow −1, deep snow or mud −2`)], fwdHD: [L('前進と同じ。さらに10以上なら車体隠蔽', 'As Forward; hull down on 10+'), L('車体隠蔽: 車体や履帯への命中は外れになる。車体機銃は撃てない', 'Hull down: hits on the hull or tracks miss. Bow MG cannot fire')], rev: [L('後退。敵との距離や位置が変わることがある', 'Reverse. Range and position to the enemy may change')], revHD: [L('後退と同じ。さらに10以上なら車体隠蔽', 'As Reverse; hull down on 10+')], pivot: [L('車体を選んだセクターへ向ける', 'Turn the hull to the chosen sector'), L('車体隠蔽と照準が外れる。このラウンドの主砲 −4', 'Lose hull down and aim. Main gun −4 this round')] },
+    A: { none: [L('敵を探す。ハッチ閉なら車体の正面だけ、開なら真後ろ以外', 'Spot. Hatch shut: hull front only; open: all but the rear')], bow: [L('車体の正面のセクターの近距離だけ。車体隠蔽中は撃てない。機銃弾1箱', 'Hull front sector, close range only. Not while hull down. 1 box of MG ammo')], pass: [L(`続けて撃つ判定に、無線手の技量${R('A')}を足す（即応弾架を使わない時）`, `Adds radio operator rating ${R('A')} to rate of fire (when not using the ready rack)`)], repairbow: [L('2D6 + 技量8ごとに+1。10以上で修理', '2D6, +1 per 8 rating. Fixed on 10+')], swap: [L('負傷者の席へ移る。操縦手の席以外は技量が半分', "Take a casualty's post. Rating is halved except in the driver's seat")] },
   };
   let lines = (T[p] && T[p][k]) || null;
-  if (k === 'periscope') lines = [`予備のペリスコープと交換する（残り${d ? d.periscopes : 0}）`, '割れたままだと、ハッチ閉では索敵も射撃もできない'];
+  if (k === 'periscope') lines = [L(`予備のペリスコープと交換する（残り${d ? d.periscopes : 0}）`, `Fit a spare periscope (${d ? d.periscopes : 0} left)`), L('割れたままだと、ハッチ閉では索敵も射撃もできない', 'Without one, no spotting or firing with the hatch shut')];
   if (!lines) return '';
   const name = (crewOptions(p).find(o => o[0] === k) || [])[1] || '';
   const blk = ordBlocked(k, p);
-  return `<b>${name}</b>${blk ? ` <span class="r">(${blk}: 使えない)</span>` : ''}<br>` + lines.map(s => '・' + s).join('<br>');
+  return `<b>${name}</b>${blk ? ` <span class="r">(${blk}: ${L('使えない', 'unavailable')})</span>` : ''}<br>` + lines.map(s => L('・', '• ') + s).join('<br>');
 }
 function placeCtip(ev) { const tp = $('ctip'), r = tp.getBoundingClientRect(); let x = ev.clientX + 14, y = ev.clientY + 14; if (x + r.width > window.innerWidth - 8) x = ev.clientX - r.width - 14; if (y + r.height > window.innerHeight - 8) y = ev.clientY - r.height - 14; tp.style.left = Math.max(8, x) + 'px'; tp.style.top = Math.max(8, y) + 'px'; }
 document.addEventListener('mouseover', ev => { const tp = $('ctip'); if (!tp) return; const el = ev.target.closest && ev.target.closest('[data-tip]'); const s = el ? cmdTip(...el.dataset.tip.split(':')) : ''; if (!s) { tp.style.display = 'none'; return; } tp.innerHTML = s; tp.style.display = 'block'; placeCtip(ev); });
@@ -350,17 +354,17 @@ function zoneOk(kind, s, r) {
   if (kind === 'bow') return !b.hull && GB.SECTORS.indexOf(s) === b.facing;
   return true;
 }
-const unTag = u => (u.spot === 'hidden' ? '隠蔽' : '未確認') + u.id;
+const unTag = u => (u.spot === 'hidden' ? L('隠蔽', 'Hidden ') : L('未確認', 'Unknown ')) + u.id;
 const uName = u => E.unitLabel(u);
-const zoneWho = (s, r) => E.G.bb.units.filter(u => u.sector === s && u.range === r).map(u => u.spot === 'spotted' ? uName(u) : unTag(u)).join('・');
-const sectorOpts = cur => GB.SECTORS.map((s, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>セクター${GB.SECTOR_NAME[s]}</option>`).join('');
+const zoneWho = (s, r) => E.G.bb.units.filter(u => u.sector === s && u.range === r).map(u => u.spot === 'spotted' ? uName(u) : unTag(u)).join(L('・', ', '));
+const sectorOpts = cur => GB.SECTORS.map((s, i) => `<option value="${i}" ${cur === i ? 'selected' : ''}>${L(`セクター${GB.SECTOR_NAME[s]}`, `Sector ${GB.SECTOR_NAME[s]}`)}</option>`).join('');
 function targetSelect(p) {
   const b = E.G.bb, act = ORD[p].act, mgAct = ['coax', 'bow', 'aa', 'sub'].includes(act);
   const tg = b.units.filter(u => u.spot === 'spotted' && (!mgAct || (['LW', 'MG', 'ATG', 'TRUCK'].includes(u.cls) && zoneOk(act, u.sector, u.range))));
-  let o = `<option value="">目標を選ぶ</option>` + tg.map(u => `<option value="${u.id}" ${ORD[p].target === u.id ? 'selected' : ''}>${esc(uName(u))} ${GB.SECTOR_NAME[u.sector]}/${['近', '中', '遠'][u.range]}</option>`).join('');
+  let o = `<option value="">${L('目標を選ぶ', 'choose target')}</option>` + tg.map(u => `<option value="${u.id}" ${ORD[p].target === u.id ? 'selected' : ''}>${esc(uName(u))} ${GB.SECTOR_NAME[u.sector]}/${(LANG === 'en' ? ['C', 'M', 'L'] : ['近', '中', '遠'])[u.range]}</option>`).join('');
   if (mgAct) {
-    o += `<optgroup label="前進射撃（ゾーンへ撃つ）">`;
-    GB.SECTORS.forEach(s => [0, 1, 2].forEach(r => { if (!zoneOk(act, s, r)) return; const v = `z:${s}:${r}`, who = zoneWho(s, r); o += `<option value="${v}" ${ORD[p].target === v ? 'selected' : ''}>${GB.SECTOR_NAME[s]}/${['近', '中', '遠'][r]}${who ? ' — ' + esc(who) : ''}</option>`; }));
+    o += `<optgroup label="${L('前進射撃（ゾーンへ撃つ）', 'Advancing fire (zone)')}">`;
+    GB.SECTORS.forEach(s => [0, 1, 2].forEach(r => { if (!zoneOk(act, s, r)) return; const v = `z:${s}:${r}`, who = zoneWho(s, r); o += `<option value="${v}" ${ORD[p].target === v ? 'selected' : ''}>${GB.SECTOR_NAME[s]}/${(LANG === 'en' ? ['C', 'M', 'L'] : ['近', '中', '遠'])[r]}${who ? ' — ' + esc(who) : ''}</option>`; }));
     o += `</optgroup>`;
   }
   return `<select onchange="setTarget('${p}',this.value)">${o}</select>`;
@@ -372,41 +376,41 @@ function renderTank() {
   const battle = g.phase === 'battle' && b && !PLAY;
   const prep = (g.phase === 'move' || g.phase === 'ca') && b && !PLAY;
   if (battle) ensureOrders(); else POP = null;
-  const sz = g.schurzen && (g.schurzen.H || g.schurzen.T) ? ` シュルツェン(${g.schurzen.H ? '車体・' : ''}砲塔)` : '';
-  let h = `<div class="thead"><b>${esc(g.tankName)}</b> ${t.name} ${gn.name} 装甲 車体${t.hull.join('/')} 砲塔${t.tur.join('/')}${sz}${g.aamg ? ' 対空機銃' : ''}${t.sd ? ' 発煙弾発射機' : ''}${t.nvtw ? ' 近接防御兵器' : ''}${t.slow ? ' 砲塔旋回が遅い' : ''}</div>`;
+  const sz = g.schurzen && (g.schurzen.H || g.schurzen.T) ? L(` シュルツェン(${g.schurzen.H ? '車体・' : ''}砲塔)`, ` Schürzen (${g.schurzen.H ? 'hull, ' : ''}turret)`) : '';
+  let h = `<div class="thead"><b>${esc(g.tankName)}</b> ${t.name} ${gn.name} ${L(`装甲 車体${t.hull.join('/')} 砲塔${t.tur.join('/')}`, `armor hull ${t.hull.join('/')} turret ${t.tur.join('/')}`)}${sz}${g.aamg ? L(' 対空機銃', ' AA MG') : ''}${t.sd ? L(' 発煙弾発射機', ' smoke dischargers') : ''}${t.nvtw ? L(' 近接防御兵器', ' close-defense weapon') : ''}${t.slow ? L(' 砲塔旋回が遅い', ' slow turret') : ''}</div>`;
   h += `<div class="crewgrid">`;
   for (const p of ['C', 'G', 'L', 'D', 'A']) {
     const m = g.crew[p];
-    const st = { ok: '', uncon: '気絶', kia: '戦死', out: '負傷', home: '本国送還' }[m.status] || '';
+    const st = { ok: '', uncon: L('気絶', 'unconscious'), kia: L('戦死', 'KIA'), out: L('負傷', 'wounded'), home: L('本国送還', 'sent home') }[m.status] || '';
     const hasH = E.hasHatch(p);
     const on = hasH && b ? (battle ? ORD.hatch[p] : b.hatch[p]) : false;
     const can = battle && !st;
-    h += `<div class="cc ${st ? 'hurt' : ''} ${POP === p ? 'sel' : ''} ${can ? 'click' : ''}" ${can ? `onclick="POP=POP==='${p}'?null:'${p}';render()"` : ''}><div class="cct"><b>${POSN[p]}</b> <span class="rt">${m.rating}</span> ${esc(m.name)}${m.temp ? '（仮）' : ''}${can && crewOptions(p).some(o => needFix(o[0])) ? `<span class="fixb" title="修理できる">!</span>` : ''}</div>`;
-    h += `<div class="ccact ${st ? 'bad' : ''}">${st || (battle ? esc(ACT_NAME(p)) : '')}${m.periscope === false ? ` <span class="bad">鏡破損</span>` : ''}</div>`;
-    if (hasH && b && (battle || prep)) h += `<button class="hbtn ${on ? 'open' : ''}" onclick="event.stopPropagation();toggleHatch('${p}')">ハッチ ${on ? '開' : '閉'}</button>`;
-    else if (!hasH && b && (battle || prep)) h += `<div class="small">ハッチなし</div>`;
+    h += `<div class="cc ${st ? 'hurt' : ''} ${POP === p ? 'sel' : ''} ${can ? 'click' : ''}" ${can ? `onclick="POP=POP==='${p}'?null:'${p}';render()"` : ''}><div class="cct"><b>${POSN[p]}</b> <span class="rt">${m.rating}</span> ${esc(m.name)}${m.temp ? L('（仮）', ' (temp)') : ''}${can && crewOptions(p).some(o => needFix(o[0])) ? `<span class="fixb" title="${L('修理できる', 'Can repair')}">!</span>` : ''}</div>`;
+    h += `<div class="ccact ${st ? 'bad' : ''}">${st || (battle ? esc(ACT_NAME(p)) : '')}${m.periscope === false ? ` <span class="bad">${L('鏡破損', 'no scope')}</span>` : ''}</div>`;
+    if (hasH && b && (battle || prep)) h += `<button class="hbtn ${on ? 'open' : ''}" onclick="event.stopPropagation();toggleHatch('${p}')">${L('ハッチ', 'Hatch')} ${on ? L('開', 'open') : L('閉', 'shut')}</button>`;
+    else if (!hasH && b && (battle || prep)) h += `<div class="small">${L('ハッチなし', 'No hatch')}</div>`;
     h += `</div>`;
   }
   h += `</div>`;
   if (d && d.ammo) {
     const ammo = d.ammo, rack = d.rack || {};
-    const rackTxt = E.AMMO.filter(a => rack[a] > 0).map(a => `${AW[a]}${rack[a]}`).join(' ') || '空';
-    h += `<div class="chips tammo"><span class="chip ${b && b.load ? 'good' : 'bad'}">装填: ${b && b.load ? AW[b.load] : 'なし'}</span>`;
-    if (battle) h += `<button class="${POP === 'AM' ? 'on' : ''}" onclick="POP=POP==='AM'?null:'AM';render()">次弾 ${AW[ORD.reload] || ''}${ORD.useRack ? ' 弾架' : ''}</button>`;
-    if (prep) h += `<button class="${POP === 'PR' ? 'on' : ''}" onclick="POP=POP==='PR'?null:'PR';render()">戦闘前の準備</button>`;
-    h += `<span class="chip">弾架 ${rackTxt}</span>` + E.AMMO.filter(a => ammo[a] > 0 || a === 'HE' || a === 'AP').map(a => `<span class="chip">${AW[a]} ${ammo[a]}</span>`).join('');
-    h += `<span class="chip">機銃弾 ${d.mg}箱</span><span class="chip">MP40 ${d.mp40}</span><span class="chip">手榴弾 ${d.grenades}</span><span class="chip">鏡 ${d.periscopes}</span>${t.sd ? `<span class="chip">発煙弾 ${d.sd}</span>` : ''}${t.nvtw ? `<span class="chip">近接防御 ${d.nvtw}</span>` : ''}`;
+    const rackTxt = E.AMMO.filter(a => rack[a] > 0).map(a => `${AW[a]}${rack[a]}`).join(' ') || L('空', 'empty');
+    h += `<div class="chips tammo"><span class="chip ${b && b.load ? 'good' : 'bad'}">${L('装填', 'Loaded')}: ${b && b.load ? AW[b.load] : L('なし', 'none')}</span>`;
+    if (battle) h += `<button class="${POP === 'AM' ? 'on' : ''}" onclick="POP=POP==='AM'?null:'AM';render()">${L('次弾', 'Next')} ${AW[ORD.reload] || ''}${ORD.useRack ? ' ' + L('弾架', 'rack') : ''}</button>`;
+    if (prep) h += `<button class="${POP === 'PR' ? 'on' : ''}" onclick="POP=POP==='PR'?null:'PR';render()">${L('戦闘前の準備', 'Prepare')}</button>`;
+    h += `<span class="chip">${L('弾架', 'Rack')} ${rackTxt}</span>` + E.AMMO.filter(a => ammo[a] > 0 || a === 'HE' || a === 'AP').map(a => `<span class="chip">${AW[a]} ${ammo[a]}</span>`).join('');
+    h += `<span class="chip">${L(`機銃弾 ${d.mg}箱`, `MG ${d.mg} boxes`)}</span><span class="chip">MP40 ${d.mp40}</span><span class="chip">${L('手榴弾', 'Gren')} ${d.grenades}</span><span class="chip">${L('鏡', 'Scp')} ${d.periscopes}</span>${t.sd ? `<span class="chip">${L('発煙弾', 'Smk')} ${d.sd}</span>` : ''}${t.nvtw ? `<span class="chip">${L('近接防御', 'Close def.')} ${d.nvtw}</span>` : ''}`;
     const flags = [];
-    if (b) { if (b.moving) flags.push(['走行中']); if (b.hull) flags.push(['車体隠蔽', 'good']); if (b.thrown) flags.push(['履帯切断', 'bad']); if (b.bogged) flags.push(['スタック', 'bad']); if (b.smokeOnTank) flags.push([`自車に煙${b.smokeOnTank}`]); }
-    if (d.jam.main) flags.push(['主砲故障', 'bad']); if (d.broken.main) flags.push(['主砲破損', 'bad']); if (d.broken.sight) flags.push(['照準器破損', 'bad']); if (d.jam.coax) flags.push(['同軸故障', 'bad']); if (d.jam.bow) flags.push(['車体機銃故障', 'bad']); if (d.jam.aa) flags.push(['対空機銃故障', 'bad']); if (d.broken.aa) flags.push(['対空機銃破損', 'bad']);
-    if (d.lead) flags.push(['先頭車', 'bad']);
+    if (b) { if (b.moving) flags.push([L('走行中', 'Moving')]); if (b.hull) flags.push([L('車体隠蔽', 'Hull down'), 'good']); if (b.thrown) flags.push([L('履帯切断', 'Thrown track'), 'bad']); if (b.bogged) flags.push([L('スタック', 'Bogged'), 'bad']); if (b.smokeOnTank) flags.push([`${L('自車に煙', 'Smoke on tank ')}${b.smokeOnTank}`]); }
+    if (d.jam.main) flags.push([L('主砲故障', 'Main gun jam'), 'bad']); if (d.broken.main) flags.push([L('主砲破損', 'Main gun broken'), 'bad']); if (d.broken.sight) flags.push([L('照準器破損', 'Sight broken'), 'bad']); if (d.jam.coax) flags.push([L('同軸故障', 'Coax jam'), 'bad']); if (d.jam.bow) flags.push([L('車体機銃故障', 'Bow jam'), 'bad']); if (d.jam.aa) flags.push([L('対空機銃故障', 'AA MG jam'), 'bad']); if (d.broken.aa) flags.push([L('対空機銃破損', 'AA MG broken'), 'bad']);
+    if (d.lead) flags.push([L('先頭車', 'Lead tank'), 'bad']);
     h += flags.map(f => `<span class="chip ${f[1] || ''}">${f[0]}</span>`).join('');
-    h += `<span class="chip">勝利点 ${d.vpTank}/${d.vpFriend}/${d.vpArea}${d.vpLost ? ` -${d.vpLost}` : ''}</span><span class="chip bad">僚車-${d.tanksLost} 分隊-${d.squadsLost}</span></div>`;
+    h += `<span class="chip">${L('勝利点', 'VP')} ${d.vpTank}/${d.vpFriend}/${d.vpArea}${d.vpLost ? ` -${d.vpLost}` : ''}</span><span class="chip bad">${L('僚車', 'Tanks')}-${d.tanksLost} ${L('分隊', 'Sqd')}-${d.squadsLost}</span></div>`;
   }
   $('tank').innerHTML = h;
   renderPop(battle, prep, t, b, d && d.ammo);
 }
-const AW = { HE: '榴弾', AP: '徹甲', HVAP: '高速徹甲', HEAT: '成形炸薬', HCBI: '発煙' };
+const AW = LANG === 'en' ? { HE: 'HE', AP: 'AP', HVAP: 'HVAP', HEAT: 'HEAT', HCBI: 'Smoke' } : { HE: '榴弾', AP: '徹甲', HVAP: '高速徹甲', HEAT: '成形炸薬', HCBI: '発煙' };
 function renderPop(battle, prep, t, b, ammo) {
   const el = $('pop'), g = E.G;
   if (!POP || !(battle || prep)) { el.style.display = 'none'; el.innerHTML = ''; return; }
@@ -414,34 +418,34 @@ function renderPop(battle, prep, t, b, ammo) {
   const avail = E.AMMO.filter(a => ammo[a] > 0);
   let h = '';
   if (POP === 'AM' && battle) {
-    h = `${close}<h3>次に込める弾</h3><div class="opts big">${avail.map(a => `<button class="${ORD.reload === a ? 'on' : ''}" onclick="ORD.reload='${a}';render()">${AW[a]} ${ammo[a]}</button>`).join('')}</div><div class="opts big"><button class="${ORD.useRack ? 'on' : ''}" onclick="ORD.useRack=!ORD.useRack;render()">即応弾架から取る（続けて撃つ判定 +1）</button></div>`;
+    h = `${close}<h3>${L('次に込める弾', 'Next round')}</h3><div class="opts big">${avail.map(a => `<button class="${ORD.reload === a ? 'on' : ''}" onclick="ORD.reload='${a}';render()">${AW[a]} ${ammo[a]}</button>`).join('')}</div><div class="opts big"><button class="${ORD.useRack ? 'on' : ''}" onclick="ORD.useRack=!ORD.useRack;render()">${L('即応弾架から取る（続けて撃つ判定 +1）', 'From the ready rack (+1 rate of fire)')}</button></div>`;
   } else if (POP === 'PR' && prep) {
-    h = `${close}<h3>戦闘前の準備</h3><div>込める弾</div><div class="opts big">${avail.map(a => `<button class="${b.load === a ? 'on' : ''}" onclick="setPrepLoad('${a}')">${AW[a]}</button>`).join('')}</div><label>車体の向き <select onchange="E.G.bb.facing=+this.value;render()">${sectorOpts(b.facing)}</select></label> <label>砲塔の向き <select onchange="E.G.bb.turret=+this.value;render()">${sectorOpts(b.turret)}</select></label><div class="minis">${miniMap('車体の向き', 'sec', i => i === b.facing, i => `E.G.bb.facing=${i};render()`)}${miniMap('砲塔の向き', 'sec', i => i === b.turret, i => `E.G.bb.turret=${i};render()`)}</div>`;
+    h = `${close}<h3>${L('戦闘前の準備', 'Prepare for battle')}</h3><div>${L('込める弾', 'Gun load')}</div><div class="opts big">${avail.map(a => `<button class="${b.load === a ? 'on' : ''}" onclick="setPrepLoad('${a}')">${AW[a]}</button>`).join('')}</div><label>${L('車体の向き', 'Facing')} <select onchange="E.G.bb.facing=+this.value;render()">${sectorOpts(b.facing)}</select></label> <label>${L('砲塔の向き', 'Turret')} <select onchange="E.G.bb.turret=+this.value;render()">${sectorOpts(b.turret)}</select></label><div class="minis">${miniMap(L('車体の向き', 'Facing'), 'sec', i => i === b.facing, i => `E.G.bb.facing=${i};render()`)}${miniMap(L('砲塔の向き', 'Turret'), 'sec', i => i === b.turret, i => `E.G.bb.turret=${i};render()`)}</div>`;
   } else if (battle && g.crew[POP]) {
     const p = POP, m = g.crew[p], act = ORD[p].act;
-    h = `${close}<h3>${POSN[p]} ${esc(m.name)}（技量${m.rating}）</h3>` + (p === 'G' || p === 'L' ? `<div class="chips" style="margin:0 0 6px"><span class="chip ${b.load ? 'good' : 'bad'}">装填中の弾: ${b.load ? AW[b.load] : 'なし'}</span></div>` : '') + `<div class="opts big">`;
+    h = `${close}<h3>${POSN[p]} ${esc(m.name)}${L(`（技量${m.rating}）`, ` (rating ${m.rating})`)}</h3>` + (p === 'G' || p === 'L' ? `<div class="chips" style="margin:0 0 6px"><span class="chip ${b.load ? 'good' : 'bad'}">${L('装填中の弾', 'Loaded')}: ${b.load ? AW[b.load] : L('なし', 'none')}</span></div>` : '') + `<div class="opts big">`;
     const all = crewOptions(p);
     for (const o of all.filter(o => needFix(o[0])).concat(all.filter(o => !needFix(o[0])))) {
       const blk = ordBlocked(o[0], p), fx = needFix(o[0]);
-      h += `<button class="${act === o[0] ? 'on' : ''} ${fx ? 'fix' : ''}" ${blk ? 'disabled' : ''} data-tip="${p}:${o[0]}" onclick="pickOrd('${p}','${o[0]}')">${fx ? '⚠ 故障中→' : ''}${o[1]}${blk ? `(${blk})` : ''}</button>`;
+      h += `<button class="${act === o[0] ? 'on' : ''} ${fx ? 'fix' : ''}" ${blk ? 'disabled' : ''} data-tip="${p}:${o[0]}" onclick="pickOrd('${p}','${o[0]}')">${fx ? '⚠ ' + L('故障中→', 'Jammed → ') : ''}${o[1]}${blk ? `(${blk})` : ''}</button>`;
     }
     h += `</div>`;
-    if ((act === 'rotate' && p === 'G') || (p === 'D' && act === 'pivot')) { const cur = p === 'G' ? (ORD.G.to != null ? ORD.G.to : b.turret) : (ORD.D.to != null ? ORD.D.to : b.facing); h += `<div class="popx2" style="display:flex;align-items:center;gap:10px"><button onclick="setTo('${p}',${(cur + 5) % 6})">◀ 左へ</button><b style="min-width:3.5em;text-align:center;font-size:1.2em">${GB.SECTOR_NAME[GB.SECTORS[cur]]}</b><button onclick="setTo('${p}',${(cur + 1) % 6})">右へ ▶</button></div>`; }
+    if ((act === 'rotate' && p === 'G') || (p === 'D' && act === 'pivot')) { const cur = p === 'G' ? (ORD.G.to != null ? ORD.G.to : b.turret) : (ORD.D.to != null ? ORD.D.to : b.facing); h += `<div class="popx2" style="display:flex;align-items:center;gap:10px"><button onclick="setTo('${p}',${(cur + 5) % 6})">◀ ${L('左へ', 'Left')}</button><b style="min-width:3.5em;text-align:center;font-size:1.2em">${GB.SECTOR_NAME[GB.SECTORS[cur]]}</b><button onclick="setTo('${p}',${(cur + 1) % 6})">${L('右へ', 'Right')} ▶</button></div>`; }
     if (['fire', 'rotfire', 'coax', 'bow', 'aa', 'sub'].includes(act)) {
-      h += `<div class="popx2">目標 ${targetSelect(p)}</div>`;
-      if (['coax', 'bow', 'aa', 'sub'].includes(act)) h += `<div class="minis">${miniMap('前進射撃: 撃つゾーンを押す（灰色は撃てない）', 'zone', (s, r) => ORD[p].target === `z:${s}:${r}`, (s, r) => `setTarget('${p}','z:${s}:${r}')`, (s, r) => zoneOk(act, s, r))}</div>`;
+      h += `<div class="popx2">${L('目標', 'Target')} ${targetSelect(p)}</div>`;
+      if (['coax', 'bow', 'aa', 'sub'].includes(act)) h += `<div class="minis">${miniMap(L('前進射撃: 撃つゾーンを押す（灰色は撃てない）', 'Advancing fire: click a zone (grey = cannot)'), 'zone', (s, r) => ORD[p].target === `z:${s}:${r}`, (s, r) => `setTarget('${p}','z:${s}:${r}')`, (s, r) => zoneOk(act, s, r))}</div>`;
       if (p === 'G' && typeof ORD.G.target === 'number') {
         const u = b.units.find(x => x.id === ORD.G.target);
-        if (u && !INFU(u) && u.cls !== 'TRUCK') h += `<label><input type="checkbox" ${ORD.G.track ? 'checked' : ''} onchange="ORD.G.track=this.checked;render()"> 履帯を狙う（当たれば動けなくなる）</label>`;
+        if (u && !INFU(u) && u.cls !== 'TRUCK') h += `<label><input type="checkbox" ${ORD.G.track ? 'checked' : ''} onchange="ORD.G.track=this.checked;render()"> ${L('履帯を狙う（当たれば動けなくなる）', 'Aim for track (a hit immobilizes)')}</label>`;
         const ld = (ORD.L && ORD.L.act === 'change' && ORD.L.ammo) || b.load;
-        if (u && ld) { const hh = E.hitChance(u, ld, { cmdDirect: ORD.C.act === 'dirfire', track: !!ORD.G.track, rotated: ORD.G.act === 'rotfire' ? rotCount(b, u) : 0, moving: ['fwd', 'fwdHD', 'rev', 'revHD'].includes(ORD.D.act), pivoted: ORD.D.act === 'pivot' }); h += ` <span class="acc">${hh.inf ? '撃破の見込み' : '命中の見込み'} ${hh.note ? '撃てない' : hh.chance + '%'}</span>`; }
+        if (u && ld) { const hh = E.hitChance(u, ld, { cmdDirect: ORD.C.act === 'dirfire', track: !!ORD.G.track, rotated: ORD.G.act === 'rotfire' ? rotCount(b, u) : 0, moving: ['fwd', 'fwdHD', 'rev', 'revHD'].includes(ORD.D.act), pivoted: ORD.D.act === 'pivot' }); h += ` <span class="acc">${hh.inf ? L('撃破の見込み', 'To kill') : L('命中の見込み', 'To hit')} ${hh.note ? L('撃てない', 'cannot fire') : hh.chance + '%'}</span>`; }
       }
     }
     if (p === 'L' && act === 'change') { if (!ORD.L.ammo) ORD.L.ammo = avail[0]; h += `<div class="opts big">${avail.map(a => `<button class="${ORD.L.ammo === a ? 'on' : ''}" onclick="ORD.L.ammo='${a}';render()">${AW[a]}</button>`).join('')}</div>`; }
     if (p === 'A' && act === 'swap') { const list = ['C', 'G', 'L', 'D'].filter(q => g.crew[q].status !== 'ok'); if (!ORD.A.to) ORD.A.to = list[0]; h += `<div class="opts big">${list.map(q => `<button class="${ORD.A.to === q ? 'on' : ''}" onclick="ORD.A.to='${q}';render()">${POSN[q]}</button>`).join('')}</div>`; }
-    if (p === 'L' && (t.fam === 'V' || (t.fam === 'VI' && !ORD.hatch.L))) { const cur = GB.SECTORS.indexOf(b.loaderLook || GB.SECTORS[b.turret]); h += `<div class="popx2">見る方向 <select onchange="E.G.bb.loaderLook=GB.SECTORS[+this.value];render()">${sectorOpts(cur)}</select></div>`; }
+    if (p === 'L' && (t.fam === 'V' || (t.fam === 'VI' && !ORD.hatch.L))) { const cur = GB.SECTORS.indexOf(b.loaderLook || GB.SECTORS[b.turret]); h += `<div class="popx2">${L('見る方向', 'Looks')} <select onchange="E.G.bb.loaderLook=GB.SECTORS[+this.value];render()">${sectorOpts(cur)}</select></div>`; }
   } else { POP = null; el.style.display = 'none'; return; }
-  h += `<div style="text-align:right;margin-top:8px"><button class="go" style="min-width:8em" onclick="POP=null;render()">決定</button></div>`;
+  h += `<div style="text-align:right;margin-top:8px"><button class="go" style="min-width:8em" onclick="POP=null;render()">${L('決定', 'OK')}</button></div>`;
   el.innerHTML = h; el.style.display = 'block';
 }
 function pickOrd(p, v) { setOrd(p, v); const more = ['fire', 'rotfire', 'coax', 'bow', 'aa', 'sub', 'rotate', 'pivot', 'change', 'swap'].includes(v); if (!more) { POP = null; render(); } }
@@ -454,29 +458,29 @@ function toggleHatch(p) { const g = E.G; if (g.phase === 'battle') { ensureOrder
 // ===== 下の操作 =====
 function renderOps() {
   const g = E.G; let h = '';
-  if (PLAY) { $('ops').innerHTML = `<span class="small wide">ログの中のボタンで進めます</span>`; renderPlayBtn(); return; }
+  if (PLAY) { $('ops').innerHTML = `<span class="small wide">${L('ログの中のボタンで進めます', 'Use the button in the log')}</span>`; renderPlayBtn(); return; }
   renderPlayBtn();
   if (g.phase === 'week' || g.phase === 'debrief') {
-    h = g.pending === 'extra' ? `<button class="go wide" onclick="doNext()">続ける（この週にまだ戦闘があるか）</button>` : `<button class="go" onclick="doNext()">次の週へ</button><button onclick="doNextCombat()">出撃まで進む</button>`;
+    h = g.pending === 'extra' ? `<button class="go wide" onclick="doNext()">${L('続ける（この週にまだ戦闘があるか）', 'Continue (more combat this week?)')}</button>` : `<button class="go" onclick="doNext()">${L('次の週へ', 'Next week')}</button><button onclick="doNextCombat()">${L('出撃まで進む', 'Advance to next combat')}</button>`;
   } else if (g.phase === 'move') {
     const d = g.day, m = d.map, cur = m.areas[m.cur];
     const nearOk = SEL != null && (d.advChoice ? d.advChoice.includes(SEL) : E.neighbors(cur).some(a => a.id === SEL));
     const area = nearOk ? m.areas[SEL] : null;
     const canScout = area && !area.res && !area.us;
-    const scoutLabel = area?.res && !area.us ? '偵察済み' : d.freeCheck ? '偵察 無料' : '偵察 15分';
+    const scoutLabel = area?.res && !area.us ? L('偵察済み', 'Scouted') : d.freeCheck ? L('偵察 無料', 'Scout free') : L('偵察 15分', 'Scout 15m');
     const left = d.set - d.time;
-    h = `<span class="small wide">日没まで${left}分。出口は${m.exitWord}（赤い円）${nearOk ? '' : '。隣の区域を押してください'}</span>
-    <label><input type="checkbox" ${ADV ? 'checked' : ''} onchange="ADV=this.checked"> 前進射撃</label>
-    <button class="go" ${nearOk ? '' : 'disabled'} onclick="doEnter()">進入${nearOk ? `（${d.advChoice ? 0 : E.enterTime(cur, m.areas[SEL])}分）` : ''}</button>
+    h = `<span class="small wide">${L(`日没まで${left}分。出口は${m.exitWord}（赤い円）`, `${left} min to sunset. Exit: ${m.exitWord} (red circle)`)}${nearOk ? '' : L('。隣の区域を押してください', '. Click an adjacent area')}</span>
+    <label><input type="checkbox" ${ADV ? 'checked' : ''} onchange="ADV=this.checked"> ${L('前進射撃', 'Advancing fire')}</label>
+    <button class="go" ${nearOk ? '' : 'disabled'} onclick="doEnter()">${L('進入', 'Enter')}${nearOk ? L(`（${d.advChoice ? 0 : E.enterTime(cur, m.areas[SEL])}分）`, ` (${d.advChoice ? 0 : E.enterTime(cur, m.areas[SEL])}m)`) : ''}</button>
     <button ${canScout ? '' : 'disabled'} onclick="doOp('check')">${scoutLabel}</button>
-    <button ${nearOk ? '' : 'disabled'} onclick="doOp('art')">砲兵 15分</button>
-    <button ${nearOk ? '' : 'disabled'} onclick="doOp('air')">航空 30分</button>
-    <button onclick="doOp('res')">補給 60分</button>
-    <button onclick="doEndDay()">今日はここまで</button>`;
+    <button ${nearOk ? '' : 'disabled'} onclick="doOp('art')">${L('砲兵 15分', 'Artillery 15m')}</button>
+    <button ${nearOk ? '' : 'disabled'} onclick="doOp('air')">${L('航空 30分', 'Air strike 30m')}</button>
+    <button onclick="doOp('res')">${L('補給 60分', 'Resupply 60m')}</button>
+    <button onclick="doEndDay()">${L('今日はここまで', 'End the day')}</button>`;
   } else if (g.phase === 'ca') {
-    h = `<span class="small wide">陣地で敵を待つ（車体隠蔽）</span><button class="go" onclick="doCa()">15分待つ</button> <button onclick="doOp('res')">補給 60分</button> <button onclick="doEndDay()">今日はここまで</button>`;
+    h = `<span class="small wide">${L('陣地で敵を待つ（車体隠蔽）', 'Waiting hull down for the enemy')}</span><button class="go" onclick="doCa()">${L('15分待つ', 'Wait 15 min')}</button> <button onclick="doOp('res')">${L('補給 60分', 'Resupply 60m')}</button> <button onclick="doEndDay()">${L('今日はここまで', 'End the day')}</button>`;
   } else if (g.phase === 'battle') {
-    h = `<span class="small wide">敵を押すと主砲の目標と弾が自動で入ります</span><button class="go wide" onclick="doRound()">「かかれ！」（命令を実行）</button>`;
+    h = `<span class="small wide">${L('敵を押すと主砲の目標と弾が自動で入ります', 'Click an enemy: target and ammo are set for you')}</span><button class="go wide" onclick="doRound()">${L('「かかれ！」（命令を実行）', '"Go!" (execute orders)')}</button>`;
   }
   $('ops').innerHTML = h;
 }
@@ -528,12 +532,12 @@ function advDraw() {
   GB.SECTORS.forEach((sec, i) => { const [x, y] = bbPos(i, 2, 0); h += `<text x="${x}" y="${y - 52}" text-anchor="middle" font-size="44" font-weight="bold" fill="#fff" stroke="#000" stroke-width="2" style="pointer-events:none">${GB.SECTOR_NAME[sec]}</text>`; });
   h += `<g transform="translate(${BCX},${BCY})"><rect x="-26" y="-40" width="52" height="76" rx="6" fill="#6b6b5b" stroke="#111" stroke-width="3"/><circle r="19" fill="#4a4a3a" stroke="#111" stroke-width="3"/></g>`;
   const left = ADVN - advSum();
-  inlineBox(`<h2>前進射撃のマーカー</h2>
-  <p>盤の丸を押すと、そこにマーカーを1個置きます（同じ丸に重ねて置けます）。右クリックで1個減らします。灰色の丸には置けません。内側から近・中・遠です。</p>
-  <p><b>残り ${left} 個</b>（全部で ${ADVN} 個）。前進射撃は榴弾を1D6−1発、機銃弾を1D6−1箱使います。</p>
+  inlineBox(`<h2>${L('前進射撃のマーカー', 'Advancing fire markers')}</h2>
+  <p>${L('盤の丸を押すと、そこにマーカーを1個置きます（同じ丸に重ねて置けます）。右クリックで1個減らします。灰色の丸には置けません。内側から近・中・遠です。', 'Click a circle to place a marker there (you can stack them). Right-click removes one. Grey circles cannot take markers. Rings run close, medium, long from the center.')}</p>
+  <p>${L(`<b>残り ${left} 個</b>（全部で ${ADVN} 個）。前進射撃は榴弾を1D6−1発、機銃弾を1D6−1箱使います。`, `<b>${left} left</b> (of ${ADVN}). Advancing fire uses 1D6−1 HE rounds and 1D6−1 boxes of MG ammo.`)}</p>
   <div class="mini"><svg viewBox="0 0 ${BW} ${BH}" style="width:min(480px,90vw)">${h}</svg></div>
-  <p><button onclick="advUndo()">1個戻す</button> <button onclick="advClear()">全部やり直す</button></p>
-  <p><button class="go" onclick="advGo()">進入する</button> <button onclick="closeOver()">戻る</button></p>`);
+  <p><button onclick="advUndo()">${L('1個戻す', 'Undo one')}</button> <button onclick="advClear()">${L('全部やり直す', 'Clear all')}</button></p>
+  <p><button class="go" onclick="advGo()">${L('進入する', 'Enter')}</button> <button onclick="closeOver()">${L('戻る', 'Back')}</button></p>`);
 }
 function advGo() { const [s, noTime] = ADVARG; const z = Object.assign({}, ADVZ); closeOver(); play(() => E.opEnter(s, true, z, noTime), afterAct); }
 // 4.25 朝の弾薬の積み方
@@ -541,14 +545,15 @@ function loadBox() {
   const g = E.G, d = g.day, cap = E.capacity(), sp = d.special;
   const spN = Math.min(cap, sp.HVAP + sp.HEAT + sp.HCBI);
   const specials = E.AMMO.filter(k => k !== 'HE' && k !== 'AP' && sp[k] > 0);
-  inlineBox(`<h2>弾薬を積む</h2>
-  <p>主砲弾は ${cap}発${g.aamg ? '（対空機銃の分 2発少ない）' : ''}。今日手に入った特殊弾: ${specials.length ? specials.map(k => `${AW[k]} ${sp[k]}発`).join('、') : 'なし'}。残りを徹甲弾と榴弾に分けます。</p>
-  <div class="grid"><label>徹甲弾 <input id="lA" type="number" min="0" max="${cap - spN}" value="${d.ammo.AP}" oninput="loadCalc()" style="width:4em"></label><span id="lH"></span></div>
-  <h3>即応弾架（最大8発）</h3><div class="grid">${E.AMMO.filter(k => k === 'HE' || k === 'AP' || sp[k] > 0).map(k => `<label>${AW[k]} <input class="lR" data-k="${k}" type="number" min="0" max="8" value="${d.rack[k] || 0}" style="width:3.5em"></label>`).join('')}</div>
-  <p><button class="go" onclick="loadGo()">これで出撃</button></p>`);
+  inlineBox(`<h2>${L('弾薬を積む', 'Load ammo')}</h2>
+  <p>${L(`主砲弾は ${cap}発${g.aamg ? '（対空機銃の分 2発少ない）' : ''}。今日手に入った特殊弾: ${specials.length ? specials.map(k => `${AW[k]} ${sp[k]}発`).join('、') : 'なし'}。残りを徹甲弾と榴弾に分けます。`,
+    `${cap} main gun rounds${g.aamg ? ' (2 fewer for the AA MG)' : ''}. Special ammo issued today: ${specials.length ? specials.map(k => `${AW[k]} ${sp[k]}`).join(', ') : 'none'}. Split the rest between AP and HE.`)}</p>
+  <div class="grid"><label>${L('徹甲弾', 'AP')} <input id="lA" type="number" min="0" max="${cap - spN}" value="${d.ammo.AP}" oninput="loadCalc()" style="width:4em"></label><span id="lH"></span></div>
+  <h3>${L('即応弾架（最大8発）', 'Ready rack (max 8)')}</h3><div class="grid">${E.AMMO.filter(k => k === 'HE' || k === 'AP' || sp[k] > 0).map(k => `<label>${AW[k]} <input class="lR" data-k="${k}" type="number" min="0" max="8" value="${d.rack[k] || 0}" style="width:3.5em"></label>`).join('')}</div>
+  <p><button class="go" onclick="loadGo()">${L('これで出撃', 'Roll out')}</button></p>`);
   loadCalc();
 }
-function loadCalc() { const d = E.G.day, cap = E.capacity(), sp = d.special; const spN = Math.min(cap, sp.HVAP + sp.HEAT + sp.HCBI); const ap = Math.min(cap - spN, +$('lA').value || 0); $('lH').textContent = `榴弾 ${cap - spN - ap}発（出撃前に ${d.heSpent}発使用済み）`; }
+function loadCalc() { const d = E.G.day, cap = E.capacity(), sp = d.special; const spN = Math.min(cap, sp.HVAP + sp.HEAT + sp.HCBI); const ap = Math.min(cap - spN, +$('lA').value || 0); $('lH').textContent = L(`榴弾 ${cap - spN - ap}発（出撃前に ${d.heSpent}発使用済み）`, `HE ${cap - spN - ap} (${d.heSpent} used before the sortie)`); }
 function loadGo() {
   const rack = {}; document.querySelectorAll('.lR').forEach(i => { rack[i.dataset.k] = +i.value || 0; });
   E.setLoad({ ap: +$('lA').value || 0, rack });
@@ -564,106 +569,106 @@ function doOp(k) {
     if (d.advChoice ? d.advChoice.includes(s) : E.neighbors(cur).some(a => a.id === s)) { SEL = s; render(); }
   });
 }
-function doEndDay() { if (!confirm('今日の作戦を切り上げますか？')) return; play(() => E.debrief(), afterAct); }
+function doEndDay() { if (!confirm(L('今日の作戦を切り上げますか？', "Call off today's operation?"))) return; play(() => E.debrief(), afterAct); }
 function doCa() { play(() => E.caTick(), afterAct); }
 function doRound() { POP = null; const o = ORD || {}; play(() => E.resolveRound(o), afterAct); }
 // 20.31 乗員の技量の合計が35以上なら型を選べる
 function tankChoice() {
   const g = E.G; if (E.crewSum() < 35) return '';
   const T = GB.AVAIL(g.y, g.m), ids = [...new Set(Object.values(T).flatMap(v => GB.AVAIL_NOTE[v] ? GB.AVAIL_NOTE[v].map(x => x[1]) : [v]))];
-  return `<p>乗員の技量の合計が${E.crewSum()}（35以上）なので、型を選べます: <select onchange="if(this.value){E.takeTank(this.value);refitAfter()}"><option value="">型を選ぶ</option>${ids.map(i => `<option value="${i}">${GB.PZ[i].name}</option>`).join('')}</select></p>`;
+  return `<p>${L(`乗員の技量の合計が${E.crewSum()}（35以上）なので、型を選べます`, `Crew ratings total ${E.crewSum()} (35+), so you may choose a model`)}: <select onchange="if(this.value){E.takeTank(this.value);refitAfter()}"><option value="">${L('型を選ぶ', 'Choose a model')}</option>${ids.map(i => `<option value="${i}">${GB.PZ[i].name}</option>`).join('')}</select></p>`;
 }
 function refitBox(weeks) {
-  inlineBox(`<h2>再編 — ${weeks}週間</h2><p>大隊は後方で補充と再編に入りました。今の戦車: ${E.pz().name}。新しい戦車を申請できます（受け取るかどうかは来てから決められます）。</p>${tankChoice()}<p><button onclick="refitRequest()">新しい戦車を申請</button> <button class="go" onclick="refitKeep()">今の戦車のまま</button></p>`);
+  inlineBox(`<h2>${L(`再編 — ${weeks}週間`, `Refit — ${weeks} week${weeks === 1 ? '' : 's'}`)}</h2><p>${L(`大隊は後方で補充と再編に入りました。今の戦車: ${E.pz().name}。新しい戦車を申請できます（受け取るかどうかは来てから決められます）。`, `The battalion is out of the line for replacements and refit. Current tank: ${E.pz().name}. You may request a new tank (you decide whether to take it when it arrives).`)}</p>${tankChoice()}<p><button onclick="refitRequest()">${L('新しい戦車を申請', 'Request a new tank')}</button> <button class="go" onclick="refitKeep()">${L('今の戦車のまま', 'Keep this tank')}</button></p>`);
 }
 function refitRequest() {
   const id = E.requestTank();
-  inlineBox(`<h2>再編</h2><p>回ってきた戦車: <b>${GB.PZ[id].name}</b>（${GB.GUN[GB.PZ[id].gun].name}）。今の戦車: ${E.pz().name}。</p><p><button class="go" onclick="E.takeTank('${id}');refitAfter()">受け取る</button> <button onclick="refitKeep()">今の戦車のまま</button></p>`);
+  inlineBox(`<h2>${L('再編', 'Refit')}</h2><p>${L(`回ってきた戦車: <b>${GB.PZ[id].name}</b>（${GB.GUN[GB.PZ[id].gun].name}）。今の戦車: ${E.pz().name}。`, `Tank offered: <b>${GB.PZ[id].name}</b> (${GB.GUN[GB.PZ[id].gun].name}). Current tank: ${E.pz().name}.`)}</p><p><button class="go" onclick="E.takeTank('${id}');refitAfter()">${L('受け取る', 'Accept')}</button> <button onclick="refitKeep()">${L('今の戦車のまま', 'Keep this tank')}</button></p>`);
 }
 // 20.3 今の戦車のままでも、シュルツェンと対空機銃は振り直せる
 function refitKeep() { E.rollFittings(); refitAfter(); }
 function refitAfter() {
   const g = E.G;
   const msg = [];
-  if (g.schurzen.T) msg.push(`シュルツェン（${g.schurzen.H ? '車体と砲塔' : '砲塔'}）が付いた。`);
-  if (g.aamgAvail) { inlineBox(`<h2>再編</h2><p>${msg.join('')}対空機銃（MG34）を付けられます。付けると主砲弾が2発減ります。</p><p><button class="go" onclick="E.G.aamg=true;closeOver();save()">付ける</button> <button onclick="E.G.aamg=false;closeOver();save()">付けない</button></p>`); return; }
-  if (msg.length) showLine(msg.join(''));
+  if (g.schurzen.T) msg.push(L(`シュルツェン（${g.schurzen.H ? '車体と砲塔' : '砲塔'}）が付いた。`, `Schürzen fitted (${g.schurzen.H ? 'hull and turret' : 'turret'}).`));
+  if (g.aamgAvail) { inlineBox(`<h2>${L('再編', 'Refit')}</h2><p>${msg.join(L('', ' '))}${L('対空機銃（MG34）を付けられます。付けると主砲弾が2発減ります。', `${msg.length ? ' ' : ''}You may mount an AA MG (MG 34). It costs 2 main gun rounds.`)}</p><p><button class="go" onclick="E.G.aamg=true;closeOver();save()">${L('付ける', 'Mount it')}</button> <button onclick="E.G.aamg=false;closeOver();save()">${L('付けない', 'No thanks')}</button></p>`); return; }
+  if (msg.length) showLine(msg.join(L('', ' ')));
   closeOver(); save();
 }
 function closeOver() { const lb = $('lb'); if (lb) lb.remove(); $('over').style.display = 'none'; render(); }
 // ===== レポート（戦闘報告用紙の形）=====
 var REPORTS = [];
-const REPORT_SKIP = /物陰に隠れ|戦場から退いた|押し出された|かすめた/;
+const REPORT_SKIP = /物陰に隠れ|戦場から退いた|押し出された|かすめた|gone to ground|withdraws from the field|pushed out of|narrowly misses a friendly|screams past overhead/;
 function reportHtml(R) {
   const count = (o, keys) => keys.reduce((n, k) => n + (o[k] || 0), 0);
   const all = Object.keys(GB.UNIT);
   const g = vp => all.filter(k => GB.UNIT[k].vp === vp && !['LW', 'MG', 'TRUCK', 'Recon'].includes(k) && !k.startsWith('ATG'));
-  const rows = [['歩兵、機関銃、肉薄攻撃、トラック', 1, ['LW', 'MG', 'TRUCK', 'CLOSE']], ['偵察車', 2, ['Recon']], ['対戦車砲', 4, all.filter(k => k.startsWith('ATG'))], ['JS戦車', 13, g(13)], ['KV-85、JSU、SU-100', 11, g(11)], ['KV、シャーマン76、ウルヴァリン、SU-122、SU-152', 9, g(9)], ['T-34/85、シャーマン75、チャーチル、SU-85', 7, g(7)], ['マチルダ、T-34、リー、SU-76、バレンタイン', 6, g(6)], ['そのほかの戦車・自走砲', 4, g(4)]];
+  const rows = [[L('歩兵、機関銃、肉薄攻撃、トラック', 'Infantry, MG, close assault, truck'), 1, ['LW', 'MG', 'TRUCK', 'CLOSE']], [L('偵察車', 'Recon vehicle'), 2, ['Recon']], [L('対戦車砲', 'AT gun'), 4, all.filter(k => k.startsWith('ATG'))], [L('JS戦車', 'JS tank'), 13, g(13)], [L('KV-85、JSU、SU-100', 'KV-85, JSU, SU-100'), 11, g(11)], [L('KV、シャーマン76、ウルヴァリン、SU-122、SU-152', 'KV, Sherman 76, Wolverine, SU-122, SU-152'), 9, g(9)], [L('T-34/85、シャーマン75、チャーチル、SU-85', 'T-34/85, Sherman 75, Churchill, SU-85'), 7, g(7)], [L('マチルダ、T-34、リー、SU-76、バレンタイン', 'Matilda, T-34, Lee, SU-76, Valentine'), 6, g(6)], [L('そのほかの戦車・自走砲', 'Other tanks and SP guns'), 4, g(4)]];
   let cells = '';
   for (let h = 5; h < 20; h++) { cells += `<tr><th>${String(h).padStart(2, '0')}00</th>`; for (let q = 0; q < 4; q++) { const m = h * 60 + q * 15; const off = m < R.rise || m >= R.set; const pre = !off && m < R.start; const used = !off && m >= R.start && m < R.end; cells += `<td class="${off ? 'off' : pre ? 'pre' : used ? 'used' : ''}"></td>`; } cells += `</tr>`; }
   const log = R.log.filter(x => !REPORT_SKIP.test(x.t)).map(x => `<div class="${x.c || ''}">${esc(x.t)}</div>`).join('');
   return `<section class="aar"><h1>After Action Report</h1>
-  <table class="top"><tr><td><b>日付</b> ${esc(R.date)}<br><b>戦車の名前</b> ${esc(R.tankName)}<br><b>戦車の型</b> ${esc(R.model)}<br><b>シナリオ</b> ${{ A: '進撃', B: '会戦', C: '反撃' }[R.sc]} / 予想される抵抗 ${R.res}<br><b>移動盤</b> ${R.board}<br><b>天候</b> ${esc(R.weather)}<br><b>対空機銃</b> ${R.aamg ? 'あり' : 'なし'} <b>シュルツェン</b> 砲塔${R.schurzen.T ? 'あり' : 'なし'}・車体${R.schurzen.H ? 'あり' : 'なし'}</td>
-  <td><table class="grid"><tr><th>乗員</th><th>名前</th><th>技量</th><th></th></tr>${R.crew.map(m => `<tr><td>${POSN[m.pos]}${m.pos === 'C' ? '（' + GB.RANKS[R.rank] + '）' : ''}</td><td>${esc(m.name)}</td><td>${m.rating}</td><td>${m.status === 'ok' ? '' : { kia: '戦死', out: '負傷', home: '送還', uncon: '気絶' }[m.status] || ''}</td></tr>`).join('')}</table></td></tr></table>
-  <div class="cols"><div><h2>時間</h2><table class="time">${cells}</table><p class="small">灰=日の出前・日没後、斜線=開始前、黒=使った時間<br>開始 ${clockStr(R.start)} / 終了 ${clockStr(R.end)}</p></div>
-  <div><h2>弾薬（残り）</h2><table class="grid"><tr><td>機銃弾 (30)</td><td>${R.mg}</td></tr><tr><td>MP40 (6)</td><td>${R.mp40}</td></tr><tr><td>発煙手榴弾 (4)</td><td>${R.grenades}</td></tr><tr><td>ペリスコープ (4)</td><td>${R.periscopes}</td></tr>${E.AMMO.map(k => `<tr><td>${AW[k]}</td><td>${R.ammo[k] || 0}</td></tr>`).join('')}</table></div>
-  <div><h2>勝利点</h2><table class="grid"><tr><th></th><th>自分の戦車</th><th>味方</th></tr>${rows.map(r => `<tr><td>${r[0]} (${r[1]})</td><td>${count(R.ko, r[2]) || ''}</td><td>${count(R.fko, r[2]) || ''}</td></tr>`).join('')}<tr><td>陣地 (+2)</td><td>${R.fortT || ''}</td><td>${R.fortF || ''}</td></tr>
-  <tr><td>確保した区域 (1)</td><td colspan="2">${R.areas || ''}</td></tr><tr><td>確保した出口 (10)</td><td colspan="2">${R.exits || ''}</td></tr><tr><td>失った区域 (1)</td><td colspan="2">${R.lostN || ''}</td></tr><tr><td>失った出口 (10)</td><td colspan="2">${R.lostEx || ''}</td></tr><tr><td>味方戦車の損失 (-5)</td><td colspan="2">${R.tanksLost || ''}</td></tr><tr><td>歩兵分隊の損失 (-3)</td><td colspan="2">${R.squadsLost || ''}</td></tr></table>
-  <h2>合計 (×${R.mult.join(' / ×')})</h2><table class="grid"><tr><td>自分の戦車</td><td>${R.your}</td></tr><tr><td>味方</td><td>${R.fr}</td></tr><tr><td>地域</td><td>${R.terr}</td></tr><tr><th>合計</th><th>${R.total} — ${R.win ? '勝ち' : '負け'}</th></tr></table></div></div>
-  <p><b>一日の終わり</b>: ${clockStr(R.end)}${R.breakdown ? ' 故障' : ''}${R.koed ? ' 撃破された' : ''}${R.lead ? ' / 先頭車' : ''} &nbsp; <b>勲章</b>: ${R.medal ? esc(R.medal) : '-'} &nbsp; ${R.promoted ? `<b>昇進</b> &nbsp; ` : ''}<b>戦車の累計</b>: ${R.totalVP}点</p>
-  <h2>戦闘ログ</h2><div class="dlog">${log}</div></section>`;
+  <table class="top"><tr><td><b>${L('日付', 'Date')}</b> ${esc(R.date)}<br><b>${L('戦車の名前', 'Tank name')}</b> ${esc(R.tankName)}<br><b>${L('戦車の型', 'Tank model')}</b> ${esc(R.model)}<br><b>${L('シナリオ', 'Situation')}</b> ${{ A: L('進撃', 'Advance'), B: L('会戦', 'Battle'), C: L('反撃', 'Counterattack') }[R.sc]} / ${L('予想される抵抗', 'expected resistance')} ${R.res}<br><b>${L('移動盤', 'Map board')}</b> ${R.board}<br><b>${L('天候', 'Weather')}</b> ${esc(R.weather)}<br><b>${L('対空機銃', 'AA MG')}</b> ${R.aamg ? L('あり', 'yes') : L('なし', 'no')} <b>${L('シュルツェン', 'Schürzen')}</b> ${L('砲塔', 'turret ')}${R.schurzen.T ? L('あり', 'yes') : L('なし', 'no')}${L('・車体', ', hull ')}${R.schurzen.H ? L('あり', 'yes') : L('なし', 'no')}</td>
+  <td><table class="grid"><tr><th>${L('乗員', 'Crew')}</th><th>${L('名前', 'Name')}</th><th>${L('技量', 'Rating')}</th><th></th></tr>${R.crew.map(m => `<tr><td>${POSN[m.pos]}${m.pos === 'C' ? L('（' + GB.RANKS[R.rank] + '）', ' (' + GB.RANKS[R.rank] + ')') : ''}</td><td>${esc(m.name)}</td><td>${m.rating}</td><td>${m.status === 'ok' ? '' : { kia: L('戦死', 'KIA'), out: L('負傷', 'wounded'), home: L('送還', 'sent home'), uncon: L('気絶', 'unconscious') }[m.status] || ''}</td></tr>`).join('')}</table></td></tr></table>
+  <div class="cols"><div><h2>${L('時間', 'Time')}</h2><table class="time">${cells}</table><p class="small">${L('灰=日の出前・日没後、斜線=開始前、黒=使った時間', 'Grey=dark, hatched=before start, black=used')}<br>${L('開始', 'Start')} ${clockStr(R.start)} / ${L('終了', 'End')} ${clockStr(R.end)}</p></div>
+  <div><h2>${L('弾薬（残り）', 'Ammo left')}</h2><table class="grid"><tr><td>${L('機銃弾', 'MG ammo')} (30)</td><td>${R.mg}</td></tr><tr><td>MP40 (6)</td><td>${R.mp40}</td></tr><tr><td>${L('発煙手榴弾', 'Smoke grenades')} (4)</td><td>${R.grenades}</td></tr><tr><td>${L('ペリスコープ', 'Periscopes')} (4)</td><td>${R.periscopes}</td></tr>${E.AMMO.map(k => `<tr><td>${AW[k]}</td><td>${R.ammo[k] || 0}</td></tr>`).join('')}</table></div>
+  <div><h2>${L('勝利点', 'Victory points')}</h2><table class="grid"><tr><th></th><th>${L('自分の戦車', 'Your tank')}</th><th>${L('味方', 'Friendly')}</th></tr>${rows.map(r => `<tr><td>${r[0]} (${r[1]})</td><td>${count(R.ko, r[2]) || ''}</td><td>${count(R.fko, r[2]) || ''}</td></tr>`).join('')}<tr><td>${L('陣地', 'Fortification')} (+2)</td><td>${R.fortT || ''}</td><td>${R.fortF || ''}</td></tr>
+  <tr><td>${L('確保した区域', 'Areas captured')} (1)</td><td colspan="2">${R.areas || ''}</td></tr><tr><td>${L('確保した出口', 'Exit captured')} (10)</td><td colspan="2">${R.exits || ''}</td></tr><tr><td>${L('失った区域', 'Areas lost')} (1)</td><td colspan="2">${R.lostN || ''}</td></tr><tr><td>${L('失った出口', 'Exits lost')} (10)</td><td colspan="2">${R.lostEx || ''}</td></tr><tr><td>${L('味方戦車の損失', 'Tanks lost')} (-5)</td><td colspan="2">${R.tanksLost || ''}</td></tr><tr><td>${L('歩兵分隊の損失', 'Squads lost')} (-3)</td><td colspan="2">${R.squadsLost || ''}</td></tr></table>
+  <h2>${L('合計', 'Totals')} (×${R.mult.join(' / ×')})</h2><table class="grid"><tr><td>${L('自分の戦車', 'Your tank')}</td><td>${R.your}</td></tr><tr><td>${L('味方', 'Friendly')}</td><td>${R.fr}</td></tr><tr><td>${L('地域', 'Territory')}</td><td>${R.terr}</td></tr><tr><th>${L('合計', 'Total')}</th><th>${R.total} — ${R.win ? L('勝ち', 'Win') : L('負け', 'Loss')}</th></tr></table></div></div>
+  <p><b>${L('一日の終わり', 'Day ended')}</b>: ${clockStr(R.end)}${R.breakdown ? ' ' + L('故障', 'breakdown') : ''}${R.koed ? ' ' + L('撃破された', 'knocked out') : ''}${R.lead ? ' / ' + L('先頭車', 'lead tank') : ''} &nbsp; <b>${L('勲章', 'Decorations')}</b>: ${R.medal ? esc(R.medal) : '-'} &nbsp; ${R.promoted ? `<b>${L('昇進', 'Promoted')}</b> &nbsp; ` : ''}<b>${L('戦車の累計', 'Tank total')}</b>: ${R.totalVP}${L('点', ' VP')}</p>
+  <h2>${L('戦闘ログ', 'Battle log')}</h2><div class="dlog">${log}</div></section>`;
 }
 const REPORT_CSS = `body{font:14px/1.5 'Helvetica Neue',Arial,'Hiragino Sans',sans-serif;color:#111;background:#fff;max-width:980px;margin:0 auto;padding:16px}h1{font-size:30px;text-align:center;margin:4px 0}h2{font-size:15px;margin:10px 0 3px;border-bottom:2px solid #111}table{border-collapse:collapse}.grid td,.grid th{border:1px solid #111;padding:2px 7px;text-align:left}.top{width:100%}.top>tbody>tr>td{vertical-align:top;padding-right:16px}.cols{display:grid;grid-template-columns:auto auto 1fr;gap:18px}.time td,.time th{border:1px solid #111;width:18px;height:15px;font-size:11px;font-weight:normal;padding:0 3px}.time .off{background:#aaa}.time .pre{background:repeating-linear-gradient(45deg,#fff,#fff 3px,#888 3px,#888 5px)}.time .used{background:#222}.small{font-size:12px;color:#444}.dlog div{margin:1px 0}.dlog .bad{color:#b00;font-weight:bold}.dlog .good{color:#070}.dlog .head{font-weight:bold;margin-top:8px;border-top:1px solid #999;padding-top:3px}.dlog .date,.dlog .evening{font-weight:bold;background:#eee;padding:2px 4px}section{page-break-after:always;margin-bottom:30px}@media(max-width:700px){.cols{grid-template-columns:1fr}}`;
 function reportDocument(body) { return `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guderian's Best Report</title><style>${REPORT_CSS}</style></head><body>${body}</body></html>`; }
 function downloadHtml(name, body) { const doc = reportDocument(body); const html = typeof GameReportLimit !== 'undefined' ? GameReportLimit.html(doc, { discard: ['.dlog', '.cols'], history: ['.aar'], summary: '.aar:last-child .top' }) : doc; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = name; a.click(); }
 function saveReport(i, pngButton) {
   const report = REPORTS[i]; if (!report) return;
-  const name = 'guderians_best_report_' + report.date.replace(/[年月]/g, '-').replace(/ 第/, 'w').replace(/週/, '');
+  const name = 'guderians_best_report_' + report.date.replace(/[年月]/g, '-').replace(/ 第/, 'w').replace(/週/, '').replace(/[^\w-]+/g, '_');
   const body = reportHtml(report);
   if (pngButton && typeof ReportImage !== 'undefined') return ReportImage.download(reportDocument(body), name, pngButton);
   downloadHtml(name + '.html', body);
 }
 function saveLastReport(pngButton) { return saveReport(REPORTS.length - 1, pngButton); }
-function saveAllReports() { if (!REPORTS.length) return alert('まだレポートがありません'); downloadHtml('guderians_best_campaign.html', REPORTS.map(reportHtml).join('')); }
+function saveAllReports() { if (!REPORTS.length) return alert(L('まだレポートがありません', 'No reports yet')); downloadHtml('guderians_best_campaign.html', REPORTS.map(reportHtml).join('')); }
 function showReportPreview(report) {
   const overlay = $('over');
-  overlay.innerHTML = `<div class="box report-preview"><p><button class="go" data-close-report>閉じる</button> <button data-save-game>セーブファイルを保存</button></p><iframe sandbox title="戦闘報告"></iframe></div>`;
+  overlay.innerHTML = `<div class="box report-preview"><p><button class="go" data-close-report>${L('閉じる', 'Close')}</button> <button data-save-game>${L('セーブファイルを保存', 'Save game file')}</button></p><iframe sandbox title="${L('戦闘報告', 'After Action Report')}"></iframe></div>`;
   overlay.querySelector('iframe').srcdoc = reportDocument(reportHtml(report));
   overlay.querySelector('[data-close-report]').onclick = () => { overlay.style.display = 'none'; };
   overlay.querySelector('[data-save-game]').onclick = () => exportGameFile();
   overlay.style.display = 'flex';
 }
-function autosaveMessage(saved) { if (saved === undefined) return ''; return `<p role="status">${saved ? '自動保存しました。同じブラウザの開始画面で「ブラウザの自動保存から再開」を選べます。' : '自動保存できませんでした。'}</p>`; }
+function autosaveMessage(saved) { if (saved === undefined) return ''; return `<p role="status">${saved ? L('自動保存しました。同じブラウザの開始画面で「ブラウザの自動保存から再開」を選べます。', 'Autosaved. Choose Resume browser autosave on the start screen.') : L('自動保存できませんでした。', 'Could not autosave.')}</p>`; }
 function showDebrief(r, saved) {
   keepJudge();
   const report = r.report && { ...r.report, log: ALLLOG.slice(DAYSTART) };
   if (report) REPORTS.push(report);
   const g = E.G;
-  inlineBox(`<h2>${r.ko ? '戦車を失った' : '夕方の報告'}</h2>
-  <p>戦車の戦果: ${r.your} / 味方: ${r.fr} / 地域: ${r.terr}</p><p><b>合計 ${r.total}点 — ${r.win ? '今日は勝った' : '今日は負けた'}</b></p>
-  ${r.ko ? `<p>新しい戦車: ${E.pz().name}</p>` : ''}${r.promoted ? `<p style="color:var(--good)">昇進した！ ${GB.RANKS[g.rank]}</p>` : ''}${r.medal ? `<p style="color:var(--good)">🎖 ${r.medal}</p>` : ''}
-  ${g.medals.length ? `<p style="color:var(--mute);font-size:.9em">勲章: ${esc(g.medals.join('、'))}</p>` : ''}
+  inlineBox(`<h2>${r.ko ? L('戦車を失った', 'Tank lost') : L('夕方の報告', 'Evening report')}</h2>
+  <p>${L('戦車の戦果', 'Your tank')}: ${r.your} / ${L('味方', 'Friendly forces')}: ${r.fr} / ${L('地域', 'Territory')}: ${r.terr}</p><p><b>${L(`合計 ${r.total}点`, `Total ${r.total} VP`)} — ${r.win ? L('今日は勝った', 'A victory today') : L('今日は負けた', 'A defeat today')}</b></p>
+  ${r.ko ? `<p>${L('新しい戦車', 'New tank')}: ${E.pz().name}</p>` : ''}${r.promoted ? `<p style="color:var(--good)">${L('昇進した！', 'Promoted!')} ${GB.RANKS[g.rank]}</p>` : ''}${r.medal ? `<p style="color:var(--good)">🎖 ${r.medal}</p>` : ''}
+  ${g.medals.length ? `<p style="color:var(--mute);font-size:.9em">${L('勲章', 'Medals')}: ${esc(g.medals.join(L('、', ', ')))}</p>` : ''}
   ${autosaveMessage(saved)}
-  <p><button class="go" onclick="closeOver()">続ける</button> <button onclick="saveLastReport()">レポート HTML</button> <button onclick="saveLastReport(this)">レポート JPEG</button></p>`);
+  <p><button class="go" onclick="closeOver()">${L('続ける', 'Continue')}</button> <button onclick="saveLastReport()">${L('レポート HTML', 'Report HTML')}</button> <button onclick="saveLastReport(this)">${L('レポート JPEG', 'Report PNG')}</button></p>`);
   if (report) showReportPreview(report);
 }
 function showOver(saved) {
   const g = E.G, o = g.over; if (!o) return;
-  const kills = Object.keys(g.kills).map(k => `${k === 'CLOSE' ? '肉薄攻撃' : E.unitName({ type: k })} ×${g.kills[k]}`).join('、') || 'なし';
-  const reports = REPORTS.length ? `<button onclick="saveLastReport()">最後のレポート HTML</button> <button onclick="saveAllReports()">レポート一式</button> ` : '';
-  inlineBox(`<h2>${o.win ? '戦いの終わり' : '戦いの終わり'}</h2><p>${esc(o.why)}</p><p>出撃 ${g.days}日、戦闘 ${g.battles}回、累計 ${g.totalVP}点</p><p>撃破: ${esc(kills)}</p>${g.medals.length ? `<p>勲章: ${esc(g.medals.join('、'))}</p>` : ''}
+  const kills = Object.keys(g.kills).map(k => `${k === 'CLOSE' ? L('肉薄攻撃', 'Close assault') : E.unitName({ type: k })} ×${g.kills[k]}`).join(L('、', ', ')) || L('なし', 'none');
+  const reports = REPORTS.length ? `<button onclick="saveLastReport()">${L('最後のレポート HTML', 'Last report HTML')}</button> <button onclick="saveAllReports()">${L('レポート一式', 'All reports')}</button> ` : '';
+  inlineBox(`<h2>${o.win ? L('戦いの終わり', 'The end') : L('戦いの終わり', 'The end')}</h2><p>${esc(o.why)}</p><p>${L(`出撃 ${g.days}日、戦闘 ${g.battles}回、累計 ${g.totalVP}点`, `${g.days} days in action, ${g.battles} battles, ${g.totalVP} VP`)}</p><p>${L('撃破', 'Kills')}: ${esc(kills)}</p>${g.medals.length ? `<p>${L('勲章', 'Medals')}: ${esc(g.medals.join(L('、', ', ')))}</p>` : ''}
   ${autosaveMessage(saved)}
-  <p>${o.canContinue ? `<button class="go" onclick="E.continueAsReplacement();closeOver();save()">次の車長として続ける</button> ` : ''}${reports}<button onclick="try{localStorage.removeItem('gb_save')}catch(e){};location.reload()">最初から</button></p>`);
+  <p>${o.canContinue ? `<button class="go" onclick="E.continueAsReplacement();closeOver();save()">${L('次の車長として続ける', 'Continue as the replacement')}</button> ` : ''}${reports}<button onclick="try{localStorage.removeItem('gb_save')}catch(e){};location.reload()">${L('最初から', 'New campaign')}</button></p>`);
 }
 function helpBox() {
   $('over').style.display = 'flex';
-  $('over').innerHTML = `<div class="box"><h2>遊び方</h2>
-  <p><b>週</b>: 「次の週へ」を押すと、その週に戦闘があるかを決めます。戦闘のあとは「続ける」で、同じ週にまた戦闘があるかを決めます。</p>
-  <p><b>移動盤</b>: 隣の区域を押して、進入・偵察・砲兵・航空支援を選びます。赤い円の区域が今日の出口です。灰色は町、緑は森、黒い四角のある所は村、ない所は農地です。</p>
-  <p><b>戦闘盤</b>: 真ん中が自分の戦車です。敵は6つのセクターと3つの距離にいます。見つけた敵を押すと、砲手の目標と弾の種類が自動で入ります。戦車・自走砲には徹甲弾、歩兵・対戦車砲・トラックには榴弾です。</p>
-  <p><b>戦車</b>: 盤の下に乗員5人の命令のボタンがあります。ハッチの開閉もここです。</p>
-  <p><b>コツ</b>: 種類の分からない敵は強い型として扱われます。早く見つけて識別すると、弱い型だと分かることが多いです。敵戦車の正面は硬く、側面や背面は柔らかいです。</p>
-  <p><button class="go" onclick="closeOver()">閉じる</button></p></div>`;
+  $('over').innerHTML = `<div class="box"><h2>${L('遊び方', 'How to play')}</h2>
+  <p>${L('<b>週</b>: 「次の週へ」を押すと、その週に戦闘があるかを決めます。戦闘のあとは「続ける」で、同じ週にまた戦闘があるかを決めます。', '<b>Weeks</b>: Next week checks whether there is combat that week. After a battle, Continue checks whether there is more combat in the same week.')}</p>
+  <p>${L('<b>移動盤</b>: 隣の区域を押して、進入・偵察・砲兵・航空支援を選びます。赤い円の区域が今日の出口です。灰色は町、緑は森、黒い四角のある所は村、ない所は農地です。', "<b>Map</b>: click an adjacent area, then choose Enter, Scout, Artillery or Air strike. The area in the red circle is today's exit. Grey is town, green is woods, areas with a black square are villages, the rest farmland.")}</p>
+  <p>${L('<b>戦闘盤</b>: 真ん中が自分の戦車です。敵は6つのセクターと3つの距離にいます。見つけた敵を押すと、砲手の目標と弾の種類が自動で入ります。戦車・自走砲には徹甲弾、歩兵・対戦車砲・トラックには榴弾です。', "<b>Battlefield</b>: your tank is in the center. Enemies occupy six sectors at three ranges. Click a spotted enemy to set the gunner's target and ammo: AP for tanks and SP guns, HE for infantry, AT guns and trucks.")}</p>
+  <p>${L('<b>戦車</b>: 盤の下に乗員5人の命令のボタンがあります。ハッチの開閉もここです。', '<b>Tank</b>: order buttons for the five crew are below the board, with hatch toggles.')}</p>
+  <p>${L('<b>コツ</b>: 種類の分からない敵は強い型として扱われます。早く見つけて識別すると、弱い型だと分かることが多いです。敵戦車の正面は硬く、側面や背面は柔らかいです。', '<b>Tips</b>: unidentified enemies are treated as the stronger type. Spot and identify them early; they often turn out weaker. Enemy tank fronts are hard; sides and rears are soft.')}</p>
+  <p><button class="go" onclick="closeOver()">${L('閉じる', 'Close')}</button></p></div>`;
 }
 function render() {
   const g = E.G; if (!g) return;
