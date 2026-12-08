@@ -83,9 +83,9 @@
     let home = null;
     function popOut() {
       if (popup && !popup.closed) { popup.focus(); return; }
-      // 翻訳の準備はクリックしたこの画面でしかできないので、ここで両方向を用意しておく
-      void translatorFor('ja', 'en');
-      void translatorFor('en', 'ja');
+      // 翻訳の準備はクリックしたこの画面でしかできないので、ここで全部の組み合わせを用意しておく
+      for (const from of SUPPORTED) for (const to of SUPPORTED) if (from !== to) void translatorFor(from, to);
+      void detectorReady();
       const w = window.open('', 'was-room-chat-window', 'popup,width=460,height=680');
       if (!w) { status.textContent = tr('別窓を開けませんでした。ポップアップを許可してください。', 'Could not open a window. Please allow pop-ups.'); return; }
       popup = w;
@@ -121,10 +121,43 @@
     // 送る時に訳して「原文 + 区切り + 訳文」で送るので、受け取る側は Chrome でなくても読める。
     // 送る側が訳せなかった発言は、受け取る側の Chrome で訳す。どちらも使えない時は原文のまま。
     const SEP = '\u2063';
-    const myLang = tr('ja', 'en');
+    const SUPPORTED = ['ja', 'en', 'it'];
+    // \u8a00\u8a9e\u5207\u66ff\u30dc\u30bf\u30f3\u3067\u9014\u4e2d\u304b\u3089\u5909\u3048\u3066\u3082\u3001\u3053\u3061\u3089\u3082\u8ffd\u5f93\u3059\u308b\uff08\u6bce\u56de\u8aad\u307f\u76f4\u3059\uff09
+    function getMyLang() {
+      try {
+        const g = typeof LANG !== 'undefined' ? LANG : null;
+        if (SUPPORTED.includes(g)) return g;
+      } catch (e) {}
+      const d = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
+      return SUPPORTED.includes(d) ? d : 'ja';
+    }
+    let myLang = getMyLang();
     const translators = {};
-    function langOf(text) {
-      return /[\u3040-\u30ff\u3400-\u9fff]/.test(text) ? 'ja' : 'en';
+    let detectorPromise = null;
+    function detectorReady() {
+      if (!('LanguageDetector' in self)) return Promise.resolve(null);
+      if (!detectorPromise) {
+        detectorPromise = self.LanguageDetector.create()
+          .catch(() => { detectorPromise = null; return null; });
+      }
+      return detectorPromise;
+    }
+    function langGuess(text) {
+      if (/[\u3040-\u30ff\u3400-\u9fff]/.test(text)) return 'ja';
+      return null;
+    }
+    async function langOf(text) {
+      const g = langGuess(text);
+      if (g) return g;
+      const d = await detectorReady();
+      if (!d) return 'en';
+      try {
+        const results = await d.detect(text);
+        for (const r of results || []) {
+          if (SUPPORTED.includes(r.detectedLanguage)) return r.detectedLanguage;
+        }
+      } catch (e) {}
+      return 'en';
     }
     function translatorFor(from, to) {
       if (!('Translator' in self)) return Promise.resolve(null);
@@ -135,31 +168,61 @@
       }
       return translators[key];
     }
-    async function translateText(text, to) {
-      const from = langOf(text);
+    async function translateFromTo(text, from, to) {
       if (from === to) return null;
       try {
         const t = await translatorFor(from, to);
         if (!t) return null;
         const out = (await t.translate(text)).trim();
         return out && out !== text ? out : null;
-      } catch {
+      } catch (e) {
         return null;
       }
+    }
+    async function translateText(text, to) {
+      const from = await langOf(text);
+      return translateFromTo(text, from, to);
     }
     function showPair(row, main, sub, label) {
       row.querySelector('.was-room-chat-text').textContent = main;
       row.querySelector('.was-room-chat-original')?.remove();
       if (sub) row.append(element('span', 'was-room-chat-original', label + sub));
     }
+    const ORIGINAL_LABEL = { ja: '原文: ', en: 'Original: ', it: 'Originale: ' };
+    const TRANSLATION_LABEL = { ja: '訳: ', en: 'Translation: ', it: 'Traduzione: ' };
+    const originalLabel = () => ORIGINAL_LABEL[myLang] || ORIGINAL_LABEL.en;
+    const translationLabel = () => TRANSLATION_LABEL[myLang] || TRANSLATION_LABEL.en;
     async function translateRow(row, text) {
       const out = await translateText(text, myLang);
-      if (out) { showPair(row, out, text, tr('原文: ', 'Original: ')); waitingRows.delete(row); }
-      else if (langOf(text) !== myLang) waitingRows.add(row);
+      if (out) { showPair(row, out, text, originalLabel()); waitingRows.delete(row); }
+      else {
+        const from = await langOf(text);
+        if (from !== myLang) waitingRows.add(row);
+      }
+    }
+    // 受け取ったメッセージを分解：原文と、言語コード付きの訳文
+    function parseMessage(text) {
+      const parts = String(text).split(SEP);
+      const original = (parts.shift() || '').trim();
+      const translations = {};
+      let legacy = '';
+      for (const part of parts) {
+        const trimmed = part.trim();
+        const match = /^([a-z]{2}):([\s\S]*)$/.exec(trimmed);
+        if (match && SUPPORTED.includes(match[1])) translations[match[1]] = match[2].trim();
+        else if (!legacy) legacy = trimmed;
+      }
+      return { original, translations, legacy };
     }
     // 翻訳の準備（初回のダウンロード）にはクリックなどの操作が要るので、操作があったら訳し直す
     const waitingRows = new Set();
+    let warmedUp = false;
     function retryWaiting() {
+      if (!warmedUp) {
+        warmedUp = true;
+        void detectorReady();
+        for (const from of SUPPORTED) for (const to of SUPPORTED) if (from !== to) void translatorFor(from, to);
+      }
       for (const row of Array.from(waitingRows)) {
         waitingRows.delete(row);
         void translateRow(row, row.dataset.text);
@@ -168,27 +231,41 @@
     document.addEventListener('pointerdown', retryWaiting, true);
     if (!('Translator' in self)) status.textContent = tr('このブラウザでは自動翻訳を使えません（Chrome なら使えます）。', 'Automatic translation is not available in this browser (it works in Chrome).');
 
+    async function showIncomingMessage(row, parsed, mine) {
+      const { original, translations, legacy } = parsed;
+      if (mine) { showPair(row, original, null); return; }
+      const mineTranslation = translations[myLang];
+      if (mineTranslation) { showPair(row, mineTranslation, original, originalLabel()); return; }
+      // 言語コード無しの訳が付いていた場合（旧形式の送信）：相手の言語なら訳扱い
+      if (legacy) {
+        const srcGuess = langGuess(original);
+        if (srcGuess && srcGuess === myLang) { showPair(row, original, legacy, translationLabel()); return; }
+        // 相手の言語を推定し、相手言語で書かれていたら legacy はこちらの言語の可能性が高い
+        const from = await langOf(original);
+        if (from !== myLang) { showPair(row, legacy, original, originalLabel()); return; }
+      }
+      // 訳が無ければ、受け取り側で訳を試みる
+      const from = await langOf(original);
+      if (from === myLang) { showPair(row, original, null); return; }
+      await translateRow(row, original);
+    }
+    // 言語切替で表示し直せるよう、各行の解析結果と所有情報を取っておく
+    const rowInfo = new WeakMap();
     function ingest(incoming) {
       const atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight <= 24;
       for (const message of incoming) {
         if (!Number.isSafeInteger(message.seq) || published.has(message.seq)) continue;
         const row = element('div', 'was-room-chat-message');
-        const cut = String(message.text).indexOf(SEP);
-        const original = cut < 0 ? message.text : message.text.slice(0, cut).trim();
-        const translated = cut < 0 ? '' : message.text.slice(cut + 1).trim();
+        const parsed = parseMessage(message.text);
         row.append(
           element('strong', 'was-room-chat-author', seatName(message.seat) + ' ' + message.name),
-          element('span', 'was-room-chat-text', original)
+          element('span', 'was-room-chat-text', parsed.original)
         );
         row.dataset.seq = String(message.seq);
-        row.dataset.text = original;
+        row.dataset.text = parsed.original;
         const mine = Boolean(room?.seat) && message.seat === room.seat;
-        if (translated) {
-          if (mine || langOf(original) === myLang) showPair(row, original, translated, tr('訳: ', 'Translation: '));
-          else showPair(row, translated, original, tr('原文: ', 'Original: '));
-        } else if (!mine) {
-          void translateRow(row, original);
-        }
+        rowInfo.set(row, { parsed, mine });
+        void showIncomingMessage(row, parsed, mine);
         const following = Array.from(timeline.children).find(item => Number(item.dataset.seq) > message.seq);
         timeline.insertBefore(row, following || null);
         published.add(message.seq);
@@ -200,6 +277,16 @@
       }
       if (atBottom) timeline.scrollTop = timeline.scrollHeight;
     }
+    // 言語切替（🌐ボタン等）を見張って、myLang と表示を更新する
+    new MutationObserver(() => {
+      const next = getMyLang();
+      if (next === myLang) return;
+      myLang = next;
+      for (const row of Array.from(timeline.children)) {
+        const info = rowInfo.get(row);
+        if (info) void showIncomingMessage(row, info.parsed, info.mine);
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
     async function poll() {
       if (!room || polling) return;
@@ -238,10 +325,21 @@
         if (pending?.raw !== text) {
           const clientId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
             byte.toString(16).padStart(2, '0')).join('');
-          // 相手の言語（日本語なら英語、英語なら日本語）に訳して一緒に送る。300文字を超える時は原文だけ
-          const out = await translateText(text, langOf(text) === 'ja' ? 'en' : 'ja');
-          const both = out ? text + ' ' + SEP + out : text;
-          pending = { raw: text, text: both.length <= 300 ? both : text, clientId };
+          // 対応言語（ja・en・it）のうち、自分以外の言語へ訳し、原文と一緒に送る。
+          // 長くなり過ぎたら、まず自分の言語でない訳から順に落とす。
+          const from = await langOf(text);
+          const targets = SUPPORTED.filter(code => code !== from);
+          const parts = [];
+          for (const to of targets) {
+            const out = await translateFromTo(text, from, to);
+            if (out) parts.push(to + ':' + out);
+          }
+          let body = parts.length ? text + SEP + parts.join(SEP) : text;
+          while (body.length > 600 && parts.length) {
+            parts.pop();
+            body = parts.length ? text + SEP + parts.join(SEP) : text;
+          }
+          pending = { raw: text, text: body, clientId };
         }
         const data = await request('/chat', 'POST', { text: pending.text, clientId: pending.clientId });
         ingest([data.message]);

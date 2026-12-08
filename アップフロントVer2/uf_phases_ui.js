@@ -167,6 +167,22 @@ function openCrewModal(grp, canDecide, onDecide) {
   const R = window.INFANTRY_RULES;
   if (!R || !grp) return;
   const facKey = getFactionKey(state.player);
+  // 開く前に、死亡・退却・移送済み兵士が残った古いペアや、
+  // 片方がクルー兵器を持たなくなった（兵器を失った・捨てた・手渡した等）古いペアを一掃する。
+  // これで「拾ったクルー兵器にアシスタントを付けられない」等の詰まりが防げる。
+  if (grp.crewPairs) {
+    for (const key of Object.keys(grp.crewPairs)) {
+      const ownerNum = Number(key);
+      const asstNum = Number(grp.crewPairs[key]);
+      const ownerCard = grp.cards.find(c => c.num === ownerNum);
+      const asstCard = grp.cards.find(c => c.num === asstNum);
+      const ownerDef = ownerCard && R.lookupSoldier(ownerCard, facKey);
+      const alive = card => card && R.isAlive(card);
+      if (!alive(ownerCard) || !alive(asstCard) || !ownerDef?.needsCrew || ownerCard.destroyed) {
+        delete grp.crewPairs[key];
+      }
+    }
+  }
   const orig = Object.assign({}, grp.crewPairs || {});
   let pairs = Object.assign({}, orig);
   let ownerSel = null;   // 選択中の持ち主 card

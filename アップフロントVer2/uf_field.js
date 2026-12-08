@@ -140,6 +140,11 @@ function makeMainGroup(side, group, idx) {
       onGroupClickTerrainPhase(side, idx);
       return;
     }
+    // アクションが選ばれていない間にグループ枠を押したら、拡大表示を開く（兵士カードを押さなくても出る、ユーザーの指示 2026-12-09）
+    if (!state.selectedAction) {
+      if (!group.eliminated && group.cards.length) showGroupOverlay(side, group);
+      return;
+    }
     onGroupClickActionPhase(side, idx);
   });
 
@@ -185,6 +190,18 @@ function makeMainGroup(side, group, idx) {
   // §45.4 バンザイ・チット（目標グループ名）
   const bzTag = group.banzai ? `<span style="color:#f66;margin-left:8px;font-size:12px;font-weight:bold;">${radioText('バンザイ', 'Banzai')}→${group.banzai.name}</span>` : '';
   header.innerHTML = `<span class="gname">GROUP ${group.name}</span>${bzTag}${flankTag}${encTag}${ppTag}${trTag}${fmTag}${shTag}${nightTag}${fpRow}`;
+  // AFV の状態（移動不能・スタン・BOG）は、カードに載らないので、目立つバッジで出す（ユーザーの指示 2026-12-09）
+  const afvBadges = [
+    group._immob && { text: radioText('移動不能', 'Immobilized'), bg: '#c33' },
+    group._stun && { text: radioText(`スタン×${group._stun}`, `Stun×${group._stun}`), bg: '#e70' },
+    group._bog && { text: radioText('BOG', 'Bogged'), bg: '#964' },
+  ].filter(Boolean);
+  for (const badge of afvBadges) {
+    const chip = document.createElement('span');
+    chip.textContent = badge.text;
+    chip.style.cssText = `margin-left:8px;padding:2px 6px;background:${badge.bg};color:#fff;font-size:12px;font-weight:bold;border-radius:3px;border:1px solid #fff;`;
+    header.append(chip);
+  }
   if (group.italianSurrender) {
     const marker = document.createElement('img');
     marker.src = encPath('images/共通マーカー/Surrender Front.gif');

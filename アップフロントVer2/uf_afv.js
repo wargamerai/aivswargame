@@ -155,7 +155,10 @@
   // ===== 使い勝手の小道具 =====
   const R = () => global.INFANTRY_RULES;
   const rncOf = j => { const a = parseInt((j.terrain && j.terrain.range) || '0', 10) || 0; return { abs: a, red: j.terrain.rncColor === '赤', v: j.terrain.rncColor === '赤' ? -a : a }; };
-  const log = t => { try { if (global.ufEvent) global.ufEvent('sys', t); } catch (e) {} };
+  const log = t => {
+    try { if (global.ufEvent) global.ufEvent('sys', t); } catch (e) {}
+    try { if (global.ufReportLog) global.ufReportLog('sys', t); } catch (e) {}
+  };
   function draw() { return typeof ccDrawCard === 'function' ? ccDrawCard(state.currentTurn) : null; }
   function inFreqList(freq, n) {
     if (!freq) return false; const m = String(freq).split('-').map(Number);
