@@ -122,14 +122,16 @@
     // 送る側が訳せなかった発言は、受け取る側の Chrome で訳す。どちらも使えない時は原文のまま。
     const SEP = '\u2063';
     const SUPPORTED = ['ja', 'en', 'it'];
-    const myLang = (() => {
+    // \u8a00\u8a9e\u5207\u66ff\u30dc\u30bf\u30f3\u3067\u9014\u4e2d\u304b\u3089\u5909\u3048\u3066\u3082\u3001\u3053\u3061\u3089\u3082\u8ffd\u5f93\u3059\u308b\uff08\u6bce\u56de\u8aad\u307f\u76f4\u3059\uff09
+    function getMyLang() {
       try {
         const g = typeof LANG !== 'undefined' ? LANG : null;
         if (SUPPORTED.includes(g)) return g;
       } catch (e) {}
       const d = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
       return SUPPORTED.includes(d) ? d : 'ja';
-    })();
+    }
+    let myLang = getMyLang();
     const translators = {};
     let detectorPromise = null;
     function detectorReady() {
@@ -247,6 +249,8 @@
       if (from === myLang) { showPair(row, original, null); return; }
       await translateRow(row, original);
     }
+    // 言語切替で表示し直せるよう、各行の解析結果と所有情報を取っておく
+    const rowInfo = new WeakMap();
     function ingest(incoming) {
       const atBottom = timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight <= 24;
       for (const message of incoming) {
@@ -260,6 +264,7 @@
         row.dataset.seq = String(message.seq);
         row.dataset.text = parsed.original;
         const mine = Boolean(room?.seat) && message.seat === room.seat;
+        rowInfo.set(row, { parsed, mine });
         void showIncomingMessage(row, parsed, mine);
         const following = Array.from(timeline.children).find(item => Number(item.dataset.seq) > message.seq);
         timeline.insertBefore(row, following || null);
@@ -272,6 +277,16 @@
       }
       if (atBottom) timeline.scrollTop = timeline.scrollHeight;
     }
+    // 言語切替（🌐ボタン等）を見張って、myLang と表示を更新する
+    new MutationObserver(() => {
+      const next = getMyLang();
+      if (next === myLang) return;
+      myLang = next;
+      for (const row of Array.from(timeline.children)) {
+        const info = rowInfo.get(row);
+        if (info) void showIncomingMessage(row, info.parsed, info.mine);
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
     async function poll() {
       if (!room || polling) return;
