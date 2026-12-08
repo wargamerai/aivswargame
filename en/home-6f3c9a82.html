@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Operations HQ</title>
+    <!-- アクセス解析（GoatCounter） -->
+    <script data-goatcounter="https://shigerusuzuki.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+    <style>
+        :root {
+            --bg-color: #788161;
+            --panel-bg: #d5d8be;
+            --paper: #efefdf;
+            --text-main: #252d1e;
+            --text-accent: #334028;
+            --text-muted: #475234;
+            --btn-bg: #4e5a3a;
+            --btn-hover: #3f4c30;
+            --btn-ink: #fffdf0;
+            --btn-detail: #e3e9d3;
+            --border-color: #606c4d;
+            --accent-olive: #6c7954;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.045) 0px,
+                rgba(255, 255, 255, 0.045) 1px,
+                transparent 1px,
+                transparent 4px
+            );
+        }
+
+        .container {
+            background-color: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 40px;
+            width: 90%;
+            max-width: 900px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(39, 48, 30, 0.22);
+        }
+
+        h1 {
+            color: var(--text-accent);
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+        }
+
+        .peasant-intro {
+            margin: 0 0 24px;
+            color: var(--text-main);
+        }
+
+        .peasant-intro img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .peasant-intro p {
+            margin: 12px 0 0;
+            line-height: 1.5;
+        }
+
+        .site-note {
+            color: var(--text-muted);
+        }
+
+        .site-note a,
+        .news a {
+            color: var(--text-accent);
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .theater-btn {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            text-decoration: none;
+            background-color: var(--btn-bg);
+            color: var(--btn-ink);
+            padding: 15px 30px;
+            font-size: 1.8em;
+            font-weight: bold;
+            border: 2px solid var(--border-color);
+            border-radius: 2px;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 2px 4px rgba(39, 48, 30, 0.20);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            font-family: inherit;
+            text-align: center;
+        }
+
+        .theater-btn:hover {
+            background-color: var(--btn-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(39, 48, 30, 0.25);
+            color: var(--btn-ink);
+        }
+
+        .theater-btn:focus-visible {
+            outline: 3px solid var(--text-accent);
+            outline-offset: 3px;
+        }
+
+        .theater-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 2px rgba(39, 48, 30, 0.25);
+        }
+
+        .theater-btn span {
+            display: block;
+            font-size: 0.5em;
+            font-weight: normal;
+            color: var(--btn-detail);
+            margin-top: 5px;
+            letter-spacing: 1px;
+            text-transform: none;
+        }
+
+        #online-lobby-entry {
+            padding: 0;
+        }
+
+        #lobby-live {
+            margin: -4px 0 10px; padding: 8px 12px;
+            background: #1d3a2a; border: 1px solid #5fbf7f; border-radius: 6px;
+            color: #e8fff0; font-size: 0.95em; text-align: center;
+        }
+        #lobby-live[hidden] { display: none; }
+        #lobby-live .lobby-live-dot {
+            display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%;
+            background: #5fe08a; vertical-align: middle;
+        }
+
+        #online-lobby-entry img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+        .news {
+            text-align: left;
+            margin-bottom: 20px;
+            background-color: var(--paper);
+            padding: 16px 20px;
+            border-left: 5px solid var(--accent-olive);
+            font-size: 1em;
+            line-height: 1.5;
+        }
+
+        .news h2 {
+            margin: 0 0 8px;
+            color: var(--text-accent);
+            font-size: 1.1em;
+            letter-spacing: 1px;
+        }
+
+        .news h3 {
+            margin: 12px 0 4px;
+            color: var(--text-accent);
+            font-size: 1em;
+        }
+
+        .news ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .container { padding: 16px; width: calc(100% - 32px); box-sizing: border-box; margin: 16px 0; }
+            h1 { font-size: 1.8em; }
+            .theater-btn { font-size: 1.3em; letter-spacing: 1px; }
+        }
+
+        .theater-btn.soon,
+        .theater-btn.soon:hover,
+        .theater-btn.soon:active {
+            background-color: var(--panel-bg);
+            color: var(--text-muted);
+            border: 2px solid var(--border-color);
+            transform: none;
+            box-shadow: 0 2px 4px rgba(39, 48, 30, 0.20);
+            cursor: not-allowed;
+        }
+
+        .theater-btn.soon span {
+            color: var(--text-muted);
+        }
+
+        .theater-btn.has-language-flags { padding-bottom: 22px; }
+
+        .theater-btn .flags {
+            position: absolute;
+            right: 8px;
+            bottom: 6px;
+            display: flex;
+            gap: 3px;
+        }
+        .theater-btn .flags svg {
+            width: 18px;
+            height: 12px;
+            display: block;
+            box-shadow: 0 0 0 1px rgba(0,0,0,0.6);
+        }
+    </style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+</head>
+<body>
+
+<div class="container">
+    <h1>Operations HQ</h1>
+    <section class="peasant-intro" aria-label="Pe@sant">
+        <a href="https://peasant-homepage.savorymedal9.chatgpt.site/?lang=en" data-umami-event="peasant-banner-click">
+            <img src="./peasant-banner-1200.jpg"
+                 srcset="./peasant-banner-720.jpg 720w, ./peasant-banner-1200.jpg 1200w"
+                 sizes="(max-width: 600px) calc(100vw - 66px), (max-width: 1000px) 90vw, 900px"
+                 alt="Pe@sant — Classic board wargames in your browser" width="1200" height="400" fetchpriority="high">
+        </a>
+        <p>I’ve made a new app called Pe@sant. Think of it as a VASSAL-like tabletop that runs in your browser, even on a smartphone. It includes a simple tool for converting VASSAL modules into Pe@sant’s Parcel format, along with a terrain editor for adding the map data that more advanced features need.</p>
+        <p>Pe@sant is designed to make it easier to ask an AI to write JavaScript extensions. The idea is to combine those scripts with terrain data to do things like highlight where a unit can move or automatically resolve combat.</p>
+    </section>
+    <p class="site-note" style="margin:0 0 16px;"><strong>Today's note:</strong> I'm currently building a well-known solitaire game.</p>
+    <p class="site-note" style="margin:0 0 16px;">Note: AI tuning and bug fixing are not finished. The new features are at a playable level for now.<br>You may run into bugs. If you find one, please let us know: <a href="mailto:gbgty203@yahoo.co.jp">gbgty203@yahoo.co.jp</a></p>
+    <p class="site-note" style="margin:-8px 0 16px;">About me: I'm a 60-year-old wargamer in Japan. I have no one to play against, so I made this site to play the wargames I miss, at least against an AI. I made it public in case there are other gamers like me somewhere in the world.</p>
+
+    <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
+    <div class="news" style="margin:0 0 16px;">
+        <h2>Today's Updates</h2>
+        <h3 id="up-front-20261208">December 8 — Up Front</h3>
+        <ul>
+            <li><strong>Up Front ver 2026.12.08-04</strong> — When you host an online match, you can now choose the scenario, which nations attack and defend, and day or night before an opponent joins. The lobby list shows the scenario and nations, so players can see what they are joining. You can still choose “Decide after an opponent joins” and set it up later.</li>
+            <li><strong>Online chat translation (Up Front ver 2026.12.08-03, War at Sea, Wooden Ships &amp; Iron Men)</strong> — Room chat now translates between Japanese and English. Messages you send carry an English or Japanese translation, so your opponent can read them in any browser; messages you receive are shown in your screen's language with the original underneath. Translation uses Chrome's built-in translator; in other browsers, messages from Chrome users still arrive translated. The chat can also be opened in its own window with “Open chat in a window”.</li>
+            <li><strong>Up Front ver 2026.12.08-02</strong> — The action log and chat moved to a side pane to the right of the action buttons. Drag its edge to change the width, or fold it away with the ▶ button. A chime sounds when your opponent sends a message.</li>
+            <li><strong>Up Front ver 2026.12.08-01</strong> — Cards in your hand that you cannot play are now shaded. Black shading marks cards you can never play: Cower cards, cards a scenario disables, and Sniper cards after your sniper has been silenced by a sniper check. Blue shading marks cards you will be able to play later, such as Sniper and Rally cards held back by surprise rules. Hover over a card to see which.</li>
+        </ul>
+        <h3 id="online-and-up-front-20261207">December 6–7 — Online play and Up Front</h3>
+        <ul>
+            <li><strong>Online lobby</strong> — Open the lobby to host, join, or watch a match in War at Sea, Up Front, or Wooden Ships &amp; Iron Men. The host keeps the game tab open during play. In Up Front, the host saves the match on their turn and resumes it in the same browser.</li>
+            <li><strong>Up Front ver 2026.12.07-01</strong> — Collapse the chat history and action log independently. You can still send messages with the chat history closed. In solo play, turn, card, and check messages now appear in order, with malfunction results following the check.</li>
+            <li><strong>Up Front ver 2026.12.07-02</strong> — New scenario OL6 "Iron Fist in the City" from UPFRONT Online Scenarios 1.0. Pick it after Scenario W, or let a campaign draw it. Attacker and defender lineups follow the scenario card for the United States, Britain, France, Germany, Italy, Japan, and the Soviet Union.</li>
+            <li><strong>Up Front scenarios and editors</strong> — Select your country and year for scenario play. Scenario and Challenge lineups take the year into account. Set your country and years for a campaign, then choose the number of battles, opposing countries, scenarios, and the odds of day or night and attack or defense for each year. Export and import campaign and Challenge settings as JSON. The new <a href="../アップフロントVer2/manual/index.html" hreflang="ja">Japanese guides</a> cover scenarios, editors, and online play.</li>
+        </ul>
+    </div>
+
+    <div class="btn-group">
+        <a id="online-lobby-entry" class="theater-btn" href="../online-lobby/">
+            <img src="./online-wargame-lobby-banner.jpg" width="1500" height="500" decoding="async"
+                 alt="Online Wargame Lobby – War at Sea, Up Front, Wooden Ships &amp; Iron Men">
+        </a>
+        <!-- ロビーで募集中・対戦中の部屋の数だけを出す（部屋がない時は出さない。2026-12-08） -->
+        <div id="lobby-live" role="status" hidden></div>
+        <script type="module">
+            const box = document.getElementById('lobby-live');
+            const names = { 'up-front': 'Up Front', 'war-at-sea': 'War at Sea', 'sail': 'Wooden Ships &amp; Iron Men' };
+            try {
+                const { firebaseDeployment } = await import('../online-lobby/firebase-deployment.mjs?v=spark-public-v1');
+                const base = 'https://www.gstatic.com/firebasejs/13.4.0/';
+                const [appSdk, authSdk, db] = await Promise.all(['app', 'auth', 'database'].map(n => import(base + 'firebase-' + n + '.js')));
+                const app = appSdk.initializeApp(firebaseDeployment.config, 'lobby-live');
+                const auth = authSdk.getAuth(app);
+                await auth.authStateReady();
+                if (!auth.currentUser) await authSdk.signInAnonymously(auth);
+                const database = db.getDatabase(app);
+                async function refresh() {
+                    const now = Date.now();
+                    const q = db.query(db.ref(database, 'commonLobbyV1/catalog'), db.orderByChild('activeUntil'), db.startAt(now), db.limitToFirst(100));
+                    const rows = (await db.get(q)).val() || {};
+                    const counts = {};
+                    for (const row of Object.values(rows)) {
+                        if (!row || !row.host || !(row.activeUntil > now) || !names[row.game]) continue;
+                        const c = counts[row.game] ||= { waiting: 0, playing: 0 };
+                        if (row.status === 'waiting') c.waiting++;
+                        else if (row.status === 'playing') c.playing++;
+                    }
+                    const parts = Object.entries(counts).map(([game, c]) => {
+                        const bits = [];
+                        if (c.waiting) bits.push(c.waiting + ' waiting for an opponent');
+                        if (c.playing) bits.push(c.playing + (c.playing === 1 ? ' match' : ' matches') + ' in progress');
+                        return bits.length ? '<b>' + names[game] + '</b>: ' + bits.join(', ') : '';
+                    }).filter(Boolean);
+                    box.innerHTML = parts.length ? '<span class="lobby-live-dot"></span>Now in the lobby — ' + parts.join(' · ') : '';
+                    box.hidden = !parts.length;
+                }
+                await refresh();
+                setInterval(() => refresh().catch(() => {}), 60000);
+            } catch (e) { box.hidden = true; }
+        </script>
+        <a href="../postcard-games/gulf-war-en-6f3c9a82.html" class="theater-btn has-language-flags" target="_blank" rel="noopener">
+            Gulf Wars
+            <span>An easy-to-learn card game · You against four AI opponents</span>
+            <div class="flags" role="img" aria-label="Available in English">
+                <svg viewBox="0 0 19 10" aria-hidden="true" focusable="false"><title>English</title><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg>
+            </div>
+        </a>
+
+        <a href="../pattonsbest/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Patton’s Best
+            <span>Command a Sherman tank in World War II</span>
+            <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg></div>
+        </a>
+
+        <a href="../CC/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Corvette Command
+            <span>Command a corvette on Atlantic convoy duty</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg></div>
+        </a>
+
+        <!-- ?lang=en: ゲームを英語で開く -->
+        <a href="../海の戦い/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            War at Sea (AH)
+            <span>Naval war in European waters</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#0039a6"/><rect y="8" width="18" height="4" fill="#d52b1e"/></svg></div>
+        </a>
+
+        <a href="../ijn-6f3c9a82/savo.html?lang=en" class="theater-btn has-language-flags" target="_blank" rel="noopener">
+            Battle of Cape Esperance
+            <span>Night cruiser battle off Savo Island, 1942</span>
+            <div class="flags" role="img" aria-label="Available in English">
+                <svg viewBox="0 0 19 10" aria-hidden="true" focusable="false"><title>English</title><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg>
+            </div>
+        </a>
+
+        <a href="../tom/TonnageWar.html?lang=en" class="theater-btn has-language-flags" target="_blank" rel="noopener">
+            Tonnage War Solitaire
+            <span>Escort an Atlantic convoy in a solitaire naval game</span>
+            <div class="flags" role="img" aria-label="Available in Japanese and English">
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg>
+                <svg aria-hidden="true" focusable="false" viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg>
+            </div>
+        </a>
+
+        <a href="../アップフロントVer2/play-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Up Front (AH)
+            <span>Squad-level infantry card game</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg></div>
+        </a>
+
+        <a href="../b17/B-17-web-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            B-17 Sortie Control
+            <span>Command a bomber and its crew on each mission</span>
+        </a>
+
+        <a href="../f16ai-6f3c9a82/scenario.html?lang=en" class="theater-btn has-language-flags" target="_blank" rel="noopener">
+            F-16 Air Combat Simulator
+            <span>Jet dogfights over Korea and Vietnam</span>
+            <div class="flags" role="img" aria-label="Available in English, French, German, Italian, Spanish, Simplified Chinese, Korean, and Russian">
+                <svg viewBox="0 0 19 10" aria-hidden="true" focusable="false"><title>English</title><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>French</title><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>German</title><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Italian</title><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Spanish</title><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Simplified Chinese</title><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Korean</title><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Russian</title><rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#0039a6"/><rect y="8" width="18" height="4" fill="#d52b1e"/></svg>
+            </div>
+        </a>
+
+
+        <!-- 日本語のままのゲーム -->
+        <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Wooden Ships &amp; Iron Men (AH)
+            <span>Naval battles in the age of sail</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg></div>
+        </a>
+
+        <a href="../startrick/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Star Trick
+            <span>The classic 1971 space game</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg></div>
+        </a>
+
+        <a href="../ドンキーコマンド/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Donkey Command
+            <span>Solo raid on a secret base</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg></div>
+        </a>
+
+        <a href="../rogue/index-6f3c9a82.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Rogue
+            <span>The original dungeon crawl (1980)</span>
+        <div class="flags"><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg><svg viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg><svg viewBox="0 0 18 12"><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg><svg viewBox="0 0 18 12"><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg><svg viewBox="0 0 18 12"><rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#0039a6"/><rect y="8" width="18" height="4" fill="#d52b1e"/></svg></div>
+        </a>
+
+        <a href="../walcheren-1944/index-6f3c9a82.html?lang=en" class="theater-btn has-language-flags" target="_blank" rel="noopener">
+            Walcheren 1944: Dyke Breakthrough
+            <span>Our first original game, created 100% by AI</span>
+            <div class="flags" role="img" aria-label="Available in Japanese, English, French, German, Italian, Spanish, Simplified Chinese, Korean, and Russian">
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Japanese</title><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3.6" fill="#bc002d"/></svg>
+                <svg viewBox="0 0 19 10" aria-hidden="true" focusable="false"><title>English</title><rect width="19" height="10" fill="#b22234"/><g fill="#fff"><rect y="0.77" width="19" height="0.77"/><rect y="2.31" width="19" height="0.77"/><rect y="3.85" width="19" height="0.77"/><rect y="5.38" width="19" height="0.77"/><rect y="6.92" width="19" height="0.77"/><rect y="8.46" width="19" height="0.77"/></g><rect width="7.6" height="5.38" fill="#3c3b6e"/><g fill="#fff"><circle cx="1.3" cy="1" r=".35"/><circle cx="3.8" cy="1" r=".35"/><circle cx="6.3" cy="1" r=".35"/><circle cx="2.5" cy="2.7" r=".35"/><circle cx="5" cy="2.7" r=".35"/><circle cx="1.3" cy="4.4" r=".35"/><circle cx="3.8" cy="4.4" r=".35"/><circle cx="6.3" cy="4.4" r=".35"/></g></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>French</title><rect width="6" height="12" fill="#002395"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ed2939"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>German</title><rect width="18" height="4" fill="#000"/><rect y="4" width="18" height="4" fill="#dd0000"/><rect y="8" width="18" height="4" fill="#ffce00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Italian</title><rect width="6" height="12" fill="#009246"/><rect x="6" width="6" height="12" fill="#fff"/><rect x="12" width="6" height="12" fill="#ce2b37"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Spanish</title><rect width="18" height="12" fill="#aa151b"/><rect y="3" width="18" height="6" fill="#f1bf00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Simplified Chinese</title><rect width="18" height="12" fill="#de2910"/><polygon points="3.6,1.8 4.3,3.9 2.5,2.6 4.7,2.6 2.9,3.9" fill="#ffde00"/><circle cx="6.3" cy="1.4" r=".45" fill="#ffde00"/><circle cx="7.2" cy="2.6" r=".45" fill="#ffde00"/><circle cx="7.2" cy="4" r=".45" fill="#ffde00"/><circle cx="6.3" cy="5.1" r=".45" fill="#ffde00"/></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Korean</title><rect width="18" height="12" fill="#fff"/><circle cx="9" cy="6" r="3" fill="#cd2e3a"/><path d="M6,6a3,3 0 0 0 6,0a1.5,1.5 0 0 0 -3,0a1.5,1.5 0 0 1 -3,0" fill="#0047a0"/><g stroke="#000" stroke-width=".6"><path d="M2.2,2.4l1.4,-1M2.6,3l1.4,-1M3,3.6l1.4,-1"/><path d="M14,9.4l1.4,-1M14.4,10l1.4,-1M14.8,10.6l1.4,-1"/><path d="M14,2.6l1.4,1M14.4,2l1.4,1M14.8,1.4l1.4,1"/><path d="M2.2,9.6l1.4,1M2.6,9l1.4,1M3,8.4l1.4,1"/></g></svg>
+                <svg viewBox="0 0 18 12" aria-hidden="true" focusable="false"><title>Russian</title><rect width="18" height="4" fill="#fff"/><rect y="4" width="18" height="4" fill="#0039a6"/><rect y="8" width="18" height="4" fill="#d52b1e"/></svg>
+            </div>
+        </a>
+    </div>
+
+    <div class="btn-group" style="margin-top:20px;">
+        <a href="reports-and-manuals.html" class="theater-btn">Reports &amp; Manuals</a>
+    </div>
+
+    <div class="news" style="margin-top:20px;">
+        <h2>News &amp; Updates</h2>
+        <h3 id="up-front-20261205">December 5 — Up Front</h3>
+        <ul>
+            <li>In <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a> scenario G (Block Clearing), the German defenders start with two Panzerfausts. You can assign one to each of two different soldiers during setup.</li>
+        </ul>
+        <h3 id="up-front-20261204">December 4 — Up Front</h3>
+        <ul>
+            <li>Fixed: in <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a> against the AI, when you played the defender, the extra Buildings card for the defender in scenario G (rule G1) went to the attacker instead. The same fix applies to the extra terrain card for the defender in scenario H (rule H3).</li>
+            <li>The version number is now shown under the title on the Up Front start screen.</li>
+            <li>The command buttons in Up Front are now grouped into tabs: Actions (including Scout, Snipe and Terrain), Other Actions, and Vehicles / Guns. Only the buttons of the chosen tab are shown, so there is less scrolling. Discard, Confirm, End and the result slot are always shown. The vehicle controls (Overrun, main gun, hatch, close assault on an AFV) and the mortar and ordnance buttons are now in the Vehicles / Guns tab, so they no longer cover the action log.</li>
+            <li>Up Front screen: the scenario description, the score table, hand refill, the option to show the opponent's discards face up, and Save / Load are now in a <strong>Scenario / Score</strong> section that you can fold away. The draw pile (with the cycle number shown on it), discard pile, removed pile and result card have moved to the right of your hand. The Resign button is now a small button beside the action log.</li>
+        </ul>
+        <h3 id="cape-esperance-20261204">December 4 — Battle of Cape Esperance</h3>
+        <ul>
+            <li><a href="../ijn-6f3c9a82/savo.html?lang=en">Battle of Cape Esperance</a> is now on this page. Lead the Japanese 6th Cruiser Division at night off Savo Island against Admiral Scott’s radar-equipped US cruisers and destroyers.</li>
+            <li>A ship that fires its guns is now a firing target (+2 to hit it) from that shot until the end of the next gunnery phase, not for the rest of the battle. A ship seen only by its gun flashes stays visible for the same period.</li>
+            <li>When a target beyond visual range counts for both radar fire (+1) and firing target (+2), only the modifier better for the firing ship applies.</li>
+            <li>Torpedoes: a ship now holds its guns in the first gunnery phase to save its torpedoes only when it can actually launch in the torpedo phase. A line of fire that runs along a hexside is blocked if either hex beside it holds a ship, and every ship afloat blocks the line, for both sides.</li>
+            <li>The battle now ends after turn 10 instead of showing turn 11. The battle report opens large in the middle of the screen with the result. Click <strong>View Map</strong> to see the map, and <strong>Enlarge Report</strong> to bring the report back.</li>
+        </ul>
+        <h3 id="up-front-ai-20261203">December 3 — Up Front</h3>
+        <ul>
+            <li>Improved the AI's thinking routine in <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a>.</li>
+        </ul>
+        <h3 id="tonnage-war-scenarios-20261202">December 2 — Tonnage War Solitaire</h3>
+        <ul>
+            <li>All eight scenarios from the VASSAL module are now playable in <a href="../tom/TonnageWar.html?lang=en">Tonnage War Solitaire</a>: Sydney 7, Slow Convoys 48, 104 and 107, Outbound North 115, Outbound North (Slow) 144, and Halifax 231 and 237.</li>
+            <li>Added HF/DF attacks; aircraft with arrival rolls, air attacks, flak, continuation attacks and air cooperation with surface escorts; fast convoys; storms and fog; and each scenario's special rules.</li>
+            <li>The game now opens on a scenario selection screen. It compares the eight scenarios and describes each battle's history and how it differs from the others.</li>
+            <li>Escorts in the Attack Zone can now move to any other sector or sector line. They still move only one zone in or out per turn.</li>
+            <li>Radar detection values get +2 in high visibility, as listed in the detection modifiers on the playing area.</li>
+            <li>Fixed: the +1 to U-boat movement for a slow convoy and the rejoin roll after a continuation attack applied to every scenario. They now apply only to Sydney 7. Also fixed Potentilla's detection values in Slow Convoy 104.</li>
+        </ul>
+        <h3 id="up-front-online-20261202">December 2 — Up Front Online Versus</h3>
+        <ul>
+            <li>Choose <strong>Online Versus</strong> in <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a> to play one of 21 scenarios against another person. Exchange an invitation link and an answer code, then set up your forces. Follow the <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/online-guide.html?lang=en">illustrated connection guide</a> for each step.</li>
+            <li>Both players use the usual commands on their own turns. Defensive responses such as Concealment become available when the rules allow.</li>
+            <li>I haven’t playtested this mode with another person yet. If you run into a problem, please <a href="mailto:gbgty203@yahoo.co.jp">let me know</a> which scenario you were playing and what happened.</li>
+        </ul>
+        <h3 id="up-front-bid-dyo-20261202">December 2 — Up Front Bid DYO</h3>
+        <ul>
+            <li>In <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a>, <strong>Bid DYO</strong> takes the Scenario Editor's place in the main menu. Agree on a defending force, then you and the AI each build an attacking force. The lower bid attacks first with its chosen force.</li>
+            <li>The AI's decisions for each victory condition still need tuning. If the AI does something that seems odd, please <a href="mailto:gbgty203@yahoo.co.jp">let me know</a> which victory condition was in play and what happened.</li>
+        </ul>
+        <h3 id="up-front-campaign-editor-20261202">December 2 — Up Front Campaign Editor</h3>
+        <ul>
+            <li>In <a href="../%E3%82%A2%E3%83%83%E3%83%97%E3%83%95%E3%83%AD%E3%83%B3%E3%83%88Ver2/play-6f3c9a82.html?lang=en">Up Front</a>, choose <strong>Campaign</strong>, click <strong>Start</strong>, and open <strong>Campaign Editor</strong>. Choose which opposing nations and scenarios can be drawn.</li>
+            <li>Set a single year or a range such as 1944–1945. For each battle, the game draws a year in the range when both forces can be fielded.</li>
+            <li>Set the day and night weights. Setting day to 1 and night to 9 gives a 90% chance of a night battle. Equal weights give a 50/50 split. Set either weight to zero to play only at the other time of day.</li>
+        </ul>
+        <h3 id="tonnage-war-solitaire-20261201">December 1 — Tonnage War Solitaire</h3>
+        <p>Tonnage War Solitaire is now available in English. Escort an Atlantic convoy and defend its merchant ships from U-boats in this solo game.</p>
+
+        <h3 id="up-front-matchups-20261201">December 1 — Up Front scenario matchups</h3>
+        <ul>
+            <li>Scenarios E, F, G, H, K and L can now be played as any matchup of Germany, the Soviet Union, the USA, Britain and Japan, using the force lists on the scenario sheets. The matchup table shows which nation pairs are available, and the campaign picks from them as well.</li>
+            <li>A few pairs are not open yet while I check the sheets: Germany as the defender in G, H and L, the Soviet and Japanese defenders in H, and Germany as the attacker in F. France and Italy, and scenarios M onward, are still to come.</li>
+        </ul>
+        <h3 id="wsm-free-battle-20261201">December 1 — Wooden Ships &amp; Iron Men free battle editor</h3>
+        <ul>
+            <li>Added a free battle scenario editor. Choose your own ships, and the AI automatically picks an enemy fleet balanced against yours by crew and ship abilities.</li>
+            <li>You can add a handicap to make the enemy stronger by a step you choose, such as 1.1 times or twice your strength.</li>
+        </ul>
+    </div>
+
+</div>
+
+</body>
+</html>

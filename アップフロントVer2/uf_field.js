@@ -11,25 +11,28 @@ function updateInfoPanel() {
   const role = state.playerRole === 'attacker' ? '（自軍は攻撃側）' : state.playerRole === 'defender' ? '（自軍は防御側）' : '';
   let title = '勝利条件', cond = '';
   const v = sc && sc.victory;
-  if (sc) title = `シナリオ${sc.id}「${sc.name}」${role}`;
+  if (sc) title = (sc.victoryPreset || sc.dyo) ? sc.name + role : `シナリオ${sc.id}「${sc.name}」${role}`;
   if (!v) cond = '敵の兵の過半数に損害を与えれば勝ち（§16.5）';
   else if (v.type === 'reachAndHold') cond = `相対射程${v.maxRelativeRange}以内で、侵入されておらず、ピン状態でない兵${v.minSoldiers}人以上が守りになる地形にいるグループを作れば勝ち`;
   else if (v.type === 'vpCount') cond = `デッキ${getScenarioDeckCycles()}巡の時間切れで、勝利点の多い側が勝ち${v.requireBuildingsForTerritorial ? '（距離の点は建物にいる兵だけ）' : ''}`;
   else if (v.type === 'pillboxClear') cond = v.description || '攻撃側はトーチカの兵を全滅か放棄させれば勝ち';
   else if (v.type === 'reducedDefender') cond = `攻撃側: ピン状態でない兵${v.attackerMinSoldiers}人以上が相対射程${v.attackerRange}${v.requireProtectiveTerrain ? 'で、守りになる地形' : ''}にいれば勝ち`;
   else cond = v.description || '';
+  if (sc?.victoryLabels) {
+    cond = sc.victoryLabels.join('<br>');
+  }
   const loss = side => {
-    const initial = (state.initialSoldierCount && state.initialSoldierCount[side]) || 0;
+    const initial = breakForceSize(side);
     let alive = 0;
     (state.groups[side] || []).forEach(g => g && g.cards.forEach(c => { if (R.isAlive(c)) alive++; }));
     const lost = Math.max(0, initial - alive);
-    const limit = initial ? Math.floor(initial / 2) + 1 : 0;
+    const limit = breakLossLimit(side);
     return { lost, limit };
   };
   const pL = loss('player'), aL = loss('ai');
   const lossCell = l => l.limit ? `<span class="${l.limit - l.lost <= 1 ? 'warn' : ''}">${l.lost} / ${l.limit}</span>` : '-';
   el.innerHTML =
-    `<div class="ap-info-sec"><div class="ap-info-h">${title}</div><div>${cond}</div><div style="color:#aaa;">兵の過半数が損害を受けた側は負け（§16.5）</div></div>`
+    `<div class="ap-info-sec"><div class="ap-info-h">${title}</div><div>${cond}</div><div style="color:#aaa;">損害が敗北ラインに達した側は負け（§16.5）</div></div>`
     + (() => { if (true) return ''; /* 敵の作戦はゲームの間は見せない（興ざめするため） */ const st = ((state.groups.ai || []).find(g => g && g._strategy) || {})._strategy; const nm = st && window.SCENARIO_HELPERS && window.SCENARIO_HELPERS.AI_STRATEGY_NAMES ? window.SCENARIO_HELPERS.AI_STRATEGY_NAMES[st] : null; return nm ? `<div class="ap-info-sec"><div class="ap-info-h">敵の作戦</div><div>${nm}</div></div>` : ''; })()
     + `<div class="ap-info-sec"><div class="ap-info-h">勝利点・損害</div><table>`
     + `<tr><td></td><td class="num">勝利点</td><td class="num">損害/負け</td></tr>`
@@ -39,6 +42,7 @@ function updateInfoPanel() {
 }
 
 function renderField(side) {
+  if (!window.UF_ONLINE || UF_ONLINE.renderCanMutate()) {
   // §17.44/§17.62 終わった側面射撃・解けた包囲、§17.84 移送中のピン、§17.7 側方移送の成立を片付けてから描く
   if (typeof processDroppedWeapons === 'function') processDroppedWeapons(); // §18.1
   if (typeof updateTransfers === 'function') updateTransfers();
@@ -47,15 +51,53 @@ function renderField(side) {
   if (typeof updatePillboxBehind === 'function') updatePillboxBehind(); // §23.7
   if (typeof updateAcquisitions === 'function') updateAcquisitions(); // §27.2 捕捉を失う
   if (typeof updatePrisoners === 'function') updatePrisoners(); // §32.2/§32.22 監視役の引き継ぎ・捕虜の解放
+  if (!deckAttackInProgress()) {
+    checkBuildingParityVictory();
+    checkEditorVictory();
+  }
+  }
+  window.UF_ONLINE?.syncSoon();
   try { updateInfoPanel(); } catch (e) { console.warn('updateInfoPanel', e); } // 枠の上の勝利条件・勝利点・損害
   try { if (state.phase === 'play' && !UF_REPORT.snaps.length) { ufSnapshot('開始時', ''); UF_REPORT.snaps[0].t = -1; } } catch (e) {}
-  if (state.phase === 'gameover' && !state._ufReportShown) { state._ufReportShown = true; try { ufSnapshot('終了時', ''); } catch (e) {} setTimeout(ufShowGameOver, 400); } // ゲーム終了の画面
+  queueGameOverDisplay();
   const container = document.getElementById(side === 'player' ? 'player-field' : 'ai-field');
   container.innerHTML = '';
   // メイングループ A, B, C, D
   state.groups[side].forEach((group, idx) => {
     container.appendChild(makeMainGroup(side, group, idx));
   });
+}
+
+function buildDroppedWeaponChits(weapons) {
+  const row = document.createElement('span');
+  row.className = 'dropped-weapon-chits';
+  for (const weapon of weapons) {
+    const name = weapon.weaponName || weapon.weaponCat || '';
+    const secondary = weapon.secondary?.kind || (weapon.isDemo ? 'demo' : null);
+    const src = secondary ? setupEquipmentImage(secondary, weapon.fac) : weaponChitImage(weapon, false);
+    const placeholder = () => {
+      const marker = document.createElement('span');
+      marker.title = name;
+      marker.textContent = '🔫';
+      return marker;
+    };
+    if (!src) {
+      row.appendChild(placeholder());
+      continue;
+    }
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = name;
+    img.title = `${name}（Shift＋クリックで拡大）`;
+    img.addEventListener('error', () => img.replaceWith(placeholder()), { once: true });
+    img.addEventListener('click', event => {
+      if (!event.shiftKey) return;
+      event.stopPropagation();
+      showOverlay(img.src, true);
+    });
+    row.appendChild(img);
+  }
+  return row;
 }
 
 function makeMainGroup(side, group, idx) {
@@ -65,14 +107,22 @@ function makeMainGroup(side, group, idx) {
     if (side === 'ai' && idx === state._incoming.si) slot.classList.add('incoming-src');
     if (side === 'player' && idx === state._incoming.ti) slot.classList.add('incoming-tgt');
   }
-  // 夜間 + 相手陣営から認知されていない → 暗く表示（敵・味方とも）
-  if (state.isNight) {
+  let nightTag = '';
+  if (state.isNight && !group.eliminated) {
     const oppSide = side === 'player' ? 'ai' : 'player';
-    const isRecognized = (state.groups[oppSide] || []).some(g =>
-      g && g.recognizedTargets && g.recognizedTargets.indexOf(idx) >= 0
+    const observers = (state.groups[oppSide] || []).filter(g =>
+      g && !g.eliminated && (g.recognizedTargets || []).includes(idx)
     );
-    const isFlared = !!group.flaredUntilTurn && state.currentTurn != null && group.flaredUntilTurn >= (state.turnCount || 0);
-    if (!isRecognized && !isFlared) {
+    const badgeStyle = 'flex-basis:100%;font-size:12px;font-weight:bold;padding:2px 4px;border-radius:3px;';
+    const flareUntil = groupFlaredUntil(group);
+    if (flareUntil != null) {
+      const turnsLeft = Math.ceil((flareUntil - (state.turnCount || 0) + 1) / 2);
+      nightTag = `<span style="${badgeStyle}color:#281900;background:#ffcc69;" title="照明弾で照らされている ・ 夜間半減なし"><span aria-hidden="true">✦</span> 照明弾 <span>残り${turnsLeft}ターン</span></span>`;
+    } else if (observers.length) {
+      const names = observers.map(g => g.name).join(' / ');
+      const text = side === 'player' ? `敵 ${names} に発見された` : `味方 ${names} が発見`;
+      nightTag = `<span style="${badgeStyle}color:#e4f4ff;background:#205172;" title="${text} ・ 夜間半減あり"><span aria-hidden="true">👁︎</span> <span>${text}</span></span>`;
+    } else {
       slot.style.opacity = '0.4';
     }
   }
@@ -88,6 +138,11 @@ function makeMainGroup(side, group, idx) {
       if (state.terrainTurn !== 'player') return;
       if (state.terrainSelected == null) return;
       onGroupClickTerrainPhase(side, idx);
+      return;
+    }
+    // アクションが選ばれていない間にグループ枠を押したら、拡大表示を開く（兵士カードを押さなくても出る、ユーザーの指示 2026-12-09）
+    if (!state.selectedAction) {
+      if (!group.eliminated && group.cards.length) showGroupOverlay(side, group);
       return;
     }
     onGroupClickActionPhase(side, idx);
@@ -108,15 +163,17 @@ function makeMainGroup(side, group, idx) {
   const ppTag = (!group.eliminated && group.pinpointed) ? '<span style="color:#ff6;margin-left:8px;font-weight:bold;font-size:12px;background:#660;padding:1px 6px;border-radius:3px;border:1px solid #ff6;">◎補足</span>' : '';
   // 敵の各グループとの距離に応じたグループ火力を、名前の下の行に並べて表示（斜め射撃用）
   let fpRow = '';
+  const facKey = getFactionKey(state[side]);
   if (!group.eliminated && R_enc && R_enc.calcGroupFirepower) {
-    const fac = side === 'player' ? state.player : state.ai;
-    const facKey = getFactionKey(fac);
     const moving = !!(top && top.terrain && top.terrain.type === 'MOVEMENT');
     const crewMap = group.crewPairs ? buildCrewMapFromPairs(group) : {};
     const parts = [];
     enemyGroups.forEach((eg, ei) => {
       if (!eg || eg.eliminated) return;
-      const dist = R_enc.relativeRange(group.distance, eg.distance);
+      const dist = R_enc.relativeRangeBetweenGroups(group, eg, {
+        sameOpposing: idx === ei,
+        adjacent: Math.abs(idx - ei) === 1,
+      });
       const fp = R_enc.calcGroupFirepower(group, facKey, dist, { moving, crewMap });
       parts.push(`${eg.name}/${fp}`);
     });
@@ -124,19 +181,35 @@ function makeMainGroup(side, group, idx) {
   }
   header.style.flexWrap = 'wrap';
   // §18.1 グループに残っている兵器チット／§17.8 移送中／§17.9 設立中／§17.7 側方移送の途中
-  const _wp = (group.weaponPool || []);
-  const wpTag = _wp.length ? `<span style="margin-left:8px;display:inline-flex;gap:2px;vertical-align:middle;" title="グループに残っている兵器（拾える §18.2）: ${_wp.map(w => w.weaponName || w.weaponCat).join(' / ')}">${
-    _wp.map(w => { const src = w.isDemo ? encPath(getDemoImagePath(w.fac)) : weaponChitImage(w, false); // 捨てた爆薬（§33.6）
-      return src ? `<img src="${src}" style="width:18px;height:18px;border:1px solid #fc6;border-radius:2px;background:#000;" onerror="this.outerHTML='<span style=&quot;color:#fc6;font-size:11px;&quot;>🔫</span>'">`
-                 : '<span style="color:#fc6;font-size:11px;">🔫</span>'; }).join('')
-  }</span>` : '';
   const _gpIdx = idx;
   const _outT = group.cards.filter(c => c.transfer).length;
   const _inT = (typeof incomingTransit === 'function') ? incomingTransit(side, _gpIdx).length : 0;
   const trTag = (_outT || _inT) ? `<span style="color:#9cf;margin-left:8px;font-size:12px;">移送${_outT ? ' 送出' + _outT : ''}${_inT ? ' 受入待' + _inT : ''}</span>` : '';
   const fmTag = group.forming ? '<span style="color:#9f9;margin-left:8px;font-size:12px;">設立中</span>' : '';
-  const shTag = group.pendingShift ? `<span style="color:#f9c;margin-left:8px;font-size:12px;">→${GROUP_LETTERS[group.pendingShift.toIdx]}へ側方移送中</span>` : '';
-  header.innerHTML = `<span class="gname">GROUP ${group.name}</span>${flankTag}${encTag}${ppTag}${wpTag}${trTag}${fmTag}${shTag}${fpRow}`;
+  const shTag = group.pendingShift ? `<span style="color:#f9c;margin-left:8px;font-size:12px;">→${groupSlotName(group.pendingShift.toIdx)}へ側方移送中</span>` : '';
+  // §45.4 バンザイ・チット（目標グループ名）
+  const bzTag = group.banzai ? `<span style="color:#f66;margin-left:8px;font-size:12px;font-weight:bold;">${radioText('バンザイ', 'Banzai')}→${group.banzai.name}</span>` : '';
+  header.innerHTML = `<span class="gname">GROUP ${group.name}</span>${bzTag}${flankTag}${encTag}${ppTag}${trTag}${fmTag}${shTag}${nightTag}${fpRow}`;
+  if (group.italianSurrender) {
+    const marker = document.createElement('img');
+    marker.src = encPath('images/共通マーカー/Surrender Front.gif');
+    marker.alt = marker.title = radioText('降伏（§50.41）', 'Surrendered (§50.41)');
+    marker.width = 36;
+    header.append(marker);
+  }
+  // AFV の状態（移動不能・スタン・BOG）は、カードに載らないので、目立つバッジで出す（ユーザーの指示 2026-12-09）
+  const afvBadges = [
+    group._immob && { text: radioText('移動不能', 'Immobilized'), bg: '#c33' },
+    group._stun && { text: radioText(`スタン×${group._stun}`, `Stun×${group._stun}`), bg: '#e70' },
+    group._bog && { text: radioText('BOG', 'Bogged'), bg: '#964' },
+  ].filter(Boolean);
+  for (const badge of afvBadges) {
+    const chip = document.createElement('span');
+    chip.textContent = badge.text;
+    chip.style.cssText = `margin-left:8px;padding:2px 6px;background:${badge.bg};color:#fff;font-size:12px;font-weight:bold;border-radius:3px;border:1px solid #fff;`;
+    header.append(chip);
+  }
+  if (group.weaponPool?.length) header.querySelector('.gname').after(buildDroppedWeaponChits(group.weaponPool));
 
   const dctrl = document.createElement('div');
   dctrl.className = 'distance-ctrl';
@@ -147,7 +220,8 @@ function makeMainGroup(side, group, idx) {
   if (group.distance >= 5) dist.classList.add('win');
   minus.addEventListener('click', e => { e.stopPropagation(); if(group.distance>0){group.distance--; renderField(side);} });
   plus.addEventListener('click',  e => { e.stopPropagation(); group.distance++; renderField(side); });
-  dctrl.appendChild(minus); dctrl.appendChild(dist); dctrl.appendChild(plus);
+  if (window.UF_ONLINE?.active) dctrl.appendChild(dist);
+  else dctrl.append(minus, dist, plus);
   header.appendChild(dctrl);
   slot.appendChild(header);
 
@@ -235,6 +309,17 @@ function makeMainGroup(side, group, idx) {
       m.title = '武器破壊';
       c.appendChild(m);
     }
+    const secondary = secondaryWeaponOn(card, facKey);
+    const support = secondary?.kind === 'radioHolders'
+      ? (card._radioBroken ? radioText('無線故障', 'Radio out') : radioText('無線', 'Radio'))
+      : secondary?.kind === 'antiTankMines' ? radioText('磁気地雷', 'ATMM')
+      : secondary?.kind === 'panzerfaustHolders' ? radioText('パンツァーファウスト', 'Panzerfaust') : '';
+    if (support) {
+      const chip = document.createElement('span');
+      chip.textContent = support;
+      chip.style.cssText = 'position:absolute;left:2px;top:16px;padding:1px 3px;border-radius:2px;background:#394d33;color:#fff;font-size:10px;z-index:5;';
+      c.appendChild(chip);
+    }
     // §18/§19.4/§17.8 拾った・捕獲した兵器／非武装／移送中のチット
     appendSoldierChits(c, card, 1);
     // 爆薬保持マーカー (シナリオB)
@@ -247,7 +332,12 @@ function makeMainGroup(side, group, idx) {
       demo.onerror = () => { demo.style.display = 'none'; };
       c.appendChild(demo);
     }
-    c.addEventListener('click', () => {
+    c.addEventListener('click', e => {
+      if (e.shiftKey) {
+        e.stopPropagation();
+        showOverlay(img.src, true);
+        return;
+      }
       if (state.selectedAction === 'snipe' && side === 'ai') {
         // §14.2 選ぶのはグループ。撃たれる兵士は RPC で決まる
         state.sniperTarget = { side, grpIdx: idx };
@@ -315,8 +405,9 @@ function makeMainGroup(side, group, idx) {
 
   // 照明弾効果: 各カードに光る縁（照明弾1のチット=赤、裏返した照明弾2=オレンジ）
   if (state.isNight) {
-    const flareRemaining = (group.flaredUntilTurn || 0) - (state.turnCount || 0);
-    if (group.flaredUntilTurn && flareRemaining >= 0) {
+    const flareUntil = groupFlaredUntil(group);
+    if (flareUntil != null) {
+      const flareRemaining = flareUntil - (state.turnCount || 0);
       const tint = flareRemaining >= 2 ? '#f44' : '#fa6';
       slot.querySelectorAll('.card').forEach(c => {
         c.style.boxShadow = `0 0 8px 4px ${tint}`;
@@ -361,12 +452,13 @@ function buildTerrainStack(group) {
     }
     const img = document.createElement('img');
     img.src = card.img;
-    // 涸れ谷/湿地/河川からの最初の移動カードは横向き表示（§8.22/§8.4/§8.53）
+    // 湿地・河川からの最初の移動は、向きの記録がない旧セーブでも横向きに表示する。
     const prevCard = i > 0 ? group.terrain[i - 1] : null;
     const isFirstMoveFromSpecial = card.terrain && card.terrain.type === 'MOVEMENT' &&
-      prevCard && prevCard.terrain && (prevCard.terrain.type === 'GULLY' || prevCard.terrain.type === 'MARSH' || prevCard.terrain.type === 'STREAM');
+      prevCard && prevCard.terrain && (prevCard.terrain.type === 'MARSH' || prevCard.terrain.type === 'STREAM');
     const lateral = card._moveMode === 'lateral' || isFirstMoveFromSpecial;
-    const transform = lateral ? 'translateX(-50%) rotate(90deg)' : 'translateX(-50%)';
+    const angle = lateral ? 90 : (card._moveMode === 'retreat' ? 180 : 0);
+    const transform = `translateX(-50%) rotate(${angle}deg)`;
     img.style.cssText = 'position:absolute;left:50%;transform:' + transform + ';width:80px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,0.5);top:' + (i * offset) + 'px;z-index:' + i + ';';
     img.onerror = () => { img.style.display = 'none'; };
     box.appendChild(img);
@@ -374,7 +466,8 @@ function buildTerrainStack(group) {
   box.style.cursor = 'pointer';
   box.addEventListener('click', e => {
     e.stopPropagation();
-    showCardGridOverlay(`GROUP ${group.name} — 地形`, group.terrain);
+    if (e.shiftKey && e.target instanceof HTMLImageElement) showOverlay(e.target.src, true);
+    else showCardGridOverlay(`GROUP ${group.name} — 地形`, group.terrain);
   });
   return box;
 }
@@ -397,7 +490,11 @@ function buildCardBox(cls, cardList, placeholder, onClick) {
       box.appendChild(badge);
     }
     box.style.cursor = 'pointer';
-    box.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    box.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.shiftKey) showOverlay(img.src, true);
+      else onClick();
+    });
   } else {
     box.textContent = placeholder;
   }
@@ -478,6 +575,38 @@ const REPAIR_TABLE = {
     '火炎放射器':        { repair: '黒6',       destroy: '赤0-6', moralePenalty: -1 }, // FTR
     '無線機':            { repair: '黒4-6',     destroy: '赤4-6', moralePenalty: -1 }, // RAD
   },
+  ita: {
+    'ボルトアクション小銃': { repair: '黒0-6', destroy: '赤6', moralePenalty: -1 },
+    '短機関銃': { repair: '黒0-6', destroy: '赤4-6', moralePenalty: -1 },
+    '中機関銃': { repair: '黒2-6', destroy: '赤4-6', moralePenalty: -1 },
+    '軽機関銃': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '対戦車ライフル': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '45mm迫撃砲': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '火炎放射器': { repair: '黒6', destroy: '赤0-6', moralePenalty: -1 },
+    '無線機': { repair: '黒4-6', destroy: '赤3-6', moralePenalty: -1 },
+  },
+  // フィンランド軍の兵器チットの裏面
+  fin: {
+    'ボルトアクション小銃': { repair: '黒0-6,赤0', destroy: '赤6', moralePenalty: -1 },
+    '短機関銃': { repair: '黒0-6', destroy: '赤5-6', moralePenalty: -1 },
+    '軽機関銃': { repair: '黒0-6', destroy: '赤5-6', moralePenalty: -1 },
+    '中機関銃': { repair: '黒1-6', destroy: '赤5-6', moralePenalty: -1 },
+    '対戦車ライフル(効果0・重)': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 }, // 20番 LS/39（HATR のチット）
+    '対戦車ライフル': { repair: '黒1-6', destroy: '赤5-6', moralePenalty: -1 },
+    '50mm迫撃砲': { repair: '黒2-6', destroy: '赤3-6', moralePenalty: -1 },
+    'パンツァーシュレック': { repair: '黒5-6', destroy: '赤1-6', moralePenalty: -1 },
+    '火炎放射器': { repair: '黒6', destroy: '赤0-6', moralePenalty: -1 },
+    '無線機': { repair: '黒4-6', destroy: '赤3-6', moralePenalty: -1 },
+  },
+  fra: {
+    'ボルトアクション小銃': { repair: '黒0-6,赤0', destroy: '赤6', moralePenalty: -1 },
+    '中機関銃': { repair: '黒0-6', destroy: '赤5-6', moralePenalty: -1 },
+    '軽機関銃': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '50mm迫撃砲': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '60mm迫撃砲': { repair: '黒1-6', destroy: '赤4-6', moralePenalty: -1 },
+    '火炎放射器': { repair: '黒6', destroy: '赤0-6', moralePenalty: -1 },
+    '無線機': { repair: '黒4-6', destroy: '赤3-6', moralePenalty: -1 },
+  },
 };
 
 
@@ -503,6 +632,49 @@ function getRepairEntry(factionKey, weaponCat) {
     if (weaponCat.indexOf(key) === 0) return table[key];
   }
   return null;
+}
+
+function repairOptions(group, side) {
+  const R = window.INFANTRY_RULES;
+  const faction = getFactionKey(state[side]);
+  return group.cards.filter(card => R.isAlive(card) && !R.isPinned(card) && !card.transfer).flatMap(card => {
+    const def = R.lookupSoldier(card, faction);
+    if (!def) return [];
+    const repairs = [];
+    for (const gun of def.afv ? window.AFV.gunProfiles(card) : []) {
+      const malfunction = gun.hullGun ? '_hullGunMalfunctioned' : '_mainGunMalfunctioned';
+      const destroyed = gun.hullGun ? '_hullGunGone' : '_gunGone';
+      if (!card[malfunction] || card[destroyed]) continue;
+      const rule = gun.kind === 'afvFlame' ? getRepairEntry(faction, '火炎放射器') :
+        { repair:'黒0-6', destroy:'赤6' };
+      if (rule) repairs.push({ card, def, name: gun.name, rule, main: true, malfunction, destroyed });
+    }
+    if (card.malfunctioned && !card.destroyed) {
+      let rule = getRepairEntry(faction, def.weaponCat);
+      if (def.isInfantryGun) rule = { repair:'黒0-6', destroy:'赤6' };
+      else if (def.afv) rule = { repair:'黒0-6', destroy:'赤5-6' };
+      if (rule) repairs.push({ card, def, rule, name: def.name + (def.afv ? ' 機関銃' : ''), main: false });
+    }
+    return repairs;
+  });
+}
+
+function applyWeaponRepair(repair, judge) {
+  const { card, main, rule } = repair;
+  const color = judge.terrain.rncColor === '赤' ? '赤' : '黒';
+  const number = Number(judge.terrain.range) || 0;
+  const destroyed = matchesRange(parseRepairRange(rule.destroy), color, number);
+  const restored = !destroyed && matchesRange(parseRepairRange(rule.repair), color, number);
+  if (destroyed || restored) {
+    if (main) {
+      card[repair.malfunction] = false;
+      if (destroyed) card[repair.destroyed] = true;
+    } else {
+      card.malfunctioned = false;
+      if (destroyed) card.destroyed = true;
+    }
+  }
+  return `${destroyed ? '武器使用不能' : restored ? '修理成功' : '修理失敗'}: ${repair.name} — ${color}${number}`;
 }
 
 // ===== 手札 =====
@@ -538,7 +710,109 @@ function showHandPreview(cardEl, src) {
   el.style.top = top + 'px';
 }
 
+// 228 × 360 のカード画像で、斜線が通る位置（画像上の y=60 と y=250）。
+const ACTION_CARD_DIVIDERS = {
+  12: [52,166], 14: [52,166], 37: [51,163], 41: [51,163],
+  51: [46,158], 52: [46,158], 53: [46,158], 57: [48,164], 60: [48,164], 65: [48,164],
+  128: [47,165], 130: [47,165], 132: [47,165], 134: [47,165], 158: [47,165],
+  159: [57,171], 161: [54,168], 162: [54,168],
+};
+
+const NATIONAL_MOVEMENT_ACTIONS = new Set([
+  'move','flank','encircle','wire-remove','mine-remove','transfer','infiltrate','groupshift','banzai',
+]);
+
+function preferredNationalHandFace(card) {
+  const faces = handActionFaces(card, 'player');
+  const action = state.selectedAction;
+  if (NATIONAL_MOVEMENT_ACTIONS.has(action)) return faces.find(face => face.type === 'MOVEMENT');
+  if (action === 'afv-smoke') return faces.find(face => face.type === 'SMOKE');
+  if (action === 'recover') return faces.find(face => face.type.startsWith('RALLY '));
+  if (action === 'fire' && partisanSide('player')) return faces.find(face => face.type === 'CONCEALED');
+  if (action === 'radio') return faces.find(face => isRadioCard({ ...card, terrain: face }, 'player'));
+  if (action === 'terrain') {
+    const side = (state.fireSource || state.fireTarget)?.side;
+    if (side === 'ai') return null;
+    return faces.find(face => face.type === 'SMOKE') || faces.find(face =>
+      ['COWER','MOVEMENT','CONCEALED'].includes(face.type) || face.type.startsWith('RALLY '));
+  }
+}
+
+function drawNationalHandFace(wrapper, img, card) {
+  const divider = card.nationalFaces ? ACTION_CARD_DIVIDERS[card.terrain.num] : null;
+  if (!divider) {
+    wrapper.appendChild(img);
+    return;
+  }
+  const cower = handCardIsCower(card, 'player');
+  const art = document.createElement('div');
+  art.className = 'national-card-face';
+  art.appendChild(img);
+  const usable = handActionFaces(card, 'player');
+  const labels = usable.map(face => ({
+    MOVEMENT: radioText('移動','Movement'), SMOKE: radioText('煙幕','Smoke'),
+    CONCEALED: radioText('隠蔽','Concealment'), COWER: radioText('平地として使用','Use as Open Ground'),
+  }[face.type] || face.type.replace('RALLY ', radioText('回復 ','Rally '))));
+  wrapper.title = card.id + ' · ' + (cower
+    ? radioText('非機能・平地として使用', 'Cower · Use as Open Ground') : labels.join(' / '));
+  img.alt = wrapper.title;
+  const target = state.fireSource || state.fireTarget;
+  const plainReady = state.selectedAction === 'terrain' && target?.side !== 'ai';
+  wrapper.classList.toggle('national-action-ready', state.phase === 'play' && state.currentTurn === 'player' &&
+    (cower ? plainReady : Boolean(preferredNationalHandFace(card))));
+  const percentX = y => ((divider[0] + (divider[1] - divider[0]) * (y - 60) / 190) / 228 * 100).toFixed(2) + '%';
+  // 片面の網掛けは上の判定数字と下のRPCを残す。
+  const upper = percentX(48) + ' 13.333%';
+  const lower = percentX(274) + ' 76.111%';
+  const leftFace = card.terrain.num === 158 ? 0 : 1;
+  const maskedFaces = cower ? ['cower'] : [0, 1].filter(face =>
+    !usable.some(action => action.nationalFace === face));
+  for (const face of maskedFaces) {
+    const mask = document.createElement('span');
+    mask.className = 'national-card-mask';
+    mask.dataset.face = String(face);
+    if (!cower) {
+      mask.style.clipPath = face === leftFace
+        ? `polygon(0 13.333%, ${upper}, ${lower}, 0 76.111%)`
+        : `polygon(${upper}, 100% 13.333%, 100% 76.111%, ${lower})`;
+    }
+    mask.setAttribute('aria-hidden', 'true');
+    art.appendChild(mask);
+  }
+  wrapper.appendChild(art);
+}
+
+// 使えない手札の網掛け: 黒 = ずっと使えない（非機能・シナリオで使えない・狙撃兵チェック後の狙撃）、
+// 青 = 条件を満たせば使える（奇襲シナリオの狙撃・回復など）。国別の両面カードは drawNationalHandFace が網掛けする。
+function handCardBlockKind(card, side) {
+  if (!card?.terrain || card.nationalFaces) return null;
+  if (handCardIsCower(card, side)) return 'off';
+  if (card.terrain.type === 'SNIPER' && !surpriseCanSnipe(side)) return 'later';
+  if (isRallyActionCard(card) && !surpriseCanRally(side, card)) return 'later';
+  return null;
+}
+
+function drawHandBlockMask(wrapper, card) {
+  const kind = handCardBlockKind(card, 'player');
+  if (!kind) return;
+  const mask = document.createElement('span');
+  mask.className = 'hand-block-mask hand-block-' + kind;
+  mask.setAttribute('aria-hidden', 'true');
+  wrapper.appendChild(mask);
+  wrapper.title = card.id + ' · ' + (kind === 'off'
+    ? radioText('使えないカード', 'Unusable card')
+    : radioText('今は使えない（条件を満たせば使える）', 'Not usable yet'));
+}
+
 function renderHands() {
+  window.UF_ONLINE?.syncSoon();
+  updateHandRefillOptions();
+  updateReinforcementButton();
+  updateRadioControls();
+  updateOrdnanceControls();
+  const banzai = document.getElementById('btn-banzai');
+  banzai.hidden = getFactionKey(state.player) !== 'jpn';
+  banzai.textContent = radioText('バンザイ突撃', 'Banzai Charge');
   const ph = document.getElementById('player-hand');
   const ah = document.getElementById('ai-hand');
   hideHandPreview();
@@ -547,7 +821,7 @@ function renderHands() {
     const c = document.createElement('div'); c.className = 'hand-card';
     if (state.selectedHand.has(idx)) c.classList.add('selected');
     if (state.phase === 'terrainPlacement' && state.terrainTurn === 'player') {
-      if (isTerrainHandCard(card)) {
+      if (isInitialTerrainCard(card)) {
         c.classList.add('terrain-pickable');
         if (state.terrainSelected === idx) c.classList.add('selected');
       } else {
@@ -558,14 +832,24 @@ function renderHands() {
     img.src = card.img; img.alt = card.id;
     img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'contain'; img.style.borderRadius = '4px';
     img.onerror = () => { c.textContent = card.id; img.remove(); };
-    c.appendChild(img);
-    c.addEventListener('click', () => {
+    drawNationalHandFace(c, img, card);
+    drawHandBlockMask(c, card);
+    c.addEventListener('click', e => {
+      if (e.shiftKey) {
+        hideHandPreview();
+        showOverlay(img.src, true);
+        return;
+      }
+      if (window.UF_ONLINE?.active && !UF_ONLINE.canAct()) return;
       if (state.phase === 'terrainPlacement') {
         if (state.terrainTurn === 'player') onPlayerHandClickTerrainPhase(idx);
         return;
       }
       if (state.selectedHand.has(idx)) state.selectedHand.delete(idx);
-      else state.selectedHand.add(idx);
+      else {
+        if (card.nationalFaces) useHandActionFace(card, preferredNationalHandFace(card));
+        state.selectedHand.add(idx);
+      }
       renderHands();
       updateConfirmBtn();
       updateDecideBtn();
@@ -577,11 +861,11 @@ function renderHands() {
   });
   const backSrc = encPath('upfrontimages/地形カード/AD Back.gif');
   // 配置フェーズ中はAI手札を「配置可能な地形カード」と「その他」で色分け
-  const aiInPlace = (state.phase === 'terrainPlacement');
+  const aiInPlace = !window.UF_ONLINE?.active && state.phase === 'terrainPlacement';
   const aiCards = state.aiHand || [];
   for (let i = 0; i < state.aiHandCount; i++) {
     const c = document.createElement('div'); c.className = 'hand-card';
-    if (aiInPlace && aiCards[i] && isTerrainHandCard(aiCards[i])) {
+    if (aiInPlace && isInitialTerrainCard(aiCards[i], 'ai')) {
       c.classList.add('terrain-pickable');
     }
     const img = document.createElement('img');
