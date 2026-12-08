@@ -1,5 +1,6 @@
 // グデーリアンズ・ベスト — ルールブックと表のデータ（GB_Tables v3、戦車カード、ソ連軍データカードから写したもの）
 'use strict';
+if (typeof L === 'undefined') { var L = (j, e) => j; }
 const GB = {};
 // 戦闘盤のセクター（時計回り。index 0 が盤の上 = 車体の最初の向き）
 GB.SECTORS = ['68', '910', '11', '212', '3', '45'];
@@ -247,25 +248,25 @@ GB.BIG = { '85L': 1, '100L': 2, '122': 3, '122L': 3, '152s': 4, '152': 4 };
 GB.PZ = (() => {
   const T = {};
   const add = (id, name, fam, gun, rounds, hull, tur, o) => { T[id] = Object.assign({ id, name, fam, gun, rounds, hull, tur, sd: false, nvtw: false, coax: 1, slow: false, brk: 2, gh: true, lh: true, img: 'PzIII_50' }, o || {}); };
-  add('IIIE', 'III号戦車E型', 'III', '37L', 131, [3, 3, 2], [3, 3, 3], { coax: 2, img: 'PzIII_50' });
-  add('IIIF', 'III号戦車F型', 'III', '50', 99, [3, 3, 2], [3, 3, 3], { img: 'PzIII_50' });
-  add('IIIG', 'III号戦車G型', 'III', '37L', 131, [3, 3, 3], [3, 3, 3], { coax: 2, img: 'PzIII_50' });
-  add('IIIG2', 'III号戦車G型（5cm）', 'III', '50', 99, [3, 3, 3], [3, 3, 3], { img: 'PzIII_50' });
-  add('IIIH', 'III号戦車H型', 'III', '50', 99, [6, 3, 4], [3, 3, 3], { img: 'PzIII_50' });
-  add('IIIJ', 'III号戦車J型', 'III', '50L', 99, [5, 3, 5], [3, 3, 3], { img: 'PzIII_50L' });
-  add('IIIL', 'III号戦車L型', 'III', '50L', 92, [7, 3, 5], [6, 3, 3], { sd: true, img: 'PzIII_50L' });
-  add('IIIN', 'III号戦車N型', 'III', '75S', 56, [6, 3, 5], [6, 3, 3], { sd: true, img: 'PzIII_75s', caMod: -1 });
-  add('IVC', 'IV号戦車C型', 'IV', '75S', 80, [3, 2, 2], [3, 2, 2], { coax: 0, img: 'PzIV_75s' });
-  add('IVD', 'IV号戦車D型', 'IV', '75S', 80, [3, 2, 2], [3, 2, 2], { img: 'PzIV_75s' });
-  add('IVE', 'IV号戦車E型', 'IV', '75S', 80, [6, 4, 2], [3, 2, 2], { img: 'PzIV_75s' });
-  add('IVF', 'IV号戦車F型', 'IV', '75S', 80, [5, 3, 2], [5, 3, 3], { sd: true, img: 'PzIV_75s' });
-  add('IVG', 'IV号戦車G型', 'IV', '75', 87, [5, 3, 2], [5, 3, 3], { sd: true, img: 'PzIV_75' });
-  add('IVH', 'IV号戦車H型', 'IV', '75L', 87, [8, 3, 2], [5, 3, 3], { sd: true, nvtw: true, img: 'PzIV_75L', caMod: -1 });
-  add('VA', 'V号戦車パンターA型', 'V', '75LL', 79, [14, 5, 5], [11, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, img: 'PzV' });
-  add('VD', 'V号戦車パンターD型', 'V', '75LL', 79, [14, 5, 5], [10, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, brk: 3, img: 'PzV' });
-  add('VG', 'V号戦車パンターG型', 'V', '75LL', 81, [14, 6, 6], [11, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, img: 'PzV' });
-  add('VIE', 'VI号戦車ティーガーE型', 'VI', '88L', 92, [11, 8, 8], [11, 8, 9], { sd: true, nvtw: true, slow: true, gh: false, brk: 3, img: 'PzVIE' });
-  add('VIB', 'VI号戦車ティーガーII', 'VI', '88LL', 72, [23, 9, 9], [19, 9, 9], { sd: true, nvtw: true, slow: true, gh: false, brk: 3, img: 'PzVIB' });
+  add('IIIE', L('III号戦車E型', 'Panzer III Ausf. E'), 'III', '37L', 131, [3, 3, 2], [3, 3, 3], { coax: 2, img: 'PzIII_50' });
+  add('IIIF', L('III号戦車F型', 'Panzer III Ausf. F'), 'III', '50', 99, [3, 3, 2], [3, 3, 3], { img: 'PzIII_50' });
+  add('IIIG', L('III号戦車G型', 'Panzer III Ausf. G'), 'III', '37L', 131, [3, 3, 3], [3, 3, 3], { coax: 2, img: 'PzIII_50' });
+  add('IIIG2', L('III号戦車G型（5cm）', 'Panzer III Ausf. G (5cm)'), 'III', '50', 99, [3, 3, 3], [3, 3, 3], { img: 'PzIII_50' });
+  add('IIIH', L('III号戦車H型', 'Panzer III Ausf. H'), 'III', '50', 99, [6, 3, 4], [3, 3, 3], { img: 'PzIII_50' });
+  add('IIIJ', L('III号戦車J型', 'Panzer III Ausf. J'), 'III', '50L', 99, [5, 3, 5], [3, 3, 3], { img: 'PzIII_50L' });
+  add('IIIL', L('III号戦車L型', 'Panzer III Ausf. L'), 'III', '50L', 92, [7, 3, 5], [6, 3, 3], { sd: true, img: 'PzIII_50L' });
+  add('IIIN', L('III号戦車N型', 'Panzer III Ausf. N'), 'III', '75S', 56, [6, 3, 5], [6, 3, 3], { sd: true, img: 'PzIII_75s', caMod: -1 });
+  add('IVC', L('IV号戦車C型', 'Panzer IV Ausf. C'), 'IV', '75S', 80, [3, 2, 2], [3, 2, 2], { coax: 0, img: 'PzIV_75s' });
+  add('IVD', L('IV号戦車D型', 'Panzer IV Ausf. D'), 'IV', '75S', 80, [3, 2, 2], [3, 2, 2], { img: 'PzIV_75s' });
+  add('IVE', L('IV号戦車E型', 'Panzer IV Ausf. E'), 'IV', '75S', 80, [6, 4, 2], [3, 2, 2], { img: 'PzIV_75s' });
+  add('IVF', L('IV号戦車F型', 'Panzer IV Ausf. F'), 'IV', '75S', 80, [5, 3, 2], [5, 3, 3], { sd: true, img: 'PzIV_75s' });
+  add('IVG', L('IV号戦車G型', 'Panzer IV Ausf. G'), 'IV', '75', 87, [5, 3, 2], [5, 3, 3], { sd: true, img: 'PzIV_75' });
+  add('IVH', L('IV号戦車H型', 'Panzer IV Ausf. H'), 'IV', '75L', 87, [8, 3, 2], [5, 3, 3], { sd: true, nvtw: true, img: 'PzIV_75L', caMod: -1 });
+  add('VA', L('V号戦車パンターA型', 'Panther Ausf. A'), 'V', '75LL', 79, [14, 5, 5], [11, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, img: 'PzV' });
+  add('VD', L('V号戦車パンターD型', 'Panther Ausf. D'), 'V', '75LL', 79, [14, 5, 5], [10, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, brk: 3, img: 'PzV' });
+  add('VG', L('V号戦車パンターG型', 'Panther Ausf. G'), 'V', '75LL', 81, [14, 6, 6], [11, 5, 5], { sd: true, nvtw: true, slow: true, gh: false, lh: false, img: 'PzV' });
+  add('VIE', L('VI号戦車ティーガーE型', 'Tiger I Ausf. E'), 'VI', '88L', 92, [11, 8, 8], [11, 8, 9], { sd: true, nvtw: true, slow: true, gh: false, brk: 3, img: 'PzVIE' });
+  add('VIB', L('VI号戦車ティーガーII', 'Tiger II'), 'VI', '88LL', 72, [23, 9, 9], [19, 9, 9], { sd: true, nvtw: true, slow: true, gh: false, brk: 3, img: 'PzVIB' });
   return T;
 })();
 
@@ -278,8 +279,11 @@ GB.SCEN = (y, m) => y === 1941 ? (m <= 7 ? [2, 3] : m <= 10 ? [2, 4] : [4, 8]) :
 GB.EXPECT = (y, m) => y === 1941 ? (m <= 7 ? [10, 12] : m <= 10 ? [9, 11] : [7, 9]) : y === 1942 ? [6, 9] : y === 1943 ? [5, 8] : y === 1944 ? [4, 7] : [3, 6];
 // 移動盤: [D, B, A] の上限（それより上は C）
 GB.BOARD_T = y => y === 1941 ? [3, 8, 11] : y <= 1943 ? [3, 7, 10] : y === 1944 ? [4, 6, 9] : [4, 5, 8];
-GB.RANKS = ['ウンターフェルトウェーベル', 'フェルトウェーベル', 'ロイトナント', 'オーバーロイトナント', 'ハウプトマン', 'マヨール'];
+GB.RANKS = [L('ウンターフェルトウェーベル', 'Unterfeldwebel'), L('フェルトウェーベル', 'Feldwebel'), L('ロイトナント', 'Leutnant'), L('オーバーロイトナント', 'Oberleutnant'), L('ハウプトマン', 'Hauptmann'), L('マヨール', 'Major')];
 GB.MEDALS = [[300, '柏葉付き騎士鉄十字章'], [250, '騎士鉄十字章'], [225, '一級鉄十字章'], [200, '二級鉄十字章']];
+// 勲章の名前はセーブデータに日本語のまま残す。画面に出すときだけ英語にする
+GB.MEDAL_EN = { '柏葉付き騎士鉄十字章': "Knight's Cross with Oak Leaves", '騎士鉄十字章': "Knight's Cross", '一級鉄十字章': 'Iron Cross 1st Class', '二級鉄十字章': 'Iron Cross 2nd Class' };
+GB.medalName = n => L(n, GB.MEDAL_EN[n] || n);
 // 戦車の入手表（2D6）
 GB.AVAIL = (y, m) => {
   if (y === 1941) return m <= 9
