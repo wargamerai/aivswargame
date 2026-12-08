@@ -69,6 +69,7 @@ function startScreen() {
   const yrs = [1941, 1942, 1943, 1944, 1945];
   $('over').innerHTML = `<div class="box">
   <h2>Guderian's Best <span class="small">${VERSION}</span></h2>
+  <p>${L('言語', 'Language')}: <button onclick="setLang('ja')" ${LANG === 'ja' ? 'class="go"' : ''}>日本語</button> <button onclick="setLang('en')" ${LANG === 'en' ? 'class="go"' : ''}>English</button></p>
   <p>1941年6月、東部戦線。あなたはドイツ装甲師団の戦車の車長です。III号戦車から始まり、IV号、パンター、ティーガーへ。ソ連軍の BT や T-34、KV、そして JS 重戦車を相手に、生き残ってください。</p>
   <p>一人用のキャンペーンです。出撃のたびに乗員は腕を上げ、戦車は新しい型に代わっていきます。乗員も車長も、死ねば戻ってきません。</p>
   <p style="color:var(--mute);font-size:.9em">原作: Guderian's Best（Nigel Hodge 作。Patton's Best〈Avalon Hill〉を東部戦線のドイツ軍用に書き直したもの）のルールをもとに作りました。</p>
@@ -613,7 +614,7 @@ function reportHtml(R) {
   <h2>戦闘ログ</h2><div class="dlog">${log}</div></section>`;
 }
 const REPORT_CSS = `body{font:14px/1.5 'Helvetica Neue',Arial,'Hiragino Sans',sans-serif;color:#111;background:#fff;max-width:980px;margin:0 auto;padding:16px}h1{font-size:30px;text-align:center;margin:4px 0}h2{font-size:15px;margin:10px 0 3px;border-bottom:2px solid #111}table{border-collapse:collapse}.grid td,.grid th{border:1px solid #111;padding:2px 7px;text-align:left}.top{width:100%}.top>tbody>tr>td{vertical-align:top;padding-right:16px}.cols{display:grid;grid-template-columns:auto auto 1fr;gap:18px}.time td,.time th{border:1px solid #111;width:18px;height:15px;font-size:11px;font-weight:normal;padding:0 3px}.time .off{background:#aaa}.time .pre{background:repeating-linear-gradient(45deg,#fff,#fff 3px,#888 3px,#888 5px)}.time .used{background:#222}.small{font-size:12px;color:#444}.dlog div{margin:1px 0}.dlog .bad{color:#b00;font-weight:bold}.dlog .good{color:#070}.dlog .head{font-weight:bold;margin-top:8px;border-top:1px solid #999;padding-top:3px}.dlog .date,.dlog .evening{font-weight:bold;background:#eee;padding:2px 4px}section{page-break-after:always;margin-bottom:30px}@media(max-width:700px){.cols{grid-template-columns:1fr}}`;
-function reportDocument(body) { return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guderian's Best Report</title><style>${REPORT_CSS}</style></head><body>${body}</body></html>`; }
+function reportDocument(body) { return `<!doctype html><html lang="${LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Guderian's Best Report</title><style>${REPORT_CSS}</style></head><body>${body}</body></html>`; }
 function downloadHtml(name, body) { const doc = reportDocument(body); const html = typeof GameReportLimit !== 'undefined' ? GameReportLimit.html(doc, { discard: ['.dlog', '.cols'], history: ['.aar'], summary: '.aar:last-child .top' }) : doc; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' })); a.download = name; a.click(); }
 function saveReport(i, pngButton) {
   const report = REPORTS[i]; if (!report) return;
