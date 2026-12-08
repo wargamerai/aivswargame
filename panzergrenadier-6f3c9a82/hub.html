@@ -2672,7 +2672,10 @@ function advanceTurn() {
   G.turn++;
   // 前ターンの移動線をクリア
   if (typeof _completedMoveTrails !== 'undefined') _completedMoveTrails = [];
-  if (G.turn > G.maxTurn) {
+  // SCENARIO.maxTurn をハードチェック（G.maxTurnが同期で壊される可能性を排除）
+  const hardMax = SCENARIO.maxTurn || G.maxTurn;
+  if (G.turn > hardMax) {
+    console.log(`[GameOver] turn=${G.turn} G.maxTurn=${G.maxTurn} SCENARIO.maxTurn=${SCENARIO.maxTurn}`);
     // ゲーム終了
     addLog('turn', `===== ゲーム終了 =====`);
     const {winner, detail} = pgVictoryResult();
@@ -3591,6 +3594,19 @@ function drawMap() {
     ctx.strokeStyle = '#ff0';
     ctx.lineWidth = 2;
     ctx.stroke();
+    // 視認元 → 視認可能ヘクスへのLOS線
+    ctx.strokeStyle = 'rgba(255,255,100,0.55)';
+    ctx.lineWidth = 1;
+    for (const key in losVisibleHexes) {
+      if (!losVisibleHexes[key]) continue;
+      const [vc, vr] = key.split(',').map(Number);
+      if (vc === losSourceUnit.col && vr === losSourceUnit.row) continue;
+      const vCenter = getHexCenter(vc, vr);
+      ctx.beginPath();
+      ctx.moveTo(srcCenter.x, srcCenter.y);
+      ctx.lineTo(vCenter.x, vCenter.y);
+      ctx.stroke();
+    }
   }
 
   // 支援射撃: 目標ヘクスのハイライト＋弓形矢印
@@ -3890,12 +3906,33 @@ function drawMap() {
         ctx.setLineDash([8, 4]);
         ctx.stroke();
         ctx.setLineDash([]);
-        // ラベル
-        ctx.fillStyle = '#c8a020';
-        ctx.font = `bold ${Math.round(hexSize * 0.25)}px sans-serif`;
-        ctx.textAlign = 'center';
+        // ユニットに隠れないよう、ヘクスの右隣に矢印＋ラベルを表示
+        const labelX = center.x + hexSize * 1.4;
+        const labelY = center.y;
+        ctx.strokeStyle = '#c8a020';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(labelX - hexSize * 0.25, labelY);
+        ctx.lineTo(center.x + hexSize * 0.9, labelY);
+        const ah = hexSize * 0.15;
+        ctx.moveTo(center.x + hexSize * 0.9, labelY);
+        ctx.lineTo(center.x + hexSize * 0.9 + ah, labelY - ah * 0.6);
+        ctx.moveTo(center.x + hexSize * 0.9, labelY);
+        ctx.lineTo(center.x + hexSize * 0.9 + ah, labelY + ah * 0.6);
+        ctx.stroke();
+        const labelText = '登場' + (e.hexId ? ' ' + e.hexId : '');
+        ctx.font = `bold ${Math.round(hexSize * 0.3)}px sans-serif`;
+        const tw = ctx.measureText(labelText).width;
+        const th = hexSize * 0.42;
+        ctx.fillStyle = 'rgba(40,30,0,0.85)';
+        ctx.fillRect(labelX - 4, labelY - th / 2, tw + 8, th);
+        ctx.strokeStyle = '#c8a020';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(labelX - 4, labelY - th / 2, tw + 8, th);
+        ctx.fillStyle = '#ffd860';
+        ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText('入口', center.x, center.y - hexSize * 0.6);
+        ctx.fillText(labelText, labelX, labelY);
       });
     }
   }
