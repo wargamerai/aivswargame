@@ -420,6 +420,27 @@
     victories: ["R"],
     special: ["R1", "R2", "R3", "R4", "R5"],
   };
+  // UPFRONT Online Scenarios 1.0（2016年）の OL3「WASP IN A HORNET'S NEST」
+  // 攻撃側（AFV + 爆薬、518pt）がピルボックス守備隊を排除。勝利条件はO（トーチカ守備隊全滅／放棄）
+  // OL3.1 守備側は配置前にピルボックスを受け取り Group B に置く（手動対応）
+  // OL3.2 攻撃側では地雷原・狙撃兵・湿地は萎縮カード扱い
+  // OL3.3 フランス軍は英軍から PIAT 借用、独相手なら Panzerfaust 借用
+  // セットアップ: 最初の Stream 1枚と最初の Buildings 4枚を除外
+  contributedScenarios.OL3 = {
+    name: "WASP IN A HORNET'S NEST",
+    player: {"faction": "us", "soldiers": [1,3,5,6,12,17,19,20,22,23,24,26,28,36], "reserves": [], "equipment": [], "pointLimit": null},
+    opponent: {"faction": "ger", "soldiers": [1,3,4,5,6,8,9,10,11,12,13,14,15,18,19,22,24,25], "reserves": [], "equipment": [], "pointLimit": null},
+    formationYear: null,
+    deckCycles: 3,
+    timeOfDay: "day",
+    treatAsPlain: [],
+    treatAsPlainAttacker: ["MINEFIELD", "SNIPER", "MARSH"],
+    treatAsPlainDefender: [],
+    terrainRemovalCounts: {"STREAM": 1, "BUILDINGS": 4},
+    victories: ["O"],
+    special: [],
+  };
+
   // UPFRONT Online Scenarios 1.0（2016年）の OL6「IRON FIST IN THE CITY」。基本は米軍（攻撃）対ドイツ軍（守備）
   // OL6.1 トーチカ・地雷原・湿地は萎縮カード扱い（非機能）。最初の森林4枚を除外。勝利条件はFと同じ（距離4で4枚、時間切れは守備側）
   contributedScenarios.OL6 = {

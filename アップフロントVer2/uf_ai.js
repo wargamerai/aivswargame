@@ -1203,7 +1203,8 @@ async function aiFireAt(targetIdxList, opts) {
         const gullyMod = 0; // calcTerrainMod が CSV から既に算出
         const marshDefMod = 0; // 同上
         const japanRuleMod = infantryTerrainFireMod(flameProvidesAll);
-        const baseExp = adjBase + atkMod + defMod + gullyMod + marshDefMod + japanRuleMod;
+        const aasExp = Number(window.AFV?.adjacentArmorSupport(tgt) || 0);
+        const baseExp = adjBase + atkMod + defMod + gullyMod + marshDefMod + japanRuleMod - aasExp;
         let useHero = false;
         let effectiveFP = fp;
         if (fp >= need && (cycleOnly || baseExp > 0)) {

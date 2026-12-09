@@ -95,8 +95,11 @@
     var atkMod = R.calcTerrainMod(srcGroup.terrain, true, { otherStack: tgtGroup.terrain });
     var defMod = R.calcTerrainMod(tgtGroup.terrain, false, { otherStack: srcGroup.terrain, encircled: !!tgtGroup.encircled });
 
+    // §28.72 相対距離同じで隣接の味方AFVがいる歩兵グループは防御+1（攻撃側 -1）
+    var armorSupport = (window.AFV && window.AFV.adjacentArmorSupport && window.AFV.adjacentArmorSupport(tgtGroup)) ? 1 : 0;
+
     // 最終火力 (隠蔽は後で適用)
-    var finalFP = Math.max(0, strength + atkMod + defMod);
+    var finalFP = Math.max(0, strength + atkMod + defMod - armorSupport);
 
     // ===== DEBUG LOG =====
     try {
@@ -107,7 +110,7 @@
         +' moving='+moving
         +' fp='+fp+' needed='+needed
         +' baseStrength='+baseStrength+' strength(after_move_halve)='+strength
-        +' atkMod='+atkMod+' defMod='+defMod
+        +' atkMod='+atkMod+' defMod='+defMod+' armorSupport='+armorSupport
         +' finalFP='+finalFP);
     } catch(e){}
     // =====================
