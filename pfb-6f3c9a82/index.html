@@ -1127,8 +1127,11 @@ class Game {
     get defBench() { return this.benches[this.defSide]; }
     get defPositions() { return this.positions[this.defSide]; }
     get batter()   { return this.lineup[this.batIdx[this.batSide]]; }
-    logAdd(text,cls='',side=null) {
-        this.log.push([text,cls,this.inning,this.half,side]);
+    // popup: 結果ポップアップ用の短い文（省略時は text をそのまま表示）
+    logAdd(text,cls='',side=null,popup=null) {
+        const entry=[text,cls,this.inning,this.half,side];
+        if (popup) entry.push(popup);
+        this.log.push(entry);
     }
     addScore(runs,homeRun=false,scorers=[],rbi=true) {
         if (runs <= 0) return;
@@ -1219,6 +1222,98 @@ class Game {
         const runners = this.bases.filter(Boolean).length;
         return p.runsAllowed + runners + 1 >= 5 || p.shock > 0 || p.fatigued ||
             (this.inning >= 4 && (own <= rival || own - rival <= runners));
+    }
+    // ===== CPUの投手交代 =====
+    // 点差: 僅差=3点以内、大きいリード/大差の負け=4点以上
+    // 抑え = ベンチ入り投手で実際のセーブ数が一番多い投手
+    closerOf(side = this.defSide) {
+        let best = null, most = 0;
+        for (const p of this.pitchers[side]) {
+            const saves = Number(cardPitchingRecord(p.row).saves) || 0;
+            if (saves > most) { best = p; most = saves; }
+        }
+        return best;
+    }
+    // 投手の実力（カードのグレード＋調子）
+    reliefGrade(p) { return p.cardG + (p.form?.adjust || 0); }
+    // この打者・この場面での投手の評価（左対左・三振がほしい・四球を出せない）
+    situationScore(p, current = false) {
+        let score = current ? p.G : this.reliefGrade(p);
+        if (leftMatchup(p, this.batter)) score += 1;
+        if (this.bases[2] && this.outs < 2) score += (p.K - 2) * 0.5;
+        if (this.bases.every(Boolean)) score += (current ? p.C : p.cardC + (p.form?.adjust || 0)) * 0.5;
+        return score;
+    }
+    // 交代する投手を返す（交代しないなら null）
+    cpuReliever() {
+        const p = this.pitcher;
+        if (!p || !p.facedBatters) return null;
+        const lead = this.scores[this.defSide] - this.scores[this.batSide];
+        const runners = this.bases.filter(Boolean).length;
+        const close = Math.abs(lead) <= 3;
+        const bigDeficit = lead <= -4;
+        const inningStart = this.outs === 0 && runners === 0;
+        const closer = this.closerOf();
+        const closerSpot = this.inning >= 9 && lead >= 0 && lead <= 3;
+        const bullpen = this.pitchers[this.defSide].filter(q => !q.isUsed && !q.unavailable);
+        const rested = bullpen.filter(q => q.staminaRemaining >= 1);
+        const pool = rested.length ? rested : bullpen;
+        const others = pool.filter(q => q !== closer);
+        const byGrade = (a, b) => this.reliefGrade(b) - this.reliefGrade(a);
+        const weakest = () => [...(others.length ? others : pool)].sort((a, b) => -byGrade(a, b))[0] || null;
+        const closerReady = closer && pool.includes(closer);
+
+        // 1. 抑え: 同点か3点以内のリードで9回以降
+        if (closerSpot && closerReady && p !== closer && (inningStart || p.fatigued || p.shock === 2)) return closer;
+
+        // 2. 投げられない・スタミナを超えた
+        const forced = p.shock === 2 || p.fatigued;
+        // 先発は5回までは代えない
+        if (!forced && p.isStarter && this.inning <= 5) return null;
+        if (!forced && this.inning < 5) return null;
+
+        // 3. 一打逆転の場面（同点か、リードが走者の数以内）は積極的に交代
+        const crisis = runners > 0 && lead >= 0 && lead <= runners && this.inning >= 5;
+        if (crisis) {
+            const pick = [...others].sort((a, b) => this.situationScore(b) - this.situationScore(a))[0];
+            if (pick && (forced || this.situationScore(pick) > this.situationScore(p, true))) return pick;
+        }
+        if (forced) {
+            if (bigDeficit || lead >= 4) return weakest() || (pool[0] ?? null);
+            return this.bullpenPlan(others)[0] || weakest() || (pool[0] ?? null);
+        }
+
+        // 4. 大差で負け: 先発はグレードの低い投手に代えて、いい投手は温存
+        if (bigDeficit) return p.isStarter && inningStart ? weakest() : null;
+        // 大きくリード: 代えない
+        if (!close || !inningStart || this.inning < 6) return null;
+
+        // 5. 僅差: 残りの回を救援でつないだほうがグレードが高いなら交代
+        const plan = this.bullpenPlan(others);
+        if (!plan.length) return null;
+        const left = Math.max(1, 10 - this.inning);
+        const innings = [];
+        const reserveCloser = closerReady && lead >= 0;
+        const needed = reserveCloser ? left - 1 : left;
+        for (const q of plan) {
+            for (let i = 0; i < Math.max(1, q.staminaRemaining) && innings.length < needed; i++) innings.push(this.reliefGrade(q));
+        }
+        if (innings.length < needed) return null; // つなぎきれない
+        if (reserveCloser) innings.push(this.reliefGrade(closer));
+        const average = innings.reduce((sum, g) => sum + g, 0) / innings.length;
+        return average > p.G ? plan[0] : null;
+    }
+    // 僅差の終盤に使う救援の順番（グレードの低い順に投げ、いい投手ほど後ろ）
+    bullpenPlan(candidates) {
+        const left = Math.max(1, 10 - this.inning);
+        const chosen = [];
+        let covered = 0;
+        for (const q of [...candidates].sort((a, b) => this.reliefGrade(b) - this.reliefGrade(a))) {
+            if (covered >= left) break;
+            chosen.push(q);
+            covered += Math.max(1, q.staminaRemaining);
+        }
+        return chosen.sort((a, b) => this.reliefGrade(a) - this.reliefGrade(b));
     }
     runnersStr() {
         const parts=[];
@@ -1341,8 +1436,15 @@ class Game {
         if (target >= 0) {
             const [from,to] = moves[target];
             result=table2_boso(...this.extraAdvanceCheck(moves[target],direction,tagUp),this.adjustedBalance);
+            const name=playerName(old[from]);
+            const base=to===3?'本塁':`${to+1}塁`;
+            const text={
+                safe:to===3?`${name} ホームイン！`:`${name} ${base}へ進塁`,
+                hold:`${name} ${from+1}塁でストップ`,
+                out:`${name} ${base}でタッチアウト`
+            }[result.result];
             const label = {safe:'セーフ',hold:'進塁できず',out:'アウト'}[result.result];
-            this.logAdd(`${playerName(old[from])}：${to===3?'本塁':to+1+'塁'}への進塁は${label}（出目 ${result.roll}、補正後 ${result.total}／${extraAdvanceOdds(result.modifier,this.adjustedBalance)}）`,'l-running');
+            this.logAdd(`${name}：${base}への進塁は${label}（出目 ${result.roll}、補正後 ${result.total}／${extraAdvanceOdds(result.modifier,this.adjustedBalance)}）`,'l-running',null,text);
         } else {
             this.logAdd('送球なし、選んだ走者が進塁','l-running');
         }
@@ -1365,7 +1467,10 @@ class Game {
             else this.bases[to] = player;
         }
         if(tagUp&&scorers.length&&this.plateOutcome==='OUT')this.plateOutcome='SF';
+        const previousScore=this.scores[this.batSide];
         this.addScore(scorers.length,false,scorers,tagUp);
+        const scored=this.scores[this.batSide]-previousScore;
+        if (scored > 0) this.logAdd(`${scored}点獲得！`,'l-running');
         this.nextBatter();
     }
     playGrounder(fielder,batter,isForward,isEndRun,contact=`${FNAME[fielder]}ゴロ`) {
@@ -2236,7 +2341,7 @@ function extractDir(text) {
 
 function determineAnim(logs, batterName, batterNum) {
     const rareIndex=logs.findIndex(([text,kind])=>kind==='l-rare'&&text.includes('珍プレイ［'));
-    const running=logs.filter(([,kind])=>kind==='l-running').map(([text])=>text);
+    const running=logs.filter(([,kind])=>kind==='l-running').map(([text,,,,,popup])=>popup||text);
     if (rareIndex>=0) {
         const intro=logs[rareIndex][0];
         const heading=intro.slice(intro.indexOf('］')+1).trim();
@@ -2854,8 +2959,7 @@ function cpuDefensePlan(g) {
     const forward=Boolean(g.bases[2] && g.outs<2 && close && g.inning>=6);
     const cautious=!forward&&Boolean(g.bases[0] && !g.bases[1] && Number(g.bases[0].S2)>=80 && g.pitcher.G>0);
     const profile=g.profiles?.[g.defSide];
-    const replace=g.pitcher.shock===2 || (g.pitcher.fatigued&&(!profile||g.inning>=profile.pen));
-    const reliever=g.canReplacePitcher() && replace ? g.pitchers[g.defSide].find(p=>!p.isUsed) : null;
+    const reliever=g.canReplacePitcher() ? g.cpuReliever() : null;
     const fieldingChange=profile?.lateDefense&&g.inning===8&&g.outs===0&&
         g.scores[g.defSide]>g.scores[g.batSide]&&g.fielderChangeInning!==g.inning;
     return {forward,cautious,reliever,fieldingChange};
@@ -3534,8 +3638,8 @@ document.getElementById('file-input').addEventListener('change', function(e) {
 <script src="pfb-actual-usage.js"></script>
 <script src="pfb-manager-model.js?v=5976"></script>
 <script src="pfb-manager.js?v=5976"></script>
-<script src="pfb-season.js?v=manager-5976"></script>
-<script src="pfb-season-ui.js?v=manager-5976"></script>
+<script src="pfb-season.js?v=relief-pull"></script>
+<script src="pfb-season-ui.js?v=qualified"></script>
 <script src="pfb-online-config.js"></script>
 <script src="pfb-room.js"></script>
 <script src="pfb-online-core.js?v=balance-v2"></script>

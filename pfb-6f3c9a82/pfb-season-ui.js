@@ -166,15 +166,28 @@ const PFBSeasonUI=(()=>{
         const roster=statRoster(statTeam ? [statTeam] : teams);
         const ledger=statType.startsWith('post-')?season.postStats:season.stats;
         const arm=statType.endsWith('pitching');
-        const cols=arm?[['PG','登板'],['GS','先発'],['IP','投球回'],['W','勝'],['L','敗'],['SV','S'],['PH','被安打'],['PK','奪三振'],['PBB','与四球'],['PR','失点'],['SHOCK','ショック']]:
+        const cols=arm?[['PG','登板'],['GS','先発'],['IP','投球回'],['ERA','防御率'],['W','勝'],['L','敗'],['SV','S'],['PH','被安打'],['PK','奪三振'],['PBB','与四球'],['PR','失点'],['SHOCK','ショック']]:
             [['G','試合'],['PA','打席'],['AB','打数'],['H','安打'],['AVG','打率'],['2B','二塁打'],['3B','三塁打'],['HR','本塁打'],['RBI','打点'],['R','得点'],['BB','四球'],['SO','三振'],['SB','盗塁']];
         const sort=statSort ?? {key:arm?'W':'AVG',descending:true};
+        // 規定打席＝チーム試合数×3.1、規定投球回＝チーム試合数×1.0（公式戦のみ）
+        const regular=!statType.startsWith('post-');
+        const teamGames=team=>{const r=season.records[team];return r?r.w+r.l+r.t:0;};
+        const qualified=(player,line)=>!regular || (arm
+            ? line.IP>=teamGames(player.team)*3
+            : line.PA>=Math.floor(teamGames(player.team)*3.1));
+        const rateSort=regular && (sort.key==='AVG' || sort.key==='ERA');
+        const era=line=>line.IP ? line.PR*27/line.IP : null;
         const selected=roster.flatMap(([id,player])=>{
             const line=ledger[id];
             const played=Boolean(line?.[arm?'PG':'PA']);
             if (!played && (!statTeam || player.pitcher!==arm)) return [];
+            const ok=played && qualified(player,line);
+            // リーグ全体で打率・防御率順のときは規定到達者だけ
+            if (rateSort && !statTeam && !ok) return [];
             let value=null;
-            if (played) value=sort.key==='AVG' ? (line.AB ? line.H/line.AB : null) : line[sort.key] ?? 0;
+            if (played) value=sort.key==='AVG' ? (line.AB ? line.H/line.AB : null) :
+                sort.key==='ERA' ? era(line) : line[sort.key] ?? 0;
+            if (rateSort && !ok) value=null;
             return [{player,line:line ?? PFBSeason.statLine(),value}];
         }).sort((a,b)=>{
             if (a.value===null || b.value===null) {
@@ -192,10 +205,12 @@ const PFBSeasonUI=(()=>{
         }).join('');
         return `<div class="season-filters"><select id="season-stat-team" aria-label="成績の球団"><option value=""${statTeam?'':' selected'}>リーグ全体</option>${teams.map(team=>`<option value="${esc(team)}"${team===statTeam?' selected':''}>${teamLabel(team)}</option>`).join('')}</select>
         <select id="season-stat-type" aria-label="成績の種類">${[['hitting','公式戦 打撃'],['pitching','公式戦 投手'],['post-hitting','ポストシーズン 打撃'],['post-pitching','ポストシーズン 投手']].map(([value,name])=>`<option value="${value}"${value===statType?' selected':''}>${name}</option>`).join('')}</select></div>
+        ${regular?`<p class="stat-note">${arm?'防御率の順位は規定投球回（チーム試合数×1.0）以上':'打率の順位は規定打席（チーム試合数×3.1）以上'}の選手が対象です。</p>`:''}
         ${selected.length?'':'<p>表示できる成績はまだありません。</p>'}
         <div class="table-scroll"><table><thead><tr><th>選手</th><th>球団</th><th>${arm?'実投球回':'実打数'}</th>${headers}</tr></thead><tbody>${selected.map(({player:p,line})=>{
             return `<tr${p.team===season.team?' class="my-club"':''}><th scope="row">${esc(p.name)}</th><td>${teamLabel(p.team)}</td><td>${p.anonymous||p.limit==null?'—':arm?PFBResults.formatIP(p.limit):p.limit}</td>${cols.map(([key])=>{
                 if(key==='AVG')return `<td>${line.AB?PFBSeason.rateText(line.H/line.AB):'—'}</td>`;
+                if(key==='ERA')return `<td>${line.IP?era(line).toFixed(2):'—'}</td>`;
                 return `<td>${key==='IP'?PFBResults.formatIP(line.IP):line[key]}</td>`;
             }).join('')}</tr>`;
         }).join('')}</tbody></table></div>`;
@@ -302,7 +317,8 @@ const PFBSeasonUI=(()=>{
         else if(action==='stat-sort'){
             const key=target.dataset.id;
             const current=statSort ?? {key:statType.endsWith('pitching')?'W':'AVG',descending:true};
-            statSort={key,descending:current.key!==key || !current.descending};
+            // 防御率は低いほうが上なので、最初は昇順
+            statSort={key,descending:current.key!==key ? key!=='ERA' : !current.descending};
             render();
             body().querySelector(`[data-season="stat-sort"][data-id="${key}"]`)?.focus();
         }

@@ -522,11 +522,8 @@ const PFBSeason = (() => {
             if (decide) {
                 simulateDecisions(g, decide, lead);
             } else {
-                if(g.canReplacePitcher() && g.pitcher.facedBatters>=1 &&
-                    (g.pitcher.shock===2 || g.pitcher.fatigued && (g.inning>=profile.pen || g.pitcher.runsAllowed>=4) ||
-                        g.pitcher.runsAllowed>=profile.pen && g.inning>=5)) {
-                    const next=g.pitchers[g.defSide].filter(p=>!p.isUsed)
-                        .sort((a,b)=>Number(b.row['試合数']||0)-Number(a.row['試合数']||0))[0];
+                if(g.canReplacePitcher()){
+                    const next=g.cpuReliever();
                     if(next)g.replacePitcher(next);
                 }
                 if(g.inning===8 && g.outs===0 && profile.lateDefense && lead>0 && g.fielderChangeInning!==g.inning){
@@ -732,66 +729,6 @@ const PFBSeason = (() => {
         return options[pick];
     }
 
-    function pitchingOutlook(g, grades) {
-        const odds = {BB:0, HR:0, K:0, reach:0};
-        for (let roll = 1; roll <= 100; roll++) {
-            const event = resolveAtBat(g.batter,grades,g.outs,g.bases,roll)[2];
-            if (Object.hasOwn(odds,event)) odds[event]++;
-            if (event==='BB' || /^(1H[*+]?|2H\+?|3H|HR)$/.test(event)) odds.reach++;
-        }
-        return odds;
-    }
-
-    function canPlanRelief(g, lead) {
-        const pitcher = g.pitcher;
-        if (pitcher.isStarter && pitcher.inningsPitched <= pitcher.S) return false;
-        if (!g.canReplacePitcher()) return false;
-        if (pitcher.fatigued || pitcher.shock === 2) return true;
-        return Math.abs(lead)<=1 && (g.bases[1] || g.bases[2] ||
-            (g.inning>=7 && !leftMatchup(pitcher,g.batter) && battingHand(g.batter)==='左打ち'));
-    }
-
-    function urgentPitchingChange(g, lead) {
-        const runners = g.bases.filter(Boolean).length;
-        return g.pitcher.fatigued ||
-            (g.pitcher.shock>0 && runners>0 && lead>=0 && lead<=runners+1);
-    }
-
-    function reliefOptions(g, lead, urgent = false) {
-        const threats = g.bases.filter(Boolean).length;
-        const loaded = threats === 3;
-        const protectLead = lead >= 0 && lead <= threats + 1;
-        const needsStrikeout = g.outs < 2 && Boolean(g.bases[2]);
-        const current = pitchingOutlook(g,matchupPitchCard(g,g.batter,false,{cautious:false}));
-        return g.pitchers[g.defSide].filter(pitcher=>!pitcher.isUsed).map(pitcher=>{
-            const left = Number(leftMatchup(pitcher,g.batter));
-            const adjustment = pitcher.form?.adjust || 0;
-            const stamina = pitcher.S-(pitcher.form?.previousInnings || 0);
-            const fatigue = Number(stamina < 1);
-            const grades = {
-                G:clampGrade(Math.round(pitcher.cardG + adjustment) + left + 1 - fatigue),
-                C:clampGrade(Math.round(pitcher.cardC + adjustment) + Number(loaded) + 1 - fatigue),
-                K:pitcher.K, HR_mod:pitcher.HR_mod,
-            };
-            const odds = pitchingOutlook(g,grades);
-            const safer = odds.reach<=current.reach && (!loaded || odds.BB<=current.BB) &&
-                (!protectLead || odds.HR<=current.HR);
-            const better = odds.reach<current.reach || (loaded && odds.BB<current.BB) ||
-                (protectLead && odds.HR<current.HR) || (needsStrikeout && odds.K>current.K);
-            const order = [loaded ? odds.BB : 0, protectLead ? odds.HR : 0,
-                needsStrikeout ? -odds.K : 0, fatigue, odds.reach, -left, odds.BB, odds.HR,
-                -odds.K, -grades.G, -stamina];
-            const sustainedGrade = clampGrade(Math.round(pitcher.cardG + adjustment));
-            return {pitcher, order, stamina, sustainedGrade, viable:safer && better,
-                label:['relief',left,pitcher.cardC,odds.BB,odds.HR,odds.K,stamina,odds.reach,sustainedGrade]};
-        }).filter(option=>urgent || option.viable).sort((a,b)=>{
-            for (const [index, metric] of a.order.entries()) {
-                if (metric !== b.order[index]) return metric-b.order[index];
-            }
-            return 0;
-        });
-    }
-
     function considerIntentionalWalk(g, decide, lead) {
         if (lead > 0 || g.managerWalkChecked || g.stealAttempted || g.buntContinuation) return false;
         g.managerWalkChecked = true;
@@ -851,30 +788,9 @@ const PFBSeason = (() => {
     function simulateDecisions(g, decide, lead) {
         const choose = (side, kind, options, preferred, hitChance) =>
             learnedChoice(g, decide, side, kind, options, preferred, hitChance);
-        const urgent = g.canReplacePitcher() && urgentPitchingChange(g, lead);
-        if (urgent || (lead < LARGE_LEAD && canPlanRelief(g, lead))) {
-            const shockDecision = urgent && !g.pitcher.fatigued;
-            const remaining = Math.max(1,10-g.inning);
-            const currentGrade = shockDecision ? matchupPitchCard(g,g.batter,false,{cautious:false}).G : 0;
-            const bullpen = reliefOptions(g,lead,urgent).filter(option=>!shockDecision ||
-                option.stamina>=remaining && option.sustainedGrade>currentGrade);
-            const rested = bullpen.filter(option=>option.stamina>=1);
-            const available = lead <= -LARGE_LEAD && rested.length ? rested : bullpen;
-            const selected = lead <= -LARGE_LEAD ? available.at(-1) : available[0];
-            const replacements = lead >= 0 || lead <= -LARGE_LEAD
-                ? (selected ? [selected] : []) : bullpen;
-            const keep = {label:['keep']};
-            const mustReplace = g.pitcher.fatigued && replacements.length>0;
-            const options = mustReplace ? replacements : [keep,...replacements];
-            const canGainLeftMatchup = selected && leftMatchup(selected.pitcher,g.batter) &&
-                !leftMatchup(g.pitcher,g.batter) && Math.abs(lead) <= 1 &&
-                (g.inning >= 7 || g.bases[1] || g.bases[2]);
-            const preferRelief = mustReplace || (selected?.viable && (urgent || canGainLeftMatchup));
-            const preferred = preferRelief ? selected : keep;
-            const details = shockDecision ? ['shock-cover',remaining,currentGrade,
-                selected?.sustainedGrade ?? null,selected?.stamina ?? null] : [];
-            const {pitcher} = learnedChoice(g,decide,g.defSide,'pitcher',options,preferred,undefined,details);
-            if (pitcher) g.replacePitcher(pitcher);
+        if (g.canReplacePitcher()) {
+            const next = g.cpuReliever();
+            if (next) g.replacePitcher(next);
         }
         if (g.inning >= 5 && lead === 1 && g.fielderChangeInning !== g.inning) {
             const options = [{label:['keep']}];
