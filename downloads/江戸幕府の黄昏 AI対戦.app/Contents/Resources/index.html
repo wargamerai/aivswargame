@@ -1,0 +1,2744 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>江戸幕府の黄昏 AI対戦</title>
+<meta name="claude:search" content="江戸幕府の黄昏（Twilight of Shogun）を VASSAL で人間とAIが対戦するための Mac アプリ。VASSAL の盤面を読み、ルールに沿って判定し、AI の手を VASSAL に打ち込む。倒幕派・佐幕派のどちらとも対戦できる。">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 対局中の机の横に置く、静かで読みやすい判定役。
+   IDEA: 幕末の触れ書き（高札）。今起きたことを一枚の札に大きく書く。
+   PICTURE: 中央の札＝いま何が起きているか（AIの手・あなたの番・警告）。
+   COLOUR and TYPE: 和紙の地に墨、倒幕の朱 #d9622b と佐幕の藍 #2f6db3。見出しは しっぽり明朝、本文は Noto Sans JP。
+   LAYOUT: 上に札、その下に選択ボタン、右に盤面の数字、下に記録。 */
+:root{color-scheme:light dark;--bg:light-dark(#f3eee3,#15171d);--paper:light-dark(#fffdf7,#1f222b);--ink:light-dark(#1c1a17,#ece7dc);--sub:light-dark(#6b645a,#a49d90);--line:light-dark(#d8cfbd,#353946);--t:#d9622b;--s:#2f6db3;--warn:#b3261e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP","Hiragino Sans",sans-serif;overflow-x:clip}
+button,select,input{font:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--s);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:40px max(4vw,16px) 12px;app-region:drag}
+.top *{app-region:no-drag}
+h1{font:800 26px/1.1 "Shippori Mincho",serif;margin:0 auto 0 0}
+#who{color:var(--sub);font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:0 max(4vw,16px) 24px}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <h1>江戸幕府の黄昏　AI対戦 <small style="font-size:12px;font-weight:normal">版 12/10-11</small></h1>
+  <span id="who"></span>
+  <button id="go" type="button" hidden>進める</button>
+  <button id="undo" type="button" hidden>自分の手をやり直す</button>
+  <button id="retry" type="button" hidden>もう一度つなぐ</button>
+</header>
+<style>
+#stage{position:relative;background:var(--paper);border:2px solid var(--ink);border-radius:4px;padding:28px 28px 24px;min-height:220px;box-shadow:6px 6px 0 var(--line)}
+#stage::before{content:"";position:absolute;inset:8px;border:1px solid var(--line);pointer-events:none}
+#stage[data-tone=ai]{border-color:var(--ai,var(--ink))}
+#stage-title{font:800 clamp(22px,3.2vw,34px)/1.2 "Shippori Mincho",serif;margin:0 0 12px;text-wrap:balance}
+#stage-body{margin:0;font-size:17px;max-width:62ch}
+#stage[data-tone=warn] #stage-title{color:var(--warn)}
+#stage[data-tone=you] #stage-title{color:var(--you)}
+#stage[data-tone=end] #stage-title{font-size:clamp(30px,5vw,48px)}
+.ask{margin-top:16px}
+.ask h2{font:600 18px/1.3 "Shippori Mincho",serif;margin:0 0 8px}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{background:var(--bg)}
+.opts button.on{background:var(--ink);color:var(--paper)}
+.opts .grp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;padding:8px 0;border-top:1px solid var(--line)}
+.opts .grp:first-child{border-top:0;padding-top:0}
+.opts .grp-name{font:600 15px/1.2 "Shippori Mincho",serif;min-width:4.5em;color:var(--sub)}
+#place-done,#ask-done,#install{margin-top:12px;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#changes{background:var(--paper);border:3px solid var(--ink);border-radius:4px;padding:14px 18px;margin-bottom:14px}
+#changes h2{font:800 20px/1.3 "Shippori Mincho",serif;margin:0 0 8px}
+#changes h3{font:600 14px/1.3 sans-serif;margin:12px 0 4px;color:var(--sub)}
+#changes ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+#changes li{font-size:18px;font-weight:700;padding:4px 10px;border-radius:4px;border:2px solid}
+#changes li.up{color:#c00;background:#ffe3e0;border-color:#c00}
+#changes li.down{color:#0645c8;background:#e0eaff;border-color:#0645c8}
+#changes li.move{color:#7a5a00;background:#fff3b8;border-color:#c99a00}
+#prev-list li{font-size:13px;padding:2px 6px;opacity:.8}
+</style>
+<div class="wrap">
+<main>
+  <section id="changes" hidden>
+    <h2 id="changes-title"></h2>
+    <ul id="changes-list"></ul>
+    <h3 id="prev-title" hidden></h3>
+    <ul id="prev-list"></ul>
+  </section>
+  <section id="stage" data-tone="" aria-live="polite">
+    <h2 id="stage-title">準備中…</h2>
+    <p id="stage-body"></p>
+    <button id="place-done" type="button" hidden>置き終わり</button>
+    <button id="install" type="button" hidden>アプリとして入れる</button>
+    <div id="ask" class="ask" hidden>
+      <h2 id="ask-title"></h2>
+      <div id="ask-options" class="opts"></div>
+      <button id="ask-done" type="button" hidden>決定</button>
+    </div>
+  </section>
+<style>
+#control{font-size:14px;color:var(--sub);margin:14px 2px}
+.logbox h2{font:600 16px "Shippori Mincho",serif;margin:18px 0 6px}
+#log{list-style:none;margin:0;padding:0;max-height:42vh;overflow:auto;border-top:1px solid var(--line)}
+#log li{padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}
+#log li[data-tone=warn]{color:var(--warn)}
+#log li[data-tone=ai]{font-weight:600}
+</style>
+  <p id="control"></p>
+  <div class="logbox"><h2>記録</h2><ol id="log"></ol></div>
+</main>
+<style>
+aside .card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+aside h2{font:600 16px "Shippori Mincho",serif;margin:0 0 8px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:14px}
+dt{color:var(--sub)}dd{margin:0}
+label{display:block;font-size:14px;margin:10px 0 4px;color:var(--sub)}
+select,input[type=text],input[type=password]{width:100%;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink)}
+.note{font-size:13px;color:var(--sub);margin:8px 0 0}
+</style>
+<aside>
+  <div class="card" id="used-card" hidden><h2>使ったカード</h2><img id="used-img" alt="" style="display:block;width:100%;height:auto;border-radius:6px"><p id="used-name" class="note"></p></div>
+  <div class="card"><h2>盤面</h2><dl id="board"></dl></div>
+  <div class="card">
+    <h2>設定</h2>
+    <label for="ai-side">AI が受け持つ陣営</label>
+    <select id="ai-side"><option value="S">佐幕派（あなたは倒幕派）</option><option value="T">倒幕派（あなたは佐幕派）</option></select>
+    <label class="check"><input id="use-api" type="checkbox"> Claude API に相談して手を選ぶ</label>
+    <label for="api-key">API キー（この Mac の中だけに保存）</label>
+    <input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <label for="api-model">モデル</label>
+    <select id="api-model"><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select>
+    <p class="note">キーが無い時も、AI は自分の判断（基本戦略を入れた先読み）で打ちます。</p>
+  </div>
+</aside>
+</div>
+<style>:root{--you:var(--t);--ai:var(--s)}</style>
+<script>
+(() => {
+  // src/mapdata.js
+  var MAP = { "spaces": { "秋田藩": { "stability": 3, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 0 }, "adj": ["庄内藩", "米沢藩", "盛岡藩"] }, "庄内藩": { "stability": 4, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 1 }, "adj": ["秋田藩", "米沢藩", "高田藩"] }, "盛岡藩": { "stability": 3, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 0 }, "adj": ["秋田藩", "米沢藩", "仙台藩"] }, "米沢藩": { "stability": 3, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 0 }, "adj": ["秋田藩", "庄内藩", "盛岡藩", "会津藩"] }, "高田藩": { "stability": 4, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 1 }, "adj": ["庄内藩", "会津藩", "金沢藩", "松代藩"] }, "仙台藩": { "stability": 3, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 0 }, "adj": ["盛岡藩", "会津藩", "水戸藩"] }, "会津藩": { "stability": 5, "yuhan": false, "region": "奥羽", "fixed": { "T": 0, "S": 3 }, "adj": ["米沢藩", "仙台藩", "水戸藩", "高田藩", "江戸幕府"] }, "水戸藩": { "stability": 1, "yuhan": true, "region": "奥羽", "fixed": { "T": 1, "S": 1 }, "adj": ["仙台藩", "会津藩", "江戸幕府"] }, "松代藩": { "stability": 4, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 0 }, "adj": ["高田藩", "彦根藩", "江戸幕府"] }, "金沢藩": { "stability": 5, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 0 }, "adj": ["高田藩", "福井藩"] }, "福井藩": { "stability": 3, "yuhan": true, "region": "中部", "fixed": { "T": 0, "S": 1 }, "adj": ["金沢藩", "彦根藩", "京都"] }, "彦根藩": { "stability": 3, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 1 }, "adj": ["松代藩", "福井藩", "京都", "桑名藩", "江戸幕府"] }, "尾張藩": { "stability": 3, "yuhan": false, "region": "中部", "fixed": { "T": 1, "S": 1 }, "adj": ["桑名藩", "江戸幕府"] }, "桑名藩": { "stability": 3, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 1 }, "adj": ["彦根藩", "尾張藩", "郡山藩", "安濃津藩"] }, "安濃津藩": { "stability": 2, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 0 }, "adj": ["桑名藩", "郡山藩", "紀州藩", "江戸幕府"] }, "郡山藩": { "stability": 3, "yuhan": false, "region": "中部", "fixed": { "T": 0, "S": 1 }, "adj": ["桑名藩", "安濃津藩", "京都", "紀州藩"] }, "長州藩": { "stability": 1, "yuhan": true, "region": "中国", "fixed": { "T": 1, "S": 0 }, "adj": ["広島藩", "松江藩", "福岡藩", "小倉藩"] }, "松江藩": { "stability": 3, "yuhan": false, "region": "中国", "fixed": { "T": 0, "S": 1 }, "adj": ["鳥取藩", "長州藩"] }, "鳥取藩": { "stability": 3, "yuhan": false, "region": "中国", "fixed": { "T": 0, "S": 0 }, "adj": ["姫路藩", "松江藩", "岡山藩"] }, "広島藩": { "stability": 2, "yuhan": false, "region": "中国", "fixed": { "T": 0, "S": 0 }, "adj": ["岡山藩", "長州藩", "宇和島藩"] }, "岡山藩": { "stability": 3, "yuhan": false, "region": "中国", "fixed": { "T": 0, "S": 0 }, "adj": ["姫路藩", "鳥取藩", "広島藩", "高松藩"] }, "姫路藩": { "stability": 4, "yuhan": false, "region": "中国", "fixed": { "T": 0, "S": 1 }, "adj": ["京都", "鳥取藩", "岡山藩", "高松藩", "紀州藩"] }, "宇和島藩": { "stability": 2, "yuhan": false, "region": "南海道", "fixed": { "T": 0, "S": 0 }, "adj": ["広島藩", "小倉藩", "薩摩藩", "高松藩", "土佐藩"] }, "高松藩": { "stability": 3, "yuhan": false, "region": "南海道", "fixed": { "T": 0, "S": 1 }, "adj": ["姫路藩", "岡山藩", "宇和島藩", "阿波藩", "紀州藩"] }, "土佐藩": { "stability": 2, "yuhan": true, "region": "南海道", "fixed": { "T": 0, "S": 0 }, "adj": ["宇和島藩", "阿波藩"] }, "阿波藩": { "stability": 3, "yuhan": false, "region": "南海道", "fixed": { "T": 0, "S": 0 }, "adj": ["高松藩", "土佐藩", "紀州藩"] }, "紀州藩": { "stability": 4, "yuhan": false, "region": "南海道", "fixed": { "T": 0, "S": 1 }, "adj": ["安濃津藩", "郡山藩", "姫路藩", "高松藩", "阿波藩"] }, "佐賀藩": { "stability": 3, "yuhan": false, "region": "九州", "fixed": { "T": 0, "S": 0 }, "adj": ["福岡藩", "長崎", "久留米藩"] }, "福岡藩": { "stability": 2, "yuhan": false, "region": "九州", "fixed": { "T": 0, "S": 0 }, "adj": ["長州藩", "佐賀藩", "久留米藩", "小倉藩"] }, "久留米藩": { "stability": 2, "yuhan": false, "region": "九州", "fixed": { "T": 0, "S": 0 }, "adj": ["佐賀藩", "福岡藩", "小倉藩", "長崎", "熊本藩"] }, "小倉藩": { "stability": 3, "yuhan": false, "region": "九州", "fixed": { "T": 0, "S": 1 }, "adj": ["長州藩", "宇和島藩", "福岡藩", "久留米藩", "熊本藩"] }, "熊本藩": { "stability": 1, "yuhan": false, "region": "九州", "fixed": { "T": 0, "S": 0 }, "adj": ["久留米藩", "小倉藩", "薩摩藩"] }, "薩摩藩": { "stability": 2, "yuhan": true, "region": "九州", "fixed": { "T": 0, "S": 0 }, "adj": ["宇和島藩", "長崎", "熊本藩"] }, "長崎": { "stability": null, "yuhan": false, "region": "開港場", "fixed": { "T": 1, "S": 1 }, "adj": ["横浜", "佐賀藩", "久留米藩", "薩摩藩"] }, "横浜": { "stability": null, "yuhan": false, "region": "開港場", "fixed": { "T": 0, "S": 0 }, "adj": ["江戸幕府", "長崎"] }, "京都": { "stability": null, "yuhan": false, "region": "京", "fixed": { "T": 1, "S": 0 }, "adj": ["福井藩", "彦根藩", "郡山藩", "姫路藩"] }, "江戸幕府": { "stability": null, "yuhan": false, "region": null, "fixed": { "T": 0, "S": 0 }, "adj": ["会津藩", "水戸藩", "松代藩", "彦根藩", "尾張藩", "安濃津藩", "横浜"] } }, "regions": { "奥羽": { "vp": [1, 3, 4], "need": "5/8", "card": "奥羽情勢" }, "中部": { "vp": [3, 5, 6], "need": "5/8" }, "中国": { "vp": [3, 6, 8], "need": "4/6" }, "南海道": { "vp": [2, 4, 6], "need": "3/5" }, "九州": { "vp": [2, 6, 9], "need": "4/6" } } };
+
+  // src/cards.js
+  var CARDS = [
+    { id: "A_1_1", name: "桜田門外の変", ap: 4, deck: "鎖国", type: "T", remove: true, vassal: "桜田門外の変＊" },
+    { id: "A_1_2", name: "破約攘夷活動", ap: 2, deck: "鎖国", type: "T", vassal: "破約攘夷活動" },
+    { id: "A_1_3", name: "生野義挙", ap: 2, deck: "鎖国", type: "T", remove: true, vassal: "生野義挙＊" },
+    { id: "A_1_4", name: "人斬り", ap: 3, deck: "鎖国", type: "T", vassal: "人斬り" },
+    { id: "A_2_1", name: "異人暗殺", ap: 2, deck: "鎖国", type: "T", vassal: "異人暗殺" },
+    { id: "A_2_2", name: "吉田東洋暗殺", ap: 2, deck: "鎖国", type: "T", remove: true, vassal: "吉田東洋暗殺＊" },
+    { id: "A_2_3", name: "生麦事件", ap: 2, deck: "鎖国", type: "T", remove: true, vassal: "生麦事件＊" },
+    { id: "A_2_4", name: "松下村塾", ap: 3, deck: "鎖国", type: "T", remove: true, vassal: "松下村塾＊" },
+    { id: "A_3_1", name: "攘夷実行", ap: 2, deck: "鎖国", type: "T", vassal: "攘夷実行" },
+    { id: "A_3_2", name: "天誅組", ap: 3, deck: "鎖国", type: "T", remove: true, vassal: "天誅組＊" },
+    { id: "A_3_3", name: "安政の大獄", ap: 2, deck: "鎖国", type: "S", vassal: "安政の大獄" },
+    { id: "A_3_4", name: "和宮降嫁", ap: 3, deck: "鎖国", type: "S", remove: true, vassal: "和宮降嫁＊" },
+    { id: "A_4_1", name: "第十四代将軍徳川家茂", ap: 3, deck: "鎖国", type: "S", remove: true, vassal: "第十四代将軍徳川家茂＊" },
+    { id: "A_4_2", name: "四カ国艦隊", ap: 3, deck: "鎖国", type: "S", vassal: "四カ国艦隊" },
+    { id: "A_4_3", name: "咸臨丸航海", ap: 2, deck: "鎖国", type: "S", remove: true, vassal: "咸臨丸航海＊" },
+    { id: "A_4_4", name: "薩会同盟", ap: 3, deck: "鎖国", type: "S", remove: true, vassal: "薩会同盟＊" },
+    { id: "B_1_1", name: "ジョン万次郎の重用", ap: 2, deck: "鎖国", type: "S", remove: true, vassal: "ジョン万次郎の重用＊" },
+    { id: "B_1_2", name: "江戸三大道場", ap: 2, deck: "鎖国", type: "C", vassal: "江戸三大道場" },
+    { id: "B_1_3", name: "四賢侯", ap: 2, deck: "鎖国", type: "C", vassal: "四賢候" },
+    { id: "B_1_4", name: "薩摩藩兵上洛", ap: 3, deck: "鎖国", type: "C", vassal: "薩摩藩兵上洛" },
+    { id: "B_2_1", name: "鯨海酔侯", ap: 3, deck: "鎖国", type: "C", vassal: "鯨海酔候" },
+    { id: "B_2_2", name: "浪士組／新選組", ap: 3, deck: "鎖国", type: "C", remove: true, vassal: "浪士組／新選組＊" },
+    { id: "B_2_3", name: "参預会議", ap: 4, deck: "鎖国", type: "C", remove: true, vassal: "参預会議＊" },
+    { id: "B_2_4", name: "寺田屋騒動", ap: 2, deck: "鎖国", type: "C", remove: true, vassal: "寺田屋騒動＊" },
+    { id: "B_3_1", name: "井伊直弼大老就任", ap: 3, deck: "鎖国", type: "F", remove: true, vassal: "井伊直弼大老就任＊" },
+    { id: "B_3_2", name: "日米和親条約", ap: 1, deck: "鎖国", type: "F", remove: true, treaty: true, vassal: "日米和親条約＊" },
+    { id: "B_3_3", name: "日米修好通商条約", ap: 1, deck: "鎖国", type: "F", remove: true, treaty: true, vassal: "日米修好通商条約＊" },
+    { id: "B_3_4", name: "横浜開港", ap: 3, deck: "鎖国", type: "F", remove: true, vassal: "横浜開港＊" },
+    { id: "B_4_1", name: "京都守護職", ap: 2, deck: "鎖国", type: "F", remove: true, vassal: "京都守護職＊" },
+    { id: "B_4_2", name: "京情勢", ap: 2, deck: "鎖国", type: "F", scoring: "京", vassal: "京情勢" },
+    { id: "B_4_3", name: "九州情勢", ap: 1, deck: "鎖国", type: "F", scoring: "九州", vassal: "九州情勢" },
+    { id: "B_4_4", name: "南海道情勢", ap: 1, deck: "鎖国", type: "F", scoring: "南海道", vassal: "南海道情勢" },
+    { id: "C_1_1", name: "中国情勢", ap: 1, deck: "鎖国", type: "F", scoring: "中国", vassal: "中国情勢" },
+    { id: "C_1_2", name: "中部情勢", ap: 1, deck: "鎖国", type: "F", scoring: "中部", vassal: "中部情勢" },
+    { id: "C_1_3", name: "奥羽情勢", ap: 1, deck: "鎖国", type: "F", scoring: "奥羽", vassal: "奥羽情勢" },
+    { id: "C_1_4", name: "開港場情勢", ap: 1, deck: "鎖国", type: "F", scoring: "開港場", vassal: "開港場情勢" },
+    { id: "C_2_1", name: "諸隊創設", ap: 3, deck: "開国", type: "T", remove: true, vassal: "諸隊創設＊" },
+    { id: "C_2_2", name: "回天義挙", ap: 2, deck: "開国", type: "T", remove: true, vassal: "回天義挙＊" },
+    { id: "C_2_3", name: "薩英戦争", ap: 4, deck: "開国", type: "T", remove: true, vassal: "薩英戦争＊" },
+    { id: "C_2_4", name: "敬天愛人", ap: 2, deck: "開国", type: "T", vassal: "敬天愛人" },
+    { id: "C_3_1", name: "陸援隊", ap: 2, deck: "開国", type: "T", vassal: "陸援隊" },
+    { id: "C_3_2", name: "海援隊", ap: 2, deck: "開国", type: "T", vassal: "海援隊" },
+    { id: "C_3_3", name: "長州藩の暴発", ap: 3, deck: "開国", type: "T", vassal: "長州藩の暴発" },
+    { id: "C_3_4", name: "奇兵隊", ap: 3, deck: "開国", type: "T", vassal: "奇兵隊" },
+    { id: "C_4_1", name: "孝明帝崩御", ap: 4, deck: "開国", type: "T", remove: true, vassal: "孝明天皇崩御＊" },
+    { id: "C_4_2", name: "天狗党", ap: 3, deck: "開国", type: "T", remove: true, vassal: "天狗党＊" },
+    { id: "C_4_3", name: "薩長同盟", ap: 4, deck: "開国", type: "T", remove: true, vassal: "薩長同盟＊" },
+    { id: "C_4_4", name: "最後の将軍", ap: 2, deck: "開国", type: "S", vassal: "最後の将軍" },
+    { id: "D_1_1", name: "八月十八日の政変", ap: 4, deck: "開国", type: "S", remove: true, vassal: "八月十八日の政変＊" },
+    { id: "D_1_2", name: "蛤御門の変", ap: 4, deck: "開国", type: "S", remove: true, vassal: "蛤御門の変＊" },
+    { id: "D_1_3", name: "京都見廻組", ap: 3, deck: "開国", type: "S", remove: true, vassal: "京都見廻組＊" },
+    { id: "D_1_4", name: "乙丑の獄", ap: 3, deck: "開国", type: "S", remove: true, vassal: "乙丑の獄＊" },
+    { id: "D_2_1", name: "土佐勤皇党壊滅", ap: 3, deck: "開国", type: "S", remove: true, vassal: "土佐勤皇党壊滅＊" },
+    { id: "D_2_2", name: "長州征伐", ap: 4, deck: "開国", type: "S", vassal: "長州征伐" },
+    { id: "D_2_3", name: "池田屋事件", ap: 3, deck: "開国", type: "S", vassal: "池田屋事件" },
+    { id: "D_2_4", name: "600万両の借款", ap: 4, deck: "開国", type: "S", remove: true, vassal: "６００万両の借款＊" },
+    { id: "D_3_1", name: "各国公使との謁見", ap: 3, deck: "開国", type: "S", vassal: "各国行使との謁見" },
+    { id: "D_3_2", name: "幕府歩兵隊上洛", ap: 4, deck: "開国", type: "S", remove: true, vassal: "幕府歩兵隊上洛＊" },
+    { id: "D_3_3", name: "近江屋襲撃", ap: 3, deck: "開国", type: "C", remove: true, vassal: "近江屋襲撃＊" },
+    { id: "D_3_4", name: "錦の御旗", ap: 4, deck: "開国", type: "C", vassal: "錦の御旗" },
+    { id: "D_4_1", name: "土佐藩兵上洛", ap: 3, deck: "開国", type: "C", vassal: "土佐藩兵上洛" },
+    { id: "D_4_2", name: "佐賀藩兵上洛", ap: 3, deck: "開国", type: "C", vassal: "佐賀藩兵上洛" },
+    { id: "D_4_3", name: "安政五カ国条約の勅許", ap: 2, deck: "開国", type: "F", remove: true, treaty: true, vassal: "安静五カ国条約の許勅＊" },
+    { id: "D_4_4", name: "亀山社中", ap: 2, deck: "開国", type: "F", remove: true, vassal: "亀山社中＊" }
+  ];
+  var CARD = Object.fromEntries(CARDS.map((c) => [c.id, c]));
+  var CARD_BY_VASSAL = Object.fromEntries(CARDS.filter((c) => c.vassal).map((c) => [c.vassal, c]));
+  var SUPPORT = {
+    "徳川家茂": { side: "S", value: 3 },
+    "徳川慶喜": { side: "S", value: 1 },
+    "松平容保": { side: "S", value: 1 },
+    "見廻組": { side: "S", value: 2 },
+    "井伊直弼": { side: "S", value: 2 },
+    "井伊尚憲": { side: "T", value: 1 },
+    "山内容堂(佐幕)": { side: "S", value: 1 },
+    "山内容堂(倒幕)": { side: "T", value: 1 },
+    "武市半平太": { side: "T", value: 1 },
+    "中岡慎太郎": { side: "T", value: 2 },
+    "吉田松陰": { side: "T", value: 1 },
+    "高杉晋作": { side: "T", value: 2 },
+    "新選組": { side: "S", value: 1 },
+    "浪士組": { side: "T", value: 1 },
+    "亀山社中": { side: "T", value: 1 },
+    "坂本龍馬": { side: "T", value: 2 },
+    "桂小五郎": { side: "T", value: 1 },
+    "長州藩兵": { side: "T", value: 2 },
+    "幕府歩兵1": { side: "S", value: 1 },
+    "幕府歩兵2": { side: "S", value: 2 },
+    "薩摩藩兵(佐幕)": { side: "S", value: 1 },
+    "薩摩藩兵(倒幕)": { side: "T", value: 1 },
+    "佐賀藩兵(佐幕)": { side: "S", value: 1 },
+    "佐賀藩兵(倒幕)": { side: "T", value: 1 },
+    "土佐藩兵(佐幕)": { side: "S", value: 1 },
+    "土佐藩兵(倒幕)": { side: "T", value: 1 },
+    "幕府海軍": { side: "S", value: 1 },
+    "勝海舟": { side: "T", value: 1 }
+  };
+  var SUPPORT_PIECES = {
+    家茂: ["徳川家茂", "徳川慶喜"],
+    容保: ["松平容保", "見廻組"],
+    井伊: ["井伊直弼", "井伊尚憲"],
+    容堂: ["山内容堂(佐幕)", "山内容堂(倒幕)"],
+    武市: ["武市半平太", "中岡慎太郎"],
+    松陰: ["吉田松陰", "高杉晋作"],
+    新選組: ["新選組", "浪士組"],
+    亀山: ["亀山社中", "坂本龍馬"],
+    桂: ["桂小五郎", "長州藩兵"],
+    歩兵: ["幕府歩兵1", "幕府歩兵2"],
+    薩摩兵: ["薩摩藩兵(佐幕)", "薩摩藩兵(倒幕)"],
+    佐賀兵: ["佐賀藩兵(佐幕)", "佐賀藩兵(倒幕)"],
+    土佐兵: ["土佐藩兵(佐幕)", "土佐藩兵(倒幕)"],
+    海軍: ["幕府海軍", "勝海舟"]
+  };
+  var PIECE_OF_FACE = Object.fromEntries(Object.entries(SUPPORT_PIECES).flatMap(([k, faces]) => faces.map((f) => [f, k])));
+
+  // src/engine.js
+  var SIDES = ["T", "S"];
+  var SIDE_NAME = { T: "倒幕派", S: "佐幕派" };
+  var other = (side) => side === "T" ? "S" : "T";
+  var SPACES = Object.keys(MAP.spaces);
+  var EDO = "江戸幕府";
+  var HAN = SPACES.filter((s) => MAP.spaces[s].stability != null);
+  var YUHAN = HAN.filter((s) => MAP.spaces[s].yuhan);
+  var REGIONS = Object.keys(MAP.regions);
+  var regionHan = (r) => HAN.filter((s) => MAP.spaces[s].region === r);
+  var HAND_SIZE = [5, 6, 7, 8];
+  var COURT_VP = [0, 2, 4, 6, 0];
+  var COURT_MAX = 4;
+  var label = (s) => s === "京都" ? "京" : s;
+  function clone(state) {
+    return structuredClone(state);
+  }
+  function initialState() {
+    const inf = {};
+    for (const s of SPACES) inf[s] = { T: MAP.spaces[s].fixed.T, S: MAP.spaces[s].fixed.S };
+    inf[EDO] = { T: 0, S: 0 };
+    const support = {};
+    for (const [k, faces] of Object.entries(SUPPORT_PIECES)) support[k] = { face: faces[0], space: null };
+    return {
+      inf,
+      support,
+      courtMod: 0,
+      treaty: 0,
+      kaikoku: false,
+      joi: false,
+      foreign: 0,
+      court: { T: 0, S: 0 },
+      courtUsed: { T: false, S: false },
+      yokohama: false,
+      vp: 0,
+      turn: 1,
+      first: "T",
+      round: 0,
+      active: "T",
+      hands: { T: [], S: [] },
+      deck: [],
+      discard: [],
+      removed: [],
+      roundsPlayed: { T: 0, S: 0 },
+      over: null,
+      log: []
+    };
+  }
+  var onBoard = (st, s) => s !== "横浜" || st.yokohama;
+  function adj(st, s) {
+    return MAP.spaces[s].adj.filter((n) => onBoard(st, n) && (n !== "横浜" || st.yokohama) && (s !== "横浜" || st.yokohama));
+  }
+  function controller(st, s) {
+    if (s === EDO) return "S";
+    const st0 = MAP.spaces[s].stability;
+    if (st0 == null) return null;
+    const { T, S } = st.inf[s];
+    if (T - S >= st0) return "T";
+    if (S - T >= st0) return "S";
+    return null;
+  }
+  function supportOn(st, s, side) {
+    let v = 0;
+    for (const p of Object.values(st.support)) {
+      if (p.space === s && SUPPORT[p.face]?.side === side) v += SUPPORT[p.face].value;
+    }
+    return v;
+  }
+  var baseSupport = (st, s, side) => s === EDO ? 0 : MAP.spaces[s].fixed[side] + supportOn(st, s, side);
+  function recover(st) {
+    for (const s of SPACES) {
+      if (s === EDO || !onBoard(st, s)) continue;
+      for (const side of SIDES) {
+        const b = baseSupport(st, s, side);
+        if (st.inf[s][side] < b) st.inf[s][side] = b;
+      }
+    }
+  }
+  function addInf(st, s, side, n) {
+    if (s === EDO || !onBoard(st, s)) return;
+    st.inf[s][side] = Math.max(0, st.inf[s][side] + n);
+  }
+  function pieceOn(st, key) {
+    return st.support[key].space;
+  }
+  function faceOf(st, key) {
+    return st.support[key].face;
+  }
+  function faceOnBoard(st, face) {
+    return Object.values(st.support).some((p) => p.face === face && p.space);
+  }
+  function setPiece(st, key, face, space) {
+    st.support[key] = { face, space };
+  }
+  function placeable(st, side) {
+    const out = /* @__PURE__ */ new Set();
+    const src = SPACES.filter((s) => onBoard(st, s) && (st.inf[s][side] > 0 || side === "S" && s === EDO));
+    for (const s of src) {
+      if (s !== EDO) out.add(s);
+      for (const n of adj(st, s)) if (n !== EDO) out.add(n);
+    }
+    return [...out];
+  }
+  function placeCost(st, s, side) {
+    if (s === "京都") return 2;
+    return controller(st, s) === other(side) ? 2 : 1;
+  }
+  function controlCount(st, side, spaces) {
+    return spaces.filter((s) => controller(st, s) === side).length;
+  }
+  function areaControl(st, s, side) {
+    return controlCount(st, side, [s, ...adj(st, s)]);
+  }
+  function regionScore(st, r, side) {
+    const han = regionHan(r);
+    const mine = controlCount(st, side, han);
+    const theirs = controlCount(st, other(side), han);
+    const yuhan = han.find((s) => MAP.spaces[s].yuhan);
+    const [inf, part, full] = MAP.regions[r].vp;
+    const need = Number(MAP.regions[r].need.split("/")[0]);
+    const hasYuhan = controller(st, yuhan) === side;
+    if (hasYuhan && mine >= need) return full;
+    if (hasYuhan && mine > theirs) return part;
+    if (mine >= 1) return inf;
+    return 0;
+  }
+  function scoringDelta(st, kind) {
+    if (kind === "京") {
+      const d = st.inf["京都"].T - st.inf["京都"].S;
+      return d > 0 ? 5 : d < 0 ? -5 : 0;
+    }
+    if (kind === "開港場") {
+      let v = 0;
+      for (const s of ["長崎", ...st.yokohama ? ["横浜"] : []]) {
+        const d = st.inf[s].T - st.inf[s].S;
+        v += d > 0 ? 3 : d < 0 ? -3 : 0;
+      }
+      return v;
+    }
+    return regionScore(st, kind, "T") - regionScore(st, kind, "S");
+  }
+  function addVP(st, side, n) {
+    st.vp += side === "T" ? n : -n;
+    checkVictory(st);
+  }
+  function checkVictory(st) {
+    if (st.over) return;
+    if (st.vp >= 20) st.over = { winner: "T", reason: "倒幕派が20VPに達しました" };
+    else if (st.vp <= -20) st.over = { winner: "S", reason: "佐幕派が20VPに達しました" };
+  }
+  function raiseForeign(st, n, responsible) {
+    st.foreign = Math.max(0, st.foreign + n);
+    if (st.foreign >= 5 && !st.over) {
+      st.foreign = 5;
+      st.over = { winner: other(responsible), reason: `列強介入が代理戦争に達しました（${SIDE_NAME[responsible]}の責任）` };
+    }
+  }
+  function doPlace(st, side, ap, plan, { only = null } = {}) {
+    const allowed = new Set(placeable(st, side));
+    let left = ap;
+    const portUsed = {};
+    for (const s of plan) {
+      if (!allowed.has(s)) throw new Error(`${label(s)}には置けません（自派の影響度があるスペースかその隣だけです）`);
+      if (only && !only.includes(s)) throw new Error(`${label(s)}はこのイベントで置ける場所ではありません`);
+      const cost = placeCost(st, s, side);
+      if (s === "長崎" || s === "横浜") {
+        portUsed[s] = (portUsed[s] || 0) + cost;
+        if (portUsed[s] > 1) throw new Error(`${label(s)}には1ラウンドに1APまでしか使えません`);
+      }
+      if (cost > left) throw new Error(`APが足りません（${label(s)}は${cost}AP）`);
+      left -= cost;
+      addInf(st, s, side, 1);
+    }
+    return left;
+  }
+  function strifeTargets(st, side) {
+    return SPACES.filter((s) => s !== EDO && onBoard(st, s) && st.inf[s][other(side)] > 0);
+  }
+  function doStrife(st, side, s, io) {
+    const a = io.roll(side) + areaControl(st, s, side);
+    const b = io.roll(other(side)) + areaControl(st, s, other(side));
+    if (a > b) addInf(st, s, other(side), -(a - b));
+    else if (b > a) addInf(st, s, side, -(b - a));
+    io.log(`${SIDE_NAME[side]}が${label(s)}で内紛：${a} 対 ${b}`);
+    return { a, b };
+  }
+  function coupTargets(st, side, ap) {
+    const allowed = new Set(placeable(st, side));
+    return HAN.filter((s) => allowed.has(s) && st.inf[s][other(side)] > 0);
+  }
+  function doCoup(st, side, s, ap, io) {
+    const dr = io.roll(side);
+    const value = dr + ap - MAP.spaces[s].stability * 2;
+    const enemy = st.inf[s][other(side)];
+    if (value > 0) {
+      addInf(st, s, other(side), -value);
+      if (value > enemy) addInf(st, s, side, value - enemy);
+    }
+    io.log(`${SIDE_NAME[side]}が${label(s)}で政変：出目${dr}＋${ap}AP－安定度${MAP.spaces[s].stability}×2＝${value}`);
+    raiseForeign(st, 1, side);
+    return value;
+  }
+  function canCourt(st, side, card) {
+    return !st.courtUsed[side] && st.court[side] < COURT_MAX && card.type !== "F";
+  }
+  function doCourt(st, side, ap, io) {
+    const dr = io.roll(side);
+    const mod = side === "T" ? st.courtMod : 0;
+    st.courtUsed[side] = true;
+    const ok = dr + mod <= ap;
+    if (ok) {
+      st.court[side] += 1;
+      if (COURT_VP[st.court[side]]) addVP(st, side, COURT_VP[st.court[side]]);
+    }
+    io.log(`${SIDE_NAME[side]}の朝廷工作：出目${dr}${mod ? mod > 0 ? "＋1" : "－1" : ""}、${ap}AP → ${ok ? "成功" : "失敗"}`);
+    return ok;
+  }
+  function forceTargets(st, side, spaces) {
+    return spaces.filter((s) => onBoard(st, s) && s !== EDO && st.inf[s][other(side)] > 0);
+  }
+  function doForce(st, side, s, target, io) {
+    const v = io.roll(side) + areaControl(st, s, side);
+    const ok = v >= target;
+    if (ok) {
+      const n = st.inf[s][other(side)];
+      st.inf[s][other(side)] = 0;
+      addInf(st, s, side, n);
+    }
+    io.log(`${SIDE_NAME[side]}が${label(s)}に武力行使：${v}（目標${target}）→ ${ok ? "成功" : "失敗"}`);
+    return ok;
+  }
+  function playModes(st, side, cardId) {
+    const card = CARD[cardId];
+    const modes = [];
+    if (card.type === "F") {
+      modes.push({ mode: "both", eventBy: side, event: eventPossibleFor(st, cardId, side) });
+    } else if (card.type === side || card.type === "C") {
+      modes.push({ mode: "action" });
+      if (eventPossibleFor(st, cardId, side)) modes.push({ mode: "event", eventBy: side });
+    } else {
+      modes.push({ mode: "both", eventBy: other(side), event: eventPossibleFor(st, cardId, other(side)) });
+    }
+    if (canCourt(st, side, card)) modes.push({ mode: "court" });
+    return modes;
+  }
+  async function addAnywhere(st, side, n, io, { hanOnly = false, prompt } = {}) {
+    const opts = placeable(st, side).filter((s2) => !hanOnly || HAN.includes(s2));
+    if (!opts.length) return null;
+    const s = await io.ask(side, { kind: "space", options: opts, prompt });
+    addInf(st, s, side, n);
+    return s;
+  }
+  async function eventAP(st, side, ap, io, { only = null } = {}) {
+    await io.action(side, ap, { only });
+  }
+  var sakoku = (st) => !st.kaikoku;
+  var joiDone = (st) => {
+    st.joi = true;
+  };
+  var EVENTS = {
+    A_1_1: {
+      // 桜田門外の変
+      cond: (st) => st.treaty >= 1 && pieceOn(st, "井伊") === "彦根藩" && faceOf(st, "井伊") === "井伊直弼" && YUHAN.some((s) => controller(st, s) === "T"),
+      async run(st) {
+        setPiece(st, "井伊", "井伊尚憲", "彦根藩");
+      }
+    },
+    A_1_2: {
+      // 破約攘夷活動
+      cond: (st) => st.treaty >= 1,
+      async run(st) {
+        if (!pieceOn(st, "桂")) setPiece(st, "桂", "桂小五郎", "京都");
+        addInf(st, "京都", "T", 2);
+      }
+    },
+    A_1_3: {
+      // 生野義挙
+      async run(st, by, io, turnSide) {
+        const opts = forceTargets(st, by, HAN.filter((s) => !MAP.spaces[s].yuhan));
+        if (opts.length) doForce(st, by, await io.ask(by, { kind: "space", options: opts, prompt: "武力行使する藩（目標5）" }), 5, io);
+        if (turnSide === "T" && by === "T") await eventAP(st, by, 2, io);
+      }
+    },
+    A_1_4: {
+      // 人斬り
+      async run(st) {
+        const guard2 = faceOnBoard(st, "新選組") || faceOnBoard(st, "見廻組");
+        addInf(st, "京都", "S", guard2 ? -2 : -3);
+        joiDone(st);
+      }
+    },
+    A_2_1: {
+      // 異人暗殺
+      async run(st, by, io, turnSide) {
+        const opts = ["長崎", ...st.yokohama ? ["横浜"] : []];
+        const s = await io.ask(by, { kind: "space", options: opts, prompt: "佐幕派の影響度を減らす場所" });
+        addInf(st, s, "S", -io.roll(by));
+        if (st.foreign <= 3) raiseForeign(st, 1, turnSide);
+        joiDone(st);
+      }
+    },
+    A_2_2: {
+      // 吉田東洋暗殺
+      cond: sakoku,
+      async run(st, by, io) {
+        setPiece(st, "武市", "武市半平太", "土佐藩");
+        const coup = st.inf["土佐藩"].S > 0 ? await io.ask(by, { kind: "choice", options: ["政変（4AP）", "倒幕派＋2"], prompt: "土佐藩に対して" }) : "倒幕派＋2";
+        if (coup === "政変（4AP）") doCoup(st, "T", "土佐藩", 4, io);
+        else addInf(st, "土佐藩", "T", 2);
+      }
+    },
+    A_2_3: { cond: sakoku, async run(st) {
+      addVP(st, "T", 3);
+      joiDone(st);
+    } },
+    // 生麦事件
+    A_2_4: { cond: sakoku, async run(st) {
+      setPiece(st, "松陰", "吉田松陰", "長州藩");
+      addInf(st, "長州藩", "T", 3);
+    } },
+    A_3_1: {
+      // 攘夷実行
+      async run(st, by, io, turnSide) {
+        const only = [...new Set(YUHAN.flatMap((y) => [y, ...adj(st, y)]))].filter((s) => s !== EDO);
+        await eventAP(st, by, 4, io, { only });
+        if (st.foreign <= 3) raiseForeign(st, 1, turnSide);
+        joiDone(st);
+      }
+    },
+    A_3_2: {
+      // 天誅組
+      async run(st, by, io, turnSide) {
+        const opts = forceTargets(st, by, ["京都", ...adj(st, "京都").filter((s) => HAN.includes(s))]);
+        if (opts.length) doForce(st, by, await io.ask(by, { kind: "space", options: opts, prompt: "武力行使する場所（目標5）" }), 5, io);
+        if (turnSide === "T" && by === "T") await eventAP(st, by, 3, io);
+      }
+    },
+    A_3_3: { cond: (st) => faceOnBoard(st, "井伊直弼"), async run(st) {
+      for (const y of YUHAN) addInf(st, y, "S", 2);
+    } },
+    A_3_4: {
+      // 和宮降嫁
+      cond: (st) => faceOnBoard(st, "徳川家茂") && st.court.S >= 1,
+      async run(st) {
+        for (const y of YUHAN) addInf(st, y, "S", 2);
+        if (st.court.S < 3) {
+          st.court.S += 1;
+          addVP(st, "S", COURT_VP[st.court.S]);
+        }
+      }
+    },
+    A_4_1: { cond: sakoku, async run(st) {
+      setPiece(st, "家茂", "徳川家茂", "紀州藩");
+    } },
+    A_4_2: {
+      // 四カ国艦隊
+      cond: (st) => sakoku(st) && st.joi,
+      async run(st, by, io) {
+        const opts = forceTargets(st, by, YUHAN.filter((s) => controller(st, s) === "T"));
+        if (opts.length) doForce(st, by, await io.ask(by, { kind: "space", options: opts, prompt: "武力行使する雄藩（目標2）" }), 2, io);
+      }
+    },
+    A_4_3: {
+      // 咸臨丸航海
+      cond: (st) => st.treaty >= 1,
+      async run(st, by, io) {
+        const opts = placeable(st, by).filter((s) => HAN.includes(s));
+        const picks = await io.ask(by, { kind: "spaces", options: opts, max: 4, prompt: "佐幕派＋1する藩（4つまで）" });
+        for (const s of picks) addInf(st, s, "S", 1);
+        raiseForeign(st, -1);
+      }
+    },
+    A_4_4: { cond: sakoku, async run(st) {
+      for (const s of ["薩摩藩", "会津藩", "桑名藩"]) addInf(st, s, "S", 2);
+    } },
+    B_1_1: { cond: sakoku, async run(st) {
+      for (const s of ["土佐藩", "長崎", ...st.yokohama ? ["横浜"] : []]) addInf(st, s, "S", 1);
+    } },
+    B_1_2: {
+      // 江戸三大道場
+      async run(st, by, io) {
+        const opts = placeable(st, by).filter((s) => HAN.includes(s));
+        const picks = await io.ask(by, { kind: "spaces", options: opts, max: 3, prompt: "自派＋1する藩（3つまで）" });
+        for (const s of picks) addInf(st, s, by, 1);
+      }
+    },
+    B_1_3: { async run(st, by) {
+      for (const s of ["薩摩藩", "宇和島藩", "土佐藩", "福井藩"]) addInf(st, s, by, 1);
+    } },
+    B_1_4: troops("薩摩兵", "薩摩藩"),
+    B_2_1: {
+      // 鯨海酔侯
+      async run(st, by, io) {
+        setPiece(st, "容堂", by === "S" ? "山内容堂(佐幕)" : "山内容堂(倒幕)", "土佐藩");
+        const c = await io.ask(by, { kind: "choice", options: ["土佐に自派＋3", "雄藩1つに自派＋2"], prompt: "鯨海酔侯" });
+        if (c === "土佐に自派＋3") addInf(st, "土佐藩", by, 3);
+        else addInf(st, await io.ask(by, { kind: "space", options: YUHAN, prompt: "自派＋2する雄藩" }), by, 2);
+      }
+    },
+    B_2_2: { async run(st, by) {
+      setPiece(st, "新選組", by === "T" ? "浪士組" : "新選組", "京都");
+    } },
+    B_2_3: {
+      // 参預会議
+      cond: (st) => st.treaty >= 1,
+      async run(st, by, io, turnSide) {
+        for (const y of YUHAN) addInf(st, y, by, 1);
+        if (turnSide === "T" && by === "T") st.inf["彦根藩"].S = 0;
+      }
+    },
+    B_2_4: {
+      // 寺田屋騒動
+      async run(st, by, io) {
+        const s = await io.ask(by, { kind: "space", options: YUHAN, prompt: "双方の影響度を全て取り除く雄藩" });
+        st.inf[s].T = 0;
+        st.inf[s].S = 0;
+      }
+    },
+    B_3_1: {
+      // 井伊直弼大老就任
+      async run(st, by, io, turnSide) {
+        setPiece(st, "井伊", "井伊直弼", "彦根藩");
+        if (turnSide === "S") {
+          for (const y of YUHAN) if (controller(st, y) === "T") addInf(st, y, "S", 1);
+        }
+      }
+    },
+    B_3_2: {
+      // 日米和親条約
+      async run(st, by, io) {
+        st.treaty = Math.min(3, st.treaty + 1);
+        addInf(st, "京都", by, 1);
+        if (st.roundsPlayed[by] === 0) await addAnywhere(st, by, 1, io, { prompt: "最初のラウンド：自派＋1するスペース" });
+      }
+    },
+    B_3_3: { cond: (st) => st.treaty >= 1, async run(st, by) {
+      st.treaty = Math.min(3, st.treaty + 1);
+      addInf(st, "京都", by, 1);
+    } },
+    B_3_4: {
+      // 横浜開港
+      cond: (st) => st.treaty >= 1,
+      async run(st) {
+        st.yokohama = true;
+        addInf(st, "横浜", "S", 1);
+        raiseForeign(st, -1);
+      }
+    },
+    B_4_1: { cond: (st) => ["会津藩", "尾張藩", "桑名藩"].some((s) => controller(st, s) === "S"), async run(st) {
+      setPiece(st, "容保", "松平容保", "京都");
+    } },
+    B_4_2: scoring("京"),
+    B_4_3: scoring("九州"),
+    B_4_4: scoring("南海道"),
+    C_1_1: scoring("中国"),
+    C_1_2: scoring("中部"),
+    C_1_3: scoring("奥羽"),
+    C_1_4: { async run(st) {
+      applyScoring(st, "開港場");
+      raiseForeign(st, -1);
+    } },
+    C_2_1: {
+      // 諸隊創設
+      cond: (st) => controller(st, "長州藩") === "T" || faceOnBoard(st, "吉田松陰"),
+      async run(st) {
+        setPiece(st, "松陰", "高杉晋作", "長州藩");
+        for (const s of ["長州藩", ...adj(st, "長州藩").filter((n) => HAN.includes(n))]) addInf(st, s, "T", 1);
+      }
+    },
+    C_2_2: {
+      // 回天義挙
+      cond: (st) => st.joi,
+      async run(st, by, io) {
+        const opts = YUHAN.filter((s) => controller(st, s) === "S");
+        if (opts.length) st.inf[await io.ask(by, { kind: "space", options: opts, prompt: "佐幕派の影響度を全て取り除く雄藩" })].S = 0;
+      }
+    },
+    C_2_3: {
+      // 薩英戦争
+      async run(st, by, io) {
+        st.inf[await io.ask(by, { kind: "space", options: YUHAN, prompt: "佐幕派の影響度を全て取り除く雄藩" })].S = 0;
+        for (const s of ["長崎", ...st.yokohama ? ["横浜"] : []]) addInf(st, s, "T", 1);
+        joiDone(st);
+      }
+    },
+    C_2_4: {
+      // 敬天愛人
+      async run(st, by, io) {
+        if (controller(st, "薩摩藩") !== "T") addInf(st, "薩摩藩", "T", 5);
+        else await addAnywhere(st, "T", 5, io, { prompt: "倒幕派＋5するスペース" });
+      }
+    },
+    C_3_1: {
+      // 陸援隊
+      cond: (st) => faceOnBoard(st, "亀山社中") || faceOnBoard(st, "坂本龍馬"),
+      async run(st, by, io) {
+        const s = await io.ask(by, { kind: "space", options: [...YUHAN, "京都"], prompt: "中岡慎太郎を置く場所" });
+        setPiece(st, "武市", "中岡慎太郎", s);
+        addInf(st, s, "T", 3);
+      }
+    },
+    C_3_2: {
+      // 海援隊
+      cond: (st) => faceOnBoard(st, "亀山社中") || faceOnBoard(st, "坂本龍馬"),
+      async run(st, by, io) {
+        const opts = SPACES.filter((s2) => s2 !== "京都" && s2 !== EDO && onBoard(st, s2));
+        const s = await io.ask(by, { kind: "space", options: opts, prompt: "坂本竜馬を置く場所" });
+        setPiece(st, "亀山", "坂本龍馬", s);
+        addInf(st, s, "T", 2);
+        addInf(st, s, "S", -3);
+      }
+    },
+    C_3_3: {
+      // 長州藩の暴発
+      cond: (st) => controller(st, "長州藩") === "T",
+      async run(st) {
+        setPiece(st, "桂", "長州藩兵", "京都");
+        addInf(st, "長州藩", "T", 2);
+      }
+    },
+    C_3_4: {
+      // 奇兵隊
+      cond: (st) => faceOnBoard(st, "高杉晋作") || controller(st, "長州藩") === "T",
+      async run(st, by, io, turnSide) {
+        const opts = forceTargets(st, by, [...regionHan("中国"), "福岡藩", "小倉藩"]);
+        if (opts.length) doForce(st, by, await io.ask(by, { kind: "space", options: opts, prompt: "武力行使する藩（目標2）" }), 2, io);
+        if (turnSide === "T" && by === "T") await eventAP(st, by, 2, io);
+      }
+    },
+    C_4_1: {
+      // 孝明帝崩御
+      async run(st) {
+        st.courtMod = st.courtMod === 1 ? 0 : -1;
+        addInf(st, "京都", "T", 1);
+      }
+    },
+    C_4_2: {
+      // 天狗党
+      async run(st, by, io) {
+        const opts = ["水戸藩", ...adj(st, "水戸藩").filter((s2) => HAN.includes(s2))];
+        const s = await io.ask(by, { kind: "space", options: opts, prompt: "倒幕派＋2して武力行使する藩（目標6）" });
+        addInf(st, s, "T", 2);
+        if (st.inf[s].S > 0 && doForce(st, "T", s, 6, io) && st.yokohama) {
+          st.yokohama = false;
+          st.inf["横浜"] = { T: 0, S: 0 };
+        }
+      }
+    },
+    C_4_3: {
+      // 薩長同盟
+      cond: (st) => faceOnBoard(st, "坂本龍馬") || faceOnBoard(st, "中岡慎太郎"),
+      async run(st) {
+        st.inf["薩摩藩"].S = 0;
+        st.inf["長州藩"].S = 0;
+      }
+    },
+    C_4_4: {
+      // 最後の将軍
+      async run(st, by, io) {
+        const iemochi = pieceOn(st, "家茂") === "紀州藩" && faceOf(st, "家茂") === "徳川家茂";
+        if (iemochi || !pieceOn(st, "家茂")) setPiece(st, "家茂", "徳川慶喜", "京都");
+        else if (faceOf(st, "家茂") === "徳川慶喜") setPiece(st, "家茂", "徳川慶喜", "京都");
+        if (pieceOn(st, "井伊") === "彦根藩" && faceOf(st, "井伊") === "井伊直弼") setPiece(st, "井伊", "井伊直弼", null);
+        await eventAP(st, "S", 4, io);
+      }
+    },
+    D_1_1: { async run(st) {
+      st.courtMod = st.courtMod === -1 ? 0 : 1;
+      addInf(st, "京都", "T", -2);
+    } },
+    // 八月十八日の政変
+    D_1_2: {
+      // 蛤御門の変
+      async run(st) {
+        st.inf["京都"].T = 0;
+        for (const [k, p] of Object.entries(st.support)) {
+          if (p.space === "京都" && SUPPORT[p.face].side === "T") p.space = null;
+        }
+        setPiece(st, "桂", "桂小五郎", "京都");
+      }
+    },
+    D_1_3: { cond: (st) => faceOnBoard(st, "松平容保"), async run(st) {
+      setPiece(st, "容保", "見廻組", pieceOn(st, "容保"));
+      addInf(st, "京都", "S", 2);
+    } },
+    D_1_4: {
+      // 乙丑の獄
+      async run(st, by, io) {
+        const opts = HAN.filter((s2) => st.inf[s2].T > 0);
+        if (!opts.length) return;
+        const s = await io.ask(by, { kind: "space", options: opts, prompt: "倒幕派の影響度を全て取り除く藩" });
+        st.inf[s].T = 0;
+        if (s === "福岡藩") addInf(st, s, "S", 3);
+      }
+    },
+    D_2_1: { async run(st) {
+      if (faceOnBoard(st, "武市半平太")) setPiece(st, "武市", "武市半平太", null);
+      addInf(st, "土佐藩", "S", 2);
+    } },
+    D_2_2: {
+      // 長州征伐
+      async run(st, by, io) {
+        const opts = forceTargets(st, by, YUHAN);
+        if (opts.length) doForce(st, by, await io.ask(by, { kind: "space", options: opts, prompt: "武力行使する雄藩（目標3）" }), 3, io);
+      }
+    },
+    D_2_3: {
+      // 池田屋事件
+      cond: (st) => ["新選組", "見廻組"].some((f) => Object.values(st.support).some((p) => p.face === f && p.space === "京都")),
+      async run(st, by, io) {
+        const both = faceOnBoard(st, "新選組") && faceOnBoard(st, "見廻組");
+        addInf(st, "京都", "T", -(io.roll(by) + (both ? 1 : 0)));
+      }
+    },
+    D_2_4: {
+      // 600万両の借款
+      cond: (st) => st.foreign <= 3 && !pieceOn(st, "歩兵"),
+      async run(st, by, io, turnSide) {
+        setPiece(st, "歩兵", "幕府歩兵2", EDO);
+        raiseForeign(st, 1, turnSide);
+      }
+    },
+    D_3_1: { async run(st) {
+      raiseForeign(st, -1);
+      addVP(st, "S", 2);
+    } },
+    // 各国公使との謁見
+    D_3_2: {
+      // 幕府歩兵隊上洛
+      async run(st) {
+        setPiece(st, "歩兵", pieceOn(st, "歩兵") === EDO ? "幕府歩兵2" : "幕府歩兵1", "京都");
+        addInf(st, "京都", "S", 2);
+      }
+    },
+    D_3_3: {
+      // 近江屋襲撃
+      cond: (st) => faceOnBoard(st, "坂本龍馬") || faceOnBoard(st, "中岡慎太郎"),
+      async run(st, by, io, turnSide) {
+        if (pieceOn(st, "亀山")) setPiece(st, "亀山", faceOf(st, "亀山"), null);
+        if (faceOnBoard(st, "中岡慎太郎")) setPiece(st, "武市", "中岡慎太郎", null);
+        if (turnSide === "T" && by === "T") addVP(st, "T", 3);
+      }
+    },
+    D_3_4: {
+      // 錦の御旗
+      cond: (st) => false,
+      // 手番側の朝廷工作レベルで判定するので eventPossibleFor を使う
+      condFor: (st, side) => st.court[side] >= COURT_MAX,
+      async run(st, by, io, turnSide) {
+        raiseForeign(st, 1, turnSide);
+        if (st.over) return;
+        addVP(st, other(by), io.roll(by));
+        if (!st.over) {
+          st.over = { winner: st.vp > 0 ? "T" : st.vp < 0 ? "S" : st.first, reason: "錦の御旗でゲームが終わりました" };
+        }
+      }
+    },
+    D_4_1: troops("土佐兵", "土佐藩"),
+    D_4_2: troops("佐賀兵", "佐賀藩"),
+    D_4_3: { async run(st) {
+      addInf(st, "京都", "S", 1);
+      st.treaty = Math.min(3, st.treaty + 1);
+      raiseForeign(st, -1);
+    } },
+    D_4_4: { async run(st) {
+      setPiece(st, "亀山", "亀山社中", "長崎");
+      for (const s of ["長崎", "薩摩藩", "長州藩"]) addInf(st, s, "T", 2);
+    } }
+  };
+  function troops(key, han) {
+    return {
+      condFor: (st, side) => controller(st, han) === side,
+      cond: (st) => SIDES.some((side) => controller(st, han) === side),
+      async run(st, by) {
+        setPiece(st, key, SUPPORT_PIECES[key][by === "S" ? 0 : 1], "京都");
+        addInf(st, "京都", by, 1);
+      }
+    };
+  }
+  function scoring(kind) {
+    return { async run(st) {
+      applyScoring(st, kind);
+    } };
+  }
+  function applyScoring(st, kind) {
+    const d = scoringDelta(st, kind);
+    if (d > 0) addVP(st, "T", d);
+    else if (d < 0) addVP(st, "S", -d);
+    return d;
+  }
+  function eventPossibleFor(st, cardId, by) {
+    const e = EVENTS[cardId];
+    if (!e) return false;
+    if (e.condFor) return e.condFor(st, by);
+    return !e.cond || e.cond(st);
+  }
+  // イベントが使えないときの理由（画面に出す説明）
+  var yes = (b) => b ? "○" : "×";
+  var nowTreaty = (st) => `条約が1以上（いまは${st.treaty}）`;
+  var nowSakoku = (st) => `鎖国のうち（いまは${st.kaikoku ? "開国" : "鎖国"}）`;
+  var hasFace = (st, f) => `${f}が盤上にいる（${yes(faceOnBoard(st, f))}）`;
+  var ctl = (st, han, side) => `${label(han)}を${SIDE_NAME[side]}が支配（${yes(controller(st, han) === side)}）`;
+  var EVENT_WHY = {
+    A_1_1: (st) => `${nowTreaty(st)}、井伊直弼が彦根藩にいる（${yes(pieceOn(st, "井伊") === "彦根藩" && faceOf(st, "井伊") === "井伊直弼")}）、倒幕派がどこかの雄藩を支配（${yes(YUHAN.some((s) => controller(st, s) === "T"))}）`,
+    A_1_2: nowTreaty, A_2_2: nowSakoku, A_2_3: nowSakoku, A_2_4: nowSakoku,
+    A_3_3: (st) => hasFace(st, "井伊直弼"),
+    A_3_4: (st) => `${hasFace(st, "徳川家茂")}、佐幕派の朝廷工作が1以上（いまは${st.court.S}）`,
+    A_4_1: nowSakoku,
+    A_4_2: (st) => `${nowSakoku(st)}、攘夷が実行済み（${yes(st.joi)}）`,
+    A_4_3: nowTreaty, A_4_4: nowSakoku, B_1_1: nowSakoku,
+    B_1_4: (st, by) => ctl(st, "薩摩藩", by),
+    B_2_3: nowTreaty, B_3_3: nowTreaty, B_3_4: nowTreaty,
+    B_4_1: (st) => `会津藩・尾張藩・桑名藩のどれかを佐幕派が支配（${yes(["会津藩", "尾張藩", "桑名藩"].some((s) => controller(st, s) === "S"))}）`,
+    C_2_1: (st) => `${ctl(st, "長州藩", "T")}、または${hasFace(st, "吉田松陰")}`,
+    C_2_2: (st) => `攘夷が実行済み（${yes(st.joi)}）`,
+    C_3_1: (st) => `${hasFace(st, "亀山社中")}、または${hasFace(st, "坂本龍馬")}`,
+    C_3_2: (st) => `${hasFace(st, "亀山社中")}、または${hasFace(st, "坂本龍馬")}`,
+    C_3_3: (st) => ctl(st, "長州藩", "T"),
+    C_3_4: (st) => `${hasFace(st, "高杉晋作")}、または${ctl(st, "長州藩", "T")}`,
+    C_4_3: (st) => `${hasFace(st, "坂本龍馬")}、または${hasFace(st, "中岡慎太郎")}`,
+    D_1_3: (st) => hasFace(st, "松平容保"),
+    D_2_3: (st) => `新選組か見廻組が京にいる（${yes(["新選組", "見廻組"].some((f) => Object.values(st.support).some((p) => p.face === f && p.space === "京都")))}）`,
+    D_2_4: (st) => `列強介入が3以下（いまは${st.foreign}）、幕府歩兵隊が盤上にいない（${yes(!pieceOn(st, "歩兵"))}）`,
+    D_3_3: (st) => `${hasFace(st, "坂本龍馬")}、または${hasFace(st, "中岡慎太郎")}`,
+    D_3_4: (st, by) => `${SIDE_NAME[by]}の朝廷工作が${COURT_MAX}（いまは${st.court[by]}）`,
+    D_4_1: (st, by) => ctl(st, "土佐藩", by),
+    D_4_2: (st, by) => ctl(st, "佐賀藩", by)
+  };
+  function eventWhy(st, cardId, by) {
+    const f = EVENT_WHY[cardId];
+    return f ? `イベントの条件：${f(st, by)}。（○＝満たしている、×＝満たしていない）` : "イベントの条件を満たしていません。";
+  }
+  async function playCard(st, side, choice, io) {
+    const card = CARD[choice.card];
+    const hand = st.hands[side];
+    const i = hand.indexOf(card.id);
+    if (i < 0) throw new Error("そのカードは手札にありません");
+    hand.splice(i, 1);
+    let eventFired = false;
+    const runEvent = async () => {
+      const by = card.type === "F" ? side : card.type === side || card.type === "C" ? side : other(side);
+      if (!eventPossibleFor(st, card.id, by)) {
+        io.log(`「${card.name}」のイベントは条件を満たさないので起きません`);
+        return;
+      }
+      io.log(`「${card.name}」のイベント（${SIDE_NAME[by]}が実施）`);
+      io.eventStart?.(st, card.id, by, side);
+      try {
+        await EVENTS[card.id].run(st, by, io, side);
+      } finally {
+        io.eventEnd?.();
+      }
+      eventFired = true;
+    };
+    const runAction = async () => {
+      await io.action(side, card.ap, {});
+    };
+    if (choice.mode === "court") {
+      if (!canCourt(st, side, card)) throw new Error("朝廷工作はできません");
+      doCourt(st, side, card.ap, io);
+    } else if (choice.mode === "action") {
+      await runAction();
+    } else if (choice.mode === "event") {
+      await runEvent();
+    } else {
+      if (choice.order === "eventFirst") {
+        await runEvent();
+        if (!st.over) await runAction();
+      } else {
+        await runAction();
+        if (!st.over) await runEvent();
+      }
+    }
+    if (eventFired && card.remove) st.removed.push(card.id);
+    else st.discard.push(card.id);
+    recover(st);
+    st.roundsPlayed[side] += 1;
+    checkVictory(st);
+    return { eventFired };
+  }
+  function endTurn(st) {
+    if (st.joi) addVP(st, st.kaikoku ? "S" : "T", 2);
+    st.joi = false;
+    st.courtUsed = { T: false, S: false };
+    if (st.turn >= 8 && !st.over) {
+      for (const k of ["京", "開港場", ...REGIONS]) {
+        const d = scoringDelta(st, k);
+        st.vp += d;
+      }
+      st.over = { winner: st.vp > 0 ? "T" : st.vp < 0 ? "S" : st.first, reason: "最終ターンの得点計算" };
+    }
+    st.turn += 1;
+  }
+
+  // src/ai.js
+  var AVG_DICE = [3, 4, 4, 3, 3, 4];
+  function evaluate(st, side) {
+    const o = other(side);
+    if (st.over) return st.over.winner === side ? 1e3 : -1e3;
+    const sign = side === "T" ? 1 : -1;
+    let v = st.vp * sign;
+    const late = st.turn >= 7 ? 0.75 : 0.45;
+    for (const r of REGIONS) v += late * (regionScore(st, r, side) - regionScore(st, r, o));
+    const kyo = st.inf["京都"][side] - st.inf["京都"][o];
+    v += 0.35 * Math.sign(kyo) * 5 + 0.08 * Math.max(-4, Math.min(4, kyo));
+    for (const p of ["長崎", ...st.yokohama ? ["横浜"] : []]) {
+      const d = st.inf[p][side] - st.inf[p][o];
+      v += 0.3 * Math.sign(d) * 3 + 0.06 * Math.max(-3, Math.min(3, d));
+    }
+    for (const s of HAN) {
+      const c = controller(st, s);
+      const w = MAP.spaces[s].yuhan ? 1.6 : 0.6;
+      if (c === side) v += w;
+      else if (c === o) v -= w;
+      const d = st.inf[s][side] - st.inf[s][o];
+      const stab = MAP.spaces[s].stability;
+      v += 0.1 * Math.max(-stab, Math.min(stab, d));
+    }
+    if (st.turn <= 3) {
+      const early = st.turn === 1 ? 1 : 0.6;
+      for (const [han, wt, ws] of [["薩摩藩", 3.5, 2], ["土佐藩", 2.5, 3], ["長州藩", 1.2, 1.2]]) {
+        const c = controller(st, han);
+        const w = side === "T" ? wt : ws;
+        if (c === side) v += w * early;
+        else if (c === o) v -= w * early;
+      }
+    }
+    v += 1 * (st.court[side] - st.court[o]) + (st.court[side] >= COURT_MAX ? 2 : 0) - (st.court[o] >= COURT_MAX ? 2 : 0);
+    if (st.joi) v += st.kaikoku ? side === "S" ? 1.8 : -1.8 : side === "T" ? 1.8 : -1.8;
+    return v;
+  }
+  function placementPlan(st, side, ap, only) {
+    const s0 = clone(st);
+    const allowed = placeable(st, side).filter((s) => !only || only.includes(s));
+    const plan = [];
+    const port = {};
+    let left = ap;
+    let cur = s0;
+    while (left > 0) {
+      let best = null;
+      for (const s of allowed) {
+        const cost = placeCost(cur, s, side);
+        if (cost > left) continue;
+        if ((s === "長崎" || s === "横浜") && (port[s] || 0) + cost > 1) continue;
+        const t = clone(cur);
+        addInf(t, s, side, 1);
+        const gain = (evaluate(t, side) - evaluate(cur, side)) / cost;
+        if (!best || gain > best.gain) best = { s, gain, cost, t };
+      }
+      if (!best) break;
+      plan.push(best.s);
+      if (best.s === "長崎" || best.s === "横浜") port[best.s] = (port[best.s] || 0) + best.cost;
+      left -= best.cost;
+      cur = best.t;
+    }
+    return { kind: "place", plan, value: evaluate(cur, side) };
+  }
+  function coupOptions(st, side, ap, only) {
+    const out = [];
+    for (const s of coupTargets(st, side, ap).filter((x) => !only || only.includes(x))) {
+      let sum = 0;
+      for (let dr = 1; dr <= 6; dr++) {
+        const t = clone(st);
+        doCoup(t, side, s, ap, { roll: () => dr, log() {
+        } });
+        recover(t);
+        sum += evaluate(t, side);
+      }
+      out.push({ kind: "coup", target: s, value: sum / 6 });
+    }
+    return out;
+  }
+  function strifeOptions(st, side, ap, only) {
+    const out = [];
+    for (const s of strifeTargets(st, side).filter((x) => !only || only.includes(x))) {
+      const cost = s === "京都" ? 2 : 1;
+      const times = Math.floor(ap / cost);
+      if (!times) continue;
+      let sum = 0;
+      for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+        const t = clone(st);
+        for (let k = 0; k < times; k++) {
+          if (t.inf[s][other(side)] <= 0) break;
+          let n = 0;
+          doStrife(t, side, s, { roll: () => n++ % 2 ? b : a, log() {
+          } });
+        }
+        recover(t);
+        sum += evaluate(t, side);
+      }
+      out.push({ kind: "strife", target: s, times, value: sum / 36 });
+    }
+    return out;
+  }
+  function planAction(st, side, ap, { only = null } = {}) {
+    const cands = [placementPlan(st, side, ap, only)];
+    if (st.foreign < 4) cands.push(...coupOptions(st, side, ap, only));
+    cands.push(...strifeOptions(st, side, ap, only));
+    cands.sort((a, b) => b.value - a.value);
+    return cands[0];
+  }
+  function executeAction(st, side, ap, plan, io, opts = {}) {
+    if (plan.kind === "place") {
+      doPlace(st, side, ap, plan.plan, { only: opts.only });
+    } else if (plan.kind === "coup") {
+      doCoup(st, side, plan.target, ap, io);
+    } else if (plan.kind === "strife") {
+      for (let k = 0; k < plan.times; k++) {
+        if (st.inf[plan.target][other(side)] <= 0) break;
+        doStrife(st, side, plan.target, io);
+      }
+    }
+  }
+  async function rerunChoice(ctx, side, spec) {
+    const options = spec.kind === "spaces" ? null : spec.options;
+    if (spec.kind === "spaces") {
+      const picked = [];
+      for (let k = 0; k < spec.max; k++) {
+        let best2 = null;
+        for (const opt of spec.options.filter((o) => !picked.includes(o))) {
+          const v = await rerunValue(ctx, side, [...picked, opt]);
+          if (!best2 || v > best2.v) best2 = { opt, v };
+        }
+        if (!best2) break;
+        picked.push(best2.opt);
+      }
+      return picked;
+    }
+    let best = null;
+    for (const opt of options) {
+      const v = await rerunValue(ctx, side, opt);
+      if (!best || v > best.v) best = { opt, v };
+    }
+    return best ? best.opt : options[0];
+  }
+  async function rerunValue(ctx, side, answer) {
+    const t = clone(ctx.snapshot);
+    const answers = [...ctx.answers, answer];
+    let n = 0;
+    let k = 0;
+    const io = {
+      roll: () => AVG_DICE[n++ % AVG_DICE.length],
+      log() {
+      },
+      async ask(s2, spec) {
+        return k < answers.length ? answers[k++] : quickChoice(t, s2, spec);
+      },
+      async action(s2, ap, opts) {
+        const p = planAction(t, s2, ap, opts);
+        executeAction(t, s2, ap, p, io, opts);
+      }
+    };
+    try {
+      await EVENTS[ctx.card].run(t, ctx.by, io, ctx.turnSide);
+    } catch {
+      return -1e9;
+    }
+    recover(t);
+    return evaluate(t, side);
+  }
+  function aiChooser() {
+    let ctx = null;
+    return {
+      eventStart(st, card, by, turnSide) {
+        ctx = { snapshot: clone(st), card, by, turnSide, answers: [] };
+      },
+      eventEnd() {
+        ctx = null;
+      },
+      async choose(st, side, spec) {
+        const ans = ctx ? await rerunChoice(ctx, side, spec) : quickChoice(st, side, spec);
+        if (ctx) ctx.answers.push(ans);
+        return ans;
+      }
+    };
+  }
+  function makeSimIO(st, dice = AVG_DICE) {
+    let n = 0;
+    const chooser = aiChooser();
+    const io = {
+      roll: () => dice[n++ % dice.length],
+      log() {
+      },
+      eventStart: chooser.eventStart,
+      eventEnd: chooser.eventEnd,
+      async ask(side, spec) {
+        return chooser.choose(st, side, spec);
+      },
+      async action(side, ap, opts) {
+        const p = planAction(st, side, ap, opts);
+        executeAction(st, side, ap, p, io, opts);
+      }
+    };
+    return io;
+  }
+  function quickChoice(st, side, spec) {
+    if (spec.kind === "choice") return spec.options[spec.options.length - 1];
+    const score = (s) => {
+      const o = other(side);
+      const w = MAP.spaces[s]?.yuhan ? 2 : 1;
+      return w * (1 + st.inf[s][o] * 0.5) + (controller(st, s) === o ? 1 : 0);
+    };
+    const ranked = [...spec.options].sort((a, b) => score(b) - score(a));
+    if (spec.kind === "spaces") return ranked.slice(0, spec.max);
+    return ranked[0];
+  }
+  async function simulatePlay(st, side, choice) {
+    const t = clone(st);
+    const io = makeSimIO(t);
+    try {
+      await playCard(t, side, choice, io);
+    } catch {
+      return null;
+    }
+    return evaluate(t, side);
+  }
+  async function rankPlays(st, side) {
+    const out = [];
+    for (const card of [...new Set(st.hands[side])]) {
+      for (const m of playModes(st, side, card)) {
+        const orders = m.mode === "both" ? ["actionFirst", "eventFirst"] : [null];
+        for (const order of orders) {
+          const choice = { card, mode: m.mode, order };
+          const value = await simulatePlay(st, side, choice);
+          if (value == null) continue;
+          out.push({ ...choice, value, eventBy: m.eventBy, event: m.event });
+        }
+      }
+    }
+    out.sort((a, b) => b.value - a.value);
+    return out;
+  }
+  function describe(choice, side) {
+    const c = CARD[choice.card];
+    const mode = { action: "アクション", event: "イベント", court: "朝廷工作", both: choice.order === "eventFirst" ? "イベント→アクション" : "アクション→イベント" }[choice.mode];
+    return `「${c.name}」（${c.ap}AP）を${mode}で使う`;
+  }
+
+  // src/sync.js
+  var MAIN = "Main Map";
+  var BOX = "ユニットボックス";
+  var CARDMAP = "カード";
+  var HAND_MAP = { T: "倒幕派", S: "佐幕派" };
+  var SIDE_WORD = { T: "倒幕", S: "佐幕" };
+  var TRACK = {
+    treaty: { zone: "条約Lv", x0: 81, x1: 666, n: 4 },
+    foreign: { zone: "列強介入Lv", x0: 1351, x1: 2201, n: 6 },
+    courtT: { zone: "倒幕_調停工作Lv", x0: 2311, x1: 3020, n: 5 },
+    courtS: { zone: "佐幕_調停工作Lv", x0: 2308, x1: 3018, n: 5 }
+  };
+  var TURN = { zone: "ターン", y0: 1399, y1: 2429, n: 8, x: 3301 };
+  var VP_ROWS = [
+    { zone: "倒幕_VP", y0: 2086, y1: 2187, x0: 1401, x1: 2891, values: range(20, 7) },
+    { zone: "佐幕_VP", y0: 2194, y1: 2292, x0: 1280, x1: 1942, values: range(-6, -1) },
+    { zone: "VP0000", y0: 2192, y1: 2292, x0: 1938, x1: 2248, values: [0] },
+    { zone: "倒幕_VP", y0: 2193, y1: 2293, x0: 2247, x1: 2892, values: range(1, 6) },
+    { zone: "佐幕_VP", y0: 2297, y1: 2400, x0: 1290, x1: 2792, values: range(-7, -20) }
+  ];
+  function range(a, b) {
+    const out = [];
+    const step2 = a <= b ? 1 : -1;
+    for (let v = a; v !== b + step2; v += step2) out.push(v);
+    return out;
+  }
+  var slot = (x, x0, x1, n) => Math.max(0, Math.min(n - 1, Math.floor((x - x0) / ((x1 - x0) / n))));
+  var center = (i, x0, x1, n) => Math.round(x0 + (x1 - x0) / n * (i + 0.5));
+  var NO_MARK_MENU = /* @__PURE__ */ new Set(["捨て札", "除去", "除去済", "山札", "場に出す", "枠をつける", "枠を消す"]);
+  function bridge(call2) {
+    // 黄色い枠と移動の跡：VASSAL の「移動したらマーク」をオンにする。動かす前と後に付けると、その間に線が引かれる
+    const quiet = (id, menu) => call2("/menu", { id, menu }).catch(() => null);
+    const marked = /* @__PURE__ */ new Set();
+    const mark = (id) => {
+      if (!id) return Promise.resolve();
+      marked.add(id);
+      return quiet(id, "枠をつける");
+    };
+    // 枠の色：黄＝新しく出した・動かした、赤＝上がった、青＝下がった
+    // 矢印：赤＝上がった、青＝下がった、黄＝動いただけ。コマの右に置き、手番が変わるときに消す
+    const arrows = /* @__PURE__ */ new Map();
+    const pending = /* @__PURE__ */ new Map();
+    const arrowErrors = [];
+    let arrowsOn = true;
+    const ARROW = { 黄: "Yellow", 赤: "Red", 青: "Blue" };
+    const dropArrow = async (key) => {
+      const a = arrows.get(key);
+      if (!a) return;
+      arrows.delete(key);
+      await call2("/delete", { id: a }).catch(() => null);
+    };
+    // 倒幕側の枠のマーカーは左に、それ以外は右に置く（となりの枠に重ならないように）
+    const putArrow = async (key, map, x, y, c, zone) => {
+      await dropArrow(key);
+      const dx = /_倒幕$/.test(zone || "") ? -54 : 54;
+      const r = await call2("/create", { piece: ARROW[c] || "Yellow", map, x: x + dx, y }).catch((e) => {
+        arrowErrors.push(String(e?.message || e));
+        return null;
+      });
+      if (!r?.id) {
+        if (r) arrowErrors.push("返事に id がありません");
+        return;
+      }
+      arrows.set(key, r.id);
+      if (c === "青") await call2("/menu", { id: r.id, menu: "Rotate CW", times: 3 }).catch(() => null);
+    };
+    const color = async (id, c = "黄") => {
+      if (!id) return;
+      if (arrowsOn) pending.set(id, c);
+      if (!await quiet(id, "色枠を消す")) return;
+      await quiet(id, "色枠オン");
+      for (let k = 0; k < { 黄: 0, 赤: 1, 青: 2 }[c]; k++) await quiet(id, "枠色を変える");
+    };
+    let lastPos = null;
+    const posOf = (raw) => {
+      const m = /* @__PURE__ */ new Map();
+      for (const mp of raw.maps || []) for (const p of mp.pieces || []) m.set(p.id, `${mp.name}:${p.x},${p.y}`);
+      return m;
+    };
+    return {
+      // 色の枠がついたマーカーは、VASSAL での名前が「赤枠」などに変わって数字が読めない。
+      // 読むときだけ枠をいったん外して本当の名前を読み、同じ色の枠を付け直す
+      state: async () => {
+        let raw = await call2("/state");
+        const FRAME = { 黄枠: 0, 赤枠: 1, 青枠: 2 };
+        const hidden = new Map();
+        for (const mp of raw.maps || []) for (const p of mp.pieces || []) if (p.name in FRAME) hidden.set(p.id, FRAME[p.name]);
+        if (!hidden.size) return raw;
+        for (const id of hidden.keys()) await quiet(id, "色枠を消す");
+        raw = await call2("/state");
+        for (const [id, k] of hidden) {
+          await quiet(id, "色枠オン");
+          for (let i = 0; i < k; i++) await quiet(id, "枠色を変える");
+        }
+        return raw;
+      },
+      raw: call2,
+      // 枠と移動の跡を消す：アプリが印をつけたコマと、前に消したときから動いたコマ（あなたが動かしたコマ）
+      clearMarks: async () => {
+        const now = posOf(await call2("/state"));
+        const ids = new Set(marked);
+        if (lastPos) for (const [id, w] of now) if (lastPos.get(id) !== w) ids.add(id);
+        for (const id of ids) {
+          await quiet(id, "枠を消す");
+          await quiet(id, "色枠を消す");
+        }
+        for (const k of [...arrows.keys()]) await dropArrow(k);
+        pending.clear();
+        marked.clear();
+        lastPos = posOf(await call2("/state"));
+      },
+      move: async (id, map, where, c = "黄") => {
+        await mark(id);
+        const r = await call2("/move", { id, map, ...where });
+        await mark(id);
+        await color(id, c);
+        return r;
+      },
+      menu: async (id, menu, times, c = "黄") => {
+        const r = await call2("/menu", { id, menu, ...times ? { times } : {} });
+        if (!NO_MARK_MENU.has(menu)) {
+          await mark(id);
+          await color(id, c);
+        }
+        return r;
+      },
+      create: async (piece, map, where) => {
+        const r = await call2("/create", { piece, map, ...where });
+        await mark(r?.id);
+        await color(r?.id, "黄");
+        return r;
+      },
+      // 色をつけたコマの横に矢印を置く（置き場に戻ったコマは、元の場所に置く）
+      flushArrows: async () => {
+        arrowErrors.length = 0;
+        if (!pending.size) return [];
+        const pos = /* @__PURE__ */ new Map();
+        for (const mp of (await call2("/state")).maps || []) for (const p of mp.pieces || []) pos.set(p.id, { map: mp.name, x: p.x, y: p.y, zone: p.zone });
+        for (const [id, c] of pending) {
+          const p = pos.get(id);
+          if (!p || p.map !== MAIN || inPool(p)) continue;
+          await putArrow(id, p.map, p.x, p.y, c, p.zone);
+        }
+        pending.clear();
+        return [...arrowErrors];
+      },
+      arrowAt: async (key, map, x, y, c, zone) => { if (arrowsOn) await putArrow(key, map, x, y, c, zone); },
+      arrowsOff: () => { arrowsOn = false; pending.clear(); },
+      arrowsOn: () => { arrowsOn = true; },
+      arrowIds: () => new Map(arrows),
+      dropArrowsSince: async (before) => {
+        for (const [k, a] of [...arrows]) if (before.get(k) !== a) await dropArrow(k);
+      },
+      moveQuiet: (id, map, where) => call2("/move", { id, map, ...where }),
+      remove: (id) => call2("/delete", { id }),
+      draw: (deck, map, n) => call2("/draw", { deck, map, n }),
+      shuffle: (deck) => call2("/shuffle", { deck }),
+      chat: (text) => call2("/chat", { text })
+    };
+  }
+  var spaceOfZone = (zone) => {
+    const m = /^(.+)_(倒幕|佐幕)$/.exec(zone || "");
+    return m ? { space: m[1], side: m[2] === "倒幕" ? "T" : "S" } : null;
+  };
+  var infValue = (name) => {
+    const m = /^(倒幕|佐幕) (影響度|支配度) (\d+)/.exec(name);
+    return m ? { side: m[1] === "倒幕" ? "T" : "S", value: Number(m[3]) } : null;
+  };
+  // 各藩の影響度の枠（モジュールの範囲）。枠から少しはみ出したマーカーを、一番近い枠のものとして数えるのに使う
+  var INF_ZONES = {"久留米藩_倒幕":[264,1271,358,1366],"久留米藩_佐幕":[359,1271,453,1366],"京都_倒幕":[1774,1098,1894,1296],"京都_佐幕":[1895,1098,2013,1296],"仙台藩_倒幕":[3237,884,3332,978],"仙台藩_佐幕":[3333,884,3427,978],"会津藩_倒幕":[2968,1011,3063,1105],"会津藩_佐幕":[3064,1011,3158,1105],"佐賀藩_倒幕":[97,1057,192,1151],"佐賀藩_佐幕":[193,1057,286,1151],"土佐藩_倒幕":[961,1635,1062,1734],"土佐藩_佐幕":[1063,1635,1162,1734],"姫路藩_倒幕":[1475,1147,1570,1242],"姫路藩_佐幕":[1571,1147,1665,1242],"宇和島藩_倒幕":[911,1395,1006,1490],"宇和島藩_佐幕":[1007,1395,1100,1490],"安濃津藩_倒幕":[2019,1643,2114,1738],"安濃津藩_佐幕":[2115,1643,2208,1738],"小倉藩_倒幕":[545,1271,640,1366],"小倉藩_佐幕":[641,1271,734,1366],"尾張藩_倒幕":[2361,1431,2456,1525],"尾張藩_佐幕":[2457,1431,2550,1525],"岡山藩_倒幕":[1160,1147,1254,1242],"岡山藩_佐幕":[1255,1147,1349,1242],"広島藩_倒幕":[850,1147,944,1242],"広島藩_佐幕":[945,1147,1039,1242],"庄内藩_倒幕":[2919,513,3014,608],"庄内藩_佐幕":[3015,513,3108,608],"彦根藩_倒幕":[2190,1191,2284,1285],"彦根藩_佐幕":[2285,1191,2379,1285],"松代藩_倒幕":[2581,1004,2676,1098],"松代藩_佐幕":[2677,1004,2771,1098],"松江藩_倒幕":[977,926,1072,1021],"松江藩_佐幕":[1073,926,1166,1021],"桑名藩_倒幕":[2077,1431,2172,1525],"桑名藩_佐幕":[2173,1431,2266,1525],"横浜_倒幕":[2691,1579,2786,1669],"横浜_佐幕":[2787,1579,2880,1669],"水戸藩_倒幕":[3096,1217,3196,1315],"水戸藩_佐幕":[3197,1217,3296,1315],"熊本藩_倒幕":[392,1507,486,1601],"熊本藩_佐幕":[487,1507,581,1601],"盛岡藩_倒幕":[3237,656,3332,751],"盛岡藩_佐幕":[3333,656,3427,751],"福井藩_倒幕":[2195,954,2296,1052],"福井藩_佐幕":[2297,954,2396,1052],"福岡藩_倒幕":[360,1057,454,1151],"福岡藩_佐幕":[455,1057,549,1151],"秋田藩_倒幕":[3196,401,3291,495],"秋田藩_佐幕":[3292,401,3386,495],"米沢藩_倒幕":[2968,752,3063,846],"米沢藩_佐幕":[3064,752,3158,846],"紀州藩_倒幕":[1594,1643,1688,1738],"紀州藩_佐幕":[1689,1643,1783,1738],"薩摩藩_倒幕":[342,1724,442,1823],"薩摩藩_佐幕":[443,1724,543,1823],"郡山藩_倒幕":[1753,1431,1848,1525],"郡山藩_佐幕":[1849,1431,1942,1525],"金沢藩_倒幕":[2414,752,2508,846],"金沢藩_佐幕":[2509,752,2603,846],"長崎_倒幕":[77,1461,172,1551],"長崎_佐幕":[173,1461,266,1551],"長州藩_倒幕":[661,922,761,1020],"長州藩_佐幕":[762,922,861,1020],"阿波藩_倒幕":[1267,1643,1362,1738],"阿波藩_佐幕":[1363,1643,1456,1738],"高松藩_倒幕":[1267,1395,1362,1490],"高松藩_佐幕":[1363,1395,1456,1490],"高田藩_倒幕":[2700,767,2794,861],"高田藩_佐幕":[2795,767,2889,861],"鳥取藩_倒幕":[1267,926,1362,1021],"鳥取藩_佐幕":[1363,926,1456,1021]};
+  // 各枠の「吸い付く点」（VASSAL で手で置くとここに置かれる）。2つ目のマーカーは2つ目の点か、少しずらした所
+  var INF_SNAP = {"久留米藩_倒幕":[[311,1318]],"久留米藩_佐幕":[[406,1318]],"京都_倒幕":[[1834,1147],[1834,1246]],"京都_佐幕":[[1954,1147],[1954,1246]],"仙台藩_倒幕":[[3284,931]],"仙台藩_佐幕":[[3380,931]],"会津藩_倒幕":[[3015,1058]],"会津藩_佐幕":[[3111,1058]],"佐賀藩_倒幕":[[144,1104]],"佐賀藩_佐幕":[[239,1104]],"土佐藩_倒幕":[[1011,1684]],"土佐藩_佐幕":[[1112,1684]],"姫路藩_倒幕":[[1522,1194]],"姫路藩_佐幕":[[1618,1194]],"宇和島藩_倒幕":[[958,1442]],"宇和島藩_佐幕":[[1053,1442]],"安濃津藩_倒幕":[[2066,1690]],"安濃津藩_佐幕":[[2161,1690]],"小倉藩_倒幕":[[592,1318]],"小倉藩_佐幕":[[687,1318]],"尾張藩_倒幕":[[2408,1478]],"尾張藩_佐幕":[[2503,1478]],"岡山藩_倒幕":[[1207,1194]],"岡山藩_佐幕":[[1302,1194]],"広島藩_倒幕":[[897,1194]],"広島藩_佐幕":[[992,1194]],"庄内藩_倒幕":[[2966,560]],"庄内藩_佐幕":[[3061,560]],"彦根藩_倒幕":[[2237,1238]],"彦根藩_佐幕":[[2332,1238]],"松代藩_倒幕":[[2628,1051]],"松代藩_佐幕":[[2724,1051]],"松江藩_倒幕":[[1024,973]],"松江藩_佐幕":[[1119,973]],"桑名藩_倒幕":[[2124,1478]],"桑名藩_佐幕":[[2219,1478]],"横浜_倒幕":[[2738,1624]],"横浜_佐幕":[[2833,1624]],"水戸藩_倒幕":[[3146,1266]],"水戸藩_佐幕":[[3246,1266]],"熊本藩_倒幕":[[439,1554]],"熊本藩_佐幕":[[534,1554]],"盛岡藩_倒幕":[[3284,703]],"盛岡藩_佐幕":[[3380,703]],"福井藩_倒幕":[[2245,1003]],"福井藩_佐幕":[[2346,1003]],"福岡藩_倒幕":[[407,1104]],"福岡藩_佐幕":[[502,1104]],"秋田藩_倒幕":[[3243,448]],"秋田藩_佐幕":[[3339,448]],"米沢藩_倒幕":[[3015,799]],"米沢藩_佐幕":[[3111,799]],"紀州藩_倒幕":[[1641,1690]],"紀州藩_佐幕":[[1736,1690]],"薩摩藩_倒幕":[[392,1773]],"薩摩藩_佐幕":[[493,1773]],"郡山藩_倒幕":[[1800,1478]],"郡山藩_佐幕":[[1895,1478]],"金沢藩_倒幕":[[2461,799]],"金沢藩_佐幕":[[2556,799]],"長崎_倒幕":[[124,1506]],"長崎_佐幕":[[219,1506]],"長州藩_倒幕":[[711,971]],"長州藩_佐幕":[[811,971]],"阿波藩_倒幕":[[1314,1690]],"阿波藩_佐幕":[[1409,1690]],"高松藩_倒幕":[[1314,1442]],"高松藩_佐幕":[[1409,1442]],"高田藩_倒幕":[[2747,814]],"高田藩_佐幕":[[2842,814]],"鳥取藩_倒幕":[[1314,973]],"鳥取藩_佐幕":[[1409,973]]};
+  function snapPoint(zone, k = 0) {
+    const pts = INF_SNAP[zone];
+    if (!pts) return null;
+    if (pts[k]) return { x: pts[k][0], y: pts[k][1] };
+    return { x: pts[0][0] + 14 * k, y: pts[0][1] + 14 * k };
+  }
+  function nearestZone(p, side) {
+    let best = null, bd = 1e9;
+    for (const [name, r] of Object.entries(INF_ZONES)) {
+      const z = spaceOfZone(name);
+      if (!z || z.side !== side) continue;
+      const dx = Math.max(r[0] - p.x, 0, p.x - r[2]), dy = Math.max(r[1] - p.y, 0, p.y - r[3]);
+      const d = Math.hypot(dx, dy);
+      if (d < bd) {
+        bd = d;
+        best = name;
+      }
+    }
+    return bd <= 80 ? best : null;
+  }
+  // カード用マップの置き場の枠。ゾーン名が取れないときは、位置で置き場を決める
+  var CARD_ZONES = { 捨て札: [1200, 190, 1533, 650], 除去済: [1575, 190, 1908, 650], 鎖国デッキ: [445, 190, 779, 650], 開国デッキ: [62, 190, 398, 650] };
+  function cardZone(p) {
+    if (CARD_ZONES[p.zone]) return p.zone;
+    for (const [z, r] of Object.entries(CARD_ZONES)) if (p.x >= r[0] && p.x <= r[2] && p.y >= r[1] && p.y <= r[3]) return z;
+    return p.zone;
+  }
+  function readState(raw) {
+    const st = initialState();
+    for (const s of SPACES) st.inf[s] = { T: 0, S: 0 };
+    for (const k of Object.keys(st.support)) st.support[k] = { face: SUPPORT_PIECES[k][0], space: null };
+    const index = { inf: {}, support: {}, markers: {}, cards: {}, problems: [], pool: { T: [], S: [] }, fix: [] };
+    const maps = Object.fromEntries(raw.maps.map((m) => [m.name, m.pieces]));
+    st.hands = { T: [], S: [] };
+    st.deck = [];
+    st.discard = [];
+    st.removed = [];
+    st.deckCount = 0;
+    for (const p of maps[MAIN] || []) {
+      const card = CARD_BY_VASSAL[p.name];
+      if (card) {
+        index.cards[card.id] = { ...p, map: MAIN };
+        (st.inPlay ||= []).push(card.id);
+        continue;
+      }
+      const iv = infValue(p.name);
+      if (iv) {
+        let z = spaceOfZone(p.zone);
+        if (!z || !st.inf[z.space]) {
+          if (inPool(p)) {
+            index.pool[iv.side].push(p);
+            continue;
+          }
+          const near = nearestZone(p, iv.side);
+          if (near) {
+            z = spaceOfZone(near);
+            index.fix.push({ id: p.id, zone: near, where: snapPoint(near, (index.inf[z.space + ":" + iv.side] || []).length) || { zone: near } });
+            st.inf[z.space][iv.side] += iv.value;
+            (index.inf[z.space + ":" + iv.side] ||= []).push(p);
+            continue;
+          }
+          index.problems.push(`影響度マーカーが枠の外にあります（${p.name}）`);
+          continue;
+        }
+        {
+          const zn = zoneOf(z.space, iv.side);
+          const k = (index.inf[z.space + ":" + iv.side] || []).length;
+          const sp = snapPoint(zn, k);
+          if (sp && (p.x !== sp.x || p.y !== sp.y) && !index.fix.some((f) => f.id === p.id)) index.fix.push({ id: p.id, zone: zn, where: sp });
+        }
+        if (z.side !== iv.side) index.problems.push(`${z.space}の${SIDE_WORD[z.side]}側に${SIDE_WORD[iv.side]}の影響度があります`);
+        st.inf[z.space][iv.side] += iv.value;
+        (index.inf[z.space + ":" + iv.side] ||= []).push(p);
+        continue;
+      }
+      const face = p.name;
+      const key = PIECE_OF_FACE[face] || (face === "七卿都落" || face === "明治天皇" ? "七卿" : null);
+      if (key === "七卿") {
+        index.markers.courtMod = p;
+        st.courtMod = p.zone === "七卿都落／明治帝" ? face === "七卿都落" ? 1 : -1 : 0;
+        continue;
+      }
+      if (key) {
+        const z = spaceOfZone(p.zone);
+        const space = z ? z.space : p.zone === EDO ? EDO : null;
+        st.support[key] = { face, space };
+        index.support[key] = p;
+        continue;
+      }
+      if (/^(鎖国|開国)$/.test(face)) {
+        st.treaty = slot(p.x, TRACK.treaty.x0, TRACK.treaty.x1, TRACK.treaty.n);
+        st.kaikoku = face === "開国";
+        index.markers.treaty = p;
+      } else if (face.startsWith("攘夷")) {
+        st.joi = !face.includes("計画中");
+        index.markers.joi = p;
+      } else if (face === "列強介入Lv") {
+        st.foreign = slot(p.x, TRACK.foreign.x0, TRACK.foreign.x1, TRACK.foreign.n);
+        index.markers.foreign = p;
+      } else if (/調停工作/.test(face)) {
+        const side = face.startsWith("倒幕") ? "T" : "S";
+        const t = TRACK[side === "T" ? "courtT" : "courtS"];
+        st.court[side] = slot(p.x, t.x0, t.x1, t.n);
+        st.courtUsed[side] = !face.includes("未実行");
+        index.markers["court" + side] = p;
+      } else if (face === "得点VP") {
+        const row = VP_ROWS.find((r) => p.y >= r.y0 && p.y <= r.y1 && p.x >= r.x0 && p.x <= r.x1) || VP_ROWS.find((r) => r.zone === p.zone);
+        st.vp = row ? row.values[slot(p.x, row.x0, row.x1, row.values.length)] : 0;
+        index.markers.vp = p;
+      } else if (face.startsWith("ターン")) {
+        st.turn = 1 + slot(p.y, TURN.y0, TURN.y1, TURN.n);
+        st.first = face.includes("佐幕先攻") ? "S" : "T";
+        index.markers.turn = p;
+      } else if (face.startsWith("横浜")) {
+        st.yokohama = face === "横浜開港";
+        index.markers.yokohama = p;
+      }
+    }
+    for (const p of maps[BOX] || []) {
+      const key = PIECE_OF_FACE[p.name];
+      if (key) {
+        st.support[key] = { face: p.name, space: null };
+        index.support[key] = p;
+      }
+      if (p.name === "七卿都落" || p.name === "明治天皇") {
+        index.markers.courtMod = p;
+        st.courtMod = 0;
+      }
+    }
+    for (const p of maps[CARDMAP] || []) {
+      const c = CARD_BY_VASSAL[p.name];
+      if (!c) continue;
+      const cz = p.deck === "山札" ? p.zone : cardZone(p);
+      index.cards[c.id] = { ...p, zone: cz, map: CARDMAP };
+      if (p.deck === "山札") {
+        st.deckCount++;
+        st.deck.push(c.id);
+      } else if (cz === "捨て札") st.discard.push(c.id);
+      else if (cz === "除去済") st.removed.push(c.id);
+      else if (p.zone === "カード場") (st.inPlay ||= []).push(c.id);
+    }
+    for (const side of SIDES) {
+      for (const p of maps[HAND_MAP[side]] || []) {
+        const c = CARD_BY_VASSAL[p.name];
+        if (c) {
+          st.hands[side].push(c.id);
+          index.cards[c.id] = { ...p, map: HAND_MAP[side] };
+        }
+      }
+    }
+    // 影響度はマーカーの数字。ただし地図に印刷された数字を下まわらない
+    index.infMarkers = Object.values(index.inf).reduce((n, a) => n + a.length, 0);
+    for (const s of SPACES) {
+      if (s === EDO) continue;
+      for (const side of SIDES) st.inf[s][side] = Math.max(st.inf[s][side], MAP.spaces[s].fixed[side]);
+    }
+    return { model: st, index };
+  }
+  function diff(a, b) {
+    const out = [];
+    for (const s of SPACES) for (const side of SIDES) {
+      if (a.inf[s][side] !== b.inf[s][side]) out.push({ kind: "inf", space: s, side, from: a.inf[s][side], to: b.inf[s][side] });
+    }
+    for (const k of Object.keys(a.support)) {
+      const x = a.support[k], y = b.support[k];
+      if (x.face !== y.face || x.space !== y.space) out.push({ kind: "support", key: k, from: x, to: y });
+    }
+    for (const f of ["treaty", "kaikoku", "joi", "foreign", "vp", "yokohama", "courtMod", "turn", "first"]) {
+      if (a[f] !== b[f]) out.push({ kind: f, from: a[f], to: b[f] });
+    }
+    for (const side of SIDES) {
+      if (a.court[side] !== b.court[side]) out.push({ kind: "court", side, from: a.court[side], to: b.court[side] });
+      if (a.courtUsed[side] !== b.courtUsed[side]) out.push({ kind: "courtUsed", side, from: a.courtUsed[side], to: b.courtUsed[side] });
+    }
+    return out;
+  }
+  var zoneOf = (space, side) => space === EDO ? EDO : `${space}_${SIDE_WORD[side]}`;
+  // 四国の下の海にある影響度マーカーの置き場（モジュールの標準の配置で積んである）
+  var POOL = { T: { x: 1e3, y: 1900 }, S: { x: 1160, y: 1900 } };
+  var inPool = (p) => p.x >= 900 && p.x <= 1260 && p.y >= 1820 && p.y <= 1990;
+  async function takeMarker(br, index, side, space, offset) {
+    const pp = index.pool?.[side]?.shift();
+    const where = snapPoint(zoneOf(space, side), offset || 0) || { zone: zoneOf(space, side), ...offset ? { offset } : {} };
+    if (!pp) return (await br.create(`${SIDE_WORD[side]} 影響度 1`, MAIN, where)).id;
+    await br.move(pp.id, MAIN, where, "黄");
+    return pp.id;
+  }
+  async function returnMarker(br, side, p) {
+    const id = p.id;
+    await br.menu(id, "影響度 1", 0, "青").catch(() => {
+    });
+    await br.move(id, MAIN, POOL[side], "青");
+    if (p.x != null) await br.arrowAt?.(id, MAIN, p.x, p.y, "青", p.zone);
+  }
+  var updown = (a, b) => b > a ? "赤" : b < a ? "青" : "黄";
+  async function writeState(br, have, index, want) {
+    // 枠から少しはみ出していたマーカーを、枠の中に置き直す
+    for (const f of index.fix || []) await br.moveQuiet(f.id, MAIN, f.where || { zone: f.zone }).catch(() => {
+    });
+    for (const s of SPACES) {
+      if (s === EDO) continue;
+      for (const side of SIDES) {
+        const target = onBoard(want, s) ? want.inf[s][side] : 0;
+        const pieces = index.inf[s + ":" + side] || [];
+        const current = pieces.reduce((n, p) => n + infValue(p.name).value, 0);
+        const ctrl = controller(want, s) === side;
+        const word = ctrl ? "支配度" : "影響度";
+        const wantName = target > 0 ? `${SIDE_WORD[side]} ${word} ${Math.min(10, target)}` : null;
+        const okNow = pieces.length === (target > 0 ? 1 : 0) && (!wantName || pieces[0].name === wantName) && target <= 10;
+        if (current === target && okNow) continue;
+        const keep = pieces[0];
+        for (const p of pieces.slice(1)) await returnMarker(br, side, p);
+        if (target <= 0) {
+          if (keep) await returnMarker(br, side, keep);
+          continue;
+        }
+        const parts = target > 10 ? [10, target - 10] : [target];
+        let id = keep?.id;
+        if (!id) id = await takeMarker(br, index, side, s);
+        const c = !keep ? "黄" : target > current ? "赤" : target < current ? "青" : "黄";
+        await br.menu(id, `${word} ${parts[0]}`, 0, c).catch(() => br.menu(id, `影響度 ${parts[0]}`, 0, c));
+        if (parts[1]) {
+          const id2 = await takeMarker(br, index, side, s, 1);
+          await br.menu(id2, `影響度 ${parts[1]}`);
+        }
+      }
+    }
+    for (const [k, w] of Object.entries(want.support)) {
+      const h = have.support[k];
+      const p = index.support[k];
+      if (!p || h.face === w.face && h.space === w.space) continue;
+      if (h.face !== w.face) await br.menu(p.id, w.face);
+      if (!w.space) await br.move(p.id, BOX, { x: 100 + 100 * (Object.keys(SUPPORT_PIECES).indexOf(k) % 5), y: 100 + 100 * Math.floor(Object.keys(SUPPORT_PIECES).indexOf(k) / 5) });
+      else await br.move(p.id, MAIN, { zone: zoneOf(w.space, SUPPORT[w.face].side), offset: 3 });
+    }
+    if (have.courtMod !== want.courtMod && index.markers.courtMod) {
+      const p = index.markers.courtMod;
+      if (want.courtMod === 0) await br.move(p.id, BOX, { x: 500, y: 200 });
+      else {
+        await br.menu(p.id, want.courtMod > 0 ? "七卿都落" : "明治天皇");
+        await br.move(p.id, MAIN, { zone: "七卿都落／明治帝" });
+      }
+    }
+    const mk = index.markers;
+    if (mk.treaty && (have.treaty !== want.treaty || have.kaikoku !== want.kaikoku)) {
+      if (have.kaikoku !== want.kaikoku) await br.menu(mk.treaty.id, want.kaikoku ? "開国" : "鎖国");
+      await br.move(mk.treaty.id, MAIN, { x: center(want.treaty, TRACK.treaty.x0, TRACK.treaty.x1, TRACK.treaty.n), y: 178 }, updown(have.treaty, want.treaty));
+    }
+    if (mk.joi && have.joi !== want.joi) await br.menu(mk.joi.id, want.joi ? "実行" : "計画中");
+    if (mk.foreign && have.foreign !== want.foreign) {
+      await br.move(mk.foreign.id, MAIN, { x: center(want.foreign, TRACK.foreign.x0, TRACK.foreign.x1, TRACK.foreign.n), y: 178 }, updown(have.foreign, want.foreign));
+    }
+    for (const side of SIDES) {
+      const p = mk["court" + side];
+      if (!p) continue;
+      const t = TRACK[side === "T" ? "courtT" : "courtS"];
+      if (have.courtUsed[side] !== want.courtUsed[side]) await br.menu(p.id, want.courtUsed[side] ? "実行済" : "未実行");
+      if (have.court[side] !== want.court[side]) await br.move(p.id, MAIN, { x: center(want.court[side], t.x0, t.x1, t.n), y: side === "T" ? 174 : 312 }, updown(have.court[side], want.court[side]));
+    }
+    if (mk.vp && have.vp !== want.vp) {
+      const v = Math.max(-20, Math.min(20, want.vp));
+      const row = VP_ROWS.find((r) => r.values.includes(v));
+      const i = row.values.indexOf(v);
+      await br.move(mk.vp.id, MAIN, { x: center(i, row.x0, row.x1, row.values.length), y: Math.round((row.y0 + row.y1) / 2) }, updown(Math.abs(have.vp), Math.abs(want.vp)));
+    }
+    if (mk.turn && (have.turn !== want.turn || have.first !== want.first)) {
+      if (have.first !== want.first) await br.menu(mk.turn.id, want.first === "T" ? "倒幕先攻" : "佐幕先攻");
+      await br.move(mk.turn.id, MAIN, { x: TURN.x, y: center(Math.min(7, want.turn - 1), TURN.y0, TURN.y1, TURN.n) }, updown(have.turn, want.turn));
+    }
+    if (mk.yokohama && have.yokohama !== want.yokohama) await br.menu(mk.yokohama.id, want.yokohama ? "横浜開港" : "横浜閉鎖");
+    // 矢印を置けなかったときは、理由を記録に出す（黙って失敗しない）
+    const arrowErr = await br.flushArrows?.().catch((e) => [String(e?.message || e)]);
+    if (arrowErr?.length) logLine("矢印を置けませんでした：" + arrowErr[0], "warn");
+  }
+  async function moveCard(br, index, cardId, where) {
+    const p = index.cards[cardId];
+    if (!p) return;
+    if (where === "discard") await br.menu(p.id, "捨て札");
+    else if (where === "removed") await br.menu(p.id, "除去").catch(() => br.menu(p.id, "除去済"));
+    else if (where === "deck") await br.menu(p.id, "山札");
+    else if (where === "play") await br.menu(p.id, "場に出す");
+  }
+
+  // src/app.js
+  var $ = (id) => document.getElementById(id);
+  var SN = SIDE_NAME;
+  var STORE = "tosAI.v1";
+  var app = {
+    desktop: null,
+    br: null,
+    model: null,
+    index: null,
+    expected: null,
+    aiSide: "S",
+    active: null,
+    roundsPlayed: { T: 0, S: 0 },
+    busy: false,
+    watch: null,
+    apiKey: "",
+    apiModel: "claude-sonnet-5-5",
+    useApi: true
+  };
+  function load() {
+    try {
+      Object.assign(app, JSON.parse(localStorage.getItem(STORE) || "{}"));
+    } catch {
+    }
+  }
+  function save() {
+    try {
+      const { aiSide, active, roundsPlayed, apiKey, apiModel, useApi, lastCard, shownCard } = app;
+      localStorage.setItem(STORE, JSON.stringify({ aiSide, active, roundsPlayed, apiKey, apiModel, useApi, lastCard, shownCard }));
+    } catch {
+    }
+  }
+  var q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  // Mac アプリから開いたとき（127.0.0.1:47322）は、アプリの中継係を通して VASSAL の窓口につなぐ
+  var VIA_APP = location.hostname === "127.0.0.1" && location.port === "47322";
+  async function call(path, body) {
+    if (VIA_APP) {
+      let r;
+      try {
+        r = await fetch("/bridge" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+      } catch {
+        throw new Error("アプリの中継係につながりません。アプリをもう一度開いてください。");
+      }
+      const t = await r.text();
+      let j;
+      try {
+        j = JSON.parse(t);
+      } catch {
+        throw new Error("VASSAL の窓口につながりません。窓口入りのモジュールで VASSAL を開いてください。");
+      }
+      if (!j.ok) throw new Error("VASSAL：" + j.error);
+      return j;
+    }
+    if (window.__vassalBridge) {
+      return await window.__vassalBridge(path, body);
+    }
+    const args = ["curl", "-s", "-m", "30"];
+    if (body) args.push("-X", "POST", "-H", "Content-Type: application/json", "--data-binary", JSON.stringify(body));
+    args.push("http://127.0.0.1:47321" + path);
+    const r = await app.desktop.childProcess.exec(args.map(q).join(" "), { timeout: 4e4 });
+    if (r.code !== 0 || !r.stdout) throw new Error("VASSAL の窓口につながりません。窓口入りのモジュールで VASSAL を開いてください。");
+    const j = JSON.parse(r.stdout);
+    if (!j.ok) throw new Error("VASSAL：" + j.error);
+    return j;
+  }
+  function show(id, on = true) {
+    $(id).hidden = !on;
+  }
+  function setStage(title, body = "", tone = "") {
+    $("stage-title").textContent = title;
+    $("stage-body").textContent = body;
+    $("stage").dataset.tone = tone;
+  }
+  function logLine(text, tone = "") {
+    const li = document.createElement("li");
+    li.textContent = text;
+    if (tone) li.dataset.tone = tone;
+    $("log").prepend(li);
+  }
+  // 直前に使ったカードを、右側に画像で出す（画像はアプリの中の cards フォルダ）
+  function renderUsed() {
+    const u = app.shownCard;
+    if (!u || !CARD[u.id]) {
+      $("used-card").hidden = true;
+      return;
+    }
+    $("used-img").src = `cards/${u.id}.png`;
+    $("used-img").alt = CARD[u.id].name;
+    $("used-name").textContent = `${u.who}：${CARD[u.id].name}`;
+    $("used-card").hidden = false;
+  }
+  function renderBoard() {
+    const m = app.model;
+    if (!m) return;
+    const vp = m.vp > 0 ? `倒幕派 +${m.vp}` : m.vp < 0 ? `佐幕派 +${-m.vp}` : "0";
+    const rows = [
+      ["ターン", `${m.turn}（${SN[m.first]}先攻）`],
+      ["VP", vp],
+      ["条約", `${m.treaty}（${m.kaikoku ? "開国" : "鎖国"}）`],
+      ["列強介入", `${m.foreign}${m.foreign >= 4 ? "（次の政変で代理戦争）" : ""}`],
+      ["朝廷工作", `倒幕 ${m.court.T}${m.courtUsed.T ? "済" : ""}／佐幕 ${m.court.S}${m.courtUsed.S ? "済" : ""}`],
+      ["攘夷", m.joi ? "実行" : "計画中"],
+      ["横浜", m.yokohama ? "開港" : "閉鎖"],
+      ["手札", `倒幕 ${m.hands.T.length}枚／佐幕 ${m.hands.S.length}枚／山札 ${m.deckCount}枚`]
+    ];
+    $("board").replaceChildren(...rows.map(([k, v]) => {
+      const dt = document.createElement("dt");
+      dt.textContent = k;
+      const dd = document.createElement("dd");
+      dd.textContent = v;
+      return [dt, dd];
+    }).flat());
+    const ctl = SIDES.map((side) => `${SN[side]}：${HAN.filter((s) => controller(m, s) === side).map(label).join("・") || "なし"}`);
+    $("control").textContent = "支配している藩　" + ctl.join("　／　");
+    $("who").textContent = `AI は${SN[app.aiSide]}、あなたは${SN[other(app.aiSide)]}`;
+    renderChanges();
+  }
+  // ===== この手番で変わったところ（アプリの画面に大きく出す）=====
+  function changeItems(a, b) {
+    const items = [];
+    for (const x of diff(a, b)) {
+      if (x.kind === "inf") {
+        const c0 = controller(a, x.space), c1 = controller(b, x.space);
+        const ctl = c0 !== c1 ? (c1 ? `（${SN[c1]}が支配）` : "（支配がなくなった）") : c1 === x.side ? "（支配）" : "";
+        items.push({ cls: x.to > x.from ? "up" : "down", text: `${x.to > x.from ? "▲" : "▼"} ${label(x.space)}　${SN[x.side]} ${x.from}→${x.to}${ctl}` });
+      } else if (x.kind === "court") {
+        items.push({ cls: x.to > x.from ? "up" : "down", text: `${x.to > x.from ? "▲" : "▼"} 朝廷工作　${SN[x.side]} ${x.from}→${x.to}` });
+      } else if (["vp", "treaty", "foreign", "turn"].includes(x.kind)) {
+        const n = { vp: "VP", treaty: "条約", foreign: "列強介入", turn: "ターン" }[x.kind];
+        const up = x.kind === "vp" ? Math.abs(x.to) > Math.abs(x.from) : x.to > x.from;
+        items.push({ cls: up ? "up" : "down", text: `${up ? "▲" : "▼"} ${n} ${x.from}→${x.to}` });
+      } else if (x.kind === "courtUsed" || x.kind === "first") {
+        continue;
+      } else {
+        items.push({ cls: "move", text: `▶ ${describeDiff(x)}` });
+      }
+    }
+    return items;
+  }
+  function fillList(ul, items) {
+    ul.replaceChildren(...items.map((it) => {
+      const li = document.createElement("li");
+      li.className = it.cls;
+      li.textContent = it.text;
+      return li;
+    }));
+  }
+  function renderChanges() {
+    const box = $("changes");
+    if (!app.turnBase || !app.model) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const items = changeItems(app.turnBase, app.model);
+    $("changes-title").textContent = `${app.turnWho}で変わったところ` + (items.length ? "" : "（まだありません）");
+    fillList($("changes-list"), items);
+    $("prev-title").hidden = !app.prevItems?.length;
+    $("prev-title").textContent = `前の手番（${app.prevWho || ""}）で変わったところ`;
+    fillList($("prev-list"), app.prevItems || []);
+  }
+  function markTurnStart(who) {
+    if (app.turnBase && app.model) {
+      app.prevItems = changeItems(app.turnBase, app.model);
+      app.prevWho = app.turnWho;
+    }
+    app.turnBase = clone(app.model);
+    app.turnWho = who;
+    renderChanges();
+  }
+  // VASSAL 側の印（枠・矢印）が出るかを、1つのマーカーで試して結果を出す
+  async function testMarks() {
+    if (app.busy || !app.br) return;
+    app.busy = true;
+    const out = [];
+    try {
+      await sync();
+      const p = Object.values(app.index.inf).flat()[0];
+      if (!p) {
+        setStage("テストできません", "地図の上に影響度マーカーがありません。", "warn");
+        return;
+      }
+      const call = app.br.raw;
+      const tryIt = async (name, fn) => {
+        try {
+          const r = await fn();
+          out.push(`${name}：OK ${JSON.stringify(r).slice(0, 60)}`);
+        } catch (e) {
+          out.push(`${name}：失敗（${String(e?.message || e).slice(0, 120)}）`);
+        }
+      };
+      await tryIt("枠をつける", () => call("/menu", { id: p.id, menu: "枠をつける" }));
+      await tryIt("色枠を消す", () => call("/menu", { id: p.id, menu: "色枠を消す" }));
+      await tryIt("色枠オン", () => call("/menu", { id: p.id, menu: "色枠オン" }));
+      await tryIt("枠色を変える", () => call("/menu", { id: p.id, menu: "枠色を変える" }));
+      await tryIt("赤い矢印を置く", () => call("/create", { piece: "Red", map: MAIN, x: p.x + 54, y: p.y }));
+      const text = `${p.name}（${p.zone}）で試しました。地図で、このマーカーに赤い枠と、右に赤い矢印が出たか見てください。　` + out.join("　／　");
+      setStage("VASSALの印のテスト結果", text, "warn");
+      for (const o of out) logLine("テスト " + o, "warn");
+    } finally {
+      app.busy = false;
+    }
+  }
+  async function sync() {
+    const raw = await app.br.state();
+    const { model, index } = readState(raw);
+    model.roundsPlayed = { ...app.roundsPlayed };
+    // 盤面を読み直すと勝ち負けが消えるので、決まった勝ち負けはアプリが覚えておく。20VPは盤面からも判定する
+    if (app.gameOver) model.over = app.gameOver;
+    else checkVictory(model);
+    app.model = model;
+    app.index = index;
+    renderBoard();
+    return model;
+  }
+  async function writeModel(want) {
+    if (want.over && !app.gameOver) app.gameOver = want.over;
+    await sync();
+    await writeState(app.br, app.model, app.index, want);
+    await sync();
+    app.expected = clone(app.model);
+  }
+  async function guard() {
+    if (app.busy || !app.expected) return;
+    try {
+      const raw = await app.br.state();
+      const { model, index } = readState(raw);
+      const d = diff(app.expected, model);
+      if (!d.length) return;
+      // 手で動かしたところは勝手に戻さない。知らせるだけにして、「進める」のときに聞く
+      const words = d.slice(0, 6).map(describeDiff).join("、");
+      if (app.lastWarn === words) return;
+      app.lastWarn = words;
+      setStage("VASSAL で手で変えたところがあります", words + "。「進める」を押したときに、そのまま使うか元に戻すかを聞きます。", "warn");
+    } catch {
+    } finally {
+      app.busy = false;
+    }
+  }
+  function describeDiff(x) {
+    if (x.kind === "inf") return `${label(x.space)}の${SN[x.side]} ${x.from}→${x.to}`;
+    if (x.kind === "support") return `${x.to.face || x.from.face}の位置`;
+    const names = { treaty: "条約", kaikoku: "開国", joi: "攘夷", foreign: "列強介入", vp: "VP", yokohama: "横浜", courtMod: "朝廷工作の修正", turn: "ターン", first: "先攻", court: "朝廷工作", courtUsed: "朝廷工作の実行" };
+    return names[x.kind] || x.kind;
+  }
+  function roll() {
+    const a = new Uint8Array(1);
+    do
+      crypto.getRandomValues(a);
+    while (a[0] >= 252);
+    return 1 + a[0] % 6;
+  }
+  // ===== 判定の見込み（サイコロを振る前に見せる）=====
+  var D6 = [1, 2, 3, 4, 5, 6];
+  var pct = (n, d) => `${Math.round(n * 100 / d)}%`;
+  function strifeOdds(st, side, s) {
+    const ma = areaControl(st, s, side), mb = areaControl(st, s, other(side));
+    let win = 0, lose = 0, tie = 0;
+    for (const x of D6) for (const y of D6) {
+      if (x + ma > y + mb) win++;
+      else if (y + mb > x + ma) lose++;
+      else tie++;
+    }
+    return { short: `相手が減る ${pct(win, 36)}`, text: `あなたのサイコロ＋${ma}、相手のサイコロ＋${mb}。相手の影響度が減る ${pct(win, 36)}、引き分け ${pct(tie, 36)}、あなたの影響度が減る ${pct(lose, 36)}。` };
+  }
+  function coupOdds(st, side, s, ap) {
+    const need = MAP.spaces[s].stability * 2 - ap;
+    const ok = D6.filter((d) => d > need).length;
+    const vals = D6.map((d) => d + ap - MAP.spaces[s].stability * 2).filter((v) => v > 0);
+    const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / 6).toFixed(1) : "0";
+    return { short: `効く ${pct(ok, 6)}`, text: `出目＋${ap}AP－安定度${MAP.spaces[s].stability}×2。出目が${Math.max(1, need + 1)}以上なら効きます（${pct(ok, 6)}）。相手の影響度が平均 ${avg} 減ります。成功しても失敗しても列強介入が ${st.foreign}→${st.foreign + 1} に上がります。` };
+  }
+  function courtOdds(st, side, ap) {
+    const mod = side === "T" ? st.courtMod : 0;
+    const ok = D6.filter((d) => d + mod <= ap).length;
+    return { short: `成功 ${pct(ok, 6)}`, text: `出目${mod ? mod > 0 ? "＋1" : "－1" : ""}が${ap}以下なら成功です（${pct(ok, 6)}）。` };
+  }
+  function forceOdds(st, side, s, target) {
+    const m = areaControl(st, s, side);
+    const ok = D6.filter((d) => d + m >= target).length;
+    return { short: `成功 ${pct(ok, 6)}`, text: `出目＋${m}が${target}以上なら成功です（${pct(ok, 6)}）。` };
+  }
+  async function confirmRoll(title, text) {
+    setStage(title, text + "　実行しますか？", "you");
+    const r = await askHuman(title, ["実行する", "やめる"], { labelOf: (x) => x });
+    return r === "実行する";
+  }
+  // 配置の候補を分けるエリア（この順に並べる）
+  var AREA_ORDER = ["奥羽", "中部", "京", "中国", "南海道", "九州", "開港場"];
+  var areaName = (s) => s === "京都" ? "京" : MAP.spaces[s]?.region || "";
+  function askHuman(title, options, { multi = 0, labelOf = label, groupOf = null } = {}) {
+    return new Promise((resolve) => {
+      $("ask-title").textContent = title;
+      const box = $("ask-options");
+      const picked = /* @__PURE__ */ new Set();
+      const mk = (o) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = labelOf(o);
+        b.addEventListener("click", () => {
+          if (!multi) {
+            show("ask", false);
+            resolve(o);
+            return;
+          }
+          if (picked.has(o)) picked.delete(o);
+          else if (picked.size < multi) picked.add(o);
+          b.classList.toggle("on", picked.has(o));
+        });
+        return b;
+      };
+      if (!groupOf) box.replaceChildren(...options.map(mk));
+      else {
+        // エリアごとに1段にまとめ、エリア名を左に出す。エリアの無いボタン（戻す・終わるなど）は最後の段
+        const groups = /* @__PURE__ */ new Map();
+        for (const o of options) {
+          const g = groupOf(o) || "";
+          if (!groups.has(g)) groups.set(g, []);
+          groups.get(g).push(o);
+        }
+        const rank = (g) => g ? (AREA_ORDER.indexOf(g) + 1 || 50) : 99;
+        box.replaceChildren(...[...groups].sort((a, b) => rank(a[0]) - rank(b[0])).map(([g, os]) => {
+          const row = document.createElement("div");
+          row.className = "grp";
+          if (g) {
+            const h = document.createElement("span");
+            h.className = "grp-name";
+            h.textContent = g;
+            row.append(h);
+          }
+          row.append(...os.map(mk));
+          return row;
+        }));
+      }
+      $("ask-done").hidden = !multi;
+      $("ask-done").onclick = () => {
+        show("ask", false);
+        resolve([...picked]);
+      };
+      show("ask", true);
+    });
+  }
+  async function humanAction(st, side, ap, { only = null } = {}) {
+    for (; ; ) {
+      const kinds = ["影響度の配置", "内紛", ...st.foreign <= 4 ? ["政変"] : []];
+      const kind = await askHuman(`${ap}APの使い方を選んでください`, kinds, { labelOf: (x) => x });
+      if (kind === "影響度の配置") {
+        if (await humanPlace(st, side, ap, only)) return;
+      } else if (kind === "内紛") {
+        let left = ap;
+        let back = false;
+        while (left > 0) {
+          const opts = strifeTargets(st, side).filter((s) => (!only || only.includes(s)) && (s === "京都" ? 2 : 1) <= left);
+          if (!opts.length) {
+            if (left === ap) {
+              setStage("内紛を起こせる場所がありません", "別の使い方を選んでください", "warn");
+              back = true;
+            }
+            break;
+          }
+          // まだ1回もサイコロを振っていなければ、使い方の選択に戻れる
+          const first = left === ap;
+          const t = await askHuman(`内紛を起こす場所（残り${left}AP）`, [...opts, first ? "back" : "終わる"], { labelOf: (x) => x === "back" ? "戻る（別の使い方にする）" : x === "終わる" ? "内紛を終わる" : `${label(x)}（${strifeOdds(st, side, x).short}）` });
+          if (t === "back") {
+            back = true;
+            break;
+          }
+          if (t === "終わる") break;
+          if (!await confirmRoll(`${label(t)}で内紛`, strifeOdds(st, side, t).text)) continue;
+          doStrife(st, side, t, liveIO(st));
+          left -= t === "京都" ? 2 : 1;
+          await writeModel(st);
+        }
+        if (back) continue;
+        return;
+      } else {
+        const opts = coupTargets(st, side, ap).filter((s) => !only || only.includes(s));
+        if (!opts.length) {
+          setStage("政変できる藩がありません", "別の使い方を選んでください", "warn");
+          continue;
+        }
+        const t = await askHuman(`政変を起こす藩（列強介入 ${st.foreign}→${st.foreign + 1}）`, [...opts, "やめる"], { labelOf: (x) => x === "やめる" ? "戻る（別の使い方にする）" : `${label(x)}（${coupOdds(st, side, x, ap).short}）` });
+        if (t === "やめる") continue;
+        if (!await confirmRoll(`${label(t)}で政変`, coupOdds(st, side, t, ap).text)) continue;
+        doCoup(st, side, t, ap, liveIO(st));
+        await writeModel(st);
+        return;
+      }
+    }
+  }
+  // ===== あなたの影響度の配置（アプリのボタンで置く）=====
+  function whyNotPlace(st, side, s) {
+    const near = adj(st, s).filter((n) => n !== EDO);
+    return `${label(s)}には置けません。${label(s)}にも、隣の${near.map(label).join("・") || "スペース"}にも、${SN[side]}の影響度がないためです（8.1③：アクション開始時に自派の影響度があるスペースか、その隣にだけ置けます）`;
+  }
+  function replayPlace(before, side, steps) {
+    const t = clone(before);
+    let used = 0;
+    const port = {};
+    for (const s of steps) {
+      const c = placeCost(t, s, side);
+      used += c;
+      if (s === "長崎" || s === "横浜") port[s] = (port[s] || 0) + c;
+      addInf(t, s, side, 1);
+    }
+    return { t, used, port };
+  }
+  async function humanPlace(st, side, ap, only) {
+    await writeModel(st);
+    const before = clone(st);
+    const allowed = placeable(before, side).filter((s) => !only || only.includes(s));
+    let steps = [];
+    for (; ; ) {
+      const { t, used, port } = replayPlace(before, side, steps);
+      const left = ap - used;
+      const opts = allowed.filter((s) => {
+        const c = placeCost(t, s, side);
+        if (c > left) return false;
+        if ((s === "長崎" || s === "横浜") && (port[s] || 0) + c > 1) return false;
+        return true;
+      });
+      const count = {};
+      for (const s of steps) count[s] = (count[s] || 0) + 1;
+      const placed = Object.entries(count).map(([s, n]) => `${label(s)}＋${n}`).join("、");
+      setStage(`影響度の配置：残り ${left}AP（${ap}AP のうち）`, (placed ? `置いたところ：${placed}。` : "") + (opts.length ? "置く場所のボタンを押してください。ボタンには、かかる AP を出しています。敵が支配する藩と京都は1つ2AP、長崎・横浜は1ラウンド1APまでです。" : "もう置ける場所がありません。「これで終わる」を押してください。"), "you");
+      const choices = [...opts, ...steps.length ? ["undo1", "reset"] : ["back"], "done"];
+      const c = await askHuman(`置く場所（残り${left}AP）`, choices, {
+        labelOf: (x) => x === "undo1" ? "1つ戻す" : x === "reset" ? "最初からやり直す" : x === "back" ? "別の使い方にする" : x === "done" ? "これで終わる" : `${label(x)}（${placeCost(t, x, side)}AP）`,
+        groupOf: (x) => MAP.spaces[x] ? areaName(x) : ""
+      });
+      if (c === "back") return false;
+      if (c === "undo1" || c === "reset") {
+        steps = c === "undo1" ? steps.slice(0, -1) : [];
+        await writeModel(replayPlace(before, side, steps).t);
+        continue;
+      }
+      if (c === "done") {
+        if (left > 0 && opts.length) {
+          setStage(`まだ ${left}AP 残っています`, "残りの AP は使わずに終わりますか？", "warn");
+          const ok = await askHuman(`まだ ${left}AP 残っています`, ["終わる", "続けて置く"], { labelOf: (x) => x });
+          if (ok !== "終わる") continue;
+        }
+        // VASSAL で手で動かしたところがないか確かめる
+        const now = await sync();
+        const extra = diff(t, now);
+        if (extra.length) {
+          const why = extra.map((d) => d.kind === "inf" && d.side === side && d.to > d.from && !allowed.includes(d.space) ? whyNotPlace(before, side, d.space) : `VASSAL で手で変えたところがあります（${describeDiff(d)}）`);
+          setStage("この手番を取り消して、手番の前に戻します", why.join("　") + "　手番の前に戻したので、もう一度ボタンで置いてください。", "warn");
+          logLine("取り消し：" + why.join("　"), "warn");
+          await app.br.chat("取り消し：" + why.join("　"));
+          await askHuman("取り消しの理由を読んだら押してください", ["わかった"], { labelOf: (x) => x });
+          steps = [];
+          await writeModel(before);
+          continue;
+        }
+        for (const s2 of SPACES) st.inf[s2][side] = t.inf[s2][side];
+        await writeModel(st);
+        logLine(`${SN[side]}：影響度の配置（${used}AP${placed ? "：" + placed : ""}）`);
+        await app.br.chat(`${SN[side]}：影響度の配置（${used}AP${placed ? "：" + placed : ""}）`);
+        return true;
+      }
+      const next = [...steps, c];
+      await writeModel(replayPlace(before, side, next).t);
+      steps = next;
+    }
+  }
+  function liveIO(st) {
+    const chooser = aiChooser();
+    const io = {
+      roll: (side) => {
+        const v = roll();
+        logLine(`${SN[side]}のサイコロ：${v}`);
+        void app.br.chat(`${SN[side]}のサイコロ：${v}`);
+        return v;
+      },
+      log: (m) => {
+        logLine(m);
+        void app.br.chat(m);
+      },
+      eventStart: chooser.eventStart,
+      eventEnd: chooser.eventEnd,
+      async ask(side, spec) {
+        if (side === app.aiSide) return chooser.choose(st, side, spec);
+        if (spec.kind === "spaces") return askHuman(spec.prompt + "（選んで「決定」）", spec.options, { multi: spec.max });
+        const fm = /武力行使.*目標(\d+)/.exec(spec.prompt || "");
+        if (fm && spec.kind === "space") {
+          const target = +fm[1];
+          const plus = +(/＋(\d)して/.exec(spec.prompt)?.[1] || 0);
+          const odds = (x) => {
+            if (!plus) return forceOdds(st, side, x, target);
+            const st2 = clone(st);
+            addInf(st2, x, side, plus);
+            return forceOdds(st2, side, x, target);
+          };
+          for (; ; ) {
+            const t = await askHuman(spec.prompt, spec.options, { labelOf: (x) => `${label(x)}（${odds(x).short}）` });
+            if (await confirmRoll(`${label(t)}に武力行使`, odds(t).text + "（やめると、別の場所を選び直します）")) return t;
+          }
+        }
+        return askHuman(spec.prompt, spec.options, { labelOf: (x) => spec.kind === "choice" ? x : label(x) });
+      },
+      async action(side, ap, opts) {
+        if (side === app.aiSide) {
+          const p = planAction(st, side, ap, opts);
+          const dice = p.kind === "coup" || p.kind === "strife";
+          if (dice) {
+            const odds = p.kind === "coup" ? `効く確率 ${coupOdds(st, side, p.target, ap).short.replace("効く ", "")}` : `${p.times}回。1回ごとに、あなたの影響度が減る確率 ${strifeOdds(st, side, p.target).short.replace("相手が減る ", "")}`;
+            await aiPause(`AI（${SN[side]}）：${planText(p, ap)}`, `判定します（${odds}）。「次へ」を押すとサイコロを振ります。`);
+          }
+          const seen = [];
+          const io2 = { ...io, roll: (s2) => {
+            const v = io.roll(s2);
+            seen.push(`${SN[s2]}のサイコロ ${v}`);
+            return v;
+          }, log: (m) => {
+            seen.push(m);
+            io.log(m);
+          } };
+          executeAction(st, side, ap, p, io2, opts);
+          io.log(`${SN[side]}：${planText(p, ap)}`);
+          await writeModel(st);
+          if (dice) await aiPause("判定の結果", seen.join(" ／ ") + "。「次へ」で続けます。");
+        } else {
+          await humanAction(st, side, ap, opts);
+        }
+      }
+    };
+    return io;
+  }
+  function planText(p, ap) {
+    if (p.kind === "place") {
+      const count = {};
+      for (const s of p.plan) count[s] = (count[s] || 0) + 1;
+      return `${ap}APで影響度を配置（${Object.entries(count).map(([s, n]) => `${label(s)}＋${n}`).join("、") || "なし"}）`;
+    }
+    if (p.kind === "coup") return `${ap}APで${label(p.target)}に政変`;
+    return `${label(p.target)}で内紛（${p.times}回）`;
+  }
+  async function askClaude(st, side, ranked) {
+    if (!app.useApi || !app.apiKey) return null;
+    const top = [];
+    for (const r of ranked) {
+      if (top.length >= 4) break;
+      if (!top.some((t) => t.card === r.card && t.mode === r.mode && t.order === r.order)) top.push(r);
+    }
+    const board = HAN.map((s) => `${label(s)}(安定${MAP.spaces[s].stability}${MAP.spaces[s].yuhan ? "・雄藩" : ""}) 倒${st.inf[s].T}/佐${st.inf[s].S} 支配:${SN[controller(st, s)] || "なし"}`).join("\n");
+    const prompt = `あなたは「江戸幕府の黄昏」（Twilight Struggle 型のゲーム）の${SN[side]}です。基本戦略：支配の確立を最優先、敵支配の藩より未支配の藩、安定度1の藩には政変が有効、列強介入4で政変すると負け、序盤は倒幕は薩摩・佐幕は土佐を最優先、得点カードは敵の部分支配を崩した瞬間か被害が小さいうちに使う。
+ターン${st.turn}、VP${st.vp}（＋は倒幕）、条約${st.treaty}、列強介入${st.foreign}、朝廷工作 倒幕${st.court.T}・佐幕${st.court.S}。
+盤面：
+${board}
+京 倒${st.inf["京都"].T}/佐${st.inf["京都"].S}、長崎 倒${st.inf["長崎"].T}/佐${st.inf["長崎"].S}
+手札：${st.hands[side].map((c) => CARD[c].name).join("、")}
+候補（数値は先読みの評価）：
+${top.map((t, i) => `${i}: ${describe(t, side)}（評価${t.value.toFixed(1)}）`).join("\n")}
+一番良い候補の番号と、その理由を日本語で1〜2文、JSON {"pick":番号,"reason":"…"} だけで答えてください。`;
+    const body = { model: app.apiModel, max_tokens: 300, messages: [{ role: "user", content: prompt }] };
+    try {
+      let j;
+      if (app.desktop?.childProcess) {
+        const cmd = [
+          "curl", "-s", "-m", "60",
+          "https://api.anthropic.com/v1/messages",
+          "-H", "x-api-key: " + app.apiKey,
+          "-H", "anthropic-version: 2023-06-01",
+          "-H", "content-type: application/json",
+          "--data-binary", JSON.stringify(body)
+        ].map(q).join(" ");
+        const r = await app.desktop.childProcess.exec(cmd, { timeout: 7e4 });
+        j = JSON.parse(r.stdout);
+      } else {
+        const resp = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "x-api-key": app.apiKey,
+            "anthropic-version": "2023-06-01",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "content-type": "application/json"
+          },
+          body: JSON.stringify(body)
+        });
+        j = await resp.json();
+      }
+      if (j.error) {
+        logLine("Claude API：" + j.error.message, "warn");
+        return null;
+      }
+      const text = j.content?.map((c) => c.text || "").join("") || "";
+      const a = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      const pick = top[a.pick];
+      return pick ? { pick, reason: String(a.reason || "") } : null;
+    } catch {
+      logLine("Claude API に聞けなかったので、自分の判断で打ちます", "warn");
+      return null;
+    }
+  }
+  // AI の手番で、ひと区切りごとに止まる（「次へ」を押すまで進まない）
+  async function aiPause(title, text) {
+    setStage(title, text, "ai");
+    await askHuman(`${title}　${text}`, ["next"], { labelOf: () => "次へ" });
+  }
+  async function aiRound() {
+    const st = clone(app.model);
+    st.roundsPlayed = { ...app.roundsPlayed };
+    const side = app.aiSide;
+    setStage(`AI（${SN[side]}）が考えています…`, "", "ai");
+    await app.br.clearMarks().catch(() => {
+    });
+    markTurnStart(`AI（${SN[side]}）の手番`);
+    const ranked = await rankPlays(st, side);
+    if (!ranked.length) throw new Error("AI が打てる手がありません");
+    const claude2 = await askClaude(st, side, ranked);
+    const pick = claude2?.pick || ranked[0];
+    const reason = claude2?.reason || reasonText(st, side, pick, ranked);
+    const head = `AI（${SN[side]}）：${describe(pick, side)}`;
+    setStage(head, reason, "ai");
+    logLine(head + "　" + reason, "ai");
+    await app.br.chat(head + "。" + reason);
+    await aiPause(head, reason + "　「次へ」を押すとカードを出します。");
+    await flushLastCard();
+    await moveCard(app.br, app.index, pick.card, "play");
+    app.shownCard = { id: pick.card, who: `AI（${SN[side]}）` };
+    save();
+    renderUsed();
+    await playCard(st, side, pick, liveIO(st));
+    await finishRound(st, side, pick.card);
+    await aiPause(`AI（${SN[side]}）の手が終わりました`, "盤面を確かめてから「次へ」を押してください。");
+  }
+  function reasonText(st, side, pick, ranked) {
+    const c = CARD[pick.card];
+    const second = ranked.find((r) => r.card !== pick.card);
+    const ev = pick.mode === "both" && pick.eventBy !== side ? `相手のイベントが起きますが、` : "";
+    return `${ev}先読みで一番盤面が良くなる手です（評価 ${pick.value.toFixed(1)}${second ? `、次点は「${CARD[second.card].name}」${second.value.toFixed(1)}` : ""}）。${c.type === "F" ? "強制イベントのカードです。" : ""}`;
+  }
+  async function humanRound() {
+    const side = other(app.aiSide);
+    const st = clone(app.model);
+    st.roundsPlayed = { ...app.roundsPlayed };
+    markTurnStart(`あなた（${SN[side]}）の手番`);
+    setStage(`あなた（${SN[side]}）の番です`, "使うカードを選んでください。", "you");
+    let card, m;
+    for (; ; ) {
+      setStage(`あなた（${SN[side]}）の番です`, "使うカードを選んでください。", "you");
+      card = await askHuman("使うカード", st.hands[side], { labelOf: (id) => `${CARD[id].name}（${CARD[id].ap}AP・${typeName(CARD[id].type)}）` });
+      const modes = playModes(st, side, card);
+      const opts = modes.flatMap((m2) => m2.mode === "both" ? [{ ...m2, order: "actionFirst" }, { ...m2, order: "eventFirst" }] : [m2]);
+      const c0 = CARD[card];
+      const ownEv = c0.type === side || c0.type === "C";
+      if (ownEv && !modes.some((m2) => m2.mode === "event")) opts.push({ mode: "noevent" });
+      const notes = [];
+      if (ownEv && !eventPossibleFor(st, card, side)) notes.push("イベントは使えません。" + eventWhy(st, card, side));
+      else if (modes.some((m2) => m2.mode === "both" && !m2.event)) notes.push("イベントは起きません。" + eventWhy(st, card, modes.find((m2) => m2.mode === "both").eventBy));
+      setStage(`あなた（${SN[side]}）の番です`, notes.join(" ") || "使い方を選んでください。", "you");
+      m = await askHuman(`「${CARD[card].name}」の使い方`, [...opts, "back"], { labelOf: (x) => x === "back" ? "カードを選び直す" : x.mode === "noevent" ? "イベントで使う（使えません）" : x.mode === "court" ? `${modeLabel(x, side)}（${courtOdds(st, side, CARD[card].ap).short}）` : modeLabel(x, side) });
+      if (m === "back") continue;
+      if (m.mode === "noevent") {
+        setStage(`「${CARD[card].name}」はイベントで使えません`, eventWhy(st, card, side), "warn");
+        await askHuman(`「${CARD[card].name}」はイベントで使えません。${eventWhy(st, card, side)}`, ["back"], { labelOf: () => "わかった（選び直す）" });
+        continue;
+      }
+      if (m.mode === "court" && !await confirmRoll("朝廷工作", courtOdds(st, side, CARD[card].ap).text)) continue;
+      break;
+    }
+    await flushLastCard();
+    await moveCard(app.br, app.index, card, "play");
+    app.shownCard = { id: card, who: `あなた（${SN[side]}）` };
+    save();
+    renderUsed();
+    logLine(`あなた（${SN[side]}）：「${CARD[card].name}」を${modeLabel(m, side)}`);
+    await app.br.chat(`${SN[side]}：「${CARD[card].name}」を${modeLabel(m, side)}`);
+    await playCard(st, side, { card, mode: m.mode, order: m.order }, liveIO(st));
+    await finishRound(st, side, card);
+  }
+  function typeName(t) {
+    return { T: "倒幕派イベント", S: "佐幕派イベント", C: "共通イベント", F: "強制イベント" }[t];
+  }
+  function modeLabel(m, side) {
+    if (m.mode === "action") return "アクションで使う";
+    if (m.mode === "event") return "イベントで使う";
+    if (m.mode === "court") return "朝廷工作で使う";
+    const ev = m.event ? m.eventBy === side ? "イベント" : `相手（${SN[m.eventBy]}）のイベント` : "イベント（条件を満たさないので起きない）";
+    return m.order === "eventFirst" ? `${ev}→アクション` : `アクション→${ev}`;
+  }
+  // 場に残しておいた前のカードを、捨て札（イベントで除去したカードは除去）に移す
+  // 場（地図）に残っている使ったカードは、全部捨て札に移す（イベントで除去したカードは除去）
+  async function flushLastCard() {
+    const c = app.lastCard;
+    app.lastCard = null;
+    save();
+    await sync();
+    let moved = false;
+    for (const [id, p] of Object.entries(app.index.cards)) {
+      if (p.map !== MAIN) continue;
+      await moveCard(app.br, app.index, id, c && c.id === id ? c.where : "discard");
+      moved = true;
+    }
+    if (moved) await sync();
+  }
+  async function finishRound(st, side, cardId) {
+    await writeModel(st);
+    const where = st.removed.includes(cardId) ? "removed" : "discard";
+    // 使ったカードは、次のカードを出すまで場に残す（いつも1枚見えるように）
+    app.lastCard = { id: cardId, where };
+    app.roundsPlayed[side] += 1;
+    await sync();
+    await tidyHand(side);
+    app.expected = clone(app.model);
+    const o = other(side);
+    app.active = app.model.hands[o].length ? o : side;
+    save();
+  }
+  // 手札のカードを、重ならないように横一列に並べ直す（VASSAL の手札の窓で全部見えるように）
+  async function tidyHand(side) {
+    const map = HAND_MAP[side];
+    // カードは 293×410。横4枚ずつ並べて5枚目から次の段へ（すき間は10）
+    const COLS = 4, W = 303, H = 420;
+    const rowOf = (c) => Math.floor((c.y - 10) / H);
+    const cards = Object.values(app.index.cards).filter((p) => p.map === map).sort((a, b) => rowOf(a) - rowOf(b) || a.x - b.x);
+    if (!cards.length) return;
+    const pos = (i, y0) => ({ x: 157 + i % COLS * W, y: y0 + Math.floor(i / COLS) * H });
+    // VASSAL は同じ点に置くと重ねてしまうので、並べ直すときは今どのカードもいない高さ（215 系か 218 系）を使う
+    const at = (y0) => cards.every((c, i) => c.x === pos(i, y0).x && c.y === pos(i, y0).y);
+    if (at(215) || at(218)) return;
+    const y0 = cards.some((c) => (c.y - 215) % H === 0) ? 218 : 215;
+    for (let i = 0; i < cards.length; i++) await app.br.moveQuiet(cards[i].id, map, pos(i, y0)).catch(() => {
+    });
+    await sync();
+  }
+  async function tidyHands() {
+    await tidyHand("T");
+    await tidyHand("S");
+  }
+  async function setupGame() {
+    setStage("ゲームの準備をしています", "山札を切り、6枚ずつ配って、条約カード2枚を山札に混ぜます。", "ai");
+    await app.br.shuffle("山札");
+    await app.br.draw("山札", HAND_MAP.T, 6);
+    await app.br.draw("山札", HAND_MAP.S, 6);
+    await sync();
+    await tidyHands();
+    for (const [id, p] of Object.entries(app.index.cards)) if (p.zone === "鎖国デッキ" && CARD[id].treaty) await app.br.menu(p.id, "山札");
+    await app.br.shuffle("山札");
+    app.roundsPlayed = { T: 0, S: 0 };
+    app.active = app.model.first;
+    await sync();
+    app.expected = clone(app.model);
+    await app.br.chat("AI：ゲームの準備ができました（6枚ずつ配り、条約カード2枚を山札に混ぜました）");
+    save();
+  }
+  async function newTurn() {
+    const st = clone(app.model);
+    endTurn(st);
+    if (st.over) {
+      await writeModel(st);
+      return;
+    }
+    const second = other(st.first);
+    if (st.court[second] > st.court[st.first]) st.first = second;
+    await writeModel(st);
+    if (st.treaty >= 2 && !st.kaikoku) {
+      st.kaikoku = true;
+      await writeModel(st);
+      await flushLastCard();
+      for (const [id, p] of Object.entries(app.index.cards)) {
+        if (p.zone === "開国デッキ" || p.zone === "捨て札") await app.br.menu(p.id, "山札");
+      }
+      await app.br.shuffle("山札");
+      await app.br.chat("AI：開国しました。開国デッキと捨て札を山札に混ぜました");
+    }
+    await sync();
+    for (const side of [st.first, other(st.first)]) {
+      const n = HAND_SIZE[st.treaty] + (st.court[side] >= COURT_MAX ? 1 : 0);
+      let have = app.model.hands[side].length;
+      while (have < n) {
+        if (!app.model.deckCount) {
+          await flushLastCard();
+          for (const p of Object.values(app.index.cards)) if (p.zone === "捨て札") await app.br.menu(p.id, "山札");
+          await app.br.shuffle("山札");
+          await sync();
+          if (!app.model.deckCount) break;
+        }
+        const k = Math.min(n - have, app.model.deckCount);
+        await app.br.draw("山札", HAND_MAP[side], k);
+        have += k;
+        await sync();
+        await tidyHand(side);
+      }
+    }
+    app.roundsPlayed = { T: 0, S: 0 };
+    app.active = st.first;
+    app.expected = clone(app.model);
+    await app.br.chat(`AI：ターン${st.turn}を始めます（${SN[st.first]}先攻）`);
+    save();
+  }
+  async function run() {
+    if (app.busy) return;
+    app.busy = true;
+    show("go", false);
+    try {
+      while (await step()) {
+      }
+    } finally {
+      app.busy = false;
+      show("go", true);
+      show("undo", !!app.undo);
+    }
+  }
+  // ===== あなたの手番のやり直し =====
+  async function undoHuman() {
+    const u = app.undo;
+    if (!u || app.busy) return;
+    app.busy = true;
+    show("undo", false);
+    show("go", false);
+    try {
+      setStage("やり直しています", "盤面をあなたの手番の前に戻しています。", "warn");
+      await sync();
+      app.br.arrowsOff?.();
+      try {
+        await writeState(app.br, app.model, app.index, u.model);
+      } finally {
+        app.br.arrowsOn?.();
+      }
+      if (u.arrows) await app.br.dropArrowsSince(u.arrows).catch(() => {
+      });
+      await sync();
+      for (const [id, p0] of Object.entries(u.index.cards)) {
+        const p = app.index.cards[id];
+        if (!p) continue;
+        if (p.map === p0.map && (p0.map !== CARDMAP || p.zone === p0.zone && p.deck === p0.deck)) continue;
+        if (p0.map === CARDMAP) {
+          if (p0.deck === "山札") await moveCard(app.br, app.index, id, "deck");
+          else if (p0.zone === "捨て札") await moveCard(app.br, app.index, id, "discard");
+          else if (p0.zone === "除去済") await moveCard(app.br, app.index, id, "removed");
+          else await app.br.move(p.id, p0.map, { x: p0.x, y: p0.y });
+        } else await app.br.move(p.id, p0.map, { x: p0.x, y: p0.y });
+      }
+      await sync();
+      app.roundsPlayed = { ...u.roundsPlayed };
+      app.active = u.active;
+      app.lastCard = u.lastCard || null;
+      app.model.roundsPlayed = { ...u.roundsPlayed };
+      app.expected = clone(app.model);
+      app.undo = null;
+      save();
+      const left = diff(u.model, app.model);
+      if (left.length) logLine("戻しきれなかったところ：" + left.slice(0, 6).map(describeDiff).join("、"), "warn");
+      logLine("あなたの手番をやり直しました", "warn");
+      await app.br.chat("やり直し：あなたの手番の前に戻しました");
+      setStage("やり直しました", "あなたの手番の前に戻しました。「進める」を押すと、もう一度あなたの番になります。", "you");
+    } catch (e) {
+      setStage("やり直せませんでした", String(e.message || e), "warn");
+      logLine(String(e.message || e), "warn");
+    } finally {
+      app.busy = false;
+      show("go", true);
+      show("undo", !!app.undo);
+    }
+  }
+  async function step() {
+    try {
+      if (app.expected) {
+        const { model } = readState(await app.br.state());
+        const d = diff(app.expected, model);
+        if (d.length) {
+          const words = d.slice(0, 6).map(describeDiff).join("、");
+          const a = await askHuman(`VASSAL で手で変えたところがあります：${words}`, ["keep", "undo"], { labelOf: (x) => x === "keep" ? "このまま使う" : "元に戻す" });
+          await sync();
+          if (a === "undo") await writeModel(app.expected);
+          else app.expected = clone(app.model);
+          app.lastWarn = null;
+        }
+      }
+      await sync();
+      // 枠の真ん中からずれているマーカーを、グリッドの点に置き直す
+      if (app.index.fix?.length) {
+        for (const f of app.index.fix) await app.br.moveQuiet(f.id, MAIN, f.where || { zone: f.zone }).catch(() => {
+        });
+        await sync();
+      }
+      const m = app.model;
+      if (m.over) {
+        setStage("ゲームオーバー", `${SN[m.over.winner]}の勝ち。${m.over.reason}`, "end");
+        return false;
+      }
+      if (!app.index.infMarkers) {
+        setStage("VASSAL でセットアップしてください", "VASSAL の「セットアップ」→「標準セットアップ」を押してから、「進める」を押してください。", "warn");
+        return false;
+      }
+      // ゲームの準備は、条約カード（日米和親条約・日米修好通商条約）がまだ鎖国デッキの置き場にある、始める前の1回だけ
+      const fresh = ["B_3_2", "B_3_3"].some((id) => app.index.cards[id]?.map === CARDMAP && app.index.cards[id].zone === "鎖国デッキ");
+      if (fresh && !m.hands.T.length && !m.hands.S.length) await setupGame();
+      else if (!m.hands.T.length && !m.hands.S.length) await newTurn();
+      else {
+        if (!app.active || !m.hands[app.active].length) app.active = m.hands[m.first].length ? m.first : other(m.first);
+        if (app.active === app.aiSide) await aiRound();
+        else {
+          // やり直し用に、あなたの手番の前の盤面を取っておく
+          await tidyHands();
+          const snap = { model: clone(app.model), index: JSON.parse(JSON.stringify(app.index)), roundsPlayed: { ...app.roundsPlayed }, active: app.active, lastCard: app.lastCard || null, arrows: app.br.arrowIds ? app.br.arrowIds() : null };
+          await humanRound();
+          if (!app.model.over) {
+            app.undo = snap;
+            setStage("あなたの手が終わりました", "このままでよければ「進める」、やり直すなら「自分の手をやり直す」を押してください。", "you");
+            return false;
+          }
+        }
+      }
+      if (app.model.over) {
+        setStage("ゲームオーバー", `${SN[app.model.over.winner]}の勝ち。${app.model.over.reason}`, "end");
+        return false;
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      return true;
+    } catch (e) {
+      setStage("止まりました", String(e.message || e), "warn");
+      logLine(String(e.message || e), "warn");
+      return false;
+    }
+  }
+  {
+    load();
+    renderUsed();
+    $("ai-side").value = app.aiSide;
+    $("api-key").value = app.apiKey ? "••••••••" : "";
+    $("api-model").value = app.apiModel;
+    $("use-api").checked = app.useApi;
+    $("ai-side").addEventListener("change", (e) => {
+      app.aiSide = e.target.value;
+      save();
+      renderBoard();
+    });
+    $("api-key").addEventListener("change", (e) => {
+      if (!e.target.value.startsWith("••")) {
+        app.apiKey = e.target.value.trim();
+        save();
+      }
+    });
+    $("api-model").addEventListener("change", (e) => {
+      app.apiModel = e.target.value;
+      save();
+    });
+    $("use-api").addEventListener("change", (e) => {
+      app.useApi = e.target.checked;
+      save();
+    });
+    $("go").addEventListener("click", () => {
+      app.undo = null;
+      show("undo", false);
+      void run();
+    });
+    $("undo").addEventListener("click", () => void undoHuman());
+    (async () => {
+      const desktop = VIA_APP || typeof claude === "undefined" ? null : await claude.use("desktop").catch(() => null);
+      if (VIA_APP) {
+      } else if (desktop?.childProcess) {
+        app.desktop = desktop;
+        const perms = await desktop.permissions.state().catch(() => ({}));
+        if (perms["full-access"] !== "granted") await desktop.permissions.request().catch(() => {
+        });
+      } else if (!window.__vassalBridge) {
+        await new Promise((r) => {
+          if (window.__vassalBridge) return r();
+          const to = setTimeout(r, 1500);
+          window.addEventListener("vassal-bridge-ready", () => { clearTimeout(to); r(); }, { once: true });
+        });
+      }
+      if (!VIA_APP && !window.__vassalBridge && !app.desktop?.childProcess) {
+        const state = await desktop?.install?.state().catch(() => "unavailable");
+        setStage("Mac のアプリか Chrome 拡張が必要です", "Claude デスクトップアプリで入れるか、VASSALブリッジ拡張を Chrome に入れて claude.ai でこのページを開いてください。", "warn");
+        if (state === "available" || state === "installed") {
+          show("install", true);
+          $("install").textContent = state === "installed" ? "アプリを開く" : "アプリとして入れる";
+          $("install").onclick = () => {
+            setStage("ボタンを押しました", "Claude アプリの返事を待っています…", "warn");
+            desktop.install[state === "installed" ? "open" : "request"]().then((r) => {
+              setStage("Claude アプリの返事", "返事：" + JSON.stringify(r ?? "なし"), "warn");
+            }).catch((e) => {
+              setStage("入れられませんでした", "理由：" + String(e?.message || e), "warn");
+            });
+          };
+        }
+        return;
+      }
+      app.br = bridge(call);
+      try {
+        const ping = await call("/ping");
+        setStage("VASSAL につながりました", `VASSAL のあなたの陣営：${ping.side || "未選択"}。「進める」を押すと始まります。`, "you");
+        await sync();
+        app.expected = clone(app.model);
+        show("go", true);
+        app.watch = setInterval(() => void guard(), 2500);
+      } catch (e) {
+        setStage("VASSAL につながりません", String(e.message || e), "warn");
+        show("retry", true);
+        $("retry").onclick = () => location.reload();
+      }
+    })();
+  }
+})();
+
+</script>
+</body>
+</html>
