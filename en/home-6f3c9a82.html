@@ -258,6 +258,28 @@
 
 <div class="container">
     <h1>Operations HQ</h1>
+    <section class="peasant-intro" aria-label="Pe@sant">
+        <a href="https://peasant-homepage.savorymedal9.chatgpt.site/?lang=en" data-umami-event="peasant-banner-click">
+            <img src="./peasant-banner-1200.jpg"
+                 srcset="./peasant-banner-720.jpg 720w, ./peasant-banner-1200.jpg 1200w"
+                 sizes="(max-width: 600px) calc(100vw - 66px), (max-width: 1000px) 90vw, 900px"
+                 alt="Pe@sant — Classic board wargames in your browser" width="1200" height="400" fetchpriority="high">
+        </a>
+        <p>I’ve made a new app called Pe@sant. Think of it as a VASSAL-like tabletop that runs in your browser, even on a smartphone.</p>
+    </section>
+    <p class="site-note" style="margin:0 0 16px;"><strong>Today's note:</strong> As you can see in the video, a game of Raid on St Nazaire takes only 30–60 minutes. Quick, easy and fun!</p>
+    <p class="site-note" style="margin:0 0 16px;">Note: AI tuning and bug fixing are not finished. The new features are at a playable level for now.<br>You may run into bugs. If you find one, please let us know: <a href="mailto:gbgty203@yahoo.co.jp">gbgty203@yahoo.co.jp</a></p>
+
+    <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
+    <div class="news" style="margin:0 0 16px;">
+        <h2>Today's Updates</h2>
+        <h3 id="up-front-20261210">December 10 — Up Front</h3>
+        <ul>
+            <li><strong>Up Front ver 2026.12.10-01 — scenario OL4 "The Beast" added</strong>. From UPFRONT Online Scenarios 1.0: a single elite AFV (German King Tiger by default; US Pershing, British Churchill VII or Soviet IS-2 also selectable) tries to break through an infantry position. The defender sets up and moves first, every defending group starts in one of the first Buildings cards of the deck, and defenders get their reinforcements after the 1st or 2nd deck. The attacker keeps a normal hand while the AFV is unbuttoned and loses one card while it is buttoned up. The attacker wins by moving the AFV, not bogged, to Range Chit 6; the defender wins at once if the AFV is immobilized, and at the time limit. Optional rule OL4.6 (start buttoned up) is a separate entry in the scenario picker.</li>
+            <li><strong>Up Front ver 2026.12.10-01 — scenario OL5 "The Prisoner" added</strong>. The attacker's man #6 starts as a prisoner inside a defending group, with a guard chosen by the defender during setup. The elite attackers (no ASL) win by eliminating every man in the prisoner's group; the defender wins at the time limit. Pillbox and Minefield are Cower cards and the first four Buildings are removed. All seven nations from the scenario card can be matched, in both scenarios as in OL6.</li>
+        </ul>
+    </div>
+
     <!-- 掲示板：不具合・要望（Firebase Realtime Database の bbsV1。ルールは online-lobby/firebase-rules.json） -->
     <section class="bbs" id="bbs" aria-label="Bug reports and requests">
         <h2>Bug reports &amp; requests</h2>
@@ -321,28 +343,6 @@
             });
         } catch (err) { status('The board is not available right now.'); }
     </script>
-
-    <section class="peasant-intro" aria-label="Pe@sant">
-        <a href="https://peasant-homepage.savorymedal9.chatgpt.site/?lang=en" data-umami-event="peasant-banner-click">
-            <img src="./peasant-banner-1200.jpg"
-                 srcset="./peasant-banner-720.jpg 720w, ./peasant-banner-1200.jpg 1200w"
-                 sizes="(max-width: 600px) calc(100vw - 66px), (max-width: 1000px) 90vw, 900px"
-                 alt="Pe@sant — Classic board wargames in your browser" width="1200" height="400" fetchpriority="high">
-        </a>
-        <p>I’ve made a new app called Pe@sant. Think of it as a VASSAL-like tabletop that runs in your browser, even on a smartphone.</p>
-    </section>
-    <p class="site-note" style="margin:0 0 16px;"><strong>Today's note:</strong> If text chat is enough for you, drop by the lobby any time.</p>
-    <p class="site-note" style="margin:0 0 16px;">Note: AI tuning and bug fixing are not finished. The new features are at a playable level for now.<br>You may run into bugs. If you find one, please let us know: <a href="mailto:gbgty203@yahoo.co.jp">gbgty203@yahoo.co.jp</a></p>
-
-    <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
-    <div class="news" style="margin:0 0 16px;">
-        <h2>Today's Updates</h2>
-        <h3 id="up-front-20261210">December 10 — Up Front</h3>
-        <ul>
-            <li><strong>Up Front ver 2026.12.10-01 — scenario OL4 "The Beast" added</strong>. From UPFRONT Online Scenarios 1.0: a single elite AFV (German King Tiger by default; US Pershing, British Churchill VII or Soviet IS-2 also selectable) tries to break through an infantry position. The defender sets up and moves first, every defending group starts in one of the first Buildings cards of the deck, and defenders get their reinforcements after the 1st or 2nd deck. The attacker keeps a normal hand while the AFV is unbuttoned and loses one card while it is buttoned up. The attacker wins by moving the AFV, not bogged, to Range Chit 6; the defender wins at once if the AFV is immobilized, and at the time limit. Optional rule OL4.6 (start buttoned up) is a separate entry in the scenario picker.</li>
-            <li><strong>Up Front ver 2026.12.10-01 — scenario OL5 "The Prisoner" added</strong>. The attacker's man #6 starts as a prisoner inside a defending group, with a guard chosen by the defender during setup. The elite attackers (no ASL) win by eliminating every man in the prisoner's group; the defender wins at the time limit. Pillbox and Minefield are Cower cards and the first four Buildings are removed. All seven nations from the scenario card can be matched, in both scenarios as in OL6.</li>
-        </ul>
-    </div>
 
     <div class="btn-group">
         <a id="online-lobby-entry" class="theater-btn" href="../online-lobby/">
