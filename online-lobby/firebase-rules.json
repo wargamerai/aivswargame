@@ -2,6 +2,27 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "bbsV1": {
+      "posts": {
+        ".read": "query.orderByChild == 'at' && query.limitToLast != null && query.limitToLast <= 50",
+        ".indexOn": ["at"],
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['text', 'at', 'uid']) && newData.parent().parent().child('last/' + auth.uid).val() == now",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 30" },
+          "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "at": { ".validate": "newData.val() == now" },
+          "uid": { ".validate": "newData.val() == auth.uid" },
+          "$other": { ".validate": false }
+        }
+      },
+      "last": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && newData.exists()",
+          ".validate": "newData.val() == now && (!data.exists() || data.val() <= now - 60000)"
+        }
+      }
+    },
     "commonLobbyV1": {
       "catalog": {
         ".read": "auth != null && query.orderByChild == 'activeUntil' && query.limitToFirst != null && query.limitToFirst <= 100",

@@ -75,6 +75,24 @@
             line-height: 1.5;
         }
 
+        /* 掲示板（不具合・要望） */
+        .bbs { background: var(--paper); border: 1px solid var(--border-color); border-radius: 4px; padding: 14px 16px; margin: 0 0 24px; text-align: left; }
+        .bbs h2 { margin: 0 0 4px; font-size: 1.15em; color: var(--text-accent); }
+        .bbs .bbs-lead { margin: 0 0 10px; color: var(--text-muted); font-size: 0.9em; }
+        .bbs form { display: flex; flex-direction: column; gap: 6px; }
+        .bbs input, .bbs textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--border-color); border-radius: 3px; background: #fff; color: var(--text-main); box-sizing: border-box; width: 100%; }
+        .bbs textarea { min-height: 64px; resize: vertical; }
+        .bbs .bbs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .bbs .bbs-row input { flex: 1 1 160px; width: auto; }
+        .bbs button { font: inherit; background: var(--btn-bg); color: var(--btn-ink); border: none; border-radius: 3px; padding: 6px 18px; cursor: pointer; }
+        .bbs button:hover { background: var(--btn-hover); }
+        .bbs button:disabled { opacity: 0.6; cursor: default; }
+        .bbs .bbs-status { font-size: 0.85em; color: var(--text-muted); min-height: 1.2em; }
+        .bbs ul { list-style: none; margin: 10px 0 0; padding: 0; max-height: 320px; overflow-y: auto; }
+        .bbs li { border-top: 1px solid #c9ccb0; padding: 6px 0; }
+        .bbs .bbs-meta { font-size: 0.8em; color: var(--text-muted); }
+        .bbs .bbs-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+
         .site-note {
             color: var(--text-muted);
         }
@@ -240,6 +258,70 @@
 
 <div class="container">
     <h1>Operations HQ</h1>
+    <!-- 掲示板：不具合・要望（Firebase Realtime Database の bbsV1。ルールは online-lobby/firebase-rules.json） -->
+    <section class="bbs" id="bbs" aria-label="Bug reports and requests">
+        <h2>Bug reports &amp; requests</h2>
+        <p class="bbs-lead">Found a bug or have a request? Leave a short note here. Posts are public.</p>
+        <form id="bbs-form">
+            <textarea id="bbs-text" maxlength="1000" placeholder="Which game, what happened, or what you would like" required></textarea>
+            <div class="bbs-row">
+                <input id="bbs-name" maxlength="30" placeholder="Name (optional)">
+                <button type="submit" id="bbs-send">Post</button>
+            </div>
+            <div class="bbs-status" id="bbs-status"></div>
+        </form>
+        <ul id="bbs-list"></ul>
+    </section>
+    <script type="module">
+        const sdk = 'https://www.gstatic.com/firebasejs/13.4.0/';
+        const config = {
+            apiKey: 'AIzaSyC6M8Qv1Nn67jitbwRkdoAVPEI4l8rwsWY',
+            appId: '1:363287683309:web:c6da5f72bc862ea9e36ce4',
+            authDomain: 'wargamerai-online-lobby.firebaseapp.com',
+            projectId: 'wargamerai-online-lobby',
+            databaseURL: 'https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app',
+        };
+        const $ = id => document.getElementById(id);
+        const status = t => { $('bbs-status').textContent = t; };
+        try {
+            const [{ initializeApp }, A, D] = await Promise.all(['app', 'auth', 'database'].map(n => import(sdk + 'firebase-' + n + '.js')));
+            const app = initializeApp(config, 'bbs');
+            const db = D.getDatabase(app), auth = A.getAuth(app);
+            const posts = D.query(D.ref(db, 'bbsV1/posts'), D.orderByChild('at'), D.limitToLast(50));
+            D.onValue(posts, snap => {
+                const list = $('bbs-list'); list.textContent = '';
+                const rows = []; snap.forEach(c => { rows.push(c.val()); });
+                if (!rows.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
+                for (const r of rows.reverse()) {
+                    const li = document.createElement('li');
+                    const meta = document.createElement('div'); meta.className = 'bbs-meta';
+                    meta.textContent = (r.name || 'Anonymous') + ' — ' + new Date(r.at).toLocaleString();
+                    const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
+                    li.append(meta, text); list.appendChild(li);
+                }
+            }, () => status('Could not load posts.'));
+            try { $('bbs-name').value = localStorage.getItem('bbsName') || ''; } catch {}
+            $('bbs-form').addEventListener('submit', async e => {
+                e.preventDefault();
+                const text = $('bbs-text').value.trim(), name = $('bbs-name').value.trim().slice(0, 30);
+                if (!text) return;
+                $('bbs-send').disabled = true; status('Posting…');
+                try {
+                    const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
+                    const id = D.push(D.ref(db, 'bbsV1/posts')).key;
+                    await D.update(D.ref(db, 'bbsV1'), {
+                        ['posts/' + id]: { name, text: text.slice(0, 1000), at: D.serverTimestamp(), uid: user.uid },
+                        ['last/' + user.uid]: D.serverTimestamp(),
+                    });
+                    $('bbs-text').value = ''; status('Thank you! Your post is up.');
+                    try { localStorage.setItem('bbsName', name); } catch {}
+                } catch (err) {
+                    status('Could not post. Please wait a minute and try again.');
+                } finally { $('bbs-send').disabled = false; }
+            });
+        } catch (err) { status('The board is not available right now.'); }
+    </script>
+
     <section class="peasant-intro" aria-label="Pe@sant">
         <a href="https://peasant-homepage.savorymedal9.chatgpt.site/?lang=en" data-umami-event="peasant-banner-click">
             <img src="./peasant-banner-1200.jpg"
