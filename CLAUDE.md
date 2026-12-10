@@ -8,7 +8,6 @@
 - アプリはこのリポジトリには無い。Claude のアーティファクト「江戸幕府の黄昏 AI対戦」にある。
   - slug: `4d1a0258-04b6-47ec-a102-a809ea7023ab`（`read_artifact` で読み、`edit_version` で直す。直したら見出しの「版」を上げる）
   - Mac アプリの zip はブランチ `claude/clever-edison-7u2g3g` の `downloads/` にある。
-  - **修正は必ずローカル（Mac アプリの中の `Contents/Resources/index.html`）にも入れる。** ユーザーが使うのは Mac アプリで、アーティファクトを直すだけでは反映されない。直したら zip にしてユーザーに渡す。
 - VASSAL のモジュール（.vmod）はユーザーの Mac にある。リポジトリには無い。
 - カードの大きさは 293×410。手札は横4枚×縦2列に並べる。
 
