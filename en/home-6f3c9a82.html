@@ -216,6 +216,8 @@
             color: var(--text-muted);
         }
 
+        .teaser-video { display: block; width: 100%; border: 2px solid var(--border-color); border-radius: 2px; background: #000; }
+
         .theater-btn.has-language-flags { padding-bottom: 22px; }
 
         .theater-btn .flags {
@@ -314,6 +316,9 @@
                 setInterval(() => refresh().catch(() => {}), 60000);
             } catch (e) { box.hidden = true; }
         </script>
+        <!-- サン・ナゼール強襲の動画と予告（2026-12-10） -->
+        <video class="teaser-video" src="../ライドオンナゼール/マイムービー%206.mp4" controls muted playsinline preload="metadata" aria-label="Raid on St Nazaire gameplay video"></video>
+        <div class="theater-btn soon" aria-disabled="true">Raid on St Nazaire<span>Coming soon</span></div>
         <a href="../postcard-games/gulf-war-en-6f3c9a82.html" class="theater-btn has-language-flags" target="_blank" rel="noopener">
             Gulf Wars
             <span>An easy-to-learn card game · You against four AI opponents</span>
