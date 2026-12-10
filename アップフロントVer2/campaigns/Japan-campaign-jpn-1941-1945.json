@@ -1,0 +1,119 @@
+{
+  "format": "up-front-campaign-settings",
+  "version": 1,
+  "campaign": {
+    "faction": "jpn",
+    "from": 1941,
+    "to": 1945,
+    "yearPlan": {
+      "1941": {
+        "nations": [
+          "uk"
+        ],
+        "scenarios": [
+          "B",
+          "D",
+          "E",
+          "H",
+          "L",
+          "M",
+          "N",
+          "O",
+          "S"
+        ],
+        "battles": 10,
+        "day": 9,
+        "night": 1,
+        "attack": 9,
+        "defend": 1
+      },
+      "1942": {
+        "nations": [
+          "us",
+          "uk"
+        ],
+        "scenarios": [
+          "B",
+          "D",
+          "E",
+          "H",
+          "L",
+          "M",
+          "N",
+          "O",
+          "S"
+        ],
+        "battles": 5,
+        "day": 9,
+        "night": 1,
+        "attack": 7,
+        "defend": 3
+      },
+      "1943": {
+        "nations": [
+          "us",
+          "uk"
+        ],
+        "scenarios": [
+          "B",
+          "D",
+          "E",
+          "H",
+          "L",
+          "M",
+          "N",
+          "O",
+          "S"
+        ],
+        "battles": 5,
+        "day": 6,
+        "night": 1,
+        "attack": 1,
+        "defend": 1
+      },
+      "1944": {
+        "nations": [
+          "us",
+          "uk"
+        ],
+        "scenarios": [
+          "B",
+          "D",
+          "E",
+          "F",
+          "H",
+          "L",
+          "O",
+          "S"
+        ],
+        "battles": 10,
+        "day": 2,
+        "night": 1,
+        "attack": 1,
+        "defend": 3
+      },
+      "1945": {
+        "nations": [
+          "rus",
+          "us",
+          "uk"
+        ],
+        "scenarios": [
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H",
+          "L",
+          "O"
+        ],
+        "battles": 10,
+        "day": 4,
+        "night": 1,
+        "attack": 5,
+        "defend": 1
+      }
+    }
+  }
+}
