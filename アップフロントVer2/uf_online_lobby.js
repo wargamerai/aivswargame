@@ -66,7 +66,8 @@ const UF_ONLINE_LOBBY = (() => {
     const opponent = attacks ? defender : attacker;
     const role = base.fixedAttackerFaction || base.asymmetric || base.attackerRole
       ? (attacks ? 'attacker' : 'defender') : null;
-    const firstFaction = base.asymmetric || base.fixedAttackerFaction ||
+    // OL4 は守備側が先に配置し、先に動く
+    const firstFaction = base.defenderFirst ? defender : base.asymmetric || base.fixedAttackerFaction ||
       ![attacker, defender].includes(base.firstPlayer) ? attacker : base.firstPlayer;
     const firstSide = firstFaction === faction ? 'player' : 'ai';
     const scenario = { ...base, timeOfDay: base.timeOfDay || config.timeOfDay };

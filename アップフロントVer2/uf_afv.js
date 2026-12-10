@@ -1026,7 +1026,7 @@
     return { name: defOf(card).name, result: result === 'KILL' ? 'KIA' : result, terrainModifier };
   }
   global.AFV = Object.assign({ applyMinefieldHit, adjacentArmorSupport, applyExposedCrewHit, mainArmamentUnavailable, gunProfiles,
-    canHeroOpenHatch, closeCombatColumn, canAttackVehicleInCloseCombat, resolveVehicleCloseCombat, applyOrdnanceHit, isHullDown, radioCritical, hasMagneticMine, isAfvCard, isAfvGroup, afvCard, isButtoned, applySniperHit, resolveSniperHit, wire, boxedAfterFire, aiTryGun, aiTryOverrun, aiTryCCAfv, aiTryUnbog, canTryUnbog, tryUnbog, canOverrun, humanPanel, stats, defOf, gunProfile, registerCards: inject, E, splitAfv }, AFVAPI);
+    canHeroOpenHatch, closeCombatColumn, canAttackVehicleInCloseCombat, resolveVehicleCloseCombat, applyOrdnanceHit, isHullDown, radioCritical, hasMagneticMine, isAfvCard, isAfvGroup, afvCard, isButtoned, setHatch, applySniperHit, resolveSniperHit, wire, boxedAfterFire, aiTryGun, aiTryOverrun, aiTryCCAfv, aiTryUnbog, canTryUnbog, tryUnbog, canOverrun, humanPanel, stats, defOf, gunProfile, registerCards: inject, E, splitAfv }, AFVAPI);
   wire();
   // シナリオEは公開した（ユーザーの指示 2026-11-06）。以前の scenarioE=1 の制限は外した
   setInterval(() => { try { if (global.document && global.state) humanPanel(); } catch (e) {} }, 800);

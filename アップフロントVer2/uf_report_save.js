@@ -818,6 +818,23 @@ function startGameWithSetup(onlineOpponent = null) {
     }
   }
 
+  const attackerSide = state.playerRole === 'defender' ? 'ai' : 'player';
+  // OL4.6 任意ルール: 攻撃側の AFV は閉鎖して開始
+  if (scenario?.afvStartButtoned && !secondSegment) {
+    state.groups[attackerSide].forEach(group => group.cards.forEach(card => {
+      if (window.AFV?.isAfvCard(card)) window.AFV.setHatch(card, true, true);
+    }));
+  }
+  // OL5.2 攻撃側の指定の兵は捕虜として守備側のグループで開始する
+  state.scenarioPrisonerPlaced = false;
+  if (scenario?.scenarioPrisoner && !secondSegment) {
+    const attackerFaction = attackerSide === 'player' ? playerFaction : aiKey;
+    if (!placeScenarioPrisoner(attackerFaction, scenario.scenarioPrisoner, attackerSide)) {
+      alert(radioText('捕虜を置ける守備側のグループがありません。', 'No defending group can hold the prisoner.'));
+      return false;
+    }
+  }
+
   // 初期兵士数を記録（敗北判定用）
   state.initialSoldierCount = {
     player: state.groups.player.reduce((s, g) => s + g.cards.length, 0),
@@ -840,7 +857,8 @@ function startGameWithSetup(onlineOpponent = null) {
       const group = state.groups[defender].find(g => g.name === 'B');
       if (index >= 0 && group) group.terrain.push(makeTerrainHandCard(draw.splice(index, 1)[0]));
     }
-    if (buildings || scenario?.openingBuildings) {
+    // OL4.2 守備側の全グループを山札の最初の建物カードに置き、山札を切り直してから手札を配る
+    if (buildings || scenario?.openingBuildings || (scenario?.defenderStartBuildings && !secondSegment)) {
       const defender = state.playerRole === 'defender' ? 'player' : 'ai';
       if (!placeInitialDefenderBuildings(defender, buildings || state.groups[defender].length, scenario.openingBuildings)) {
         if (buildings || !secondSegment) {
@@ -848,6 +866,7 @@ function startGameWithSetup(onlineOpponent = null) {
           return false;
         }
       }
+      if (scenario?.defenderStartBuildings) state.terrainDeck.draw = shuffleTerrainIndices(state.terrainDeck.draw);
     }
     let bonusBuilding = null;
     if (scenario?.defenderBonusBuilding) {

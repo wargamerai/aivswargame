@@ -304,7 +304,9 @@ const upFrontScenarios = {
   N: 'N: JUNGLE MEETING ENGAGEMENT US vs JAP', O: 'O: ASSAULTING A PILBOX US vs JAP JUNGLE RULES',
   P: 'P: EVACUATION US vs GE', Q: 'Q: DELAYING ACTION US vs GE', R: 'R: PARACHUTE DROP RUS vs GE',
   S: 'S: JUNGLE ASSAULT US vs JAP JUNGLE RULES', T: 'T: ARMOR PATROL US vs GE', U: 'U: ARMOR US vs GE',
-  V: 'V: AMBUSH US vs GE', W: 'W: SURPRISE ATTACK US vs GE', OL6: 'OL6: IRON FIST IN THE CITY',
+  V: 'V: AMBUSH US vs GE', W: 'W: SURPRISE ATTACK US vs GE',
+  OL4: 'OL4: THE BEAST', OL4b: ['OL4: THE BEAST（OL4.6 閉鎖開始）', 'OL4: THE BEAST (OL4.6 buttoned start)'],
+  OL5: 'OL5: THE PRISONER', OL6: 'OL6: IRON FIST IN THE CITY',
 };
 const upFrontNations = {
   ger: ['🇩🇪 ドイツ', '🇩🇪 Germany'], rus: ['🇷🇺 ソ連', '🇷🇺 Soviet Union'], us: ['🇺🇸 アメリカ', '🇺🇸 USA'],

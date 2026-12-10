@@ -876,9 +876,16 @@ function getEffectiveHandMax(side) {
   let slPen = 0, leaderLost = 0, enemyBonus = 0;
   // §15.4 SL・ASL（コミッサール含む）が全員除去 → 以後ずっと -1
   // §15.2/§15.3 それ以外は、SL（除去後は ASL/コミッサール）がピン、またはこのゲームターンに除去 → -1（重ねない）
+  // OL4.4 攻撃側（AFV1両）は、AFVが閉鎖していなければ通常の手札枚数、閉鎖していれば1枚減る
+  const sideRole = side === 'player' ? state.playerRole : state.aiRole;
+  const afvOnlyAttacker = state.scenario?.buttonedHandPenalty && sideRole === 'attacker';
   // フィンランド軍ルール 6.4 第15節の指揮官の制約を受けない
   if (getFactionKey(fac) === 'fin') {
     // 指揮官による手札の減少なし
+  } else if (afvOnlyAttacker) {
+    const buttoned = state.groups[side].some(g => g?.cards?.some(c =>
+      window.AFV?.isAfvCard(c) && window.INFANTRY_RULES.isAlive(c) && window.AFV.isButtoned(c)));
+    if (buttoned) { slPen = 1; max -= 1; }
   } else if (checkAllLeadersLost(side)) {
     leaderLost = 1;
     max -= 1;

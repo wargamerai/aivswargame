@@ -649,6 +649,44 @@ function capturePrisoner(prisoner, prisonerSide, captorGroup, captorSide, chosen
 }
 window.capturePrisoner = capturePrisoner;
 
+/** OL5.2 攻撃側の指定番号の兵を捕虜として守備側のグループに置き、監視役をつける。成功したら true。
+ *  守備側がプレイヤーならグループと監視役を選ぶ。AI（対人戦の相手を含む）は生存兵の多いグループに置く。 */
+function placeScenarioPrisoner(attackerFaction, number, attackerSide) {
+  const R = window.INFANTRY_RULES;
+  const defenderSide = _enemySide(attackerSide);
+  const prisoner = makeCardWithMeta(attackerFaction, number);
+  prisoner._scenarioPrisoner = true;
+  const groups = state.groups[defenderSide].filter(group => group && !group.eliminated &&
+    guardCandidates(group, defenderSide).length);
+  if (!groups.length || !getSoldierDef(attackerFaction, number)) return false;
+  const alive = group => group.cards.filter(R.isAlive).length;
+  let group = groups.reduce((best, next) => alive(next) > alive(best) ? next : best);
+  if (defenderSide === 'player' && groups.length > 1) {
+    const name = R.lookupSoldier(prisoner, attackerFaction)?.name || prisoner.id;
+    const list = groups.map((candidate, i) => `${i + 1}: GROUP ${candidate.name}`).join('\n');
+    const choice = parseInt(prompt(radioText(`捕虜 #${number} ${name} を置くグループを選択（番号）OL5.2:\n${list}`,
+      `Choose the group that holds prisoner #${number} ${name} (number) OL5.2:\n${list}`), '1'), 10) - 1;
+    group = groups[choice] || group;
+  }
+  if (!capturePrisoner(prisoner, attackerSide, group, defenderSide)) return false;
+  state.scenarioPrisonerPlaced = true;
+  return true;
+}
+
+/** OL5 捕虜（シナリオで指定した兵）が解放されたか。捕虜のいるグループの兵が全滅すれば解放 */
+function scenarioPrisonerFreed(defenderSide) {
+  if (!state.scenarioPrisonerPlaced) return false;
+  const R = window.INFANTRY_RULES;
+  const held = prisoner => prisoner?._scenarioPrisoner && !prisoner.released;
+  for (const group of state.groups[defenderSide]) {
+    if (!group) continue;
+    const holding = (group._prisonersAwaitingGuard || []).some(held) ||
+      group.cards.some(card => (card.prisoners || []).some(held));
+    if (holding) return !group.cards.some(R.isAlive);
+  }
+  return true;
+}
+
 /** §32.12 敗走する兵: 相対射程5に敵の歩兵グループがいれば、敗走の代わりにその敵に降伏する（捕獲者は敗走を選んでもよい）。
  *  降伏したら true（routSoldier から呼ばれる） */
 function onSoldierRout(card) {
@@ -1327,6 +1365,16 @@ function checkEditorVictory(atTimeLimit = false) {
         calcCasualtyVictoryPoints(attacker) > calcVictoryPoints(defender)) record(attacker, 'I');
   }
   if (enabled('W') && hasBuildingParity(attacker, defender)) record(attacker, 'W');
+  // OL4 攻撃側のAFVがボグせずに距離チット6に入れば攻撃側の勝利。AFVが移動不能・撃破なら守備側の勝利
+  if (enabled('OL4')) {
+    const vehicles = state.groups[attacker].flatMap(group => group && !group.eliminated
+      ? group.cards.filter(card => window.AFV?.isAfvCard(card) && R.isAlive(card)).map(card => ({ group, card })) : []);
+    const mobile = vehicles.filter(({ group }) => !group._immob);
+    if (!mobile.length) record(defender, 'OL4');
+    else if (mobile.some(({ group }) => !group._bog && group.distance >= 6)) record(attacker, 'OL4');
+  }
+  // OL5 捕虜のいるグループの兵を全滅させて捕虜を解放すれば攻撃側の勝利
+  if (enabled('OL5') && scenarioPrisonerFreed(defender)) record(attacker, 'OL5');
 
   if (results.size) return finish(results.size === 1 ? [...results.keys()][0] : null,
     [...new Set([...results.values()].flat())]);
@@ -1346,7 +1394,7 @@ function checkEditorVictory(atTimeLimit = false) {
   if (results.size) return finish(results.size === 1 ? [...results.keys()][0] : null, scored);
   if (enabled('B') || enabled('N')) return finish(null, scored);
 
-  const hold = sc.victoryPresets.filter(id => 'CDEFGHILOPQRSTUVW'.includes(id));
+  const hold = sc.victoryPresets.filter(id => 'CDEFGHILOPQRSTUVW'.includes(id) || id === 'OL4' || id === 'OL5');
   if (hold.length) return finish(defender, hold);
   const a = calcVictoryPoints(attacker);
   const b = calcVictoryPoints(defender);

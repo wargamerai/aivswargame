@@ -83,6 +83,21 @@
     addSpecial(id + 'buildings', `${id} 捨て札・判定に出た最初の建物${count}枚を除外`,
       { deckRemoval: { type: 'BUILDINGS', count, trigger: 'firstDiscard' } });
   }
+  // UPFRONT Online Scenarios 1.0（2016年）の OL4「THE BEAST」・OL5「THE PRISONER」
+  const onlineScenarioRules = [
+    ['OL4.0', '守備側が先に配置し、先に動く', { defenderFirst: true }],
+    ['OL4.1', 'トーチカ・地雷原・湿地は萎縮カード扱い。狙撃は攻撃側だけ萎縮カード扱い',
+      { treatAsPlain: ['PILLBOX', 'MINEFIELD', 'MARSH'], treatAsPlainAttacker: ['SNIPER'] }],
+    ['OL4.2', '守備側の全グループは、山札の最初の建物カードに1枚ずつ配置して開始。その後山札を切り直す', { defenderStartBuildings: true }],
+    ['OL4.3', '攻撃側は精鋭', { eliteAttackers: true }],
+    ['OL4.4', '攻撃側はAFVが閉鎖していなければ通常の手札枚数、閉鎖していれば1枚減る（守備側は§15.6で1枚多い）', { buttonedHandPenalty: true }],
+    ['OL4.5', '守備側の増援は指定の山の後に登場（R1＝第1山の後、R2＝第2山の後）', { reservesAfter: 1 }],
+    ['OL4.6', '任意ルール：攻撃側のAFVは閉鎖して開始', { afvStartButtoned: true }],
+    ['OL5.1', 'トーチカ・地雷原は萎縮カード扱い', { treatAsPlain: ['PILLBOX', 'MINEFIELD'] }],
+    ['OL5.2', '攻撃側の6番は捕虜。守備側が配置時に監視役を1人つける', { scenarioPrisoner: 6 }],
+    ['OL5.3', '攻撃側は精鋭で、ASLはいない', { eliteAttackers: true }],
+  ];
+  for (const [key, label, rule] of onlineScenarioRules) addSpecial(key, `${key}　${label}`, rule);
 
   // ===== 勝利条件の説明 =====
   const victoryDetails = {
@@ -107,6 +122,8 @@
     U: '防御地形の距離4または5に、ピン状態でないカードを合計4枚置く。',
     V: '攻撃側が守備隊を崩壊させる。',
     W: '攻撃側が1か所以上の建物を占め、占拠数で守備側に並ぶか上回る。',
+    OL4: '攻撃側のAFVがボグしていない状態で距離チット6に入る（地形は問わない）。攻撃側のAFVが移動不能になるか撃破されたら守備側の勝利。時間切れは守備側の勝利。',
+    OL5: '捕虜（攻撃側の6番）のいるグループの兵を全滅させて捕虜を解放する。時間切れは守備側の勝利。',
     R: '攻撃側の手番の終わりに、距離チット3・4・5の侵入されていない1グループで、分隊長か副分隊長を含むピン状態でない兵5人以上が防御地形にいる。',
   };
 
@@ -141,7 +158,14 @@
     const removalRules = rules.map(rule => rule.deckRemovalUnlessJungle && !jungleMode ?
       { deckRemoval: rule.deckRemovalUnlessJungle } : rule);
     const scenario = {
-      id: 'custom', name, attackerRole: 'player', firstPlayer: player.faction,
+      id: 'custom', name, attackerRole: 'player',
+      // OL4 守備側が先に配置し、先に動く
+      defenderFirst: rules.some(rule => rule.defenderFirst),
+      firstPlayer: rules.some(rule => rule.defenderFirst) ? opponent.faction : player.faction,
+      defenderStartBuildings: rules.some(rule => rule.defenderStartBuildings),
+      buttonedHandPenalty: rules.some(rule => rule.buttonedHandPenalty),
+      afvStartButtoned: rules.some(rule => rule.afvStartButtoned),
+      scenarioPrisoner: rules.find(rule => rule.scenarioPrisoner)?.scenarioPrisoner ?? null,
       onlyFactions: [player.faction, opponent.faction],
       formationYear: formationYear ?? null,
       pointLimits: { [player.faction]: player.pointLimit ?? null, [opponent.faction]: opponent.pointLimit ?? null },
@@ -441,6 +465,46 @@
     special: [],
   };
 
+  // UPFRONT Online Scenarios 1.0（2016年）の OL4「THE BEAST」（原題 King Tiger）。基本はドイツ軍のAFV1両（攻撃）対米軍（守備）
+  // 守備側が先に配置して先に動く。最初の森林4枚を除外。国別の編成は lateSheetForces.OL4
+  contributedScenarios.OL4 = {
+    name: "THE BEAST",
+    player: {"faction": "ger", "soldiers": [35], "reserves": [], "equipment": [], "pointLimit": null},
+    opponent: {"faction": "us", "soldiers": [3, 4, 5, 6, 7, 8, 14, 18, 20, 22, 23, 27], "reserves": [35], "equipment": [], "pointLimit": null, "reserveDeck": 3},
+    formationYear: null,
+    deckCycles: 3,
+    timeOfDay: "day",
+    treatAsPlain: [],
+    treatAsPlainAttacker: [],
+    treatAsPlainDefender: [],
+    terrainRemovalCounts: {"WOODS": 4},
+    victories: ["OL4"],
+    special: ["OL4.0", "OL4.1", "OL4.2", "OL4.3", "OL4.4", "OL4.5"],
+  };
+  // OL4.6 の任意ルール（攻撃側が強すぎる時は AFV を閉鎖して開始）を使う版
+  contributedScenarios.OL4b = {
+    ...contributedScenarios.OL4,
+    name: "THE BEAST (BUTTONED START)",
+    special: [...contributedScenarios.OL4.special, "OL4.6"],
+  };
+
+  // UPFRONT Online Scenarios 1.0（2016年）の OL5「THE PRISONER」。基本は米軍（攻撃）対ドイツ軍（守備）
+  // 攻撃側の6番が捕虜（表の編成には入っていない）。最初の建物4枚を除外。国別の編成は lateSheetForces.OL5
+  contributedScenarios.OL5 = {
+    name: "THE PRISONER",
+    player: {"faction": "us", "soldiers": [3, 4, 5, 7, 8, 9, 11, 12, 17, 18, 21], "reserves": [], "equipment": [], "pointLimit": null},
+    opponent: {"faction": "ger", "soldiers": [3, 4, 5, 8, 9, 10, 23, 24], "reserves": [], "equipment": [], "pointLimit": null},
+    formationYear: null,
+    deckCycles: 3,
+    timeOfDay: "day",
+    treatAsPlain: [],
+    treatAsPlainAttacker: [],
+    treatAsPlainDefender: [],
+    terrainRemovalCounts: {"BUILDINGS": 4},
+    victories: ["OL5"],
+    special: ["OL5.1", "OL5.2", "OL5.3"],
+  };
+
   // UPFRONT Online Scenarios 1.0（2016年）の OL6「IRON FIST IN THE CITY」。基本は米軍（攻撃）対ドイツ軍（守備）
   // OL6.1 トーチカ・地雷原・湿地は萎縮カード扱い（非機能）。最初の森林4枚を除外。勝利条件はFと同じ（距離4で4枚、時間切れは守備側）
   contributedScenarios.OL6 = {
@@ -530,6 +594,8 @@
     for (const flag of flags) {
       const [key, value] = flag.split('=');
       if (key === 'R') force.reserves = expand(value);
+      // OL4 の R1（第1山の後）・R2（第2山の後）。reserveDeck は増援が出られる山の番号
+      else if (key === 'R1' || key === 'R2') { force.reserves = expand(value); force.reserveDeck = Number(key[1]) + 1; }
       else if (key === 'pzf') force.equipment.push(...Array(+value).fill(panzerfaustKind));
       else if (key === 'atmm') force.equipment.push(...Array(+value).fill('antiTankMines'));
       else if (key === 'dc') force.equipment.push(...Array(+(value || 1)).fill('demo'));
@@ -544,7 +610,8 @@
     const attack = parseSheetForce(attacker, pair ? pair[0] : sheetForces[id][attacker][0]);
     const defend = parseSheetForce(defender, pair ? pair[1] : sheetForces[id][defender][1]);
     const team = (faction, force, source) => ({ faction, soldiers: force.soldiers, reserves: force.reserves,
-      equipment: force.equipment, pointLimit: null, ...(force.reserves.length && source.reserveDeck ? { reserveDeck: source.reserveDeck } : {}) });
+      equipment: force.equipment, pointLimit: null,
+      ...(force.reserves.length && (force.reserveDeck || source.reserveDeck) ? { reserveDeck: force.reserveDeck || source.reserveDeck } : {}) });
     const config = { ...base, ...(pair ? bookOverrides[id] : null),
       name: base.name.replace(/ [A-Z]+ vs [A-Z]+( JUNGLE RULES)?$/, '') + ` ${matchupLabels[attacker]} vs ${matchupLabels[defender]}`,
       player: team(attacker, attack, base.opponent), opponent: team(defender, defend, base.opponent) };
@@ -634,7 +701,18 @@
       fra: ['3,5-10,16,17,19,21,22,35', '1-11,18;dc'], ger: ['3-7,9,18,22-24,38', '3-10,23,24;pzf=2'],
       ita: ['1,3-15,18,22,34', '3-7,9,10,12-19,21,22,28;dc'], jpn: ['3-8,10,20,21,25,31', '1-13,28;atmm=3'],
       rus: ['2-8,11-13,15,22-24,26,36', '1-15,18;atmm=3'] },
+    // OL4 の表（A=米 B=英 G=独 J=日 R=ソ。仏・伊は空欄）。攻撃側はAFV1両（米37 Pershing・英39 Churchill VII・独35 King Tiger・ソ39 IS-2）
+    // 表の「4xATM」（日本）は対戦車磁気吸着地雷として扱う
+    OL4: { us: ['37', '3-8,14,18,20,22,23,27;R2=35'], uk: ['39', '1,2,6,8-12,17,18;R2=42'],
+      ger: ['35', '1-5,7,9,10,17,18,27;pzf=2;R1=6,11,19'], jpn: ['', '1,2,4-8,10,13-16,18,20;atmm=4;R2=35'],
+      rus: ['39', '2-10,12,18,22-26;atmm=3;R2=38'] },
+    // OL5 の表（A=米 B=英 F=仏 G=独 I=伊 J=日 R=ソ）。攻撃側の6番（捕虜）は表に入っていない
+    OL5: { us: ['3-5,7-9,11,12,17,18,21', '1-8,10,12'], uk: ['1,3,4,8,15-18,24', '1,4-7,9,12,22'],
+      fra: ['3,4,7-12,15-17,21,23', '1,3-6,8-10,19,22'], ger: ['1,3-5,10,15,19,26,27', '3-5,8-10,23,24'],
+      ita: ['3-5,7-21,23,24', '1,3,5-7,9-16,19,22'], jpn: ['1,3,4,7,10-15,18-20', '4-8,11-13,21,25,27'],
+      rus: ['3-5,7,8,11-13,20,22-26,28', '1,2,4-7,9-11,14,15,24,25'] },
   };
+  lateSheetForces.OL4b = lateSheetForces.OL4;
   // シナリオ表の alt（相手国ごとの編成）。文書にない組み合わせだけに使う
   const altSheetPairs = {
     P: { 'jpn-us': ['1-13', '3-5,7,9,11,12,42,43'] },
