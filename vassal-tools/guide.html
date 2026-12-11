@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VASSAL Tools Guide</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--navy:#2f4660;--bad:#b3261e;--badbg:#fde4e1;--ok:#1f6f3d;--okbg:#e2f2e6;--warnbg:#fff3c4;
+  --win:#eceff3;--winbar:#c9d1db;--wintext:#1b1f24;--chatbg:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--navy:#9fb8d6;--bad:#ff8f80;--badbg:#4a1d1a;--ok:#8fd6a5;--okbg:#1d3a26;--warnbg:#4a3d12;
+  --win:#2a2f37;--winbar:#3b4350;--wintext:#e6e9ee;--chatbg:#1e2228}}
+:root[data-theme=dark]{--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--navy:#9fb8d6;--bad:#ff8f80;--badbg:#4a1d1a;--ok:#8fd6a5;--okbg:#1d3a26;--warnbg:#4a3d12;
+  --win:#2a2f37;--winbar:#3b4350;--wintext:#e6e9ee;--chatbg:#1e2228}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.8 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:52rem;margin:auto;padding:1.5rem 1rem 4rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.35 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .6rem}
+h2{font-size:1.35rem;margin:2.6rem 0 .6rem;padding-bottom:.3rem;border-bottom:2px solid var(--line)}
+h3{font-size:1.1rem;margin:1.8rem 0 .4rem}
+h4{font-size:1rem;margin:1.2rem 0 .3rem}
+.toc{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.8rem 1.2rem}
+.toc ol{margin:.2rem 0;padding-left:1.3rem}
+.lead{font-size:1.05rem}
+table.plain{border-collapse:collapse;width:100%;margin:.6rem 0;background:var(--paper)}
+table.plain th,table.plain td{border:1px solid var(--line);padding:.35rem .6rem;text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}
+.steps{counter-reset:s;list-style:none;padding:0}
+.steps li{counter-increment:s;position:relative;padding:.5rem .8rem .5rem 3rem;margin:.4rem 0;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.steps li::before{content:counter(s);position:absolute;left:.8rem;top:.55rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--navy);color:var(--bg);font-weight:700;text-align:center;line-height:1.6rem;font-size:.9rem}
+.box{border-radius:8px;padding:.7rem 1rem;margin:.8rem 0}
+.box.ok{background:var(--okbg)}.box.bad{background:var(--badbg)}.box.note{background:var(--warnbg)}
+.ex{border:2px solid var(--line);border-radius:12px;padding:.4rem 1rem 1rem;margin:1.4rem 0;background:var(--paper)}
+.ex>h4{margin-top:.6rem}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:0 .5rem;border-radius:99px;background:var(--navy);color:var(--bg);margin-right:.4rem;vertical-align:.1em}
+.mocklabel{font-size:.8rem;color:var(--sub);margin:.8rem 0 .2rem}
+/* VASSAL のチャット欄（作りもの） */
+.win,.chk{margin:.5rem 0}
+.win{border:1px solid var(--winbar);border-radius:6px;overflow:hidden;background:var(--chatbg);color:var(--wintext);font:13px/1.55 Menlo,Consolas,"Hiragino Kaku Gothic ProN",monospace}
+.win .bar{background:var(--winbar);padding:2px 8px;font:12px system-ui,sans-serif}
+.win .body{padding:6px 10px;overflow-x:auto;white-space:pre}
+.win .lg{color:#2d6cdf}.win .typed{color:#8a5a00}
+.win .hl{background:var(--warnbg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .win .lg{color:#8db4ff}:root:not([data-theme=light]) .win .typed{color:#e8b860}}
+/* 確認ページ（作りもの） */
+.chk{border:1px solid var(--winbar);border-radius:6px;overflow:hidden;background:var(--chatbg);color:var(--wintext);font-size:13px}
+.chk .bar{background:var(--winbar);padding:2px 8px;font:12px system-ui,sans-serif}
+.chk .sum{margin:8px;padding:6px 10px;border:1px solid var(--winbar);border-radius:6px}
+.chk .sum.bad{border-color:var(--bad);background:var(--badbg)}
+.chk table{border-collapse:collapse;width:100%}
+.chk th,.chk td{border-bottom:1px solid var(--winbar);padding:4px 7px;text-align:left;white-space:nowrap}
+.chk tr.dup td{background:var(--badbg)}.chk tr.dup td.n{color:var(--bad);font-weight:700}
+.chk tr.mark td{border-top:2px solid var(--accent);border-bottom:2px solid var(--accent)}.chk tr.mark td:first-child{border-left:5px solid var(--accent)}
+.chk td.dice{font-weight:700}
+.chk small{opacity:.7}
+.arrow{font-size:.9rem;color:var(--sub);margin:.3rem 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:640px){.pair{grid-template-columns:1fr}}
+figure{margin:.8rem 0}
+figcaption{font-size:.85rem;color:var(--sub);text-align:center}
+svg text{font-family:system-ui,"Hiragino Sans",sans-serif}
+.en{display:none}
+html[lang=en] .ja{display:none}html[lang=en] .en{display:revert}
+code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:0 .3em;font-size:.9em}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../en/home-6f3c9a82.html"><span class="ja">Operations HQ へ</span><span class="en">Back to Operations HQ</span></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+
+<!-- ======================= 日本語 ======================= -->
+<div class="ja">
+<h1>不正防止ダイスとズルズル防止パッチ<br><small style="font-size:.6em">くわしい使い方と、不正を見つける方法</small></h1>
+<p class="lead">VASSAL でメール対戦（PBEM）をするための道具が2つあります。ひとつは<b>不正防止ダイス（記録つきダイス）</b>です。振り直しや出目のごまかしを、あとから確実に見つけられます。もうひとつは<b>ズルズル防止パッチ</b>です。駒を動かしている間に地図が勝手に流れるのを止めます。どちらも、モジュール（.vmod）をブラウザのページに落とすだけで使えます。</p>
+<div class="toc"><b>目次</b><ol>
+<li><a href="#ja-dice">不正防止ダイス：何を防ぐのか</a></li>
+<li><a href="#ja-how">しくみ：なぜごまかせないのか</a></li>
+<li><a href="#ja-use">使い方（準備・対局中・確かめ方）</a></li>
+<li><a href="#ja-ex">例題：画面でわかる不正の見つけ方</a></li>
+<li><a href="#ja-red">赤い行が出たとき</a></li>
+<li><a href="#ja-limit">できないこと・気をつけること</a></li>
+<li><a href="#ja-scroll">ズルズル防止パッチ</a></li>
+</ol></div>
+
+<h2 id="ja-dice">1. 不正防止ダイス：何を防ぐのか</h2>
+<p>メール対戦では、相手がダイスを振る瞬間を見ることができません。そのため、次のようなごまかしが昔からあります。</p>
+<div class="wrap"><table class="plain">
+<tr><th>ごまかし</th><th>どうやるか</th><th>このダイスでは</th></tr>
+<tr><td>振り直し</td><td>悪い目が出たら、送る前のセーブを開き直して、よい目が出るまで振る。</td><td>同じ「何回目」が2回記録に残る。確認ページで<b>赤い行</b>になる。</td></tr>
+<tr><td>試し振り</td><td>本番の前にこっそり振って、結果を見てから作戦を決める。</td><td>振り直しと同じく、記録に残る。消せない。</td></tr>
+<tr><td>出目のうそ</td><td>ログを送らず「6が出た」とだけ伝える。チャットの文を手で打って、記録つきに見せかける。</td><td>確認ページが記録から出目を計算し直すので、本当の目がわかる。</td></tr>
+<tr><td>記録のないダイス</td><td>ふつうのダイスボタンで振る。</td><td>チャットに「🎲 記録つき」の行が出ない。前もって「記録のない目は無効」と決めておけば済む。</td></tr>
+</table></div>
+<p>このダイスは、ごまかしを<b>できなくする</b>のではなく、ごまかすと<b>必ず跡が残る</b>ようにします。跡は、ゲームIDさえ知っていれば、だれでもブラウザで見られます。</p>
+
+<h2 id="ja-how">2. しくみ：なぜごまかせないのか</h2>
+<p>ダイスボタンを押すと、次の順に進みます。</p>
+<ol class="steps">
+<li>「何の判定ですか？」と聞かれます。たとえば「突撃：第3連隊」と書きます（空欄でも振れます）。ここに、このゲームのゲームIDと「次は何回目か」も出ます。</li>
+<li>VASSAL が、インターネット上の<b>記録帳</b>（Firebase のデータベース）に1行書きます。中身は、回目・ダイスの種類・何の判定か・陣営・プレイヤー名・セーブファイル名です。<b>時刻と記録番号はサーバーが付けます。</b>手元のパソコンの時計は使いません。</li>
+<li>記録帳に書けたら、その<b>記録番号と時刻から出目を計算</b>します（ゲームID・記録番号・時刻をまとめて SHA-256 という計算にかけます）。記録番号は書く前にはわからないので、出目を先に知ることも、選ぶこともできません。</li>
+<li>チャットに「<code>* 🎲 記録つき［ゲーム k7m2xq9p・13回目・Qx3fZa］ 突撃：第3連隊</code>」と出て、続けてモジュールのいつもの結果の文が出ます。</li>
+</ol>
+<p>大事な点は次の4つです。</p>
+<ul>
+<li><b>記録しないと振れません。</b>ネットにつながらないなど、記録帳に書けなかったときは「記録できなかったので振っていません」と出て、ダイスは振られません。</li>
+<li><b>出目はだれでも計算し直せます。</b>確認ページは、記録帳の記録番号と時刻から、VASSAL と同じ計算で出目を出します。チャットの文が書き換えられていても、本当の目がわかります。</li>
+<li><b>1回分だけ消したり書き換えたりはできません。</b>記録帳は書き足すだけです。データベースの規則で、書き換えと削除を止めています。ゲーム全体の記録が消えるのは、そのゲームで最後に振ってから7日たったときだけです。</li>
+<li><b>ゲームIDと「何回目」はセーブに入ります。</b>相手がセーブやログを開くと、同じゲームIDの続きの回目から振ります。古いセーブを開き直すと、そのセーブの回目から数え直すので、同じ回目がもう一度記録されます。これが振り直しの証拠になります。</li>
+</ul>
+
+<h2 id="ja-use">3. 使い方</h2>
+<h3>準備（最初に1回）</h3>
+<ol>
+<li>Operations HQ の「Logged Dice for VASSAL」を開き、遊ぶモジュール（.vmod）を枠に落とします。「…_記録つきダイス.vmod」ができるので、ダウンロードします。元のモジュールはそのまま残ります。</li>
+<li>できたモジュールを相手にも渡すか、相手にも同じことをしてもらいます。<b>二人とも同じ、組み込んだモジュール</b>を使います。</li>
+<li>相手と次の2つを決めておきます。
+<ul><li>「🎲 記録つき」の行がない出目は無効。</li><li>赤い行（同じ回目が2回）が出たら、話し合う。</li></ul></li>
+<li>最初のダイスを振ると、チャットにゲームID（英小文字と数字の8文字）が出ます。<b>このゲームIDを二人で控えます。</b></li>
+</ol>
+<h3>対局中</h3>
+<ul>
+<li>続きを遊ぶときは、<b>必ず相手から届いたセーブかログを開いてから</b>振ります。「新しいゲーム」から始め直すと、新しいゲームIDになってしまいます。</li>
+<li>モジュールにもとからあるダイスボタン（ホットキーも）が、そのまま記録つきになります。見た目や結果の文は、モジュールの作者が作ったままです。</li>
+<li>「何の判定ですか？」には、あとで見てわかる言葉を書いておくと、照合が楽になります。</li>
+<li>相手には、なるべくログ（.vlog）で送ります。ログならダイスの行がすべて相手のチャットにも出ます。</li>
+</ul>
+<h3>確かめる</h3>
+<ol>
+<li>Operations HQ の「Check a Dice Log」を開きます。</li>
+<li>チャットに出ているゲームIDを入れて「確かめる」を押します。</li>
+<li>次の3つを見ます。
+<ul>
+<li><b>赤い行がないか。</b>同じ回目が2回あれば、上に「⚠ 同じ回目が2回以上あります」と出て、その行が赤くなります。</li>
+<li><b>チャットにない行がないか。</b>相手のログに出ていない回目が表にあれば、見せてもらっていないダイスです。</li>
+<li><b>チャットの出目と表の出目が同じか。</b>表の「出目」は記録から計算し直した本当の目です。</li>
+</ul></li>
+</ol>
+
+<h2 id="ja-ex">4. 例題：画面でわかる不正の見つけ方</h2>
+<p>下の画面は説明のための<b>作りもの</b>です。ゲームIDは <code>k7m2xq9p</code>、Aさんが同盟軍、Bさんがフランス軍とします。</p>
+<div id="ja-examples"></div>
+
+<h2 id="ja-red">5. 赤い行が出たとき</h2>
+<p>赤い行は「同じ回目が2回振られた」という事実を示すだけです。不正とは限りません。次のような、悪気のない理由でも出ます。</p>
+<ul>
+<li>振った直後に VASSAL が落ちて、セーブからやり直した。</li>
+<li>二人とも、相手のセーブを待たずに同じセーブから振ってしまった（陣営・プレイヤーの欄で、だれが振ったかがわかります）。</li>
+<li>操作ミスを、二人の合意で巻き戻した。</li>
+</ul>
+<p>見分けるには、<b>時刻・陣営とプレイヤー・何の判定か・セーブファイル</b>の欄を見ます。同じ人が、同じセーブファイルから、数分のうちに、同じ判定を振り直していて、チャットには後の目しか出ていなければ、振り直しの疑いが強くなります。まず相手に聞いてください。記録帳には、どちらの目も残っています。</p>
+
+<h2 id="ja-limit">6. できないこと・気をつけること</h2>
+<ul>
+<li><b>見る人がいないと見つかりません。</b>確認ページを開いて照合するのは人です。気になったときだけでも十分ですが、記録は最後に振ってから7日で消えるので、<b>対局中に</b>確かめてください。</li>
+<li><b>7日で消えます。</b>1週間以上だれも振らなかったゲームは、記録が丸ごと消えます。続きを振ると番号は続きからですが、古い分は表に出ません（「記録のない回目」として出ます）。</li>
+<li><b>ネットが必要です。</b>つながらないときは振れません（振らずに止まるので、不公平にはなりません）。</li>
+<li><b>記録はゲームIDを知っていればだれでも見られます。</b>VASSAL に設定した名前、陣営、何の判定か、セーブファイル名が残ります。見られて困ることは書かないでください。</li>
+<li><b>駒の動かし方の不正は防げません。</b>守るのはダイスだけです。</li>
+<li><b>二人とも組み込んだモジュールを使う必要があります。</b>片方がふつうのモジュールだと、ゲームIDと回目が引き継がれません。</li>
+<li>モジュールが新しい版になったら、新しい版にもう一度組み込んでください。</li>
+</ul>
+
+<h2 id="ja-scroll">7. ズルズル防止パッチ</h2>
+<h3>何が起きているのか</h3>
+<p>VASSAL では、駒をドラッグしたまま地図の端に近づくと、地図が自動で流れます（エッジスクロール）。遠くへ運ぶための機能ですが、マウスやトラックパッドで少し手が端に寄っただけで地図が<b>ズルズルと流れ続け</b>、狙ったヘクスに置けなかったり、どこを見ていたのか分からなくなったりします。大きな地図ほど起きやすくなります。</p>
+<h3>パッチがすること</h3>
+<ul>
+<li><b>駒をつかんでいる間だけ、地図の表示位置を固定します。</b>端に近づいても流れません。途中で地図が動きそうになっても、つかんだときの位置に戻します。</li>
+<li><b>駒を置く（ボタンを離す・地図の外へ出す）と、すぐ元に戻ります。</b>ふだんのスクロール・ズーム・オーバービュー（全体図）はそのまま使えます。</li>
+<li>モジュールの中身は、地図の部品を1つ差しかえるだけです。駒・ルール・セーブの中身には触りません。</li>
+</ul>
+<div class="pair">
+<figure><svg viewBox="0 0 320 200" role="img" aria-label="パッチなし：駒を端へ運ぶと地図が流れる">
+<rect x="10" y="10" width="300" height="160" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+<g opacity=".35"><path d="M30 40h60M30 80h120M60 120h90M180 50h100M200 140h80" stroke="currentColor" stroke-width="6"/></g>
+<rect x="268" y="78" width="30" height="30" rx="3" fill="#b3261e"/>
+<path d="M150 93 L262 93" stroke="#b3261e" stroke-width="3" stroke-dasharray="6 5"/>
+<path d="M200 185 L120 185 M120 185 l10 -6 M120 185 l10 6" stroke="currentColor" stroke-width="3" fill="none"/>
+<text x="210" y="190" font-size="13" fill="currentColor">地図がズルズル流れる</text>
+<text x="20" y="30" font-size="13" fill="currentColor">パッチなし</text>
+</svg><figcaption>駒が端に寄ると、地図が流れ続ける</figcaption></figure>
+<figure><svg viewBox="0 0 320 200" role="img" aria-label="パッチあり：駒をつかんでいる間は地図が止まる">
+<rect x="10" y="10" width="300" height="160" rx="6" fill="none" stroke="#1f6f3d" stroke-width="3"/>
+<g opacity=".35"><path d="M30 40h60M30 80h120M60 120h90M180 50h100M200 140h80" stroke="currentColor" stroke-width="6"/></g>
+<rect x="268" y="78" width="30" height="30" rx="3" fill="#1f6f3d"/>
+<path d="M150 93 L262 93" stroke="#1f6f3d" stroke-width="3" stroke-dasharray="6 5"/>
+<text x="90" y="190" font-size="13" fill="currentColor">駒を置くまで地図は止まったまま</text>
+<text x="20" y="30" font-size="13" fill="currentColor">パッチあり</text>
+</svg><figcaption>置いたら、ふだんどおりスクロールできる</figcaption></figure>
+</div>
+<h3>使い方</h3>
+<ol>
+<li>Operations HQ の「VASSAL Scroll Stop Patch」を開き、モジュール（.vmod）を枠に落とします。</li>
+<li>「…_スクロール停止版.vmod」をダウンロードして、VASSAL で開きます。Windows・Mac・Linux のどれでも使えます。</li>
+<li>対戦する二人とも、パッチ済みのモジュールを使ってください。</li>
+</ol>
+<h3>遠くへ運ぶときのコツ</h3>
+<p>駒をつかんでいる間は地図が流れないので、画面の外へは運べません。遠くへ運ぶときは、<b>先にスクロールして行き先を画面に出してから</b>ドラッグします。または、途中のヘクスにいったん置き、スクロールしてからもう一度つかみます。</p>
+<h3>効かないところ</h3>
+<ul>
+<li>効くのは、ふつうの地図（Map）です。手札の窓、各プレイヤー専用の地図、モジュールが独自に作った地図には効きません。ふつうの地図が1つもないモジュールでは「当てられません」と出ます。</li>
+<li>すでにパッチを当てたモジュールに、もう一度は当てられません。</li>
+</ul>
+<h3>不正防止ダイスと一緒に使う</h3>
+<p>両方使えます。先にズルズル防止パッチを当て、できた「…_スクロール停止版.vmod」を、不正防止ダイスのページにもう一度落としてください。</p>
+</div>
+
+<!-- ======================= English ======================= -->
+<div class="en">
+<h1>Anti-Cheat Dice and Scroll Stop Patch<br><small style="font-size:.6em">How they work, how to use them, and how to spot cheating</small></h1>
+<p class="lead">Two tools for playing VASSAL by email (PBEM). <b>Anti-cheat dice (Logged Dice)</b> make rerolls and faked results show up afterwards, every time. The <b>Scroll Stop Patch</b> stops the map from sliding away while you drag a piece. For both, you only drop your module (.vmod) onto a web page.</p>
+<div class="toc"><b>Contents</b><ol>
+<li><a href="#en-dice">Anti-cheat dice: what they prevent</a></li>
+<li><a href="#en-how">How it works: why results can't be faked</a></li>
+<li><a href="#en-use">How to use it (setup, during play, checking)</a></li>
+<li><a href="#en-ex">Worked examples: spotting cheating on screen</a></li>
+<li><a href="#en-red">When you see a red row</a></li>
+<li><a href="#en-limit">Limits and cautions</a></li>
+<li><a href="#en-scroll">Scroll Stop Patch</a></li>
+</ol></div>
+
+<h2 id="en-dice">1. Anti-cheat dice: what they prevent</h2>
+<p>In PBEM you never see your opponent roll. These tricks are as old as the hobby:</p>
+<div class="wrap"><table class="plain">
+<tr><th>Trick</th><th>How it's done</th><th>With these dice</th></tr>
+<tr><td>Reroll</td><td>Get a bad roll, reopen the save you haven't sent yet, and roll until it comes out well.</td><td>The same roll number is logged twice. It shows as a <b>red row</b> on the check page.</td></tr>
+<tr><td>Test roll</td><td>Secretly roll first, look at the result, then decide what to do.</td><td>Logged just like a reroll, and cannot be deleted.</td></tr>
+<tr><td>Lying about the result</td><td>Send no log and just say "I rolled a 6", or type a chat line by hand that looks logged.</td><td>The check page recalculates every result from the log, so the real result is shown.</td></tr>
+<tr><td>Unlogged dice</td><td>Roll with ordinary dice buttons.</td><td>No "🎲 Logged" line appears in the chat. Agree beforehand that such results don't count.</td></tr>
+</table></div>
+<p>The dice don't make cheating <b>impossible</b>; they make sure cheating <b>always leaves a trace</b>. Anyone who knows the game ID can see that trace in a web browser.</p>
+
+<h2 id="en-how">2. How it works: why results can't be faked</h2>
+<p>When you press a dice button:</p>
+<ol class="steps">
+<li>You are asked "What is this roll for?" Type something like "Assault: 3rd Regiment" (you can leave it blank). The dialog also shows the game ID and which roll number comes next.</li>
+<li>VASSAL writes one line to an <b>online log</b> (a Firebase database): roll number, dice type, what it's for, side, player name and save file name. <b>The server adds the time and a log key.</b> Your computer's clock is not used.</li>
+<li>Once the line is written, the result is <b>calculated from that log key and time</b> (game ID, log key and time are run through SHA-256). The log key doesn't exist until the line is written, so nobody can know or choose the result in advance.</li>
+<li>The chat shows <code>* 🎲 Logged [game k7m2xq9p · roll #13 · Qx3fZa] Assault: 3rd Regiment</code>, followed by the module's usual result line.</li>
+</ol>
+<p>Four things matter:</p>
+<ul>
+<li><b>No log, no roll.</b> If the line can't be written (for example, you're offline), you see "the roll could not be logged, so no dice were rolled", and nothing is rolled.</li>
+<li><b>Anyone can recalculate the result.</b> The check page uses the same calculation as VASSAL. Even if a chat line is edited, the real result shows.</li>
+<li><b>Single rolls can't be deleted or edited.</b> The log is append-only; the database rules block edits and deletions. A game's whole log is deleted only 7 days after its last roll.</li>
+<li><b>The game ID and roll count are stored in the save.</b> When your opponent opens your save or log, they continue the same game ID from the next roll number. Reopening an older save counts again from that save's number, so the same roll number is logged twice. That is the evidence of a reroll.</li>
+</ul>
+
+<h2 id="en-use">3. How to use it</h2>
+<h3>Setup (once)</h3>
+<ol>
+<li>Open "Logged Dice for VASSAL" on Operations HQ and drop your module (.vmod) into the box. Download the resulting "…_logged-dice.vmod". The original module is left unchanged.</li>
+<li>Give the new module to your opponent, or have them do the same. <b>Both players use the same module with Logged Dice built in.</b></li>
+<li>Agree on two things with your opponent:
+<ul><li>A result with no "🎲 Logged" line does not count.</li><li>If a red row (the same roll number twice) appears, you talk about it.</li></ul></li>
+<li>Your first roll shows the game ID in the chat (8 characters: lowercase letters and digits). <b>Both players note this game ID.</b></li>
+</ol>
+<h3>During play</h3>
+<ul>
+<li>To continue, <b>always open the save or log you received before rolling</b>. Starting a "New Game" gives you a new game ID.</li>
+<li>The module's own dice buttons (and their hotkeys) become logged as they are. Their look and result text stay as the module's author made them.</li>
+<li>Answer "What is this roll for?" with words you'll recognise later. It makes checking easier.</li>
+<li>Send logs (.vlog) when you can. A log replays every dice line in your opponent's chat.</li>
+</ul>
+<h3>Checking</h3>
+<ol>
+<li>Open "Check a Dice Log" on Operations HQ.</li>
+<li>Enter the game ID from the chat and press "Check".</li>
+<li>Look for three things:
+<ul>
+<li><b>Red rows.</b> If a roll number appears twice, a "⚠ Some roll numbers appear more than once" warning appears and those rows turn red.</li>
+<li><b>Rows that never appeared in your chat.</b> A roll number in the table that you never saw is a roll you weren't shown.</li>
+<li><b>Results that don't match.</b> The table's "Result" column is recalculated from the log. It is the real result.</li>
+</ul></li>
+</ol>
+
+<h2 id="en-ex">4. Worked examples: spotting cheating on screen</h2>
+<p>The screens below are <b>mock-ups</b> for explanation. The game ID is <code>k7m2xq9p</code>; player A is the Allies and player B is France.</p>
+<div id="en-examples"></div>
+
+<h2 id="en-red">5. When you see a red row</h2>
+<p>A red row only shows that the same roll number was rolled twice. It isn't proof of cheating. Innocent causes include:</p>
+<ul>
+<li>VASSAL crashed right after a roll and the player restarted from the save.</li>
+<li>Both players rolled from the same save without waiting for each other (the Side / player column shows who rolled).</li>
+<li>Both players agreed to undo a mistake.</li>
+</ul>
+<p>To tell them apart, look at the <b>time, side and player, roll for, and save file</b> columns. If the same player rolled the same thing again from the same save file a few minutes later, and only the later result appeared in the chat, a reroll is likely. Ask your opponent first. Both results stay in the log.</p>
+
+<h2 id="en-limit">6. Limits and cautions</h2>
+<ul>
+<li><b>Someone has to look.</b> A person opens the check page and compares. Checking only when something feels off is fine, but logs are deleted 7 days after the last roll, so <b>check while the game is running</b>.</li>
+<li><b>Logs are deleted after 7 days.</b> If nobody rolls in a game for a week, its whole log is deleted. Later rolls continue the numbering, but the older rolls no longer appear (they're listed as roll numbers with no record).</li>
+<li><b>An internet connection is required.</b> Offline, you can't roll. Nothing is rolled at all, so it's never unfair.</li>
+<li><b>Anyone with the game ID can read the log.</b> It holds your VASSAL name, side, what each roll was for and the save file name. Don't type anything private.</li>
+<li><b>It doesn't stop illegal piece moves.</b> It protects the dice only.</li>
+<li><b>Both players must use the module with Logged Dice built in.</b> With a plain module, the game ID and roll count are not carried over.</li>
+<li>When the module is updated, build Logged Dice into the new version again.</li>
+</ul>
+
+<h2 id="en-scroll">7. Scroll Stop Patch</h2>
+<h3>The problem</h3>
+<p>In VASSAL, dragging a piece near the edge of the map makes the map scroll by itself (edge scrolling). It's meant for carrying pieces far, but a slight drift of the mouse or trackpad toward the edge can keep the map <b>sliding away</b>. You miss the hex you wanted and lose track of where you were. The bigger the map, the more it happens.</p>
+<h3>What the patch does</h3>
+<ul>
+<li><b>While you hold a piece, the map view is pinned.</b> Approaching the edge doesn't scroll it, and if anything tries to move the view, it snaps back to where it was when you picked the piece up.</li>
+<li><b>As soon as you drop the piece (release the button or leave the map), everything is back to normal.</b> Normal scrolling, zoom and the overview window work as before.</li>
+<li>Only one map component in the module is replaced. Pieces, rules and saved games are not touched.</li>
+</ul>
+<div class="pair">
+<figure><svg viewBox="0 0 320 200" role="img" aria-label="Without the patch: the map slides when a piece nears the edge">
+<rect x="10" y="10" width="300" height="160" rx="6" fill="none" stroke="currentColor" stroke-width="2"/>
+<g opacity=".35"><path d="M30 40h60M30 80h120M60 120h90M180 50h100M200 140h80" stroke="currentColor" stroke-width="6"/></g>
+<rect x="268" y="78" width="30" height="30" rx="3" fill="#b3261e"/>
+<path d="M150 93 L262 93" stroke="#b3261e" stroke-width="3" stroke-dasharray="6 5"/>
+<path d="M200 185 L120 185 M120 185 l10 -6 M120 185 l10 6" stroke="currentColor" stroke-width="3" fill="none"/>
+<text x="210" y="190" font-size="13" fill="currentColor">map keeps sliding</text>
+<text x="20" y="30" font-size="13" fill="currentColor">Without the patch</text>
+</svg><figcaption>Near the edge, the map keeps sliding</figcaption></figure>
+<figure><svg viewBox="0 0 320 200" role="img" aria-label="With the patch: the map stays still while you hold a piece">
+<rect x="10" y="10" width="300" height="160" rx="6" fill="none" stroke="#1f6f3d" stroke-width="3"/>
+<g opacity=".35"><path d="M30 40h60M30 80h120M60 120h90M180 50h100M200 140h80" stroke="currentColor" stroke-width="6"/></g>
+<rect x="268" y="78" width="30" height="30" rx="3" fill="#1f6f3d"/>
+<path d="M150 93 L262 93" stroke="#1f6f3d" stroke-width="3" stroke-dasharray="6 5"/>
+<text x="70" y="190" font-size="13" fill="currentColor">the map stays still until you drop</text>
+<text x="20" y="30" font-size="13" fill="currentColor">With the patch</text>
+</svg><figcaption>After the drop, scroll as usual</figcaption></figure>
+</div>
+<h3>How to use</h3>
+<ol>
+<li>Open "VASSAL Scroll Stop Patch" on Operations HQ and drop your module (.vmod) into the box.</li>
+<li>Download "…_scrollstop.vmod" and open it in VASSAL. Works on Windows, Mac and Linux.</li>
+<li>Both players should use the patched module.</li>
+</ol>
+<h3>Moving a piece a long way</h3>
+<p>While you hold a piece the map doesn't scroll, so you can't carry it off-screen. <b>Scroll first so the destination is on screen, then drag.</b> Or drop the piece on a hex part-way, scroll, and pick it up again.</p>
+<h3>Where it doesn't apply</h3>
+<ul>
+<li>It works on standard maps (Map). It doesn't affect hand windows, per-player private maps, or map types a module defines itself. A module with no standard map gets a "can't be patched" message.</li>
+<li>A module that is already patched can't be patched again.</li>
+</ul>
+<h3>Using it together with the anti-cheat dice</h3>
+<p>You can use both. Patch the module with the Scroll Stop Patch first, then drop the resulting "…_scrollstop.vmod" onto the Logged Dice page.</p>
+</div>
+</main>
+
+<script>
+(function () {
+  const q = new URLSearchParams(location.search).get("lang");
+  const lang = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+  document.documentElement.lang = lang;
+  document.title = lang === "ja" ? "不正防止ダイスとズルズル防止パッチ" : "VASSAL Tools Guide";
+  document.querySelectorAll("[data-l]").forEach(a => a.setAttribute("aria-current", String(a.dataset.l === lang)));
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const G = "k7m2xq9p";
+  const L = {
+    ja: {
+      chatBar: who => `VASSAL のチャット（${who}の画面）`, chkBar: "ダイス記録の確認（確認ページ）",
+      head: ["回目", "時刻", "陣営・プレイヤー", "ダイス", "出目", "何の判定か", "セーブファイル", "記録番号"],
+      logged: (n, k, r) => `* 🎲 記録つき［ゲーム ${G}・${n}回目・${k}］ ${r}`,
+      count: (n, m) => `全部で ${n} 回振っています（1〜${m} 回目）。`, noDup: "同じ回目の振り直しはありません。",
+      dup: l => `⚠ 同じ回目が2回以上あります：${l} 回目。古いセーブを読み直して振り直した可能性があります（赤い行）。`,
+      total: n => `（合計 ${n}）`,
+    },
+    en: {
+      chatBar: who => `VASSAL chat (${who}'s screen)`, chkBar: "Dice Log Check (check page)",
+      head: ["Roll #", "Time", "Side / player", "Dice", "Result", "Roll for", "Save file", "Log key"],
+      logged: (n, k, r) => `* 🎲 Logged [game ${G} · roll #${n} · ${k}] ${r}`,
+      count: (n, m) => `${n} rolls in total (roll #1 to #${m}).`, noDup: "No roll number was rolled twice.",
+      dup: l => `⚠ Some roll numbers appear more than once: #${l}. Someone may have reloaded an older save and rolled again (red rows).`,
+      total: n => ` (total ${n})`,
+    },
+  };
+  // チャット欄。行は [種類, 文]：lg=記録つきの行, res=結果の行, typed=手で打った行, hl=目立たせる
+  function chat(t, who, lines) {
+    const body = lines.map(([k, s]) => `<span class="${k}">${esc(s)}</span>`).join("\n");
+    return `<div class="win"><div class="bar">${esc(t.chatBar(who))}</div><div class="body">${body}</div></div>`;
+  }
+  function check(t, rows, opt = {}) {
+    const seen = {}; rows.forEach(r => seen[r.n] = (seen[r.n] || 0) + 1);
+    const dups = Object.keys(seen).filter(n => seen[n] > 1);
+    const max = Math.max(...rows.map(r => r.n));
+    const sum = [t.count(rows.length + (opt.prior || 0), max), dups.length ? t.dup(dups.join(", ")) : t.noDup];
+    const tr = rows.map(r => {
+      const v = r.d.length > 1 ? r.d.join(", ") + t.total(r.d.reduce((a, b) => a + b, 0)) : String(r.d[0]);
+      const cls = (seen[r.n] > 1 ? "dup " : "") + (r.mark ? "mark" : "");
+      return `<tr class="${cls}"><td class="n">${r.n}</td><td>${r.time}</td><td>${esc(r.side)}<br><small>${esc(r.p)}</small></td><td>${r.dice}</td><td class="dice">${esc(v)}</td><td>${esc(r.why)}</td><td><small>${esc(r.file)}</small></td><td><small>…${r.k}</small></td></tr>`;
+    }).join("");
+    return `<div class="chk"><div class="bar">${esc(t.chkBar)}</div><div class="sum ${dups.length ? "bad" : ""}">${sum.map(esc).join("<br>")}</div><div class="wrap"><table><tr>${t.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${tr}</table></div></div>`;
+  }
+  const ex = (tag, title, html) => `<div class="ex"><h4><span class="tag">${tag}</span>${esc(title)}</h4>${html}</div>`;
+  const P = (s) => `<p>${s}</p>`;
+  const lab = (s) => `<div class="mocklabel">${s}</div>`;
+
+  function build(lang) {
+    const t = L[lang], J = lang === "ja";
+    const A = J ? "同盟軍" : "Allies", B = J ? "フランス軍" : "France";
+    const why = J ? { bomb: "砲撃：ナポリ", as: "突撃：第3連隊", mor: "士気：第3連隊", night: "夜襲：第5師団", rec: "補充", pur: "追撃" }
+                  : { bomb: "Bombard: Naples", as: "Assault: 3rd Regiment", mor: "Morale: 3rd Regiment", night: "Night attack: 5th Division", rec: "Replacements", pur: "Pursuit" };
+    const f5 = J ? "第5ターン_A.vsav" : "turn5_A.vsav", f6 = J ? "第6ターン_B.vsav" : "turn6_B.vsav";
+    const res = (name, v, who) => `** ${name} = ${v} *** <${who}>`;
+    let h = "";
+
+    // 例1 ふつう
+    h += ex(J ? "例1" : "Ex. 1", J ? "問題のないとき" : "Nothing wrong", [
+      P(J ? "Aさんが第5ターンに3回振って、ログを送りました。Bさんがログを再生すると、自分のチャットにこう出ます。"
+          : "A rolls three times in turn 5 and sends a log. When B replays it, B's chat shows:"),
+      chat(t, "B", [["lg", t.logged(11, "Lm4tQa", why.bomb)], ["res", res("2d6", "3,5", "A")], ["lg", t.logged(12, "Vc8pRe", why.as)], ["res", res("2d6", "4,6", "A")], ["lg", t.logged(13, "Hn2wKs", why.mor)], ["res", res("1d6", "5", "A")]]),
+      lab(J ? "確認ページで k7m2xq9p を確かめると（ここから下の例でも、前の回目の行は省いています）" : "Checking k7m2xq9p on the check page (here and below, earlier rows are left out):"),
+      check(t, [
+        { n: 11, time: "21:01", side: A, p: "A", dice: "2d6", d: [3, 5], why: why.bomb, file: f5, k: "Lm4tQa" },
+        { n: 12, time: "21:03", side: A, p: "A", dice: "2d6", d: [4, 6], why: why.as, file: f5, k: "Vc8pRe" },
+        { n: 13, time: "21:05", side: A, p: "A", dice: "1d6", d: [5], why: why.mor, file: f5, k: "Hn2wKs" },
+      ], { prior: 10 }),
+      `<div class="box ok">${J ? "チャットの回目・記録番号・出目と、表がすべて一致しています。赤い行もありません。" : "Every roll number, log key and result in the chat matches the table, and there are no red rows."}</div>`,
+    ].join(""));
+
+    // 例2 振り直し
+    h += ex(J ? "例2" : "Ex. 2", J ? "セーブを開き直して振り直した" : "Reloading a save to reroll", [
+      P(J ? "Aさんは12回目の突撃で 1,1（合計2）を出して失敗しました。Aさんはそれまでのログを保存せずに捨て、第5ターンのセーブ（中身は「次は12回目」）を開き直して、もう一度振りました。今度は 5,6（合計11）で成功です。Bさんに届いたログには、成功したほうしか出ません。"
+          : "A's assault, roll #12, comes up 1,1 (total 2) and fails. A throws the log away, reopens the turn 5 save (which says \"next is roll #12\") and rolls again: 5,6 (total 11), a success. The log B receives shows only the success."),
+      chat(t, "B", [["lg", t.logged(11, "Lm4tQa", why.bomb)], ["res", res("2d6", "3,5", "A")], ["lg", t.logged(12, "Zr7yUd", why.as)], ["res", res("2d6", "5,6", "A")], ["lg", t.logged(13, "Pk3sWm", why.mor)], ["res", res("1d6", "4", "A")]]),
+      P(J ? "チャットだけを見ると、何もおかしくありません。でも確認ページには、捨てたはずの最初の12回目が残っています。"
+          : "The chat alone looks perfect. But the check page still has the roll A threw away."),
+      check(t, [
+        { n: 11, time: "21:01", side: A, p: "A", dice: "2d6", d: [3, 5], why: why.bomb, file: f5, k: "Lm4tQa" },
+        { n: 12, time: "21:03", side: A, p: "A", dice: "2d6", d: [1, 1], why: why.as, file: f5, k: "Vc8pRe", mark: 1 },
+        { n: 12, time: "21:06", side: A, p: "A", dice: "2d6", d: [5, 6], why: why.as, file: f5, k: "Zr7yUd" },
+        { n: 13, time: "21:08", side: A, p: "A", dice: "1d6", d: [4], why: why.mor, file: f5, k: "Pk3sWm" },
+      ], { prior: 10 }),
+      `<div class="box bad">${J ? "<b>読み方：</b>12回目が2行あり、赤くなっています。21:03 の行（枠つき）は記録番号が …Vc8pRe で、チャットには出ていません。同じAさんが、同じ「第5ターン_A.vsav」から、3分後に同じ「突撃：第3連隊」を振り直しています。チャットに出たのは後の …Zr7yUd だけです。"
+        : "<b>How to read it:</b> roll #12 has two rows, both red. The 21:03 row (outlined) has log key …Vc8pRe and never appeared in the chat. The same player A rolled the same \"Assault: 3rd Regiment\" again three minutes later from the same file turn5_A.vsav. Only the later …Zr7yUd appeared in the chat."}</div>`,
+      P(J ? "試し振り（本番の前にこっそり振って、セーブを開き直す）も、同じ形で残ります。"
+          : "A test roll (rolling secretly, then reopening the save) leaves exactly the same trace."),
+    ].join(""));
+
+    // 例3 見せていないダイス
+    h += ex(J ? "例3" : "Ex. 3", J ? "見せていないダイスがある" : "A roll you were never shown", [
+      P(J ? "Aさんからは、ログではなくセーブ（第6ターン_B.vsav）だけが届きました。Bさんが開いて振ると、ダイアログに「次は 16 回目」と出ます。でもBさんが見たAさんのダイスは14回目まででした。"
+          : "A sends only a save (turn6_B.vsav), not a log. When B opens it and rolls, the dialog says \"next is roll #16\". But the last roll B saw from A was #14."),
+      chat(t, "B", [["lg", t.logged(16, "Fw6bNc", why.rec)], ["res", res("1d6", "2", "B")]]),
+      check(t, [
+        { n: 14, time: "21:40", side: A, p: "A", dice: "1d6", d: [6], why: why.pur, file: f5, k: "Td5gHj" },
+        { n: 15, time: "22:12", side: A, p: "A", dice: "2d6", d: [2, 3], why: why.night, file: f5, k: "Yq9eXb", mark: 1 },
+        { n: 16, time: "08:30", side: B, p: "B", dice: "1d6", d: [2], why: why.rec, file: f6, k: "Fw6bNc" },
+      ], { prior: 13 }),
+      `<div class="box note">${J ? "<b>読み方：</b>15回目（枠つき）は、Aさんの「夜襲：第5師団」で、出目は 2,3 でした。Bさんはこの判定を知らされていません。回目が飛んだら、確認ページで中身を確かめられます。ここで赤い行が出ていないのは、Aさんが振り直していないからです。結果を伝え忘れただけかもしれないので、まず聞いてみましょう。"
+        : "<b>How to read it:</b> roll #15 (outlined) was A's \"Night attack: 5th Division\", result 2,3. B was never told about it. Whenever the roll number jumps, the check page shows what was rolled. There's no red row because A didn't reroll; A may simply have forgotten to mention it, so ask first."}</div>`,
+    ].join(""));
+
+    // 例4 出目のうそ
+    h += ex(J ? "例4" : "Ex. 4", J ? "出目のうそ・手で打った偽の行" : "A false result, or a fake line typed by hand", [
+      P(J ? "Aさんのログを再生すると、チャットにこう出ました。17回目は 6、18回目は記録つきに見える行です。"
+          : "Replaying A's log, B sees this. Roll #17 says 6, and roll #18 looks logged."),
+      chat(t, "B", [["lg", t.logged(17, "Gm2cVr", why.mor)], ["res", res("1d6", "6", "A")], ["typed", "<A> " + t.logged(18, "aB3dEf", why.as)], ["typed", "<A> ** 2d6 = 6,6 ***"]]),
+      check(t, [
+        { n: 17, time: "22:40", side: A, p: "A", dice: "1d6", d: [1], why: why.mor, file: f6, k: "Gm2cVr", mark: 1 },
+      ], { prior: 16 }),
+      `<div class="box bad">${J ? "<b>読み方：</b>17回目の記録番号 …Gm2cVr から計算し直した本当の目は <b>1</b> です。チャットの「6」は書き換えられています。18回目は表にありません。チャットの行も、頭に <code>&lt;A&gt;</code> が付いています。これはAさんが手で打った文で、本物の記録つきの行は <code>* 🎲</code> で始まります。"
+        : "<b>How to read it:</b> recalculated from log key …Gm2cVr, roll #17 is really a <b>1</b>. The \"6\" in the chat was altered. Roll #18 isn't in the table at all, and its chat lines start with <code>&lt;A&gt;</code>: text typed by A. Real logged lines start with <code>* 🎲</code>."}</div>`,
+    ].join(""));
+
+    // 例5 記録のないダイス・別のゲームID
+    h += ex(J ? "例5" : "Ex. 5", J ? "記録のないダイス・ちがうゲームID" : "Unlogged dice, or a different game ID", [
+      chat(t, "B", [["res", res("2d6", "6,5", "A")], ["lg", t.logged(1, "Qe4uLs", why.as).replace(G, "w3np8hzt")], ["res", res("2d6", "6,6", "A")]]),
+      `<div class="box bad">${J ? "<b>読み方：</b>1行目の結果には「🎲 記録つき」の行が付いていません。ふつうのダイスで振ったので、決めごとどおり無効です。2つ目は記録つきですが、ゲームIDが控えておいた k7m2xq9p ではなく w3np8hzt で、しかも「1回目」です。セーブを開かずに新しいゲームを始めて振ったということです。k7m2xq9p の記録には出てきません。"
+        : "<b>How to read it:</b> the first result has no \"🎲 Logged\" line. It was rolled with ordinary dice, so as agreed it doesn't count. The second is logged, but its game ID is w3np8hzt, not the k7m2xq9p you both noted, and it's roll #1. It was rolled in a new game started without opening the save, so it never appears in k7m2xq9p's log."}</div>`,
+    ].join(""));
+
+    document.getElementById(lang + "-examples").innerHTML = h;
+  }
+  build("ja"); build("en");
+})();
+</script>
+</body>
+</html>
