@@ -215,11 +215,11 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <p>VASSAL でモジュールを開くと、ようこそ画面が出て、「どう遊ぶか」「名前とパスワード」「どの初期配置で始めるか」を順に聞かれます。とくに<b>パスワードを空にしている人は、名前とパスワードの画面が毎回出ます</b>。VASSAL は「名前があって、パスワードも空でない」ときにしか、この画面を飛ばさないからです。初期配置が1つしかないモジュールでも、毎回それを選ばされます。</p>
 <h3>パッチがすること</h3>
 <ul>
-<li><b>名前は最初の1回だけ聞きます。</b>パスワードは空のままでかまいません。一度入れた名前は、このパッチを当てたほかのモジュールでも聞かずに使います。</li>
+<li><b>名前は最初の1回だけ聞きます。</b>パスワードは空のままにしません。VASSAL はパスワードで「だれがどの陣営か」を見分けるので、空の人どうしは同じ人とみなされ、陣営の取り違えが起きます。そのため、パスワードが空なら自動でランダムなパスワードを作って設定します（もともと空だった人には、そのことを1回だけ知らせます）。自分で決めたい人は、最初の画面で入れられます。一度入れた名前は、このパッチを当てたほかのモジュールでも聞かずに使います。</li>
 <li><b>初期配置が1つだけなら、聞かずにすぐ盤面が開きます。</b></li>
 <li><b>初期配置が2つ以上なら</b>、小さな画面が1つだけ出ます。前回選んだものが最初から選ばれているので、「始める」を押すだけです。</li>
 <li><b>初期配置がないモジュールでは</b>、すぐ新しいゲームが始まります。</li>
-<li><b>陣営を選ぶ画面は、ふだんどおり出ます。</b>パスワードが空でも先へ進めるようにしてあります（VASSAL の「新しいゲーム」から始めると、パスワードを入れるまで進めなくなるため、その道は通りません）。</li>
+<li><b>陣営を選ぶ画面は、ふだんどおり出ます。</b>自動で作ったパスワードが入っているので、パスワードを求められずに先へ進めます。</li>
 </ul>
 <h3>使い方</h3>
 <ol>
@@ -236,6 +236,7 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <h3>気をつけること</h3>
 <ul>
 <li>相手がパッチを当てていなくても、セーブはそのまま読み合えます。モジュール名とバージョンは変えていません。</li>
+<li>自動で作ったパスワードは、そのパソコンの VASSAL の設定（Preferences）で見られます。別のパソコンで同じゲームを続けるときは、同じパスワードを入れてください（<a href="#ja-launcher">セーブから起動</a>を使えば、セーブから自分の陣営を選び直せます）。</li>
 <li>ほかのパッチと一緒に使えます。できたモジュールを、もう一方のページにもう一度落としてください。</li>
 <li>モジュールが新しい版になったら、新しい版にもう一度当ててください。</li>
 </ul>
@@ -423,11 +424,11 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <p>When you open a module, VASSAL's welcome wizard asks how you want to play, your name and password, and which setup to start. In particular, <b>if your password is blank, the name and password page appears every time</b>: VASSAL skips it only when you have a name and a non-blank password. Even a module with a single setup makes you choose it every time.</p>
 <h3>What the patch does</h3>
 <ul>
-<li><b>Your name is asked only once.</b> The password can stay blank. Once entered, your name is reused by every other module with this patch.</li>
+<li><b>Your name is asked only once.</b> The password is never left empty: VASSAL tells sides apart by password, so players with empty passwords look like the same person and sides get confused. If yours is empty, a random one is generated and stored (people whose password was empty are told once). You can set your own on the first screen. Once entered, your name is reused by every other module with this patch.</li>
 <li><b>With only one setup, the board opens straight away.</b></li>
 <li><b>With two or more setups</b>, one small window appears with the setup you chose last time already selected. Just press Start.</li>
 <li><b>With no setups</b>, a new game starts right away.</li>
-<li><b>The side selection still appears as usual</b>, and you can go on with a blank password. (Starting through VASSAL's New Game route would refuse to continue until you set a password, so the patch doesn't use it.)</li>
+<li><b>The side selection still appears as usual</b>; because a password is always set, you are not asked for one.</li>
 </ul>
 <h3>How to use</h3>
 <ol>
@@ -444,6 +445,7 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <h3>Notes</h3>
 <ul>
 <li>Saved games are compatible with players who don't use the patch. The module name and version are unchanged.</li>
+<li>A generated password can be seen in VASSAL's Preferences on that computer. To continue a game on another computer, set the same password there (or use the <a href="#en-launcher">Save Launcher</a> to pick your side from the saved game).</li>
 <li>It combines with the other patches: drop the patched module onto the other page as well.</li>
 <li>When the module is updated, patch the new version again.</li>
 </ul>
