@@ -73,8 +73,8 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 
 <!-- ======================= 日本語 ======================= -->
 <div class="ja">
-<h1>不正防止ダイスとズルズル防止パッチ<br><small style="font-size:.6em">くわしい使い方と、不正を見つける方法</small></h1>
-<p class="lead">VASSAL でメール対戦（PBEM）をするための道具が2つあります。ひとつは<b>不正防止ダイス（記録つきダイス）</b>です。振り直しや出目のごまかしを、あとから確実に見つけられます。もうひとつは<b>ズルズル防止パッチ</b>です。駒を動かしている間に地図が勝手に流れるのを止めます。どちらも、モジュール（.vmod）をブラウザのページに落とすだけで使えます。</p>
+<h1>VASSAL の道具の説明<br><small style="font-size:.6em">不正防止ダイス・ズルズル防止・すぐ始める・セーブから起動</small></h1>
+<p class="lead">VASSAL でメール対戦（PBEM）をするための道具が4つあります。<b>不正防止ダイス（記録つきダイス）</b>は、振り直しや出目のごまかしを、あとから確実に見つけられるようにします。<b>ズルズル防止パッチ</b>は、駒を動かしている間に地図が勝手に流れるのを止めます。<b>すぐ始めるパッチ</b>は、モジュールを開くたびに名前や初期配置を聞かれるのを省きます。この3つは、モジュール（.vmod）をブラウザのページに落とすだけで使えます。<b>セーブから起動</b>は、届いたセーブをアプリに落とすだけで、モジュールを探して自分の陣営で開く小さなアプリです（モジュールにはさわりません）。</p>
 <div class="toc"><b>目次</b><ol>
 <li><a href="#ja-dice">不正防止ダイス：何を防ぐのか</a></li>
 <li><a href="#ja-how">しくみ：なぜごまかせないのか</a></li>
@@ -83,6 +83,9 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <li><a href="#ja-red">赤い行が出たとき</a></li>
 <li><a href="#ja-limit">できないこと・気をつけること</a></li>
 <li><a href="#ja-scroll">ズルズル防止パッチ</a></li>
+<li><a href="#ja-quick">すぐ始めるパッチ</a></li>
+<li><a href="#ja-launcher">セーブから起動（アプリ）</a></li>
+<li><a href="#ja-label">パッチを当てたモジュールの見分け方</a></li>
 </ol></div>
 
 <h2 id="ja-dice">1. 不正防止ダイス：何を防ぐのか</h2>
@@ -207,12 +210,79 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 </ul>
 <h3>不正防止ダイスと一緒に使う</h3>
 <p>両方使えます。先にズルズル防止パッチを当て、できた「…_スクロール停止版.vmod」を、不正防止ダイスのページにもう一度落としてください。</p>
+<h2 id="ja-quick">8. すぐ始めるパッチ</h2>
+<h3>何が面倒なのか</h3>
+<p>VASSAL でモジュールを開くと、ようこそ画面が出て、「どう遊ぶか」「名前とパスワード」「どの初期配置で始めるか」を順に聞かれます。とくに<b>パスワードを空にしている人は、名前とパスワードの画面が毎回出ます</b>。VASSAL は「名前があって、パスワードも空でない」ときにしか、この画面を飛ばさないからです。初期配置が1つしかないモジュールでも、毎回それを選ばされます。</p>
+<h3>パッチがすること</h3>
+<ul>
+<li><b>名前は最初の1回だけ聞きます。</b>パスワードは空のままでかまいません。一度入れた名前は、このパッチを当てたほかのモジュールでも聞かずに使います。</li>
+<li><b>初期配置が1つだけなら、聞かずにすぐ盤面が開きます。</b></li>
+<li><b>初期配置が2つ以上なら</b>、小さな画面が1つだけ出ます。前回選んだものが最初から選ばれているので、「始める」を押すだけです。</li>
+<li><b>初期配置がないモジュールでは</b>、すぐ新しいゲームが始まります。</li>
+<li><b>陣営を選ぶ画面は、ふだんどおり出ます。</b>パスワードが空でも先へ進めるようにしてあります（VASSAL の「新しいゲーム」から始めると、パスワードを入れるまで進めなくなるため、その道は通りません）。</li>
+</ul>
+<h3>使い方</h3>
+<ol>
+<li>Operations HQ の「VASSAL Quick Start Patch」を開き、モジュール（.vmod）を枠に落とします。</li>
+<li>「…_すぐ始める.vmod」をダウンロードします。元のモジュールはそのまま残ります。</li>
+<li>VASSAL のモジュール一覧の画面で、「ファイル」→「モジュールを開く」から、<b>ダウンロードしたほうのモジュール</b>を開きます。元のモジュールも一覧に残っているので、開き間違えないよう気をつけてください（見分け方は<a href="#ja-label">10</a>）。</li>
+</ol>
+<h3>ふだんの画面に戻したいとき</h3>
+<ul>
+<li><b>その回だけ</b>：初期配置が2つ以上あるモジュールなら、小さな画面の「いつもの画面」を押すと、ふだんのようこそ画面になります。</li>
+<li><b>ずっと</b>：VASSAL の設定（Preferences）の「一般」で、「モジュールを開いたらすぐ始める」を切ります。</li>
+<li>オンライン対戦やセーブの読み込みは、開いたあと「ファイル」のメニューからできます。セーブは、開いている盤面に落としても読み込めます。</li>
+</ul>
+<h3>気をつけること</h3>
+<ul>
+<li>相手がパッチを当てていなくても、セーブはそのまま読み合えます。モジュール名とバージョンは変えていません。</li>
+<li>ほかのパッチと一緒に使えます。できたモジュールを、もう一方のページにもう一度落としてください。</li>
+<li>モジュールが新しい版になったら、新しい版にもう一度当ててください。</li>
+</ul>
+
+<h2 id="ja-launcher">9. セーブから起動（アプリ）</h2>
+<p>メール対戦で相手からセーブが届くと、VASSAL を開き、モジュールを探して開き、セーブを読み込む、という手順が毎回いります。「セーブから起動」は、<b>セーブファイルをアプリに落とすだけで、ここまでを全部済ませる</b>小さなアプリです。これはパッチではなく、<b>モジュールには一切さわりません</b>。</p>
+<h3>しくみ</h3>
+<p>VASSAL のセーブの中には、次のことが書いてあります。</p>
+<ul>
+<li>どのモジュールのセーブか（モジュールの名前と版）</li>
+<li>どの陣営にだれが入っているか（陣営・名前・パスワード）</li>
+</ul>
+<p>アプリはこれを読み、次の順に進めます。</p>
+<ol class="steps">
+<li>同じ名前のモジュールを探します（VASSAL に登録してあるモジュール、セーブと同じフォルダ、その1つ上のフォルダ）。</li>
+<li>自分の陣営を選びます。いまの VASSAL の設定の名前・パスワードと同じ人がセーブにいれば、聞かずにそのまま進みます。いなければ、1回だけ「あなたはどの陣営ですか？」と聞き、その陣営の名前とパスワードを VASSAL の設定に入れます。</li>
+<li>VASSAL を、そのモジュールとセーブで起動します。名前とパスワードが合っているので、VASSAL は自動であなたの陣営にします。</li>
+</ol>
+<h3>使い方</h3>
+<ul>
+<li><b>Mac</b>：アプリのアイコン（Dock のアイコンでも可）にセーブを落とします。初めて開くときだけ、アプリを右クリック →「開く」で開いてください。</li>
+<li><b>Windows</b>：フォルダの中の <code>VASSAL-Save-Launcher.bat</code> にセーブを落とします。</li>
+</ul>
+<p>ダウンロードと、くわしい入れ方は<a href="../savelauncher/index.html?lang=ja">セーブから起動のページ</a>にあります。</p>
+<h3>気をつけること</h3>
+<ul>
+<li>VASSAL は、陣営のパスワードを暗号化せずにセーブに書いています。セーブを渡した相手にもパスワードは読めるので、大事なパスワードは VASSAL では使わないでください。</li>
+<li>同じ名前のモジュールが何本もあるときは、最初の1回だけどれを使うか聞きます。</li>
+<li>Windows 版は、まだ実際の Windows で十分に試せていません。</li>
+</ul>
+
+<h2 id="ja-label">10. パッチを当てたモジュールの見分け方</h2>
+<p>パッチを当てたモジュールは、モジュール名も版も元のままです。そのため、VASSAL のモジュール一覧では元のモジュールと同じ名前で並びます。見分けられるよう、当てたパッチの印を<b>モジュールの説明（ディスクリプション）の後ろ</b>に書き足しています。モジュール一覧の「説明」の列に出ます。</p>
+<div class="wrap"><table class="plain">
+<tr><th>パッチ</th><th>説明に付く印</th></tr>
+<tr><td>不正防止ダイス</td><td><code>[Logged Dice]</code></td></tr>
+<tr><td>ズルズル防止パッチ</td><td><code>[Scroll Stop]</code></td></tr>
+<tr><td>すぐ始めるパッチ</td><td><code>[Quick Start]</code></td></tr>
+</table></div>
+<p>いくつか重ねて当てると、<code>[Quick Start] [Logged Dice]</code> のように並びます。説明は表示に使われるだけなので、ゲームにもセーブにも影響しません。</p>
 </div>
+
 
 <!-- ======================= English ======================= -->
 <div class="en">
-<h1>Anti-Cheat Dice and Scroll Stop Patch<br><small style="font-size:.6em">How they work, how to use them, and how to spot cheating</small></h1>
-<p class="lead">Two tools for playing VASSAL by email (PBEM). <b>Anti-cheat dice (Logged Dice)</b> make rerolls and faked results show up afterwards, every time. The <b>Scroll Stop Patch</b> stops the map from sliding away while you drag a piece. For both, you only drop your module (.vmod) onto a web page.</p>
+<h1>VASSAL Tools Guide<br><small style="font-size:.6em">Anti-cheat dice, Scroll Stop, Quick Start and Save Launcher</small></h1>
+<p class="lead">Four tools for playing VASSAL by email (PBEM). <b>Anti-cheat dice (Logged Dice)</b> make rerolls and faked results show up afterwards, every time. The <b>Scroll Stop Patch</b> stops the map from sliding away while you drag a piece. The <b>Quick Start Patch</b> stops VASSAL from asking for your name and setup every time you open a module. For these three, you only drop your module (.vmod) onto a web page. The <b>Save Launcher</b> is a small app: drop a received saved game onto it and it finds the module and opens it as your side (modules are not changed).</p>
 <div class="toc"><b>Contents</b><ol>
 <li><a href="#en-dice">Anti-cheat dice: what they prevent</a></li>
 <li><a href="#en-how">How it works: why results can't be faked</a></li>
@@ -221,6 +291,9 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <li><a href="#en-red">When you see a red row</a></li>
 <li><a href="#en-limit">Limits and cautions</a></li>
 <li><a href="#en-scroll">Scroll Stop Patch</a></li>
+<li><a href="#en-quick">Quick Start Patch</a></li>
+<li><a href="#en-launcher">Save Launcher (app)</a></li>
+<li><a href="#en-label">Telling patched modules apart</a></li>
 </ol></div>
 
 <h2 id="en-dice">1. Anti-cheat dice: what they prevent</h2>
@@ -345,7 +418,74 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 </ul>
 <h3>Using it together with the anti-cheat dice</h3>
 <p>You can use both. Patch the module with the Scroll Stop Patch first, then drop the resulting "…_scrollstop.vmod" onto the Logged Dice page.</p>
+<h2 id="en-quick">8. Quick Start Patch</h2>
+<h3>The annoyance</h3>
+<p>When you open a module, VASSAL's welcome wizard asks how you want to play, your name and password, and which setup to start. In particular, <b>if your password is blank, the name and password page appears every time</b>: VASSAL skips it only when you have a name and a non-blank password. Even a module with a single setup makes you choose it every time.</p>
+<h3>What the patch does</h3>
+<ul>
+<li><b>Your name is asked only once.</b> The password can stay blank. Once entered, your name is reused by every other module with this patch.</li>
+<li><b>With only one setup, the board opens straight away.</b></li>
+<li><b>With two or more setups</b>, one small window appears with the setup you chose last time already selected. Just press Start.</li>
+<li><b>With no setups</b>, a new game starts right away.</li>
+<li><b>The side selection still appears as usual</b>, and you can go on with a blank password. (Starting through VASSAL's New Game route would refuse to continue until you set a password, so the patch doesn't use it.)</li>
+</ul>
+<h3>How to use</h3>
+<ol>
+<li>Open "VASSAL Quick Start Patch" on Operations HQ and drop your module (.vmod) into the box.</li>
+<li>Download "…_quickstart.vmod". The original module is left unchanged.</li>
+<li>In VASSAL's module manager, choose File → Open Module and open <b>the downloaded module</b>. The original stays in the list too, so take care to open the right one (see <a href="#en-label">10</a>).</li>
+</ol>
+<h3>Getting the usual screen back</h3>
+<ul>
+<li><b>Just this once</b>: for a module with two or more setups, press "Usual welcome screen" in the small window.</li>
+<li><b>For good</b>: in VASSAL's Preferences, under General, turn off "Start right away when the module opens".</li>
+<li>Online play and loading a saved game are in the File menu once the module is open. You can also drop a saved game onto the open board.</li>
+</ul>
+<h3>Notes</h3>
+<ul>
+<li>Saved games are compatible with players who don't use the patch. The module name and version are unchanged.</li>
+<li>It combines with the other patches: drop the patched module onto the other page as well.</li>
+<li>When the module is updated, patch the new version again.</li>
+</ul>
+
+<h2 id="en-launcher">9. Save Launcher (app)</h2>
+<p>When a PBEM save arrives, you open VASSAL, find and open the module, then load the save, every time. The Save Launcher is a small app that <b>does all of that when you drop the saved game onto it</b>. It isn't a patch: <b>modules are never changed</b>.</p>
+<h3>How it works</h3>
+<p>A VASSAL saved game records:</p>
+<ul>
+<li>which module it belongs to (module name and version)</li>
+<li>who is on which side (side, name and password)</li>
+</ul>
+<p>The app reads them and then:</p>
+<ol class="steps">
+<li>Finds a module with that name (among modules registered in VASSAL, in the save's folder, and in the folder above).</li>
+<li>Picks your side. If someone in the save has the name and password currently in your VASSAL settings, it goes straight on. Otherwise it asks once, "Which side are you in this game?", and puts that side's name and password into VASSAL's settings.</li>
+<li>Starts VASSAL with that module and saved game. Because the name and password match, VASSAL puts you on your side automatically.</li>
+</ol>
+<h3>How to use</h3>
+<ul>
+<li><b>Mac</b>: drop the saved game onto the app (or its Dock icon). The first time only, open the app with right-click → Open.</li>
+<li><b>Windows</b>: drop the saved game onto <code>VASSAL-Save-Launcher.bat</code> in its folder.</li>
+</ul>
+<p>Downloads and full setup steps are on the <a href="../savelauncher/index.html?lang=en">Save Launcher page</a>.</p>
+<h3>Notes</h3>
+<ul>
+<li>VASSAL stores side passwords unencrypted in saved games. Anyone you send a save to can read them, so don't use an important password in VASSAL.</li>
+<li>If several copies of the module exist, you are asked once which one to use.</li>
+<li>The Windows version hasn't been tested much on real Windows yet.</li>
+</ul>
+
+<h2 id="en-label">10. Telling patched modules apart</h2>
+<p>A patched module keeps its original name and version, so in VASSAL's module list it appears under the same name as the original. To tell them apart, each patch adds a tag to <b>the end of the module's description</b>, shown in the Description column of the module list.</p>
+<div class="wrap"><table class="plain">
+<tr><th>Patch</th><th>Tag in the description</th></tr>
+<tr><td>Logged Dice (anti-cheat dice)</td><td><code>[Logged Dice]</code></td></tr>
+<tr><td>Scroll Stop Patch</td><td><code>[Scroll Stop]</code></td></tr>
+<tr><td>Quick Start Patch</td><td><code>[Quick Start]</code></td></tr>
+</table></div>
+<p>With several patches the tags line up, like <code>[Quick Start] [Logged Dice]</code>. The description is only for display and doesn't affect the game or saved games.</p>
 </div>
+
 </main>
 
 <script>
@@ -353,7 +493,7 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
   const q = new URLSearchParams(location.search).get("lang");
   const lang = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
   document.documentElement.lang = lang;
-  document.title = lang === "ja" ? "不正防止ダイスとズルズル防止パッチ" : "VASSAL Tools Guide";
+  document.title = lang === "ja" ? "VASSAL の道具の説明" : "VASSAL Tools Guide";
   document.querySelectorAll("[data-l]").forEach(a => a.setAttribute("aria-current", String(a.dataset.l === lang)));
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

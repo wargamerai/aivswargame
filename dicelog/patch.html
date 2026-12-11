@@ -133,6 +133,7 @@ function dosTime(d) {
 // file（.vmod）→ { blob, maps }
 //   opts.scroll = StableDragMap.class の中身（ズルズル防止を当てるとき）
 //   opts.dice   = { "wargamerai/dicelog/….class": 中身, … }（記録つきダイスを組み込むとき）
+//   opts.quick  = { "wargamerai/quickstart/….class": 中身, … }（すぐ始めるを入れるとき）
 // 互換のため、2つめの引数に Uint8Array を渡したらズルズル防止だけを当てる
 async function patchVmod(file, opts) {
   if (opts instanceof Uint8Array) opts = { scroll: opts };
@@ -140,7 +141,9 @@ async function patchVmod(file, opts) {
   const build = entries.find((e) => e.name === "buildFile.xml") || entries.find((e) => e.name === "buildFile");
   if (!build) throw new PatchError("invalidBuildFile");
   let xml = new TextDecoder("utf-8", { fatal: false }).decode(await readEntry(file, build));
-  if (!/<VASSAL\.build\.GameModule[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
+  // 古いモジュールは一番外側が VASSAL.launch.BasicModule
+  if (!/<VASSAL\.(build\.GameModule|launch\.BasicModule)[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
+  const rootEnd = () => Math.max(xml.lastIndexOf("</VASSAL.build.GameModule>"), xml.lastIndexOf("</VASSAL.launch.BasicModule>"));
   const add = [];   // [パス, 中身]
   let maps = 0;
   if (opts.scroll) {
@@ -152,10 +155,29 @@ async function patchVmod(file, opts) {
   }
   if (opts.dice) {
     if (/<wargamerai\.dicelog\.DiceLogger[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
-    const i = xml.lastIndexOf("</VASSAL.build.GameModule>");
+    const i = rootEnd();
     if (i < 0) throw new PatchError("invalidBuildFile");
     xml = xml.slice(0, i) + "<wargamerai.dicelog.DiceLogger/>" + xml.slice(i);
     for (const [path, bytes] of Object.entries(opts.dice)) add.push([path, bytes]);
+  }
+  if (opts.quick) {
+    if (/<wargamerai\.quickstart\.QuickStart[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.quickstart.QuickStart/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.quick)) add.push([path, bytes]);
+  }
+  // どのパッチを当てたか、モジュールの説明（ディスクリプション）の後ろに書き足す。モジュール一覧で元の版と見分けるため
+  const label = [opts.scroll && "[Scroll Stop]", opts.dice && "[Logged Dice]", opts.quick && "[Quick Start]"].filter(Boolean).join(" ");
+  const addLabel = (d) => (d.includes(label) ? d : (d ? d + " " : "") + label);
+  xml = xml.replace(/<VASSAL\.(?:build\.GameModule|launch\.BasicModule)(?=[\s>])[^>]*>/, (tag) =>
+    /\sdescription="/.test(tag) ? tag.replace(/(\sdescription=")([^"]*)"/, (m, a, d) => a + addLabel(d) + '"') : tag.replace(/^(<[^\s>]+)/, '$1 description="' + label + '"'));
+  const mdEnt = entries.find((e) => e.name === "moduledata");
+  let mdText = null;
+  if (mdEnt) {
+    const t = new TextDecoder().decode(await readEntry(file, mdEnt));
+    mdText = /<description\/>/.test(t) ? t.replace(/<description\/>/, "<description>" + label + "</description>")
+      : t.replace(/<description>([^<]*)<\/description>/, (m, d) => "<description>" + addLabel(d) + "</description>");
   }
   const replaced = new Set();
   for (const [path, bytes] of add) {
@@ -172,8 +194,8 @@ async function patchVmod(file, opts) {
   const push = (x) => { parts.push(x); off += x.size ?? x.length; };
   for (const ent of entries) {
     const start = off;
-    if (ent === build) {
-      const u = new TextEncoder().encode(xml), c = await deflateRaw(u);
+    if (ent === build || (ent === mdEnt && mdText != null)) {
+      const u = new TextEncoder().encode(ent === build ? xml : mdText), c = await deflateRaw(u);
       const e2 = { ...ent, method: 8, crc: crc32(u), csize: c.length, usize: u.length, flags: (ent.flags & ~0x0008) | 0x0800, ...now };
       push(localHeader(e2, ent.nameBytes, new Uint8Array(0))); push(c);
       central.push(centralHeader({ ...e2, extra: new Uint8Array(0) }, start));

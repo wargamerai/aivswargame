@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VASSAL Save Launcher | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--navy:#2f4660;--warnbg:#fff3c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--navy:#9fb8d6;--warnbg:#4a3d12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.8 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:46rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+h2{font-size:1.25rem;margin:2.2rem 0 .5rem;padding-bottom:.25rem;border-bottom:2px solid var(--line)}
+h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+.dls{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.2rem 0}
+.dls a{display:inline-block;padding:.7rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+.dls a small{display:block;font-weight:400;font-size:.8rem}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.7rem 1rem;margin:.8rem 0}
+.note{background:var(--warnbg);border-radius:8px;padding:.7rem 1rem;margin:.8rem 0}
+.flow{counter-reset:s;list-style:none;padding:0}
+.flow li{counter-increment:s;position:relative;padding:.45rem .8rem .45rem 3rem;margin:.4rem 0;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.flow li::before{content:counter(s);position:absolute;left:.8rem;top:.5rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--navy);color:var(--bg);font-weight:700;text-align:center;line-height:1.6rem;font-size:.9rem}
+code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:0 .3em;font-size:.9em;word-break:break-all}
+.en{display:none}html[lang=en] .ja{display:none}html[lang=en] .en{display:revert}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../en/home-6f3c9a82.html"><span class="ja">Operations HQ へ</span><span class="en">Back to Operations HQ</span></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+
+<div class="ja">
+<h1>VASSAL セーブから起動</h1>
+<p>VASSAL のセーブファイル（.vsav）をこのアプリに落とすだけで、モジュールを探し、自分の陣営の名前とパスワードを入れて、VASSAL をそのセーブで開きます。メール対戦で相手からセーブが届くたびに、モジュールを探して開き、名前やパスワードを入れ直す手間がなくなります。<b>モジュールには一切さわりません。</b></p>
+<div class="dls">
+<a href="VASSAL-Save-Launcher-Mac.zip" download data-umami-event="savelauncher-mac">Mac 版をダウンロード<small>アプリ（zip）</small></a>
+<a href="VASSAL-Save-Launcher-Windows.zip" download data-umami-event="savelauncher-win">Windows 版をダウンロード<small>セーブを落とすファイル（zip）</small></a>
+</div>
+<p><small>どちらも VASSAL 3.8 で作りました。VASSAL に入っている Java を使うので、ほかに入れるものはありません。</small></p>
+
+<h2>何をしてくれるのか</h2>
+<ol class="flow">
+<li><b>モジュールを探します。</b>セーブにはモジュールの名前と版が書いてあります。VASSAL のモジュール一覧に登録してあるモジュール、セーブと同じフォルダ、その1つ上のフォルダから、同じ名前のモジュールを探します。同じ版があればそれを使います。</li>
+<li><b>自分の陣営を選びます。</b>セーブには、どの陣営にだれが入っているか（陣営・名前・パスワード）が書いてあります。初めてのゲームでは「このセーブで、あなたはどの陣営ですか？」と1回だけ聞きます。選ぶと、その陣営の名前とパスワードを、そのモジュール用の VASSAL の設定に入れます。</li>
+<li><b>VASSAL を開きます。</b>VASSAL をそのモジュールとセーブで起動します。名前とパスワードが合っているので、VASSAL は自動であなたの陣営にします。</li>
+</ol>
+<p>2回目からは、何も聞かずに起動まで進みます。自分で保存したセーブや、前に自分の陣営で開いたゲームなら、1回目から何も聞きません。</p>
+
+<h2>入れ方と使い方（Mac）</h2>
+<ol>
+<li>Mac 版の zip をダウンロードして開くと、「VASSAL Save Launcher」というアプリが出てきます。好きな場所に置きます（「アプリケーション」フォルダや、Dock に入れておくと便利です）。</li>
+<li>初めて開くときは、Mac が「開発元を確認できません」と止めることがあります。そのときは、アプリを<b>右クリック →「開く」→「開く」</b>と押してください。一度開けば、次からは止まりません。</li>
+<li>セーブファイルを、アプリのアイコンに落とします。Dock のアイコンに落としても動きます。</li>
+</ol>
+<p>VASSAL は「アプリケーション」フォルダにあるものを使います。別の場所にあるときは、Spotlight で探します。</p>
+
+<h2>入れ方と使い方（Windows）</h2>
+<ol>
+<li>Windows 版の zip をダウンロードし、右クリック →「すべて展開」で展開します。「VASSAL Save Launcher」というフォルダが出てきます。好きな場所に置きます（デスクトップに置くと、セーブを落としやすくなります）。中のファイルは同じフォルダに置いたままにしてください。</li>
+<li>セーブファイルを、フォルダの中の <code>VASSAL-Save-Launcher.bat</code> の上に落とします。黒い窓が一瞬出て、VASSAL が開きます。</li>
+<li>Windows が「発行元を確認できません」と警告することがあります。そのときは「詳細情報」→「実行」を押してください。</li>
+</ol>
+<p>VASSAL は <code>C:\Program Files\VASSAL-3.8.x</code> などにあるものを探し、何本か入っていればいちばん新しいものを使います。別の場所に入れているときは、フォルダの中に <code>vassal-path.txt</code> というファイルを作り、VASSAL.exe のあるフォルダ（例：<code>D:\Games\VASSAL-3.8.3</code>）を1行だけ書いてください。インストールしないで使う版の VASSAL にも対応しています。</p>
+<div class="note">Windows 版は、VASSAL のソースでフォルダの並びを確かめて作りましたが、まだ実際の Windows で十分に試せていません。うまく動かないときは、Operations HQ の掲示板で教えてください。</div>
+
+<h2>聞かれるのはどんなときか</h2>
+<h3>「あなたはどの陣営ですか？」</h3>
+<p>セーブの陣営一覧に、いまの VASSAL の設定と同じ名前・パスワードの人がいないときに聞きます。相手から初めてセーブが届いたときや、別のパソコンで初めて開くときです。選ぶと設定が書き換わるので、次からは聞きません。どの陣営でもない（観戦する、選び直したい）ときは「どれでもない」を選ぶと、設定を変えずに開きます。</p>
+<h3>「どれで開きますか？」</h3>
+<p>同じ名前のモジュールが何本も見つかったときに聞きます。たとえば、元のモジュールと、ズルズル防止パッチなどを当てたモジュールの両方があるときです。選んだものは次から使います。</p>
+<h3>モジュールを選ぶ画面</h3>
+<p>モジュールが見つからないときに出ます。そのモジュール（.vmod）を選ぶと、次からはそれを使います。</p>
+<p>選んだモジュールの控えは、ユーザーフォルダの <code>.wargamerai-savelauncher</code> フォルダにあります。消すと、また聞くようになります。</p>
+
+<h2>気をつけること</h2>
+<ul>
+<li><b>パスワードについて。</b>VASSAL は、陣営のパスワードを暗号化せずにセーブに書き込んでいます。このアプリはそれを読んでいるだけですが、裏を返すと、セーブを渡した相手にもパスワードが読めます。ふだん使っている大事なパスワードは、VASSAL では使わないでください。</li>
+<li><b>相手の陣営は選ばないでください。</b>選ぶと、その陣営の人として開いてしまいます。</li>
+<li>VASSAL 3.8 で作りました。とても古いセーブ（モジュール名が書かれていないもの）は開けません。</li>
+<li>モジュールの中身は変えません。<a href="../quickstart/index.html">すぐ始めるパッチ</a>や<a href="../dicelog/patch.html">不正防止ダイス</a>を当てたモジュールでも、そのまま使えます。</li>
+</ul>
+<p>くわしい説明は「<a href="../vassal-tools/guide.html?lang=ja#ja-launcher">VASSAL の道具の説明</a>」にもあります。</p>
+</div>
+
+<div class="en">
+<h1>VASSAL Save Launcher</h1>
+<p>Drop a VASSAL saved game (.vsav) onto this app and it finds the module, fills in your side's name and password, and opens VASSAL with that saved game. No more hunting for the module and retyping your name and password every time a PBEM turn arrives. <b>Modules are never changed.</b></p>
+<div class="dls">
+<a href="VASSAL-Save-Launcher-Mac.zip" download data-umami-event="savelauncher-mac">Download for Mac<small>App (zip)</small></a>
+<a href="VASSAL-Save-Launcher-Windows.zip" download data-umami-event="savelauncher-win">Download for Windows<small>Drop-on file (zip)</small></a>
+</div>
+<p><small>Made for VASSAL 3.8. It uses the Java that comes with VASSAL, so there is nothing else to install.</small></p>
+
+<h2>What it does</h2>
+<ol class="flow">
+<li><b>Finds the module.</b> A saved game records its module's name and version. The launcher looks for a module with that name among the modules registered in VASSAL, in the saved game's folder, and in the folder above it. A module with the same version is preferred.</li>
+<li><b>Picks your side.</b> A saved game also records who is on which side (side, name and password). For a new game you are asked once, "Which side are you in this game?" Your choice puts that side's name and password into VASSAL's settings for that module.</li>
+<li><b>Opens VASSAL.</b> VASSAL starts with that module and saved game. Because the name and password match, VASSAL puts you on your side automatically.</li>
+</ol>
+<p>From then on it goes straight to VASSAL without asking anything. For a game you saved yourself, or one you have already opened as your side, it doesn't ask even the first time.</p>
+
+<h2>Setup and use (Mac)</h2>
+<ol>
+<li>Download the Mac zip and open it to get the "VASSAL Save Launcher" app. Put it anywhere (the Applications folder or the Dock is handy).</li>
+<li>The first time, macOS may refuse to open it because the developer can't be verified. <b>Right-click the app → Open → Open.</b> After that it opens normally.</li>
+<li>Drop a saved game onto the app's icon. Dropping onto its Dock icon works too.</li>
+</ol>
+<p>It uses VASSAL in the Applications folder, or finds it with Spotlight if it's elsewhere.</p>
+
+<h2>Setup and use (Windows)</h2>
+<ol>
+<li>Download the Windows zip, right-click it and choose "Extract All". You get a "VASSAL Save Launcher" folder. Put it anywhere (the desktop makes dropping easy). Keep the files in it together.</li>
+<li>Drop a saved game onto <code>VASSAL-Save-Launcher.bat</code> in that folder. A black window flashes and VASSAL opens.</li>
+<li>Windows may warn about an unknown publisher. Choose "More info" → "Run anyway".</li>
+</ol>
+<p>It looks for VASSAL in folders such as <code>C:\Program Files\VASSAL-3.8.x</code> and uses the newest one. If VASSAL is somewhere else, create <code>vassal-path.txt</code> in the folder with one line: the folder that holds VASSAL.exe (for example <code>D:\Games\VASSAL-3.8.3</code>). The no-install version of VASSAL is supported too.</p>
+<div class="note">The Windows version was built after checking VASSAL's folder layout in its source code, but it hasn't been tested much on real Windows yet. If it doesn't work, please tell me on the Operations HQ board.</div>
+
+<h2>When you are asked something</h2>
+<h3>"Which side are you in this game?"</h3>
+<p>Asked when nobody in the saved game's player list has the name and password currently in your VASSAL settings: the first save from a new opponent, or the first time on another computer. Your choice updates the settings, so you won't be asked again. If you're on no side (watching, or want to choose in VASSAL), pick "None of these" to open without changing anything.</p>
+<h3>"Which one should open?"</h3>
+<p>Asked when several copies of the module are found, for example the original and a copy patched with the Scroll Stop Patch. Your choice is used from then on.</p>
+<h3>A window for choosing the module</h3>
+<p>Appears when the module can't be found. Choose the module (.vmod) and it is used from then on.</p>
+<p>Remembered module choices are kept in the <code>.wargamerai-savelauncher</code> folder in your user folder. Delete it to be asked again.</p>
+
+<h2>Cautions</h2>
+<ul>
+<li><b>About passwords.</b> VASSAL stores side passwords unencrypted in saved games. This launcher only reads them, but it also means anyone you send a save to can read them. Don't use an important password in VASSAL.</li>
+<li><b>Don't pick your opponent's side.</b> You would open the game as them.</li>
+<li>Made for VASSAL 3.8. Very old saved games that don't name their module can't be opened.</li>
+<li>Modules are not changed, so it works with modules patched with the <a href="../quickstart/index.html?lang=en">Quick Start Patch</a> or <a href="../dicelog/patch.html?lang=en">Logged Dice</a>.</li>
+</ul>
+<p>See also the <a href="../vassal-tools/guide.html?lang=en#en-launcher">VASSAL tools guide</a>.</p>
+</div>
+</main>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search).get("lang");
+  const lang = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+  document.documentElement.lang = lang;
+  document.title = (lang === "ja" ? "VASSAL セーブから起動" : "VASSAL Save Launcher") + " | Operations HQ";
+  document.querySelectorAll("[data-l]").forEach(a => a.setAttribute("aria-current", String(a.dataset.l === lang)));
+})();
+</script>
+</body>
+</html>
