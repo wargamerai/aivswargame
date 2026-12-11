@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VASSAL Scroll Stop Patch | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--bad:#a3261b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--bad:#ff8f80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.75 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:44rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+#drop{display:block;margin:1.4rem 0;padding:2rem 1rem;border:2px dashed var(--line);border-radius:12px;background:var(--paper);text-align:center;cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop b{display:block;font-size:1.1rem}
+#status{min-height:1.75rem}
+#status.bad{color:var(--bad);font-weight:700}
+#dl{display:inline-block;margin-top:.6rem;padding:.6rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+#dl[hidden]{display:none}
+ol{padding-left:1.3rem}
+small{color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../" id="home"></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+<h1 data-t="title"></h1>
+<p data-t="lead"></p>
+<label id="drop"><input id="file" type="file" accept=".vmod" hidden><b data-t="drop"></b><small data-t="dropNote"></small></label>
+<p id="status" role="status"></p>
+<a id="dl" hidden></a>
+<h2 data-t="howH"></h2>
+<ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+<h2 data-t="noteH"></h2>
+<ul><li data-t="note1"></li><li data-t="note3"></li></ul>
+</main>
+<script>
+// ズルズル防止パッチ（ブラウザ版）の中身。Mac 版と同じ書き換えをする：
+//   buildFile(.xml) の <VASSAL.build.module.Map> を <vassaladdons.scrollstop.StableDragMap> に替え、
+//   vassaladdons/scrollstop/StableDragMap.class を足す。ほかのファイルは圧縮されたまま写す（大きなモジュールでも軽い）。
+const SS_CLASS_PATH = "vassaladdons/scrollstop/StableDragMap.class";
+const SS_NEW = "vassaladdons.scrollstop.StableDragMap";
+const SS_OLD_NAMES = ["vassaladdons.scrollstop.StableDragMap", "gj73.StableDragMap"];
+
+class PatchError extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail; } }
+
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+async function inflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+async function deflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); }
+
+// zip の目次（セントラルディレクトリ）を読む
+async function readCentral(file) {
+  const tailLen = Math.min(file.size, 65557);
+  const tail = new Uint8Array(await file.slice(file.size - tailLen).arrayBuffer());
+  const dv = new DataView(tail.buffer);
+  let e = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new PatchError("notZip");
+  const count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
+  if (count === 0xffff || cdOff === 0xffffffff) throw new PatchError("zip64");
+  const cd = new Uint8Array(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const cv = new DataView(cd.buffer);
+  const entries = [];
+  for (let p = 0, k = 0; k < count; k++) {
+    if (cv.getUint32(p, true) !== 0x02014b50) throw new PatchError("badZip");
+    const nlen = cv.getUint16(p + 28, true), xlen = cv.getUint16(p + 30, true), clen = cv.getUint16(p + 32, true);
+    entries.push({
+      vMade: cv.getUint16(p + 4, true), vNeed: cv.getUint16(p + 6, true), flags: cv.getUint16(p + 8, true),
+      method: cv.getUint16(p + 10, true), time: cv.getUint16(p + 12, true), date: cv.getUint16(p + 14, true),
+      crc: cv.getUint32(p + 16, true), csize: cv.getUint32(p + 20, true), usize: cv.getUint32(p + 24, true),
+      intAttr: cv.getUint16(p + 36, true), extAttr: cv.getUint32(p + 38, true), off: cv.getUint32(p + 42, true),
+      nameBytes: cd.slice(p + 46, p + 46 + nlen), extra: cd.slice(p + 46 + nlen, p + 46 + nlen + xlen),
+      comment: cd.slice(p + 46 + nlen + xlen, p + 46 + nlen + xlen + clen),
+    });
+    entries[entries.length - 1].name = new TextDecoder().decode(entries[entries.length - 1].nameBytes);
+    p += 46 + nlen + xlen + clen;
+  }
+  return entries;
+}
+
+async function dataStart(file, ent) {
+  const h = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
+  if (h.getUint32(0, true) !== 0x04034b50) throw new PatchError("badZip");
+  return ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+}
+
+async function readEntry(file, ent) {
+  const s = await dataStart(file, ent);
+  const raw = new Uint8Array(await file.slice(s, s + ent.csize).arrayBuffer());
+  if (ent.method === 0) return raw;
+  if (ent.method === 8) return inflateRaw(raw);
+  throw new PatchError("badZip");
+}
+
+// コメント・CDATA・処理命令の外にある Map のタグだけを替える（Mac 版と同じ）
+function rewriteBuild(xml) {
+  const re = /(?:<!--[\s\S]*?-->)|(?:<!\[CDATA\[[\s\S]*?\]\]>)|(?:<\?[\s\S]*?\?>)|(<\/?)(VASSAL\.build\.module\.Map)(?=[\s\/>])/g;
+  let n = 0;
+  const out = xml.replace(re, (m, open, tag) => { if (!tag) return m; n++; return open + SS_NEW; });
+  return { out, n };
+}
+
+function localHeader(ent, nameBytes, extra) {
+  const b = new Uint8Array(30 + nameBytes.length + extra.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x04034b50, true); v.setUint16(4, ent.vNeed, true); v.setUint16(6, ent.flags & ~0x0008, true);
+  v.setUint16(8, ent.method, true); v.setUint16(10, ent.time, true); v.setUint16(12, ent.date, true);
+  v.setUint32(14, ent.crc, true); v.setUint32(18, ent.csize, true); v.setUint32(22, ent.usize, true);
+  v.setUint16(26, nameBytes.length, true); v.setUint16(28, extra.length, true);
+  b.set(nameBytes, 30); b.set(extra, 30 + nameBytes.length);
+  return b;
+}
+function centralHeader(ent, off) {
+  const b = new Uint8Array(46 + ent.nameBytes.length + ent.extra.length + ent.comment.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x02014b50, true); v.setUint16(4, ent.vMade, true); v.setUint16(6, ent.vNeed, true);
+  v.setUint16(8, ent.flags & ~0x0008, true); v.setUint16(10, ent.method, true); v.setUint16(12, ent.time, true);
+  v.setUint16(14, ent.date, true); v.setUint32(16, ent.crc, true); v.setUint32(20, ent.csize, true); v.setUint32(24, ent.usize, true);
+  v.setUint16(28, ent.nameBytes.length, true); v.setUint16(30, ent.extra.length, true); v.setUint16(32, ent.comment.length, true);
+  v.setUint16(36, ent.intAttr, true); v.setUint32(38, ent.extAttr, true); v.setUint32(42, off, true);
+  b.set(ent.nameBytes, 46); b.set(ent.extra, 46 + ent.nameBytes.length); b.set(ent.comment, 46 + ent.nameBytes.length + ent.extra.length);
+  return b;
+}
+function dosTime(d) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+
+// file（.vmod）→ { blob, maps }
+//   opts.scroll = StableDragMap.class の中身（ズルズル防止を当てるとき）
+//   opts.dice   = { "wargamerai/dicelog/….class": 中身, … }（記録つきダイスを組み込むとき）
+// 互換のため、2つめの引数に Uint8Array を渡したらズルズル防止だけを当てる
+async function patchVmod(file, opts) {
+  if (opts instanceof Uint8Array) opts = { scroll: opts };
+  const entries = await readCentral(file);
+  const build = entries.find((e) => e.name === "buildFile.xml") || entries.find((e) => e.name === "buildFile");
+  if (!build) throw new PatchError("invalidBuildFile");
+  let xml = new TextDecoder("utf-8", { fatal: false }).decode(await readEntry(file, build));
+  if (!/<VASSAL\.build\.GameModule[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
+  const add = [];   // [パス, 中身]
+  let maps = 0;
+  if (opts.scroll) {
+    if (SS_OLD_NAMES.some((n) => new RegExp("<" + n.replace(/\./g, "\\.") + "[\\s/>]").test(xml))) throw new PatchError("alreadyPatched");
+    const r = rewriteBuild(xml);
+    if (!r.n) throw new PatchError("noStandardMap");
+    xml = r.out; maps = r.n;
+    add.push([SS_CLASS_PATH, opts.scroll]);
+  }
+  if (opts.dice) {
+    if (/<wargamerai\.dicelog\.DiceLogger[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = xml.lastIndexOf("</VASSAL.build.GameModule>");
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.dicelog.DiceLogger/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.dice)) add.push([path, bytes]);
+  }
+  const replaced = new Set();
+  for (const [path, bytes] of add) {
+    const ex = entries.find((e) => e.name === path);
+    if (!ex) continue;
+    const cur = await readEntry(file, ex);
+    if (cur.length !== bytes.length || cur.some((b, i) => b !== bytes[i])) throw new PatchError("classConflict");
+    replaced.add(ex);
+  }
+
+  const now = dosTime(new Date());
+  const parts = [], central = [];
+  let off = 0;
+  const push = (x) => { parts.push(x); off += x.size ?? x.length; };
+  for (const ent of entries) {
+    const start = off;
+    if (ent === build) {
+      const u = new TextEncoder().encode(xml), c = await deflateRaw(u);
+      const e2 = { ...ent, method: 8, crc: crc32(u), csize: c.length, usize: u.length, flags: (ent.flags & ~0x0008) | 0x0800, ...now };
+      push(localHeader(e2, ent.nameBytes, new Uint8Array(0))); push(c);
+      central.push(centralHeader({ ...e2, extra: new Uint8Array(0) }, start));
+    } else if (replaced.has(ent)) {
+      continue;
+    } else {
+      const s = await dataStart(file, ent);
+      push(localHeader(ent, ent.nameBytes, new Uint8Array(0))); push(file.slice(s, s + ent.csize));
+      central.push(centralHeader({ ...ent, extra: new Uint8Array(0) }, start));
+    }
+  }
+  for (const [path, bytes] of add) {
+    const start = off, nb = new TextEncoder().encode(path), c = await deflateRaw(bytes);
+    const e2 = { vMade: 20, vNeed: 20, flags: 0x0800, method: 8, crc: crc32(bytes), csize: c.length, usize: bytes.length, intAttr: 0, extAttr: 0, nameBytes: nb, extra: new Uint8Array(0), comment: new Uint8Array(0), ...now };
+    push(localHeader(e2, nb, new Uint8Array(0))); push(c);
+    central.push(centralHeader(e2, start));
+  }
+  const cdStart = off;
+  let cdSize = 0;
+  for (const c of central) { parts.push(c); cdSize += c.length; }
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, cdStart, true);
+  parts.push(end);
+  if (cdStart + cdSize > 0xffffffff) throw new PatchError("zip64");
+  return { blob: new Blob(parts, { type: "application/zip" }), maps };
+}
+
+
+const CLASS_BYTES = Uint8Array.from(atob("yv66vgAAAD0ArwoAAgADBwAEDAAFAAYBABdWQVNTQUwvYnVpbGQvbW9kdWxlL01hcAEABjxpbml0PgEAAygpVgoACAAJBwAKDAALAAwBABpWQVNTQUwvY291bnRlcnMvRHJhZ0J1ZmZlcgEACWdldEJ1ZmZlcgEAHigpTFZBU1NBTC9jb3VudGVycy9EcmFnQnVmZmVyOwoADgAPBwAQDAARABIBABpqYXZheC9zd2luZy9Td2luZ1V0aWxpdGllcwEAEWlzTGVmdE1vdXNlQnV0dG9uAQAeKExqYXZhL2F3dC9ldmVudC9Nb3VzZUV2ZW50OylaCgAIABQMABUAFgEAB2lzRW1wdHkBAAMoKVoKAAgAGAwAGQAaAQAKZ2V0RnJvbU1hcAEAGygpTFZBU1NBTC9idWlsZC9tb2R1bGUvTWFwOwoAHAAdBwAeDAAfAAYBACV2YXNzYWxhZGRvbnMvc2Nyb2xsc3RvcC9TdGFibGVEcmFnTWFwAQAKbG9ja1Njcm9sbAoAAgAhDAAiACMBAAxtb3VzZURyYWdnZWQBAB4oTGphdmEvYXd0L2V2ZW50L01vdXNlRXZlbnQ7KVYJABwAJQwAJgAnAQARcmVsZWFzZVNjcm9sbExvY2sBABRMamF2YS9sYW5nL1J1bm5hYmxlOwoAAgApDAAqACsBAAxzY3JvbGxBdEVkZ2UBABQoTGphdmEvYXd0L1BvaW50O0kpVgoAHAAtDAAuAC8BABBsb2NrRm9yUGllY2VEcmFnAQAlKExqYXZhL2F3dC9kbmQvRHJvcFRhcmdldERyYWdFdmVudDspVgkAHAAxDAAyADMBAAhzY3JvbGxlcgEAE0xqYXZheC9zd2luZy9UaW1lcjsKADUANgcANwwAOAAGAQARamF2YXgvc3dpbmcvVGltZXIBAARzdG9wCgACADoMADsAPAEACGRyYWdFeGl0AQAhKExqYXZhL2F3dC9kbmQvRHJvcFRhcmdldEV2ZW50OylWCgAcAD4MAD8ABgEADHVubG9ja1Njcm9sbAoAAgBBDABCAEMBAARkcm9wAQAlKExqYXZhL2F3dC9kbmQvRHJvcFRhcmdldERyb3BFdmVudDspVgoAAgBFDABGACMBAA1tb3VzZVJlbGVhc2VkCQBIAEkHAEoMAEsATAEAIGphdmEvYXd0L2RhdGF0cmFuc2Zlci9EYXRhRmxhdm9yAQAMc3RyaW5nRmxhdm9yAQAiTGphdmEvYXd0L2RhdGF0cmFuc2Zlci9EYXRhRmxhdm9yOwoATgBPBwBQDABRAFIBACBqYXZhL2F3dC9kbmQvRHJvcFRhcmdldERyYWdFdmVudAEAFWlzRGF0YUZsYXZvclN1cHBvcnRlZAEAJShMamF2YS9hd3QvZGF0YXRyYW5zZmVyL0RhdGFGbGF2b3I7KVoJAEgAVAwAVQBMAQASamF2YUZpbGVMaXN0Rmxhdm9yCgBOAFcMAFgAWQEAD2dldFRyYW5zZmVyYWJsZQEAJigpTGphdmEvYXd0L2RhdGF0cmFuc2Zlci9UcmFuc2ZlcmFibGU7CgAcAFsMAFwAXQEADmlzTm90UGllY2VEcmFnAQAnKExqYXZhL2F3dC9kYXRhdHJhbnNmZXIvVHJhbnNmZXJhYmxlOylaCQAcAF8MAGAAYQEABnNjcm9sbAEAGUxqYXZheC9zd2luZy9KU2Nyb2xsUGFuZTsKAGMAZAcAZQwAZgBnAQAXamF2YXgvc3dpbmcvSlNjcm9sbFBhbmUBAAtnZXRWaWV3cG9ydAEAGSgpTGphdmF4L3N3aW5nL0pWaWV3cG9ydDsKAGkAagcAawwAbABtAQAVamF2YXgvc3dpbmcvSlZpZXdwb3J0AQAPZ2V0Vmlld1Bvc2l0aW9uAQASKClMamF2YS9hd3QvUG9pbnQ7EgAAAG8MAHAAcQEADHN0YXRlQ2hhbmdlZAEASyhMamF2YS9hd3QvUG9pbnQ7TGphdmF4L3N3aW5nL0pWaWV3cG9ydDspTGphdmF4L3N3aW5nL2V2ZW50L0NoYW5nZUxpc3RlbmVyOwoAaQBzDAB0AHUBABFhZGRDaGFuZ2VMaXN0ZW5lcgEAJShMamF2YXgvc3dpbmcvZXZlbnQvQ2hhbmdlTGlzdGVuZXI7KVYSAAEAdwwAeAB5AQADcnVuAQBPKExqYXZheC9zd2luZy9KVmlld3BvcnQ7TGphdmF4L3N3aW5nL2V2ZW50L0NoYW5nZUxpc3RlbmVyOylMamF2YS9sYW5nL1J1bm5hYmxlOwsAewB8BwB9DAB4AAYBABJqYXZhL2xhbmcvUnVubmFibGUKAGkAfwwAgAB1AQAUcmVtb3ZlQ2hhbmdlTGlzdGVuZXIKAIIAgwcAhAwAhQCGAQAOamF2YS9hd3QvUG9pbnQBAAZlcXVhbHMBABUoTGphdmEvbGFuZy9PYmplY3Q7KVoKAGkAiAwAiQCKAQAPc2V0Vmlld1Bvc2l0aW9uAQATKExqYXZhL2F3dC9Qb2ludDspVgEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBAA1TdGFja01hcFRhYmxlAQAJZHJhZ0VudGVyAQAIZHJhZ092ZXIHAJEBABNqYXZhL2xhbmcvVGhyb3dhYmxlAQATbGFtYmRhJGxvY2tTY3JvbGwkMQEAPChMamF2YXgvc3dpbmcvSlZpZXdwb3J0O0xqYXZheC9zd2luZy9ldmVudC9DaGFuZ2VMaXN0ZW5lcjspVgEAE2xhbWJkYSRsb2NrU2Nyb2xsJDABAEkoTGphdmEvYXd0L1BvaW50O0xqYXZheC9zd2luZy9KVmlld3BvcnQ7TGphdmF4L3N3aW5nL2V2ZW50L0NoYW5nZUV2ZW50OylWAQAKU291cmNlRmlsZQEAElN0YWJsZURyYWdNYXAuamF2YQEAEEJvb3RzdHJhcE1ldGhvZHMQAJoBACIoTGphdmF4L3N3aW5nL2V2ZW50L0NoYW5nZUV2ZW50OylWDwYAnAoAHACdDACUAJUQAAYPBgCgCgAcAKEMAJIAkw8GAKMKAKQApQcApgwApwCoAQAiamF2YS9sYW5nL2ludm9rZS9MYW1iZGFNZXRhZmFjdG9yeQEAC21ldGFmYWN0b3J5AQDMKExqYXZhL2xhbmcvaW52b2tlL01ldGhvZEhhbmRsZXMkTG9va3VwO0xqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvaW52b2tlL01ldGhvZFR5cGU7TGphdmEvbGFuZy9pbnZva2UvTWV0aG9kVHlwZTtMamF2YS9sYW5nL2ludm9rZS9NZXRob2RIYW5kbGU7TGphdmEvbGFuZy9pbnZva2UvTWV0aG9kVHlwZTspTGphdmEvbGFuZy9pbnZva2UvQ2FsbFNpdGU7AQAMSW5uZXJDbGFzc2VzBwCrAQAlamF2YS9sYW5nL2ludm9rZS9NZXRob2RIYW5kbGVzJExvb2t1cAcArQEAHmphdmEvbGFuZy9pbnZva2UvTWV0aG9kSGFuZGxlcwEABkxvb2t1cAAxABwAAgAAAAEAAgAmACcAAAANAAEABQAGAAEAiwAAAB0AAQABAAAABSq3AAGxAAAAAQCMAAAABgABAAAADwABACIAIwABAIsAAABaAAIAAwAAACS4AAdNK7gADZkAFiy2ABOaAA8stgAXKqYAByq2ABsqK7cAILEAAAACAIwAAAAWAAUAAAATAAQAFAAaABUAHgAXACMAGACNAAAACAAB/AAeBwAIAAEAKgArAAEAiwAAADMAAwADAAAADiq0ACTHAAkqKxy3ACixAAAAAgCMAAAACgACAAAAGwANABwAjQAAAAMAAQ0AAQCOAC8AAQCLAAAAIgACAAIAAAAGKiu2ACyxAAAAAQCMAAAACgACAAAAHwAFACAAAQCPAC8AAQCLAAAALQACAAIAAAANKrQAMLYANCortgAssQAAAAEAjAAAAA4AAwAAACMABwAkAAwAJQABADsAPAABAIsAAABVAAIAAwAAABQqK7cAOSq2AD2nAApNKrYAPSy/sQABAAAABQAMAAAAAgCMAAAAGgAGAAAAKQAFACsACQAsAAwAKwARACwAEwAtAI0AAAAHAAJMBwCQBgABAEIAQwABAIsAAABVAAIAAwAAABQqK7cAQCq2AD2nAApNKrYAPSy/sQABAAAABQAMAAAAAgCMAAAAGgAGAAAAMQAFADMACQA0AAwAMwARADQAEwA1AI0AAAAHAAJMBwCQBgABAEYAIwABAIsAAABVAAIAAwAAABQqK7cARCq2AD2nAApNKrYAPSy/sQABAAAABQAMAAAAAgCMAAAAGgAGAAAAOQAFADsACQA8AAwAOwARADwAEwA9AI0AAAAHAAJMBwCQBgACAC4ALwABAIsAAABcAAIAAgAAACsqtAAkxwAmK7IAR7YATZkAHCuyAFO2AE2aABIqK7YAVrYAWpoAByq2ABuxAAAAAgCMAAAAFgAFAAAAQAAVAEEAHQBCACYAQwAqAEUAjQAAAAMAASoAAgAfAAYAAQCLAAAAegADAAQAAAA8KrQAMLYANCq0ACTHAAoqtABexwAEsSq0AF62AGJMK7YAaE0sK7oAbgAATisttgByKistugB2AAC1ACSxAAAAAgCMAAAAIgAIAAAASAAHAEkAFgBLAB4ATAAjAE4AKwBRADAAUgA7AFMAjQAAAAQAAhUAAAIAPwAGAAEAiwAAAEQAAgABAAAAFyq0ACTHAASxKrQAJLkAegEAKgG1ACSxAAAAAgCMAAAAEgAEAAAAVgAIAFcAEQBYABYAWQCNAAAAAwABCBAKAJIAkwABAIsAAAAeAAIAAgAAAAYqK7YAfrEAAAABAIwAAAAGAAEAAABSEAoAlACVAAEAiwAAADYAAgADAAAAESortgBotgCBmgAIKyq2AIexAAAAAgCMAAAACgACAAAATwAQAFAAjQAAAAMAARAAAwCWAAAAAgCXAJgAAAAWAAIAogADAJkAmwCZAKIAAwCeAJ8AngCpAAAACgABAKoArACuABk="), (c) => c.charCodeAt(0));
+const qs = new URLSearchParams(location.search).get("lang");
+const LANG = qs === "ja" || qs === "en" ? qs : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const T = {
+  ja: {
+    home: "Operations HQ へ", title: "VASSAL ズルズル防止パッチ",
+    lead: "駒をドラッグしている間に、地図が勝手にスクロールするのを防ぎます。VASSALのモジュール（.vmod）を選ぶと、パッチ済みのコピーをダウンロードできます。Windows・Mac・Linuxのどれでも使えます。",
+    drop: "モジュール（.vmod）をここに落とすか、押して選んでください", dropNote: "モジュールはこのブラウザの中だけで書き換えます。どこにも送りません。",
+    working: "書き換えています…", done: (n, name) => `できました。地図 ${n} 枚にパッチを当てました。「${name}」をダウンロードしてください。`,
+    dl: (name) => `${name} をダウンロード`, suffix: "_スクロール停止版",
+    err: { notZip: "VASSALのモジュール（.vmod）ではありません。", badZip: "モジュールのファイルが壊れているか、読めない形式です。", zip64: "モジュールが大きすぎて（4GB以上）書き換えられません。",
+      invalidBuildFile: "モジュールの設定ファイル（buildFile）が見つからないか、読めません。", noStandardMap: "このモジュールには、パッチを当てられる標準の地図がありません。",
+      alreadyPatched: "このモジュールは、もうパッチ済みです。", classConflict: "このモジュールには、同じ名前の別のファイルが入っていて、パッチを当てられません。", other: "書き換えられませんでした：" },
+    howH: "使い方", how1: "上の枠に、パッチを当てたいモジュール（.vmod）を落とします。",
+    how2: "「…_スクロール停止版.vmod」をダウンロードします。元のモジュールはそのまま残ります。",
+    how3: "VASSALで、ダウンロードしたモジュールを開いて遊びます。",
+    noteH: "気をつけること", note1: "対戦する二人とも、パッチ済みのモジュールを使ってください。",
+    note3: "モジュールが新しい版になったら、新しい版にもう一度パッチを当ててください。",
+  },
+  en: {
+    home: "Back to Operations HQ", title: "VASSAL Scroll Stop Patch",
+    lead: "Stops the map from scrolling by itself while you drag a piece. Choose a VASSAL module (.vmod) and download a patched copy. Works on Windows, Mac and Linux.",
+    drop: "Drop a module (.vmod) here, or click to choose one", dropNote: "The module is patched inside this browser. Nothing is uploaded.",
+    working: "Patching…", done: (n, name) => `Done. ${n} map${n === 1 ? "" : "s"} patched. Download "${name}".`,
+    dl: (name) => `Download ${name}`, suffix: "_scrollstop",
+    err: { notZip: "This is not a VASSAL module (.vmod).", badZip: "The module file is damaged or in a format that cannot be read.", zip64: "The module is too large (4 GB or more) to patch.",
+      invalidBuildFile: "The module's build file is missing or cannot be read.", noStandardMap: "This module has no standard map that can be patched.",
+      alreadyPatched: "This module is already patched.", classConflict: "This module already contains a different file with the same name, so it cannot be patched.", other: "Could not patch the module: " },
+    howH: "How to use", how1: "Drop the module (.vmod) you want to patch into the box above.",
+    how2: "Download \"…_scrollstop.vmod\". The original module is left unchanged.",
+    how3: "Open the downloaded module in VASSAL and play.",
+    noteH: "Notes", note1: "Both players should use the patched module.",
+    note3: "When the module is updated, patch the new version again.",
+  },
+}[LANG];
+document.documentElement.lang = LANG;
+document.title = T.title + " | Operations HQ";
+document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === LANG)));
+const home = document.getElementById("home"); home.textContent = T.home; home.href = "../en/home-6f3c9a82.html";
+
+const status = document.getElementById("status"), dl = document.getElementById("dl");
+let lastUrl = null;
+async function run(file) {
+  status.className = ""; status.textContent = T.working; dl.hidden = true;
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  try {
+    const { blob, maps } = await patchVmod(file, CLASS_BYTES);
+    const name = file.name.replace(/\.vmod$/i, "") + T.suffix + ".vmod";
+    lastUrl = URL.createObjectURL(blob);
+    dl.href = lastUrl; dl.download = name; dl.textContent = T.dl(name); dl.hidden = false;
+    status.textContent = T.done(maps, name);
+    dl.click();
+  } catch (e) {
+    status.className = "bad";
+    status.textContent = e instanceof PatchError ? T.err[e.code] || T.err.other + e.code : T.err.other + (e.message || e);
+  }
+}
+document.getElementById("file").addEventListener("change", (e) => e.target.files[0] && run(e.target.files[0]));
+const drop = document.getElementById("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) run(f); });
+</script>
+</body>
+</html>

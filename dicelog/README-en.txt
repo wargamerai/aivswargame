@@ -9,7 +9,11 @@ be deleted from it.
 The result is computed from the log key and the time stamp that the server assigns, so the
 player who rolls cannot pick the result.
 
-HOW TO INSTALL
+HOW TO INSTALL (two ways - use one)
+A. Build it into a module (easiest)
+   Drop a module (.vmod) on https://wargamerai.github.io/aivswargame/dicelog/patch.html?lang=en
+   and download "..._logged-dice.vmod". Open that module in VASSAL and play.
+B. Add it as an extension
 1. In the VASSAL Module Manager, right-click the module and choose "Add Extension...".
 2. Select "DiceLog.vmdx". It appears under the module as an active extension.
 3. Start the game as usual and press the module's dice buttons.
@@ -27,7 +31,7 @@ HOW TO USE
 - If you are offline, the roll cannot be logged, so no dice are rolled.
 
 CHECKING YOUR OPPONENT'S ROLLS
-Open https://peasant-homepage.web.app/dicelog/check.html?lang=en and enter the game ID
+Open https://wargamerai.github.io/aivswargame/dicelog/check.html?lang=en and enter the game ID
 (the 8 characters after "game" in the chat line). Every roll made in that game is listed.
 - The same roll number appears more than once -> someone may have reloaded an older save
   and rolled again (shown in red).
