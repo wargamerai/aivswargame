@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ダイス記録の確認</title>
+<title>Dice Log Check</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f4ef;--paper:#fff;--ink:#1d1b18;--sub:#6b645a;--line:#ddd5c6;--bad:#b3261e;--badbg:#fde4e1;--ok:#1f6f3d}
 @media (prefers-color-scheme:dark){:root{--bg:#16181d;--paper:#1f222a;--ink:#ece7dc;--sub:#a49d90;--line:#343844;--badbg:#4a1d1a}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Noto Sans JP",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px 16px}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 h1{font-size:22px;margin:0 0 4px}
+.lang a{color:var(--sub);margin-left:8px}
+.lang a[aria-current=true]{color:var(--ink);font-weight:700;text-decoration:none}
 p.lead{color:var(--sub);margin:0 0 16px}
 form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);min-width:12em}
@@ -29,15 +32,55 @@ small{color:var(--sub)}
 </head>
 <body>
 <main>
-<h1>ダイス記録の確認</h1>
-<p class="lead">記録つきダイス（VASSAL 拡張）で振った目は、すべてここに残ります（消したり書き換えたりはできません）。チャットに出ているゲームIDを入れてください。</p>
-<form id="f"><input id="g" placeholder="ゲームID（例：k7m2xq9p）" autocomplete="off" required><button>確かめる</button></form>
+<div class="top"><h1 data-t="title"></h1><nav class="lang"><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+<p class="lead" data-t="lead"></p>
+<form id="f"><input id="g" autocomplete="off" required><button data-t="check"></button></form>
 <div id="summary" hidden></div>
-<div class="wrap"><table id="t" hidden><thead><tr><th>回目</th><th>時刻</th><th>陣営・プレイヤー</th><th>ダイス</th><th>出目</th><th>何の判定か</th><th>セーブファイル</th><th>記録番号</th></tr></thead><tbody></tbody></table></div>
+<div class="wrap"><table id="t" hidden><thead><tr><th data-t="hN"></th><th data-t="hTime"></th><th data-t="hWho"></th><th data-t="hDice"></th><th data-t="hResult"></th><th data-t="hReason"></th><th data-t="hFile"></th><th data-t="hKey"></th></tr></thead><tbody></tbody></table></div>
 </main>
 <script>
 const DB = "https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app";
 const $ = (id) => document.getElementById(id);
+
+// ---- 言語（?lang=ja / ?lang=en。なければブラウザの言語）----
+const qLang = new URLSearchParams(location.search).get("lang");
+const LANG = qLang === "ja" || qLang === "en" ? qLang : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const T = {
+  ja: {
+    title: "ダイス記録の確認",
+    lead: "記録つきダイス（VASSAL のエクステンション）で振った目は、すべてここに残ります。1回分だけ消したり書き換えたりはできません。チャットに出ているゲームIDを入れてください。記録は、そのゲームで最後に振ってから7日たつと丸ごと消えます。",
+    placeholder: "ゲームID（例：k7m2xq9p）", check: "確かめる",
+    hN: "回目", hTime: "時刻", hWho: "陣営・プレイヤー", hDice: "ダイス", hResult: "出目", hReason: "何の判定か", hFile: "セーブファイル", hKey: "記録番号",
+    loading: "読み込み中…", badId: "ゲームIDは英小文字と数字の8文字です。", loadErr: "読み込めませんでした：", none: "このゲームIDの記録はありません（最後に振ってから7日たって消えた可能性もあります）。",
+    special: (i, f) => `${i}個目：${f}番目の面`, total: (n) => `（合計 ${n}）`, sep: "、",
+    count: (n, max) => `全部で ${n} 回振っています（1〜${max} 回目）。`,
+    dup: (list) => `⚠ 同じ回目が2回以上あります：${list} 回目。古いセーブを読み直して振り直した可能性があります（赤い行）。`,
+    noDup: "同じ回目の振り直しはありません。",
+    missing: (list) => `記録のない回目：${list}（記録に失敗して振らなかった回か、7日以上あいて消えた回です）`,
+    compare: "チャットに出た「○回目・記録番号」と、この表を見比べてください。チャットにない行があれば、見せていないダイスがあります。",
+    locale: "ja-JP",
+  },
+  en: {
+    title: "Dice Log Check",
+    lead: "Every roll made with Logged Dice (a VASSAL extension) is stored here. Single rolls cannot be deleted or edited. Enter the game ID shown in the chat. A game's log is deleted 7 days after its last roll.",
+    placeholder: "Game ID (e.g. k7m2xq9p)", check: "Check",
+    hN: "Roll #", hTime: "Time", hWho: "Side / player", hDice: "Dice", hResult: "Result", hReason: "Roll for", hFile: "Save file", hKey: "Log key",
+    loading: "Loading…", badId: "A game ID is 8 characters: lowercase letters and digits.", loadErr: "Could not load: ", none: "There are no rolls for this game ID (it may have been deleted 7 days after its last roll).",
+    special: (i, f) => `die ${i}: face ${f}`, total: (n) => ` (total ${n})`, sep: ", ",
+    count: (n, max) => `${n} rolls in total (roll #1 to #${max}).`,
+    dup: (list) => `⚠ Some roll numbers appear more than once: #${list}. Someone may have reloaded an older save and rolled again (red rows).`,
+    noDup: "No roll number was rolled twice.",
+    missing: (list) => `Roll numbers with no record: #${list} (either the roll could not be logged, so no dice were rolled, or the log was deleted after a break of more than 7 days).`,
+    compare: "Compare this table with the \"roll # · log key\" lines in the chat. A row that never appeared in the chat is a roll that was not shown to you.",
+    locale: "en-US",
+  },
+}[LANG];
+document.documentElement.lang = LANG;
+document.title = T.title;
+document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+document.querySelectorAll("[data-l]").forEach((a) => { a.setAttribute("aria-current", String(a.dataset.l === LANG)); a.href = `?lang=${a.dataset.l}${location.hash}`; });
+$("g").placeholder = T.placeholder;
+
 // 出目の計算（VASSAL 側の DiceLogger.StreamRandom と同じ）。bounds[i] 面のダイスを順に振り、0 始まりで返す
 async function roll(game, key, at, bounds) {
   let h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(game + "|" + key + "|" + at)));
@@ -57,13 +100,13 @@ function parseSpec(s) {
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 async function show(game) {
   const sum = $("summary"), tb = $("t").tBodies[0];
-  sum.hidden = false; sum.className = ""; sum.textContent = "読み込み中…"; $("t").hidden = true;
-  if (!/^[a-z2-9]{8}$/.test(game)) { sum.textContent = "ゲームIDは英小文字と数字の8文字です。"; return; }
+  sum.hidden = false; sum.className = ""; sum.textContent = T.loading; $("t").hidden = true;
+  if (!/^[a-z2-9]{8}$/.test(game)) { sum.textContent = T.badId; return; }
   let data;
   try { const r = await fetch(`${DB}/diceV1/games/${game}/rolls.json`); data = await r.json(); }
-  catch (e) { sum.textContent = "読み込めませんでした：" + e.message; return; }
+  catch (e) { sum.textContent = T.loadErr + e.message; return; }
   const rows = Object.entries(data || {}).map(([key, v]) => ({ key, ...v })).sort((a, b) => a.at - b.at);
-  if (!rows.length) { sum.textContent = "このゲームIDの記録はありません。"; return; }
+  if (!rows.length) { sum.textContent = T.none; return; }
   const seen = {}; for (const r of rows) seen[r.n] = (seen[r.n] || 0) + 1;
   const dups = Object.keys(seen).filter((n) => seen[n] > 1).map(Number);
   const maxN = Math.max(...rows.map((r) => r.n));
@@ -72,24 +115,22 @@ async function show(game) {
   for (const r of rows) {
     const sp = parseSpec(r.dice);
     let faces = "?";
-    if (sp && sp.special) faces = (await roll(game, r.key, String(r.at), sp.bounds)).map((x, i) => `${i + 1}個目：${x + 1}番目の面`).join("、");
-    else if (sp) { const v = (await roll(game, r.key, String(r.at), sp.bounds)).map((x) => x + 1 + sp.plus); faces = v.join(", ") + (v.length > 1 || sp.add ? `（合計 ${v.reduce((a, b) => a + b, 0) + sp.add}）` : ""); }
+    if (sp && sp.special) faces = (await roll(game, r.key, String(r.at), sp.bounds)).map((x, i) => T.special(i + 1, x + 1)).join(T.sep);
+    else if (sp) { const v = (await roll(game, r.key, String(r.at), sp.bounds)).map((x) => x + 1 + sp.plus); faces = v.join(", ") + (v.length > 1 || sp.add ? T.total(v.reduce((a, b) => a + b, 0) + sp.add) : ""); }
     const tr = document.createElement("tr");
     if (seen[r.n] > 1) tr.className = "dup";
-    tr.innerHTML = `<td class="n">${r.n}</td><td>${new Date(r.at).toLocaleString("ja-JP")}</td><td>${esc(r.side)}<br><small>${esc(r.player)}</small></td><td>${esc(r.dice)}</td><td class="dice">${faces}</td><td class="reason">${esc(r.reason)}</td><td><small>${esc(r.file)}</small></td><td><small>…${esc(r.key.slice(-6))}</small></td>`;
+    tr.innerHTML = `<td class="n">${r.n}</td><td>${new Date(r.at).toLocaleString(T.locale)}</td><td>${esc(r.side)}<br><small>${esc(r.player)}</small></td><td>${esc(r.dice)}</td><td class="dice">${esc(faces)}</td><td class="reason">${esc(r.reason)}</td><td><small>${esc(r.file)}</small></td><td><small>…${esc(r.key.slice(-6))}</small></td>`;
     tb.appendChild(tr);
   }
   $("t").hidden = false;
-  const lines = [`全部で ${rows.length} 回振っています（1〜${maxN} 回目）。`];
-  if (dups.length) {
-    sum.className = "bad";
-    lines.push(`⚠ 同じ回目が2回以上あります：${dups.join("、")} 回目。古いセーブを読み直して振り直した可能性があります（赤い行）。`);
-  } else lines.push("同じ回目の振り直しはありません。");
-  if (missing.length) lines.push(`記録のない回目：${missing.join("、")}（記録に失敗して振らなかった回です。問題ありません）`);
-  lines.push("チャットに出た「○回目・記録番号」と、この表を見比べてください。チャットにない行があれば、見せていないダイスがあります。");
+  const lines = [T.count(rows.length, maxN)];
+  if (dups.length) { sum.className = "bad"; lines.push(T.dup(dups.join(T.sep))); }
+  else lines.push(T.noDup);
+  if (missing.length) lines.push(T.missing(missing.join(T.sep)));
+  lines.push(T.compare);
   sum.innerHTML = lines.map(esc).join("<br>");
 }
-$("f").addEventListener("submit", (e) => { e.preventDefault(); const g = $("g").value.trim().toLowerCase(); history.replaceState(null, "", "#" + g); show(g); });
+$("f").addEventListener("submit", (e) => { e.preventDefault(); const g = $("g").value.trim().toLowerCase(); history.replaceState(null, "", "#" + g); document.querySelectorAll("[data-l]").forEach((a) => (a.href = `?lang=${a.dataset.l}#${g}`)); show(g); });
 if (location.hash.length > 1) { $("g").value = location.hash.slice(1); show($("g").value); }
 </script>
 </body>
