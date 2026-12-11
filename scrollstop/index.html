@@ -256,6 +256,7 @@ async function run(file) {
     dl.href = lastUrl; dl.download = name; dl.textContent = T.dl(name); dl.hidden = false;
     status.textContent = T.done(maps, name);
     dl.click();
+    try { window.umami?.track("scrollstop-patched"); } catch (e) {}
   } catch (e) {
     status.className = "bad";
     status.textContent = e instanceof PatchError ? T.err[e.code] || T.err.other + e.code : T.err.other + (e.message || e);
