@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ダイス記録の確認</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f4ef;--paper:#fff;--ink:#1d1b18;--sub:#6b645a;--line:#ddd5c6;--bad:#b3261e;--badbg:#fde4e1;--ok:#1f6f3d}
+@media (prefers-color-scheme:dark){:root{--bg:#16181d;--paper:#1f222a;--ink:#ece7dc;--sub:#a49d90;--line:#343844;--badbg:#4a1d1a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;margin:0 0 4px}
+p.lead{color:var(--sub);margin:0 0 16px}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);min-width:12em}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);cursor:pointer}
+#summary{padding:12px 14px;border-radius:8px;background:var(--paper);border:1px solid var(--line);margin-bottom:12px}
+#summary.bad{border-color:var(--bad);background:var(--badbg)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--paper)}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+td.reason{white-space:normal;min-width:12em}
+tr.dup td{background:var(--badbg)}
+tr.dup td.n{color:var(--bad);font-weight:700}
+.dice{font-weight:700;font-size:16px}
+small{color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<h1>ダイス記録の確認</h1>
+<p class="lead">記録つきダイス（VASSAL 拡張）で振った目は、すべてここに残ります（消したり書き換えたりはできません）。チャットに出ているゲームIDを入れてください。</p>
+<form id="f"><input id="g" placeholder="ゲームID（例：k7m2xq9p）" autocomplete="off" required><button>確かめる</button></form>
+<div id="summary" hidden></div>
+<div class="wrap"><table id="t" hidden><thead><tr><th>回目</th><th>時刻</th><th>陣営・プレイヤー</th><th>ダイス</th><th>出目</th><th>何の判定か</th><th>セーブファイル</th><th>記録番号</th></tr></thead><tbody></tbody></table></div>
+</main>
+<script>
+const DB = "https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app";
+const $ = (id) => document.getElementById(id);
+// 出目の計算（VASSAL 側の DiceLogger.StreamRandom と同じ）。bounds[i] 面のダイスを順に振り、0 始まりで返す
+async function roll(game, key, at, bounds) {
+  let h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(game + "|" + key + "|" + at)));
+  const out = []; let pos = 0;
+  for (const sides of bounds) {
+    if (pos + 4 > h.length) { h = new Uint8Array(await crypto.subtle.digest("SHA-256", h)); pos = 0; }
+    const u = ((h[pos] << 24) >>> 0) + (h[pos + 1] << 16) + (h[pos + 2] << 8) + h[pos + 3];
+    pos += 4; out.push(u % sides);
+  }
+  return out;
+}
+function parseSpec(s) {
+  if (/^S\d+(,\d+)*$/.test(s || "")) return { special: true, bounds: s.slice(1).split(",").map(Number) };
+  const m = /^(\d+)d(\d+)([+-]\d+)?(?:\(([+-]\d+)\))?$/.exec(s || "");
+  return m ? { bounds: Array(+m[1]).fill(+m[2]), plus: +(m[3] || 0), add: +(m[4] || 0) } : null;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function show(game) {
+  const sum = $("summary"), tb = $("t").tBodies[0];
+  sum.hidden = false; sum.className = ""; sum.textContent = "読み込み中…"; $("t").hidden = true;
+  if (!/^[a-z2-9]{8}$/.test(game)) { sum.textContent = "ゲームIDは英小文字と数字の8文字です。"; return; }
+  let data;
+  try { const r = await fetch(`${DB}/diceV1/games/${game}/rolls.json`); data = await r.json(); }
+  catch (e) { sum.textContent = "読み込めませんでした：" + e.message; return; }
+  const rows = Object.entries(data || {}).map(([key, v]) => ({ key, ...v })).sort((a, b) => a.at - b.at);
+  if (!rows.length) { sum.textContent = "このゲームIDの記録はありません。"; return; }
+  const seen = {}; for (const r of rows) seen[r.n] = (seen[r.n] || 0) + 1;
+  const dups = Object.keys(seen).filter((n) => seen[n] > 1).map(Number);
+  const maxN = Math.max(...rows.map((r) => r.n));
+  const missing = []; for (let i = 1; i <= maxN; i++) if (!seen[i]) missing.push(i);
+  tb.replaceChildren();
+  for (const r of rows) {
+    const sp = parseSpec(r.dice);
+    let faces = "?";
+    if (sp && sp.special) faces = (await roll(game, r.key, String(r.at), sp.bounds)).map((x, i) => `${i + 1}個目：${x + 1}番目の面`).join("、");
+    else if (sp) { const v = (await roll(game, r.key, String(r.at), sp.bounds)).map((x) => x + 1 + sp.plus); faces = v.join(", ") + (v.length > 1 || sp.add ? `（合計 ${v.reduce((a, b) => a + b, 0) + sp.add}）` : ""); }
+    const tr = document.createElement("tr");
+    if (seen[r.n] > 1) tr.className = "dup";
+    tr.innerHTML = `<td class="n">${r.n}</td><td>${new Date(r.at).toLocaleString("ja-JP")}</td><td>${esc(r.side)}<br><small>${esc(r.player)}</small></td><td>${esc(r.dice)}</td><td class="dice">${faces}</td><td class="reason">${esc(r.reason)}</td><td><small>${esc(r.file)}</small></td><td><small>…${esc(r.key.slice(-6))}</small></td>`;
+    tb.appendChild(tr);
+  }
+  $("t").hidden = false;
+  const lines = [`全部で ${rows.length} 回振っています（1〜${maxN} 回目）。`];
+  if (dups.length) {
+    sum.className = "bad";
+    lines.push(`⚠ 同じ回目が2回以上あります：${dups.join("、")} 回目。古いセーブを読み直して振り直した可能性があります（赤い行）。`);
+  } else lines.push("同じ回目の振り直しはありません。");
+  if (missing.length) lines.push(`記録のない回目：${missing.join("、")}（記録に失敗して振らなかった回です。問題ありません）`);
+  lines.push("チャットに出た「○回目・記録番号」と、この表を見比べてください。チャットにない行があれば、見せていないダイスがあります。");
+  sum.innerHTML = lines.map(esc).join("<br>");
+}
+$("f").addEventListener("submit", (e) => { e.preventDefault(); const g = $("g").value.trim().toLowerCase(); history.replaceState(null, "", "#" + g); show(g); });
+if (location.hash.length > 1) { $("g").value = location.hash.slice(1); show($("g").value); }
+</script>
+</body>
+</html>
