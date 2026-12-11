@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VASSAL エディタ日本語化 | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--navy:#2f4660;--warnbg:#fff3c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--navy:#9fb8d6;--warnbg:#4a3d12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.8 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:46rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{font-size:.9rem}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+h2{font-size:1.25rem;margin:2.2rem 0 .5rem;padding-bottom:.25rem;border-bottom:2px solid var(--line)}
+h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+.dls{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.2rem 0}
+.dls a{display:inline-block;padding:.7rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+.dls a small{display:block;font-weight:400;font-size:.8rem}
+.note{background:var(--warnbg);border-radius:8px;padding:.7rem 1rem;margin:.8rem 0}
+table{border-collapse:collapse;width:100%;background:var(--paper);margin:.6rem 0}
+th,td{border:1px solid var(--line);padding:.35rem .6rem;text-align:left;vertical-align:top}
+.wrap{overflow-x:auto}
+.tree{font-family:Menlo,Consolas,monospace;font-size:.9rem;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:.6rem 1rem;white-space:pre;overflow-x:auto;line-height:1.6}
+.tree b{color:var(--accent)}
+code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:0 .3em;font-size:.9em;word-break:break-all}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../en/home-6f3c9a82.html">Operations HQ へ</a></div>
+<h1>VASSAL エディタ日本語化</h1>
+<p>VASSAL のモジュールエディタは、日本語の設定にしていても、ほとんどが英語のままです。もともと入っている日本語訳は、約2,000件のうち約50件だけだからです。このファイルを置くと、エディタの画面が日本語になります。<b>VASSAL 本体もモジュールも書き換えません。</b>ファイルを1つ置くだけで、消せば英語に戻ります。</p>
+<div class="dls">
+<a href="VASSAL-Editor-Japanese.zip" download data-umami-event="editor-ja-zip">日本語化ファイルをダウンロード<small>zip（説明書つき）</small></a>
+</div>
+<p><small>VASSAL 3.8.3 の文をもとに訳しました。Mac・Windows・Linux 共通のファイルです。</small></p>
+
+<h2>どこが日本語になるか</h2>
+<p>エディタ用の文 約2,000件を、すべて訳しました。たとえば次のように表示されます。</p>
+<div class="wrap"><table>
+<tr><th>場所</th><th>英語</th><th>日本語化したあと</th></tr>
+<tr><td>窓の題名</td><td>VASSAL 3.8.3 Module Editor</td><td>VASSAL 3.8.3 モジュールエディタ</td></tr>
+<tr><td>部品の一覧</td><td>[Map Window]、[Game Piece Prototype Definitions]、[Dice Button]</td><td>[マップウィンドウ]、[駒のプロトタイプ定義]、[ダイスボタン]</td></tr>
+<tr><td>編集メニュー</td><td>Cut、Copy、Paste、Properties</td><td>切り取り、コピー、貼り付け、プロパティ</td></tr>
+<tr><td>設定画面</td><td>Map Name、Background color、Allow multiple boards</td><td>マップ名、背景色、複数のボードを含められる</td></tr>
+<tr><td>駒のトレイト</td><td>Trait、Prototype、Global Key Command</td><td>トレイト、プロトタイプ、グローバルキーコマンド</td></tr>
+</table></div>
+<p>VASSAL の用語は、なるべく1つの訳にそろえました（例：Game Piece → 駒、Trait → トレイト、Key Command → キーコマンド、Predefined Setup → 定義済みセットアップ）。英語の解説書や動画と見比べやすいように、トレイトやプロパティのような VASSAL 独自の言葉はカタカナのままにしています。</p>
+
+<h2>入れ方（Mac）</h2>
+<ol>
+<li>ダウンロードした zip を開くと、「VASSAL-Editor-Japanese」フォルダの中に <code>Editor_ja.properties</code> が入っています。</li>
+<li>Finder で「アプリケーション」フォルダを開き、VASSAL を<b>右クリック →「パッケージの内容を表示」</b>を選びます。</li>
+<li>「Contents」というフォルダが1つだけ見えます。<b>その横（同じ場所）</b>に <code>Editor_ja.properties</code> をドラッグして置きます。Contents フォルダの中ではありません。</li>
+</ol>
+<div class="tree">VASSAL.app
+├─ Contents
+└─ <b>Editor_ja.properties</b>   ← ここに置く</div>
+
+<h2>入れ方（Windows）</h2>
+<ol>
+<li>ダウンロードした zip を右クリック →「すべて展開」で展開します。中に <code>Editor_ja.properties</code> が入っています。</li>
+<li>エクスプローラーで <code>C:\Program Files</code> を開き、<code>VASSAL-3.8.x</code>（x は版の番号）のフォルダを開きます。<code>VASSAL.exe</code> があるフォルダです。</li>
+<li>そこに <code>Editor_ja.properties</code> を置きます。「このフォルダーへコピーするには管理者の権限が必要です」と出たら「続行」を押します。</li>
+</ol>
+<div class="tree">C:\Program Files\VASSAL-3.8.3
+├─ jre
+├─ lib
+├─ VASSAL.exe
+└─ <b>Editor_ja.properties</b>   ← ここに置く</div>
+<p>インストールしないで使う版の VASSAL は、<code>VASSAL.exe</code> のあるフォルダに置いてください。</p>
+
+<h2>使い方</h2>
+<p>VASSAL のモジュール一覧で、モジュールを右クリック →「編集」を選ぶと、日本語のエディタが開きます。VASSAL を開いたまま置いた場合でも、次にエディタを開いたときから日本語になります。</p>
+
+<h2>日本語にならないとき</h2>
+<ul>
+<li><b>VASSAL の表示言語が日本語か</b>確かめてください。VASSAL の設定（Preferences）→「一般」の言語で選べます。変えたら VASSAL を再起動します。</li>
+<li><b>ファイル名が <code>Editor_ja.properties</code> のままか</b>確かめてください。ダウンロードのときに <code>.txt</code> が付いたり、<code>(1)</code> が付いたりすると読まれません。</li>
+<li><b>置いた場所</b>を確かめてください。Mac は Contents フォルダの横、Windows は VASSAL.exe と同じフォルダです。</li>
+</ul>
+
+<h2>英語に戻すとき</h2>
+<p>置いた <code>Editor_ja.properties</code> を消すだけです。</p>
+
+<h2>気をつけること</h2>
+<ul>
+<li><b>VASSAL を新しい版に入れ替えたら、置き直してください。</b>VASSAL を入れ直すと、置いたファイルは消えます。</li>
+<li><b>英語のまま残るところがあります。</b>ファイルメニューの一部（「Load Game or Log...」など）は、遊ぶ画面と共通の項目なので英語のままです。また、VASSAL のプログラムに英語で直接書かれている少しの項目（「List Key Commands」など）は、このファイルでは変えられません。</li>
+<li><b>別の版の VASSAL では、一部が英語で出ることがあります。</b>新しい版で増えた文は訳に入っていないためです。</li>
+<li>モジュールの中身（マップ名や駒の名前など、作者が付けた名前）は変わりません。</li>
+</ul>
+<div class="note">訳は私が作ったもので、VASSAL 公式の翻訳ではありません。おかしな訳や分かりにくい訳を見つけたら、<a href="../en/home-6f3c9a82.html#bbs">Operations HQ の掲示板</a>で教えてください。</div>
+
+<h2>しくみ（くわしく知りたい人へ）</h2>
+<p>VASSAL は画面の文を翻訳ファイルから読みます。翻訳ファイルは VASSAL 本体の中に入っていますが、VASSAL のフォルダに同じ名前のファイルがあると、そちらを先に読むようになっています。もともと翻訳を作る人が試すために用意されている仕組みで、このファイルはそれを使っています。そのため、VASSAL 本体を書き換えずに済み、消せば元に戻ります。</p>
+</main>
+</body>
+</html>

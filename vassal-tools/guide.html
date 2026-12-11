@@ -73,8 +73,8 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 
 <!-- ======================= 日本語 ======================= -->
 <div class="ja">
-<h1>VASSAL の道具の説明<br><small style="font-size:.6em">不正防止ダイス・ズルズル防止・すぐ始める・セーブから起動</small></h1>
-<p class="lead">VASSAL でメール対戦（PBEM）をするための道具が4つあります。<b>不正防止ダイス（記録つきダイス）</b>は、振り直しや出目のごまかしを、あとから確実に見つけられるようにします。<b>ズルズル防止パッチ</b>は、駒を動かしている間に地図が勝手に流れるのを止めます。<b>すぐ始めるパッチ</b>は、モジュールを開くたびに名前や初期配置を聞かれるのを省きます。この3つは、モジュール（.vmod）をブラウザのページに落とすだけで使えます。<b>セーブから起動</b>は、届いたセーブをアプリに落とすだけで、モジュールを探して自分の陣営で開く小さなアプリです（モジュールにはさわりません）。</p>
+<h1>VASSAL の道具の説明<br><small style="font-size:.6em">不正防止ダイス・ズルズル防止・すぐ始める・セーブから起動・再生ロック・ダイス欄・エディタ日本語化</small></h1>
+<p class="lead">VASSAL でメール対戦（PBEM）をするための道具です。<b>不正防止ダイス（記録つきダイス）</b>は、振り直しや出目のごまかしを、あとから確実に見つけられるようにします。<b>ズルズル防止パッチ</b>は、駒を動かしている間に地図が勝手に流れるのを止めます。<b>すぐ始めるパッチ</b>は、モジュールを開くたびに名前や初期配置を聞かれるのを省きます。この3つは、モジュール（.vmod）をブラウザのページに落とすだけで使えます。<b>セーブから起動</b>は、届いたセーブをアプリに落とすだけで、モジュールを探して自分の陣営で開く小さなアプリです（モジュールにはさわりません）。<b>再生ロックパッチ</b>は、相手のログを最後まで再生する前に指してしまう失敗を防ぎます。<b>ダイス欄パッチ</b>は、チャット欄を分けてダイスの結果だけを右側に出します。<b>エディタ日本語化</b>は、モジュールエディタの画面を日本語にするファイルです。</p>
 <div class="toc"><b>目次</b><ol>
 <li><a href="#ja-dice">不正防止ダイス：何を防ぐのか</a></li>
 <li><a href="#ja-how">しくみ：なぜごまかせないのか</a></li>
@@ -86,6 +86,9 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <li><a href="#ja-quick">すぐ始めるパッチ</a></li>
 <li><a href="#ja-launcher">セーブから起動（アプリ）</a></li>
 <li><a href="#ja-label">パッチを当てたモジュールの見分け方</a></li>
+<li><a href="#ja-replaylock">再生ロックパッチ</a></li>
+<li><a href="#ja-dicepane">ダイス欄パッチ</a></li>
+<li><a href="#ja-editorja">エディタ日本語化</a></li>
 </ol></div>
 
 <h2 id="ja-dice">1. 不正防止ダイス：何を防ぐのか</h2>
@@ -275,15 +278,70 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <tr><td>不正防止ダイス</td><td><code>[Logged Dice]</code></td></tr>
 <tr><td>ズルズル防止パッチ</td><td><code>[Scroll Stop]</code></td></tr>
 <tr><td>すぐ始めるパッチ</td><td><code>[Quick Start]</code></td></tr>
+<tr><td>再生ロックパッチ</td><td><code>[Replay Lock]</code></td></tr>
+<tr><td>ダイス欄パッチ</td><td><code>[Dice Pane]</code></td></tr>
 </table></div>
 <p>いくつか重ねて当てると、<code>[Quick Start] [Logged Dice]</code> のように並びます。説明は表示に使われるだけなので、ゲームにもセーブにも影響しません。</p>
+
+<h2 id="ja-replaylock">11. 再生ロックパッチ</h2>
+<h3>何が困るのか</h3>
+<p>メール対戦では、相手から届いたログ（.vlog）を開き、「1手進める」で相手の手を最後まで再生してから、自分の手番を指します。ところが、<b>再生が終わる前に駒を動かしたりダイスを振ったりしてしまう</b>失敗がよく起きます。VASSAL はそれを止めません。途中で指すと、相手の残りの手とこちらの手が混ざり、盤面が食い違います。また、いま記録中なのか、再生中なのか、記録していないのかが画面のどこにも出ないので、記録を始め忘れて指してしまうこともあります。</p>
+<h3>パッチがすること</h3>
+<ul>
+<li><b>ツールバーの端に札を出します。</b>「● 記録中」（赤）、「再生中：残り n 手」（黄）、「記録していません」（灰）のどれかが、いつも出ています。</li>
+<li><b>相手の手が残っている間は、地図の上の操作とダイスボタンを止めます。</b>駒をつかむ、動かす、駒のキーコマンド、ダイスボタンが効かなくなります。さわろうとすると、マウスのそばに「残り n 手」と小さく出て、短い音が鳴ります。</li>
+<li><b>止めないもの</b>：スクロール、ズーム、チャット、メニュー、「1手進める」「元に戻す」とそのキー。</li>
+<li><b>最後まで再生すると、ロックが外れます。</b>VASSAL の「再生し終えたら記録を始めるか聞く」設定を切っている人には、「自分の手番をログに記録しますか？」と聞きます。「はい」で記録を始めます。</li>
+</ul>
+<h3>使い方</h3>
+<ol>
+<li>Operations HQ の「VASSAL Replay Lock Patch」を開き、モジュール（.vmod）を枠に落とします。</li>
+<li>「…_再生ロック.vmod」をダウンロードし、そちらのモジュールで遊びます。</li>
+</ol>
+<h3>ロックを外したいとき</h3>
+<ul>
+<li><b>その回だけ</b>：黄色の札を押すと、このログの再生が終わるまでロックを外せます。</li>
+<li><b>ずっと</b>：VASSAL の設定（Preferences）の「一般」で、「受け取ったログを再生し終えるまで、地図の操作を止める」を切ります。札はそのまま出ます。</li>
+</ul>
+<h3>気をつけること</h3>
+<ul>
+<li>自分の画面にだけ効きます。対戦する二人とも当てると効果的です。セーブやログは、当てていない人とそのまま読み合えます。</li>
+<li>本物の対戦ログでの確かめは、まだ十分ではありません。おかしな動きがあれば掲示板で教えてください。</li>
+</ul>
+
+<h2 id="ja-dicepane">12. ダイス欄パッチ</h2>
+<h3>何が困るのか</h3>
+<p>VASSAL のチャット欄には、会話、駒の移動の報告、ダイスの結果が、全部まとめて流れます。ログを再生していると行がどんどん増え、<b>どの結果がどのダイスか、いつ振ったものか</b>が分かりにくくなります。</p>
+<h3>パッチがすること</h3>
+<ul>
+<li><b>チャット欄を左右に分けます。</b>右側の「🎲 ダイス」には、ダイスの結果だけが出ます。会話や移動の報告は、これまでどおり左側に出ます。</li>
+<li>真ん中の仕切りはドラッグで動かせます。位置は覚えておきます。</li>
+<li>相手のログを再生したときも、同じように分かれます。</li>
+<li>記録つきダイス（不正防止ダイス）の「🎲」の行も、右側に出ます。</li>
+</ul>
+<h3>ダイスかどうかの見分け方</h3>
+<p>モジュールのダイスボタンには、結果をチャットに出すときの文の形が決めてあります（たとえば <code>** $name$ = $result$ *** &lt;$PlayerName$&gt;</code>）。パッチは、この形に合う行をダイスの行とみなします。そのため、<b>駒のメニューから振るダイスなど、ダイスボタン以外で出た結果は、左側に出ることがあります。</b></p>
+<h3>使い方</h3>
+<ol>
+<li>Operations HQ の「VASSAL Dice Pane Patch」を開き、モジュール（.vmod）を枠に落とします。</li>
+<li>「…_ダイス欄.vmod」をダウンロードし、そちらのモジュールで遊びます。</li>
+<li>1つの欄に戻したいときは、VASSAL の設定（Preferences）の「チャットウィンドー」で切ります。すぐに戻ります。</li>
+</ol>
+<h3>気をつけること</h3>
+<ul>
+<li>自分の画面の見え方を変えるだけです。相手が当てていなくても使えて、セーブもログもそのまま読み合えます。</li>
+<li>モジュールが独自のチャット欄を使っている場合は当てられません（ページでそう表示されます）。</li>
+</ul>
+
+<h2 id="ja-editorja">13. エディタ日本語化</h2>
+<p>VASSAL のモジュールエディタは、日本語の設定にしていてもほとんど英語のままです。<a href="../vassal-editor-ja/index.html">エディタ日本語化のページ</a>のファイルを VASSAL のフォルダに1つ置くと、エディタの画面（約2,000件の文）が日本語になります。パッチではなく、VASSAL 本体もモジュールも書き換えません。ファイルを消せば英語に戻ります。入れ方はそのページにくわしく書いてあります。</p>
 </div>
 
 
 <!-- ======================= English ======================= -->
 <div class="en">
-<h1>VASSAL Tools Guide<br><small style="font-size:.6em">Anti-cheat dice, Scroll Stop, Quick Start and Save Launcher</small></h1>
-<p class="lead">Four tools for playing VASSAL by email (PBEM). <b>Anti-cheat dice (Logged Dice)</b> make rerolls and faked results show up afterwards, every time. The <b>Scroll Stop Patch</b> stops the map from sliding away while you drag a piece. The <b>Quick Start Patch</b> stops VASSAL from asking for your name and setup every time you open a module. For these three, you only drop your module (.vmod) onto a web page. The <b>Save Launcher</b> is a small app: drop a received saved game onto it and it finds the module and opens it as your side (modules are not changed).</p>
+<h1>VASSAL Tools Guide<br><small style="font-size:.6em">Anti-cheat dice, Scroll Stop, Quick Start, Save Launcher, Replay Lock, Dice Pane and the Japanese editor</small></h1>
+<p class="lead">Tools for playing VASSAL by email (PBEM). <b>Anti-cheat dice (Logged Dice)</b> make rerolls and faked results show up afterwards, every time. The <b>Scroll Stop Patch</b> stops the map from sliding away while you drag a piece. The <b>Quick Start Patch</b> stops VASSAL from asking for your name and setup every time you open a module. For these three, you only drop your module (.vmod) onto a web page. The <b>Save Launcher</b> is a small app: drop a received saved game onto it and it finds the module and opens it as your side (modules are not changed). The <b>Replay Lock Patch</b> stops you from moving before the opponent’s log has been replayed to the end. The <b>Dice Pane Patch</b> splits the chat area and shows dice results on their own. The <b>Japanese editor</b> file translates the module editor into Japanese.</p>
 <div class="toc"><b>Contents</b><ol>
 <li><a href="#en-dice">Anti-cheat dice: what they prevent</a></li>
 <li><a href="#en-how">How it works: why results can't be faked</a></li>
@@ -295,6 +353,9 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <li><a href="#en-quick">Quick Start Patch</a></li>
 <li><a href="#en-launcher">Save Launcher (app)</a></li>
 <li><a href="#en-label">Telling patched modules apart</a></li>
+<li><a href="#en-replaylock">Replay Lock Patch</a></li>
+<li><a href="#en-dicepane">Dice Pane Patch</a></li>
+<li><a href="#en-editorja">Japanese module editor</a></li>
 </ol></div>
 
 <h2 id="en-dice">1. Anti-cheat dice: what they prevent</h2>
@@ -484,8 +545,63 @@ code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padd
 <tr><td>Logged Dice (anti-cheat dice)</td><td><code>[Logged Dice]</code></td></tr>
 <tr><td>Scroll Stop Patch</td><td><code>[Scroll Stop]</code></td></tr>
 <tr><td>Quick Start Patch</td><td><code>[Quick Start]</code></td></tr>
+<tr><td>Replay Lock Patch</td><td><code>[Replay Lock]</code></td></tr>
+<tr><td>Dice Pane Patch</td><td><code>[Dice Pane]</code></td></tr>
 </table></div>
 <p>With several patches the tags line up, like <code>[Quick Start] [Logged Dice]</code>. The description is only for display and doesn't affect the game or saved games.</p>
+
+<h2 id="en-replaylock">11. Replay Lock Patch</h2>
+<h3>The problem</h3>
+<p>In a PBEM game you open the log (.vlog) your opponent sent, use Step to replay their moves to the end, and only then make your own. A very common mistake is <b>moving a piece or rolling dice before the replay has finished</b>. VASSAL doesn't stop you. Moving mid-replay mixes your moves with the opponent's remaining ones and the boards no longer match. VASSAL also never shows whether you are recording, replaying or not recording, so it is easy to start moving without having begun a log.</p>
+<h3>What the patch does</h3>
+<ul>
+<li><b>A badge on the toolbar</b> always shows one of "● Recording" (red), "Replaying: n steps left" (yellow) or "Not recording" (grey).</li>
+<li><b>While opponent steps remain, the map and dice buttons are locked.</b> Picking up and moving pieces, piece key commands and the dice buttons do nothing. If you try, a small note near the mouse shows how many steps are left, with a short beep.</li>
+<li><b>Not locked</b>: scrolling, zoom, chat, menus, Step and Undo and their keys.</li>
+<li><b>Once the replay reaches the end, the lock lifts.</b> If you have turned off VASSAL's own "ask to start logging at the end of a replay", the patch asks "Start logging your turn?"; Yes begins a log.</li>
+</ul>
+<h3>How to use it</h3>
+<ol>
+<li>Open "VASSAL Replay Lock Patch" on Operations HQ and drop your module (.vmod) into the box.</li>
+<li>Download "…_replaylock.vmod" and play with that module.</li>
+</ol>
+<h3>Turning the lock off</h3>
+<ul>
+<li><b>For one log</b>: click the yellow badge to unlock until this log has been replayed.</li>
+<li><b>Always</b>: in VASSAL's Preferences, General, turn off "Lock the map until a received log has been replayed to the end". The badge stays.</li>
+</ul>
+<h3>Cautions</h3>
+<ul>
+<li>It only affects your own screen; it works best when both players use it. Saved games and logs are exchanged normally with players who don't have it.</li>
+<li>It has not yet been tested much with real game logs. Please report anything odd on the board.</li>
+</ul>
+
+<h2 id="en-dicepane">12. Dice Pane Patch</h2>
+<h3>The problem</h3>
+<p>VASSAL's chat area mixes conversation, move reports and dice results in one stream. During a replay the lines pile up fast and it becomes hard to see <b>which result belongs to which roll, and when it was rolled</b>.</p>
+<h3>What the patch does</h3>
+<ul>
+<li><b>Splits the chat area in two.</b> The right side, "🎲 Dice", shows dice results only. Conversation and move reports stay on the left as before.</li>
+<li>Drag the divider to resize; its position is remembered.</li>
+<li>Replayed logs are split the same way.</li>
+<li>Logged Dice (anti-cheat dice) "🎲" lines also go to the right.</li>
+</ul>
+<h3>How dice lines are recognised</h3>
+<p>Each dice button in a module has a report format for the chat (for example <code>** $name$ = $result$ *** &lt;$PlayerName$&gt;</code>). The patch treats lines that match one of these formats as dice lines. So <b>results from other sources, such as dice rolled from a piece's menu, may still appear on the left.</b></p>
+<h3>How to use it</h3>
+<ol>
+<li>Open "VASSAL Dice Pane Patch" on Operations HQ and drop your module (.vmod) into the box.</li>
+<li>Download "…_dicepane.vmod" and play with that module.</li>
+<li>To go back to a single chat area, turn it off under Chat Window in VASSAL's Preferences. It changes at once.</li>
+</ol>
+<h3>Cautions</h3>
+<ul>
+<li>It only changes how your own screen looks. Your opponent doesn't need it, and saved games and logs are exchanged normally.</li>
+<li>Modules that use their own custom chat area can't be patched (the page says so).</li>
+</ul>
+
+<h2 id="en-editorja">13. Japanese module editor</h2>
+<p>VASSAL's module editor is almost entirely in English even when VASSAL is set to Japanese. Placing one file from the <a href="../vassal-editor-ja/index.html">Japanese editor page</a> (in Japanese) in the VASSAL folder translates the editor's screens (about 2,000 strings). It is not a patch: neither VASSAL nor any module is changed, and deleting the file returns it to English.</p>
 </div>
 
 </main>

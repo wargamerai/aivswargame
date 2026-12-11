@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replay Lock Patch | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--bad:#a3261b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--bad:#ff8f80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.75 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:44rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+#drop{display:block;margin:1.4rem 0;padding:2rem 1rem;border:2px dashed var(--line);border-radius:12px;background:var(--paper);text-align:center;cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop b{display:block;font-size:1.1rem}
+#status{min-height:1.75rem}
+#status.bad{color:var(--bad);font-weight:700}
+#dl{display:inline-block;margin-top:.6rem;padding:.6rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+#dl[hidden]{display:none}
+ol{padding-left:1.3rem}
+small{color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../" id="home"></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+<h1 data-t="title"></h1>
+<p data-t="lead"></p>
+<label id="drop"><input id="file" type="file" accept=".vmod" hidden><b data-t="drop"></b><small data-t="dropNote"></small></label>
+<p id="status" role="status"></p>
+<a id="dl" hidden></a>
+<h2 data-t="howH"></h2>
+<ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+<h2 data-t="noteH"></h2>
+<ul><li data-t="note1"></li><li data-t="note3"></li></ul>
+<p><a id="guide"></a></p>
+</main>
+<script>
+// ズルズル防止パッチ（ブラウザ版）の中身。Mac 版と同じ書き換えをする：
+//   buildFile(.xml) の <VASSAL.build.module.Map> を <vassaladdons.scrollstop.StableDragMap> に替え、
+//   vassaladdons/scrollstop/StableDragMap.class を足す。ほかのファイルは圧縮されたまま写す（大きなモジュールでも軽い）。
+const SS_CLASS_PATH = "vassaladdons/scrollstop/StableDragMap.class";
+const SS_NEW = "vassaladdons.scrollstop.StableDragMap";
+const SS_OLD_NAMES = ["vassaladdons.scrollstop.StableDragMap", "gj73.StableDragMap"];
+
+class PatchError extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail; } }
+
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+async function inflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+async function deflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); }
+
+// zip の目次（セントラルディレクトリ）を読む
+async function readCentral(file) {
+  const tailLen = Math.min(file.size, 65557);
+  const tail = new Uint8Array(await file.slice(file.size - tailLen).arrayBuffer());
+  const dv = new DataView(tail.buffer);
+  let e = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new PatchError("notZip");
+  const count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
+  if (count === 0xffff || cdOff === 0xffffffff) throw new PatchError("zip64");
+  const cd = new Uint8Array(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const cv = new DataView(cd.buffer);
+  const entries = [];
+  for (let p = 0, k = 0; k < count; k++) {
+    if (cv.getUint32(p, true) !== 0x02014b50) throw new PatchError("badZip");
+    const nlen = cv.getUint16(p + 28, true), xlen = cv.getUint16(p + 30, true), clen = cv.getUint16(p + 32, true);
+    entries.push({
+      vMade: cv.getUint16(p + 4, true), vNeed: cv.getUint16(p + 6, true), flags: cv.getUint16(p + 8, true),
+      method: cv.getUint16(p + 10, true), time: cv.getUint16(p + 12, true), date: cv.getUint16(p + 14, true),
+      crc: cv.getUint32(p + 16, true), csize: cv.getUint32(p + 20, true), usize: cv.getUint32(p + 24, true),
+      intAttr: cv.getUint16(p + 36, true), extAttr: cv.getUint32(p + 38, true), off: cv.getUint32(p + 42, true),
+      nameBytes: cd.slice(p + 46, p + 46 + nlen), extra: cd.slice(p + 46 + nlen, p + 46 + nlen + xlen),
+      comment: cd.slice(p + 46 + nlen + xlen, p + 46 + nlen + xlen + clen),
+    });
+    entries[entries.length - 1].name = new TextDecoder().decode(entries[entries.length - 1].nameBytes);
+    p += 46 + nlen + xlen + clen;
+  }
+  return entries;
+}
+
+async function dataStart(file, ent) {
+  const h = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
+  if (h.getUint32(0, true) !== 0x04034b50) throw new PatchError("badZip");
+  return ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+}
+
+async function readEntry(file, ent) {
+  const s = await dataStart(file, ent);
+  const raw = new Uint8Array(await file.slice(s, s + ent.csize).arrayBuffer());
+  if (ent.method === 0) return raw;
+  if (ent.method === 8) return inflateRaw(raw);
+  throw new PatchError("badZip");
+}
+
+// コメント・CDATA・処理命令の外にある Map のタグだけを替える（Mac 版と同じ）
+function rewriteBuild(xml) {
+  const re = /(?:<!--[\s\S]*?-->)|(?:<!\[CDATA\[[\s\S]*?\]\]>)|(?:<\?[\s\S]*?\?>)|(<\/?)(VASSAL\.build\.module\.Map)(?=[\s\/>])/g;
+  let n = 0;
+  const out = xml.replace(re, (m, open, tag) => { if (!tag) return m; n++; return open + SS_NEW; });
+  return { out, n };
+}
+
+function localHeader(ent, nameBytes, extra) {
+  const b = new Uint8Array(30 + nameBytes.length + extra.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x04034b50, true); v.setUint16(4, ent.vNeed, true); v.setUint16(6, ent.flags & ~0x0008, true);
+  v.setUint16(8, ent.method, true); v.setUint16(10, ent.time, true); v.setUint16(12, ent.date, true);
+  v.setUint32(14, ent.crc, true); v.setUint32(18, ent.csize, true); v.setUint32(22, ent.usize, true);
+  v.setUint16(26, nameBytes.length, true); v.setUint16(28, extra.length, true);
+  b.set(nameBytes, 30); b.set(extra, 30 + nameBytes.length);
+  return b;
+}
+function centralHeader(ent, off) {
+  const b = new Uint8Array(46 + ent.nameBytes.length + ent.extra.length + ent.comment.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x02014b50, true); v.setUint16(4, ent.vMade, true); v.setUint16(6, ent.vNeed, true);
+  v.setUint16(8, ent.flags & ~0x0008, true); v.setUint16(10, ent.method, true); v.setUint16(12, ent.time, true);
+  v.setUint16(14, ent.date, true); v.setUint32(16, ent.crc, true); v.setUint32(20, ent.csize, true); v.setUint32(24, ent.usize, true);
+  v.setUint16(28, ent.nameBytes.length, true); v.setUint16(30, ent.extra.length, true); v.setUint16(32, ent.comment.length, true);
+  v.setUint16(36, ent.intAttr, true); v.setUint32(38, ent.extAttr, true); v.setUint32(42, off, true);
+  b.set(ent.nameBytes, 46); b.set(ent.extra, 46 + ent.nameBytes.length); b.set(ent.comment, 46 + ent.nameBytes.length + ent.extra.length);
+  return b;
+}
+function dosTime(d) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+
+// file（.vmod）→ { blob, maps }
+//   opts.scroll = StableDragMap.class の中身（ズルズル防止を当てるとき）
+//   opts.dice   = { "wargamerai/dicelog/….class": 中身, … }（記録つきダイスを組み込むとき）
+//   opts.quick  = { "wargamerai/quickstart/….class": 中身, … }（すぐ始めるを入れるとき）
+// 互換のため、2つめの引数に Uint8Array を渡したらズルズル防止だけを当てる
+async function patchVmod(file, opts) {
+  if (opts instanceof Uint8Array) opts = { scroll: opts };
+  const entries = await readCentral(file);
+  const build = entries.find((e) => e.name === "buildFile.xml") || entries.find((e) => e.name === "buildFile");
+  if (!build) throw new PatchError("invalidBuildFile");
+  let xml = new TextDecoder("utf-8", { fatal: false }).decode(await readEntry(file, build));
+  // 古いモジュールは一番外側が VASSAL.launch.BasicModule
+  if (!/<VASSAL\.(build\.GameModule|launch\.BasicModule)[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
+  const rootEnd = () => Math.max(xml.lastIndexOf("</VASSAL.build.GameModule>"), xml.lastIndexOf("</VASSAL.launch.BasicModule>"));
+  const add = [];   // [パス, 中身]
+  let maps = 0;
+  if (opts.scroll) {
+    if (SS_OLD_NAMES.some((n) => new RegExp("<" + n.replace(/\./g, "\\.") + "[\\s/>]").test(xml))) throw new PatchError("alreadyPatched");
+    const r = rewriteBuild(xml);
+    if (!r.n) throw new PatchError("noStandardMap");
+    xml = r.out; maps = r.n;
+    add.push([SS_CLASS_PATH, opts.scroll]);
+  }
+  if (opts.dice) {
+    if (/<wargamerai\.dicelog\.DiceLogger[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.dicelog.DiceLogger/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.dice)) add.push([path, bytes]);
+  }
+  if (opts.rlock) {
+    if (/<wargamerai\.replaylock\.ReplayLock[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.replaylock.ReplayLock/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.rlock)) add.push([path, bytes]);
+  }
+  if (opts.quick) {
+    if (/<wargamerai\.quickstart\.QuickStart[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.quickstart.QuickStart/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.quick)) add.push([path, bytes]);
+  }
+  // どのパッチを当てたか、モジュールの説明（ディスクリプション）の後ろに書き足す。モジュール一覧で元の版と見分けるため
+  const label = [opts.scroll && "[Scroll Stop]", opts.dice && "[Logged Dice]", opts.quick && "[Quick Start]", opts.rlock && "[Replay Lock]"].filter(Boolean).join(" ");
+  const addLabel = (d) => (d.includes(label) ? d : (d ? d + " " : "") + label);
+  xml = xml.replace(/<VASSAL\.(?:build\.GameModule|launch\.BasicModule)(?=[\s>])[^>]*>/, (tag) =>
+    /\sdescription="/.test(tag) ? tag.replace(/(\sdescription=")([^"]*)"/, (m, a, d) => a + addLabel(d) + '"') : tag.replace(/^(<[^\s>]+)/, '$1 description="' + label + '"'));
+  const mdEnt = entries.find((e) => e.name === "moduledata");
+  let mdText = null;
+  if (mdEnt) {
+    const t = new TextDecoder().decode(await readEntry(file, mdEnt));
+    mdText = /<description\/>/.test(t) ? t.replace(/<description\/>/, "<description>" + label + "</description>")
+      : t.replace(/<description>([^<]*)<\/description>/, (m, d) => "<description>" + addLabel(d) + "</description>");
+  }
+  const replaced = new Set();
+  for (const [path, bytes] of add) {
+    const ex = entries.find((e) => e.name === path);
+    if (!ex) continue;
+    const cur = await readEntry(file, ex);
+    if (cur.length !== bytes.length || cur.some((b, i) => b !== bytes[i])) throw new PatchError("classConflict");
+    replaced.add(ex);
+  }
+
+  const now = dosTime(new Date());
+  const parts = [], central = [];
+  let off = 0;
+  const push = (x) => { parts.push(x); off += x.size ?? x.length; };
+  for (const ent of entries) {
+    const start = off;
+    if (ent === build || (ent === mdEnt && mdText != null)) {
+      const u = new TextEncoder().encode(ent === build ? xml : mdText), c = await deflateRaw(u);
+      const e2 = { ...ent, method: 8, crc: crc32(u), csize: c.length, usize: u.length, flags: (ent.flags & ~0x0008) | 0x0800, ...now };
+      push(localHeader(e2, ent.nameBytes, new Uint8Array(0))); push(c);
+      central.push(centralHeader({ ...e2, extra: new Uint8Array(0) }, start));
+    } else if (replaced.has(ent)) {
+      continue;
+    } else {
+      const s = await dataStart(file, ent);
+      push(localHeader(ent, ent.nameBytes, new Uint8Array(0))); push(file.slice(s, s + ent.csize));
+      central.push(centralHeader({ ...ent, extra: new Uint8Array(0) }, start));
+    }
+  }
+  for (const [path, bytes] of add) {
+    const start = off, nb = new TextEncoder().encode(path), c = await deflateRaw(bytes);
+    const e2 = { vMade: 20, vNeed: 20, flags: 0x0800, method: 8, crc: crc32(bytes), csize: c.length, usize: bytes.length, intAttr: 0, extAttr: 0, nameBytes: nb, extra: new Uint8Array(0), comment: new Uint8Array(0), ...now };
+    push(localHeader(e2, nb, new Uint8Array(0))); push(c);
+    central.push(centralHeader(e2, start));
+  }
+  const cdStart = off;
+  let cdSize = 0;
+  for (const c of central) { parts.push(c); cdSize += c.length; }
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, cdStart, true);
+  parts.push(end);
+  if (cdStart + cdSize > 0xffffffff) throw new PatchError("zip64");
+  return { blob: new Blob(parts, { type: "application/zip" }), maps };
+}
+
+
+const RLOCK = Object.fromEntries(Object.entries({"wargamerai/replaylock/ReplayLock$1.class": "yv66vgAAAD0AIAkAAgADBwAEDAAFAAYBACJ3YXJnYW1lcmFpL3JlcGxheWxvY2svUmVwbGF5TG9jayQxAQAGdGhpcyQwAQAiTHdhcmdhbWVyYWkvcmVwbGF5bG9jay9SZXBsYXlMb2NrOwoACAAJBwAKDAALAAwBABtqYXZhL2F3dC9ldmVudC9Nb3VzZUFkYXB0ZXIBAAY8aW5pdD4BAAMoKVYKAA4ADwcAEAwAEQAMAQAgd2FyZ2FtZXJhaS9yZXBsYXlsb2NrL1JlcGxheUxvY2sBAAlhc2tVbmxvY2sBACUoTHdhcmdhbWVyYWkvcmVwbGF5bG9jay9SZXBsYXlMb2NrOylWAQAEQ29kZQEAD0xpbmVOdW1iZXJUYWJsZQEAEE1ldGhvZFBhcmFtZXRlcnMBAAxtb3VzZUNsaWNrZWQBAB4oTGphdmEvYXd0L2V2ZW50L01vdXNlRXZlbnQ7KVYBAApTb3VyY2VGaWxlAQAPUmVwbGF5TG9jay5qYXZhAQAPRW5jbG9zaW5nTWV0aG9kDAAcAB0BAAVhZGRUbwEAGyhMVkFTU0FML2J1aWxkL0J1aWxkYWJsZTspVgEACE5lc3RIb3N0AQAMSW5uZXJDbGFzc2VzACAAAgAIAAAAARAQAAUABgAAAAIAAAALABIAAgATAAAAIgACAAIAAAAKKiu1AAEqtwAHsQAAAAEAFAAAAAYAAQAAAFEAFQAAAAUBAACAEAABABYAFwABABMAAAAcAAAAAgAAAAS4AA2xAAAAAQAUAAAABgABAAAAUgAEABgAAAACABkAGgAAAAQADgAbAB4AAAACAA4AHwAAAAoAAQACAAAAAAAA", "wargamerai/replaylock/ReplayLock$Guard.class": "yv66vgAAAD0ARwoAAgADBwAEDAAFAAYBABNqYXZhL2F3dC9FdmVudFF1ZXVlAQAGPGluaXQ+AQADKClWCgAIAAkHAAoMAAsADAEAIHdhcmdhbWVyYWkvcmVwbGF5bG9jay9SZXBsYXlMb2NrAQAGbG9ja2VkAQADKClaBwAOAQAZamF2YS9hd3QvZXZlbnQvTW91c2VFdmVudAoADQAQDAARABIBAAVnZXRJRAEAAygpSQoADQAUDAAVABYBAAxnZXRDb21wb25lbnQBABYoKUxqYXZhL2F3dC9Db21wb25lbnQ7CgAIABgMABkAGgEABWluTWFwAQAXKExqYXZhL2F3dC9Db21wb25lbnQ7KVoKAAgAHAwAHQAaAQAMaXNEaWNlQnV0dG9uCgANAB8MACAAIQEACGdldFBvaW50AQASKClMamF2YS9hd3QvUG9pbnQ7CgAIACMMACQAJQEABm5vdGljZQEAJyhMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2F3dC9Qb2ludDspVgcAJwEAF2phdmEvYXd0L2V2ZW50L0tleUV2ZW50CgAmABQKAAgAKgwAKwAsAQAKYWxsb3dlZEtleQEAHChMamF2YS9hd3QvZXZlbnQvS2V5RXZlbnQ7KVoKACYAEAcALwEADmphdmEvYXd0L1BvaW50CgAuADEMAAUAMgEABShJSSlWBwA0AQATamF2YS9sYW5nL1Rocm93YWJsZQoAAgA2DAA3ADgBAA1kaXNwYXRjaEV2ZW50AQAWKExqYXZhL2F3dC9BV1RFdmVudDspVgcAOgEAJndhcmdhbWVyYWkvcmVwbGF5bG9jay9SZXBsYXlMb2NrJEd1YXJkAQAEQ29kZQEAD0xpbmVOdW1iZXJUYWJsZQEADVN0YWNrTWFwVGFibGUHAD8BABJqYXZhL2F3dC9Db21wb25lbnQHAEEBABFqYXZhL2F3dC9BV1RFdmVudAEAClNvdXJjZUZpbGUBAA9SZXBsYXlMb2NrLmphdmEBAAhOZXN0SG9zdAEADElubmVyQ2xhc3NlcwEABUd1YXJkACAAOQACAAAAAAACAAAABQAGAAEAOwAAAB0AAQABAAAABSq3AAGxAAAAAQA8AAAABgABAAAA2wAEADcAOAABADsAAAFLAAUABgAAAK24AAeZAKArwQANmQBfK8AADU0stgAPPh0RAfWfABgdEQH2nwARHREB9J8ACh0RAfqgAAcEpwAEAzYELLYAEzoFFQSZACQZBbgAF5oACxkFuAAbmQAUHREB9aAADBkFLLYAHrgAIrGnAD0rwQAmmQA2K8AAJk0stgAouAAXmQAnLLgAKZoAICy2AC0RAZGgABUstgAouwAuWRAUEBS3ADC4ACKxpwAETSortwA1sQACAAAAZQCmADMAZgCiAKYAMwACADwAAABGABEAAADfAAYA4AANAOEAEgDiABcA4wA6AOQAQADlAFUA5gBlAOcAZgDpAHAA6gB1AOsAhgDsAKIA7QCjAPEApwDyAKwA8wA9AAAAMAAL/QAzBwANAQNAAf0AHAEHAD4P/wAAAAIHADkHAEAAAAL8ADgHACb6AABCBwAzAAADAEIAAAACAEMARAAAAAIACABFAAAACgABADkACABGAAg=", "wargamerai/replaylock/ReplayLock.class": "yv66vgAAAD0CSAoAAgADBwAEDAAFAAYBAB5WQVNTQUwvYnVpbGQvQWJzdHJhY3RCdWlsZGFibGUBAAY8aW5pdD4BAAMoKVYIAAgBAAJqYQoACgALBwAMDAANAA4BABVWQVNTQUwvaTE4bi9SZXNvdXJjZXMBAAlnZXRMb2NhbGUBABQoKUxqYXZhL3V0aWwvTG9jYWxlOwoAEAARBwASDAATABQBABBqYXZhL3V0aWwvTG9jYWxlAQALZ2V0TGFuZ3VhZ2UBABQoKUxqYXZhL2xhbmcvU3RyaW5nOwoAFgAXBwAYDAAZABoBABBqYXZhL2xhbmcvU3RyaW5nAQAGZXF1YWxzAQAVKExqYXZhL2xhbmcvT2JqZWN0OylaBwAcAQATamF2YS9sYW5nL1Rocm93YWJsZQkAHgAfBwAgDAAhACIBACB3YXJnYW1lcmFpL3JlcGxheWxvY2svUmVwbGF5TG9jawEACWluc3RhbGxlZAEAAVoKACQAJQcAJgwAJwAoAQAXVkFTU0FML2J1aWxkL0dhbWVNb2R1bGUBAA1nZXRHYW1lTW9kdWxlAQAbKClMVkFTU0FML2J1aWxkL0dhbWVNb2R1bGU7CgAkACoMACsALAEACGdldFByZWZzAQAcKClMVkFTU0FML3ByZWZlcmVuY2VzL1ByZWZzOwgALgEAGHdhcmdhbWVyYWkucmVwbGF5bG9jay5vbgoAMAAxBwAyDAAzADQBABhWQVNTQUwvcHJlZmVyZW5jZXMvUHJlZnMBAAlnZXRPcHRpb24BADEoTGphdmEvbGFuZy9TdHJpbmc7KUxWQVNTQUwvY29uZmlndXJlL0NvbmZpZ3VyZXI7CAA2AQARUHJlZnMuZ2VuZXJhbF90YWIKAAoAOAwAOQA6AQAJZ2V0U3RyaW5nAQAmKExqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsHADwBACJWQVNTQUwvY29uZmlndXJlL0Jvb2xlYW5Db25maWd1cmVyCAA+AQBO5Y+X44GR5Y+W44Gj44Gf44Ot44Kw44KS5YaN55Sf44GX57WC44GI44KL44G+44Gn44CB5Zyw5Zuz44Gu5pON5L2c44KS5q2i44KB44KLCABAAQA+TG9jayB0aGUgbWFwIHVudGlsIGEgcmVjZWl2ZWQgbG9nIGhhcyBiZWVuIHJlcGxheWVkIHRvIHRoZSBlbmQKAB4AQgwAQwBEAQABdAEAOChMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9TdHJpbmc7CQBGAEcHAEgMAEkASgEAEWphdmEvbGFuZy9Cb29sZWFuAQAEVFJVRQEAE0xqYXZhL2xhbmcvQm9vbGVhbjsKADsATAwABQBNAQA6KExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvQm9vbGVhbjspVgoAMABPDABQAFEBAAlhZGRPcHRpb24BADIoTGphdmEvbGFuZy9TdHJpbmc7TFZBU1NBTC9jb25maWd1cmUvQ29uZmlndXJlcjspVgcAUwEAEmphdmF4L3N3aW5nL0pMYWJlbAgAVQEAASAKAFIAVwwABQBYAQAVKExqYXZhL2xhbmcvU3RyaW5nOylWCQAeAFoMAFsAXAEABWJhZGdlAQAUTGphdmF4L3N3aW5nL0pMYWJlbDsKAFIAXgwAXwBgAQAJc2V0T3BhcXVlAQAEKFopVgoAYgBjBwBkDABlAGYBABlqYXZheC9zd2luZy9Cb3JkZXJGYWN0b3J5AQARY3JlYXRlRW1wdHlCb3JkZXIBACEoSUlJSSlMamF2YXgvc3dpbmcvYm9yZGVyL0JvcmRlcjsKAFIAaAwAaQBqAQAJc2V0Qm9yZGVyAQAeKExqYXZheC9zd2luZy9ib3JkZXIvQm9yZGVyOylWBwBsAQAid2FyZ2FtZXJhaS9yZXBsYXlsb2NrL1JlcGxheUxvY2skMQoAawBuDAAFAG8BACUoTHdhcmdhbWVyYWkvcmVwbGF5bG9jay9SZXBsYXlMb2NrOylWCgBSAHEMAHIAcwEAEGFkZE1vdXNlTGlzdGVuZXIBACEoTGphdmEvYXd0L2V2ZW50L01vdXNlTGlzdGVuZXI7KVYKACQAdQwAdgB3AQAKZ2V0VG9vbEJhcgEAGCgpTGphdmF4L3N3aW5nL0pUb29sQmFyOwoAeQB6BwB7DAB8AH0BABRqYXZheC9zd2luZy9KVG9vbEJhcgEAA2FkZAEAKihMamF2YS9hd3QvQ29tcG9uZW50OylMamF2YS9hd3QvQ29tcG9uZW50OwcAfwEAEWphdmF4L3N3aW5nL1RpbWVyEgAAAIEMAIIAgwEAD2FjdGlvblBlcmZvcm1lZAEAISgpTGphdmEvYXd0L2V2ZW50L0FjdGlvbkxpc3RlbmVyOwoAfgCFDAAFAIYBACMoSUxqYXZhL2F3dC9ldmVudC9BY3Rpb25MaXN0ZW5lcjspVgoAfgCIDACJAAYBAAVzdGFydAoAiwCMBwCNDACOAI8BABBqYXZhL2F3dC9Ub29sa2l0AQARZ2V0RGVmYXVsdFRvb2xraXQBABQoKUxqYXZhL2F3dC9Ub29sa2l0OwoAiwCRDACSAJMBABNnZXRTeXN0ZW1FdmVudFF1ZXVlAQAXKClMamF2YS9hd3QvRXZlbnRRdWV1ZTsHAJUBACZ3YXJnYW1lcmFpL3JlcGxheWxvY2svUmVwbGF5TG9jayRHdWFyZAoAlAADCgCYAJkHAJoMAJsAnAEAE2phdmEvYXd0L0V2ZW50UXVldWUBAARwdXNoAQAYKExqYXZhL2F3dC9FdmVudFF1ZXVlOylWBwCeAQAfVkFTU0FML2J1aWxkL21vZHVsZS9CYXNpY0xvZ2dlcggAoAEACGxvZ0lucHV0CgCiAKMHAKQMAKUApgEAD2phdmEvbGFuZy9DbGFzcwEAEGdldERlY2xhcmVkRmllbGQBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvcmVmbGVjdC9GaWVsZDsIAKgBAAluZXh0SW5wdXQKAKoAqwcArAwArQBgAQAXamF2YS9sYW5nL3JlZmxlY3QvRmllbGQBAA1zZXRBY2Nlc3NpYmxlCgCqAK8MALAAsQEAA2dldAEAJihMamF2YS9sYW5nL09iamVjdDspTGphdmEvbGFuZy9PYmplY3Q7BwCzAQAOamF2YS91dGlsL0xpc3QLALIAtQwAtgC3AQAEc2l6ZQEAAygpSQoAqgC5DAC6ALsBAAZnZXRJbnQBABUoTGphdmEvbGFuZy9PYmplY3Q7KUkHAL0BABNqYXZhL2xhbmcvRXhjZXB0aW9uCgCdAL8MAMAAwQEAC2lzUmVwbGF5aW5nAQADKClaCQAeAMMMAMQAIgEAEnVubG9ja2VkVGhpc1JlcGxheQoAMADGDADHAMgBAAhnZXRWYWx1ZQEAJihMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9PYmplY3Q7CgBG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bGU7TFZBU1NBTC9idWlsZC9tb2R1bGUvQmFzaWNMb2dnZXI7KUxqYXZhL2xhbmcvUnVubmFibGU7CgFKAUsHAUwMAU0BTgEAGmphdmF4L3N3aW5nL1N3aW5nVXRpbGl0aWVzAQALaW52b2tlTGF0ZXIBABcoTGphdmEvbGFuZy9SdW5uYWJsZTspVgoAJAFQDAFRAVIBAA9nZXRQbGF5ZXJXaW5kb3cBAB4oKUxWQVNTQUwvbGF1bmNoL1BsYXllcldpbmRvdzsSAAUA4hIABgDiCAFWAQAP5YaN55Sf44Ot44OD44KvCAFYAQALUmVwbGF5IExvY2sHAVoBABdqYXZheC9zd2luZy9KT3B0aW9uUGFuZQoBWQFcDAFdAV4BABFzaG93Q29uZmlybURpYWxvZwEAPShMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2xhbmcvT2JqZWN0O0xqYXZhL2xhbmcvU3RyaW5nO0lJKUkKAWABYQcBYgwBYwFkAQAQamF2YS9sYW5nL1N5c3RlbQEAEWN1cnJlbnRUaW1lTWlsbGlzAQADKClKCQAeAWYMAWcBaAEACmxhc3ROb3RpY2UBAAFKBQAAAAAAAAXcCgCLAWwMAW0ABgEABGJlZXAHAW8BABRqYXZheC9zd2luZy9KVG9vbFRpcAoBbgADEgAHAOISAAgA4goBbgF0DAF1AFgBAApzZXRUaXBUZXh0BwF3AQAOamF2YS9hd3QvUG9pbnQKAXYBeQwABQF6AQATKExqYXZhL2F3dC9Qb2ludDspVgoBSgF8DAF9AX4BABRjb252ZXJ0UG9pbnRUb1NjcmVlbgEAJyhMamF2YS9hd3QvUG9pbnQ7TGphdmEvYXd0L0NvbXBvbmVudDspVgoBgAGBBwGCDAGDAYQBABhqYXZheC9zd2luZy9Qb3B1cEZhY3RvcnkBABFnZXRTaGFyZWRJbnN0YW5jZQEAHCgpTGphdmF4L3N3aW5nL1BvcHVwRmFjdG9yeTsJAXYBhgwBhwGIAQABeAEAAUkJAXYBigwBiwGIAQABeQoBgAGNDAGOAY8BAAhnZXRQb3B1cAEAPyhMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2F3dC9Db21wb25lbnQ7SUkpTGphdmF4L3N3aW5nL1BvcHVwOwoBkQGSBwGTDAGUAAYBABFqYXZheC9zd2luZy9Qb3B1cAEABHNob3cSAAkBlgwAggGXAQA0KExqYXZheC9zd2luZy9Qb3B1cDspTGphdmEvYXd0L2V2ZW50L0FjdGlvbkxpc3RlbmVyOwoAfgGZDAGaAGABAApzZXRSZXBlYXRzCgGcAZ0HAZ4MAZ8BoAEAF1ZBU1NBTC9idWlsZC9tb2R1bGUvTWFwAQAKZ2V0TWFwTGlzdAEAEigpTGphdmEvdXRpbC9MaXN0OwsAsgGiDAGjAaQBAAhpdGVyYXRvcgEAFigpTGphdmEvdXRpbC9JdGVyYXRvcjsLAaYBpwcBqAwBqQDBAQASamF2YS91dGlsL0l0ZXJhdG9yAQAHaGFzTmV4dAsBpgGrDAGsAa0BAARuZXh0AQAUKClMamF2YS9sYW5nL09iamVjdDsKAZwBrwwBsAGxAQAHZ2V0VmlldwEAGigpTGphdmF4L3N3aW5nL0pDb21wb25lbnQ7CgFKAbMMAbQBtQEAEGlzRGVzY2VuZGluZ0Zyb20BACsoTGphdmEvYXd0L0NvbXBvbmVudDtMamF2YS9hd3QvQ29tcG9uZW50OylaBwG3AQAaamF2YXgvc3dpbmcvQWJzdHJhY3RCdXR0b24HAbkBAB5WQVNTQUwvYnVpbGQvbW9kdWxlL0RpY2VCdXR0b24HAbsBACVWQVNTQUwvYnVpbGQvbW9kdWxlL1NwZWNpYWxEaWNlQnV0dG9uCwCyAb0MAb4BvwEAAm9mAQA2KExqYXZhL2xhbmcvT2JqZWN0O0xqYXZhL2xhbmcvT2JqZWN0OylMamF2YS91dGlsL0xpc3Q7CgAkAcEMAcIBwwEAHGdldEFsbERlc2NlbmRhbnRDb21wb25lbnRzT2YBACMoTGphdmEvbGFuZy9DbGFzczspTGphdmEvdXRpbC9MaXN0OwcBxQEAIFZBU1NBTC9idWlsZC9BYnN0cmFjdFRvb2xiYXJJdGVtCgHEAccMAcgByQEAD2dldExhdW5jaEJ1dHRvbgEAHSgpTFZBU1NBTC90b29scy9MYXVuY2hCdXR0b247CgHLAcwHAc0MAc4AtwEAF2phdmEvYXd0L2V2ZW50L0tleUV2ZW50AQAKZ2V0S2V5Q29kZQoB0AHRBwHSDAHTAdQBABVqYXZheC9zd2luZy9LZXlTdHJva2UBABRnZXRLZXlTdHJva2VGb3JFdmVudAEAMihMamF2YS9hd3QvZXZlbnQvS2V5RXZlbnQ7KUxqYXZheC9zd2luZy9LZXlTdHJva2U7CgCdAdYMAdcBoAEAEmdldE5hbWVkS2V5U3Ryb2tlcwcB2QEAG1ZBU1NBTC90b29scy9OYW1lZEtleVN0cm9rZQoB2AHbDAHcAd0BAAxnZXRLZXlTdHJva2UBABkoKUxqYXZheC9zd2luZy9LZXlTdHJva2U7CgHQAcwKAdAB4AwB4QC3AQAMZ2V0TW9kaWZpZXJzCgGRAeMMAeQABgEABGhpZGUIAeYBAGHnm7jmiYvjga7miYvjgpLmnIDlvozjgb7jgaflho3nlJ/jgZfjgb7jgZfjgZ/jgIIK6Ieq5YiG44Gu5omL55Wq44KS44Ot44Kw44Gr6KiY6Yyy44GX44G+44GZ44GL77yfCAHoAQBJVGhlIG9wcG9uZW50J3MgbG9nIGhhcyBiZWVuIHJlcGxheWVkIHRvIHRoZSBlbmQuClN0YXJ0IGxvZ2dpbmcgeW91ciB0dXJuPwgB6gEAC2JlZ2luT3V0cHV0CgCiAewMAe0B7gEAEWdldERlY2xhcmVkTWV0aG9kAQBAKExqYXZhL2xhbmcvU3RyaW5nO1tMamF2YS9sYW5nL0NsYXNzOylMamF2YS9sYW5nL3JlZmxlY3QvTWV0aG9kOwoB8ACrBwHxAQAYamF2YS9sYW5nL3JlZmxlY3QvTWV0aG9kBwHzAQAQamF2YS9sYW5nL09iamVjdAoB8AH1DAH2AfcBAAZpbnZva2UBADkoTGphdmEvbGFuZy9PYmplY3Q7W0xqYXZhL2xhbmcvT2JqZWN0OylMamF2YS9sYW5nL09iamVjdDsKAB4B+QwB+gAGAQAHcmVmcmVzaAEAB0xPQ0tfT04BABJMamF2YS9sYW5nL1N0cmluZzsBAA1Db25zdGFudFZhbHVlAQAEQ29kZQEAD0xpbmVOdW1iZXJUYWJsZQEADVN0YWNrTWFwVGFibGUBABFnZXRBdHRyaWJ1dGVOYW1lcwEAFSgpW0xqYXZhL2xhbmcvU3RyaW5nOwEADHNldEF0dHJpYnV0ZQEAJyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL09iamVjdDspVgEAF2dldEF0dHJpYnV0ZVZhbHVlU3RyaW5nAQAFYWRkVG8BABsoTFZBU1NBTC9idWlsZC9CdWlsZGFibGU7KVYBAAlhc2tVbmxvY2sBAAZub3RpY2UBACcoTGphdmEvYXd0L0NvbXBvbmVudDtMamF2YS9hd3QvUG9pbnQ7KVYBAAVpbk1hcAEAFyhMamF2YS9hd3QvQ29tcG9uZW50OylaBwIOAQASamF2YS9hd3QvQ29tcG9uZW50AQAMaXNEaWNlQnV0dG9uAQAKYWxsb3dlZEtleQEAHChMamF2YS9hd3QvZXZlbnQvS2V5RXZlbnQ7KVoBAA9sYW1iZGEkbm90aWNlJDABADIoTGphdmF4L3N3aW5nL1BvcHVwO0xqYXZhL2F3dC9ldmVudC9BY3Rpb25FdmVudDspVgEAF2xhbWJkYSRmaW5pc2hlZFJlcGxheSQwAQAObGFtYmRhJGFkZFRvJDABAB8oTGphdmEvYXd0L2V2ZW50L0FjdGlvbkV2ZW50OylWAQAKU291cmNlRmlsZQEAD1JlcGxheUxvY2suamF2YQEAC05lc3RNZW1iZXJzAQAQQm9vdHN0cmFwTWV0aG9kcxACFg8GAh0KAB4CHgwCFQIWCAIgAQAY5YaN55Sf5Lit77ya5q6L44KKIAEg5omLCAIiAQAXUmVwbGF5aW5nOiABIHN0ZXABIGxlZnQIAiQBAAIBARAABg8GAicKAB4CKAwCFAEiCAIqAQB544G+44Gg55u45omL44Gu5omL44GMIAEg5omL5q6L44Gj44Gm44GE44G+44GZ44CCCuOBk+OBruODreOCsOOBruWGjeeUn+OBjOe1guOCj+OCi+OBvuOBp+OAgeODreODg+OCr+OCkuWkluOBl+OBvuOBmeOBi++8nwgCLAEATAEgb3Bwb25lbnQgc3RlcHMgYXJlIHN0aWxsIHdhaXRpbmcuClVubG9jayB1bnRpbCB0aGlzIGxvZyBoYXMgYmVlbiByZXBsYXllZD8IAi4BAHDnm7jmiYvjga7jg63jgrDjgpLlho3nlJ/kuK3jgafjgZnvvIjmrovjgoogASDmiYvvvInjgILjgIwx5omL6YCy44KB44KL44CN44Gn5pyA5b6M44G+44Gn6YCy44KB44Gm44GP44Gg44GV44GE44CCCAIwAQBJUmVwbGF5aW5nIHRoZSBvcHBvbmVudCdzIGxvZyAoASBzdGVwcyBsZWZ0KS4gVXNlIFN0ZXAgdG8gZmluaXNoIGl0IGZpcnN0Lg8GAjIKAB4CMwwCEgITDwYCNQoCNgI3BwI4DAI5AjoBACJqYXZhL2xhbmcvaW52b2tlL0xhbWJkYU1ldGFmYWN0b3J5AQALbWV0YWZhY3RvcnkBAMwoTGphdmEvbGFuZy9pbnZva2UvTWV0aG9kSGFuZGxlcyRMb29rdXA7TGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9pbnZva2UvTWV0aG9kVHlwZTtMamF2YS9sYW5nL2ludm9rZS9NZXRob2RUeXBlO0xqYXZhL2xhbmcvaW52b2tlL01ldGhvZEhhbmRsZTtMamF2YS9sYW5nL2ludm9rZS9NZXRob2RUeXBlOylMamF2YS9sYW5nL2ludm9rZS9DYWxsU2l0ZTsPBgI8CgI9Aj4HAj8MAOMCQAEAJGphdmEvbGFuZy9pbnZva2UvU3RyaW5nQ29uY2F0RmFjdG9yeQEAmChMamF2YS9sYW5nL2ludm9rZS9NZXRob2RIYW5kbGVzJExvb2t1cDtMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL2ludm9rZS9NZXRob2RUeXBlO0xqYXZhL2xhbmcvU3RyaW5nO1tMamF2YS9sYW5nL09iamVjdDspTGphdmEvbGFuZy9pbnZva2UvQ2FsbFNpdGU7AQAMSW5uZXJDbGFzc2VzAQAFR3VhcmQHAkQBACVqYXZhL2xhbmcvaW52b2tlL01ldGhvZEhhbmRsZXMkTG9va3VwBwJGAQAeamF2YS9sYW5nL2ludm9rZS9NZXRob2RIYW5kbGVzAQAGTG9va3VwACEAHgACAAAABgAYAfsB/AABAf0AAAACAC0ACAAhACIAAAAIAFsAXAAAAAgBHgAiAAAACADEACIAAAAIAWcBaAAAABMAAQAFAAYAAQH+AAAAHQABAAEAAAAFKrcAAbEAAAABAf8AAAAGAAEAAAAwAAgAQwBEAAEB/gAAAFAAAgADAAAAFxIHuAAJtgAPtgAVmQAHKqcABCuwTSuwAAEAAAATABQAGwACAf8AAAAOAAMAAAA1ABQANgAVADcCAAAAAAsAAxJABwAWQAcAGwABAgECAgABAf4AAAAdAAEAAQAAAAUDvQAWsAAAAAEB/wAAAAYAAQAAADsAAQIDAgQAAQH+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"}).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]));
+const qs = new URLSearchParams(location.search).get("lang");
+const LANG = qs === "ja" || qs === "en" ? qs : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const T = {
+  ja: {
+    home: "Operations HQ へ", title: "VASSAL 再生ロックパッチ",
+    lead: "メール対戦で、受け取ったログを最後まで再生する前に指してしまう失敗を防ぎます。いま記録中か・再生中か・記録していないかを、ツールバーにいつも表示します。VASSALのモジュール（.vmod）を選ぶと、パッチ済みのコピーをダウンロードできます。",
+    drop: "モジュール（.vmod）をここに落とすか、押して選んでください", dropNote: "モジュールはこのブラウザの中だけで書き換えます。どこにも送りません。",
+    working: "パッチを当てています…", done: (name) => `できました。「${name}」をダウンロードしてください。`,
+    dl: (name) => `${name} をダウンロード`, suffix: "_再生ロック",
+    err: { notZip: "VASSALのモジュール（.vmod）ではありません。", badZip: "モジュールのファイルが壊れているか、読めない形式です。", zip64: "モジュールが大きすぎて（4GB以上）書き換えられません。",
+      invalidBuildFile: "モジュールの設定ファイル（buildFile）が見つからないか、読めません。", noStandardMap: "",
+      alreadyPatched: "このモジュールには、もうこのパッチが当たっています。", classConflict: "このモジュールには、同じ名前の別のファイルが入っていて、当てられません。", other: "当てられませんでした：" },
+    howH: "使い方", how1: "上の枠に、モジュール（.vmod）を落とします。",
+    how2: "「…_再生ロック.vmod」をダウンロードします。元のモジュールはそのまま残ります。",
+    how3: "VASSALで開くと、ツールバーの端に札が出ます。「● 記録中」（赤）、「再生中：残り n 手」（黄）、「記録していません」（灰）。相手のログが残っている間は、地図の上の操作とダイスボタンが止まり、さわろうとすると残り手数を知らせます。「1手進める」で最後まで進めるとロックが外れ、記録を始めるか聞きます。",
+    noteH: "気をつけること", note1: "スクロール、ズーム、チャット、メニュー、「1手進める」「元に戻す」は、ロック中も使えます。わざと途中で指したいときは、札を押すとその回だけロックを外せます。ロックそのものを使わないときは、VASSAL の設定（Preferences）の「一般」で切ってください。",
+    note3: "対戦する二人とも当てると効果的です。ほかのパッチと一緒に使えます。できたモジュールを、もう一方のページにもう一度落としてください。",
+  },
+  en: {
+    home: "Back to Operations HQ", title: "VASSAL Replay Lock Patch",
+    lead: "Stops the classic PBEM mistake of making your moves before you have replayed the opponent's log to the end. A badge on the toolbar always shows whether you are recording, replaying or not recording. Choose a VASSAL module (.vmod) and download a patched copy.",
+    drop: "Drop a module (.vmod) here, or click to choose one", dropNote: "The module is changed inside this browser. Nothing is uploaded.",
+    working: "Patching…", done: (name) => `Done. Download "${name}".`,
+    dl: (name) => `Download ${name}`, suffix: "_replaylock",
+    err: { notZip: "This is not a VASSAL module (.vmod).", badZip: "The module file is damaged or in a format that cannot be read.", zip64: "The module is too large (4 GB or more) to change.",
+      invalidBuildFile: "The module's build file is missing or cannot be read.", noStandardMap: "",
+      alreadyPatched: "This module is already patched.", classConflict: "This module already contains a different file with the same name, so it cannot be patched.", other: "Could not patch it: " },
+    howH: "How to use", how1: "Drop the module (.vmod) into the box above.",
+    how2: "Download \"…_replaylock.vmod\". The original module is left unchanged.",
+    how3: "Open it in VASSAL and a badge appears at the end of the toolbar: \"● Recording\" (red), \"Replaying: n steps left\" (yellow) or \"Not recording\" (grey). While opponent steps remain, clicks on the map and the dice buttons are locked, and trying shows how many steps are left. Step to the end and the lock lifts, and you are asked whether to start logging.",
+    noteH: "Notes", note1: "Scrolling, zoom, chat, menus, Step and Undo still work while locked. To move before the end on purpose, click the badge to unlock for this log. To turn the lock off entirely, use General in VASSAL's Preferences.",
+    note3: "Works best when both players use it. It combines with the other patches: drop the patched module onto the other page as well.",
+  },
+}[LANG];
+document.documentElement.lang = LANG;
+document.title = T.title + " | Operations HQ";
+document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === LANG)));
+const guide = document.getElementById("guide"); guide.textContent = LANG === "ja" ? "くわしい説明（VASSAL の道具の説明）" : "Full guide (VASSAL tools guide)"; guide.href = "../vassal-tools/guide.html?lang=" + LANG + "#" + LANG + "-replaylock";
+const home = document.getElementById("home"); home.textContent = T.home; home.href = "../en/home-6f3c9a82.html";
+
+const status = document.getElementById("status"), dl = document.getElementById("dl");
+let lastUrl = null;
+async function run(file) {
+  status.className = ""; status.textContent = T.working; dl.hidden = true;
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  try {
+    const { blob } = await patchVmod(file, { rlock: RLOCK });
+    const name = file.name.replace(/\.vmod$/i, "") + T.suffix + ".vmod";
+    lastUrl = URL.createObjectURL(blob);
+    dl.href = lastUrl; dl.download = name; dl.textContent = T.dl(name); dl.hidden = false;
+    status.textContent = T.done(name);
+    dl.click();
+    try { window.umami?.track("replaylock-patched"); } catch (e) {}
+  } catch (e) {
+    status.className = "bad";
+    status.textContent = e instanceof PatchError ? T.err[e.code] || T.err.other + e.code : T.err.other + (e.message || e);
+  }
+}
+document.getElementById("file").addEventListener("change", (e) => e.target.files[0] && run(e.target.files[0]));
+const drop = document.getElementById("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) run(f); });
+</script>
+</body>
+</html>

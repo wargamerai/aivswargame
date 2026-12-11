@@ -275,13 +275,12 @@
     <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
     <div class="news" style="margin:0 0 16px;">
         <h2>Today's Updates</h2>
-        <h3 id="vassal-tools-20261211">December 11 — Tools for VASSAL</h3>
+        <h3 id="vassal-tools-20261212">December 12 — More tools for VASSAL</h3>
         <ul>
-            <li><strong>VASSAL Scroll Stop Patch — now in your browser</strong>. Stops the map from scrolling by itself while you drag a piece. It was a Mac app; now you drop a module (.vmod) on the page and download a patched copy, on Windows, Mac or Linux. The module is changed inside your browser and nothing is uploaded.</li>
-            <li><strong>VASSAL Quick Start Patch — new</strong>. Stops VASSAL from asking for your name and setup every time you open a module. Your name is asked once, and an empty password is replaced with a generated one so sides never get mixed up; a module with one setup opens straight to the board, and with several setups you just press Start on the one you used last time. The side selection still appears as usual.</li>
-            <li><strong>VASSAL Save Launcher — new</strong>. A small app for Mac and Windows. Drop a received saved game onto it and it finds the module, fills in your side's name and password, and opens VASSAL with that game. Modules are not changed.</li>
-            <li><strong>Patched modules are now labelled</strong>. Each patch adds a tag such as [Quick Start] or [Scroll Stop] to the module's description, so you can tell it from the original in VASSAL's module list. The patch pages also now accept older modules (made with VASSAL 3.0–3.4), which were rejected before.</li>
-            <li><strong>Guide</strong>. <a href="../vassal-tools/guide.html?lang=en">How the VASSAL Tools Work</a> explains every tool in detail.</li>
+            <li><strong>VASSAL Replay Lock Patch — new</strong>. Stops the classic PBEM mistake of moving before you have replayed the opponent's log to the end. A badge on the toolbar always shows whether you are recording, replaying (with the steps left) or not recording. While opponent steps remain, the map and dice buttons are locked; scrolling, chat, Step and Undo still work. When the replay ends you can start logging your turn straight away.</li>
+            <li><strong>VASSAL Dice Pane Patch — new</strong>. Splits the chat area in two and shows only dice results on the right, so rolls don't get lost in the conversation. Works on replayed logs too, and only changes your own screen.</li>
+            <li><strong>VASSAL module editor in Japanese — new</strong>. A file that translates VASSAL's module editor into Japanese (about 2,000 strings). Drop it into the VASSAL folder; nothing in VASSAL or your modules is changed. The page is in Japanese.</li>
+            <li><strong>Guide updated</strong>. <a href="../vassal-tools/guide.html?lang=en#en-replaylock">How the VASSAL Tools Work</a> now covers the new tools.</li>
         </ul>
     </div>
 
@@ -532,6 +531,18 @@
             VASSAL Save Launcher
             <span>Drop a saved game on the app: it finds the module and opens it as your side (Mac and Windows)</span>
         </a>
+        <a href="../replaylock/index.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-replay-lock">
+            VASSAL Replay Lock Patch
+            <span>Locks the map until the opponent's log has been replayed; shows recording / replaying on the toolbar</span>
+        </a>
+        <a href="../dicepane/index.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-dice-pane">
+            VASSAL Dice Pane Patch
+            <span>Splits the chat: dice results on their own on the right</span>
+        </a>
+        <a href="../vassal-editor-ja/index.html" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-editor-ja">
+            VASSAL Editor in Japanese
+            <span>Japanese translation of the module editor (page in Japanese)</span>
+        </a>
         <a href="../vassal-tools/guide.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-guide">
             How the VASSAL Tools Work
             <span>Detailed guide to every tool, with example screens</span>
@@ -540,6 +551,14 @@
 
     <div class="news" style="margin-top:20px;">
         <h2>News &amp; Updates</h2>
+        <h3 id="vassal-tools-20261211">December 11 — Tools for VASSAL</h3>
+        <ul>
+            <li><strong>VASSAL Scroll Stop Patch — now in your browser</strong>. Stops the map from scrolling by itself while you drag a piece. It was a Mac app; now you drop a module (.vmod) on the page and download a patched copy, on Windows, Mac or Linux. The module is changed inside your browser and nothing is uploaded.</li>
+            <li><strong>VASSAL Quick Start Patch — new</strong>. Stops VASSAL from asking for your name and setup every time you open a module. Your name is asked once, and an empty password is replaced with a generated one so sides never get mixed up; a module with one setup opens straight to the board, and with several setups you just press Start on the one you used last time. The side selection still appears as usual.</li>
+            <li><strong>VASSAL Save Launcher — new</strong>. A small app for Mac and Windows. Drop a received saved game onto it and it finds the module, fills in your side's name and password, and opens VASSAL with that game. Modules are not changed.</li>
+            <li><strong>Patched modules are now labelled</strong>. Each patch adds a tag such as [Quick Start] or [Scroll Stop] to the module's description, so you can tell it from the original in VASSAL's module list. The patch pages also now accept older modules (made with VASSAL 3.0–3.4), which were rejected before.</li>
+            <li><strong>Guide</strong>. <a href="../vassal-tools/guide.html?lang=en">How the VASSAL Tools Work</a> explains every tool in detail.</li>
+        </ul>
         <h3 id="up-front-20261210">December 10 — Up Front</h3>
         <ul>
             <li><strong>Up Front ver 2026.12.10-01 — scenario OL4 "The Beast" added</strong>. From UPFRONT Online Scenarios 1.0: a single elite AFV (German King Tiger by default; US Pershing, British Churchill VII or Soviet IS-2 also selectable) tries to break through an infantry position. The defender sets up and moves first, every defending group starts in one of the first Buildings cards of the deck, and defenders get their reinforcements after the 1st or 2nd deck. The attacker keeps a normal hand while the AFV is unbuttoned and loses one card while it is buttoned up. The attacker wins by moving the AFV, not bogged, to Range Chit 6; the defender wins at once if the AFV is immobilized, and at the time limit. Optional rule OL4.6 (start buttoned up) is a separate entry in the scenario picker.</li>
