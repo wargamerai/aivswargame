@@ -138,6 +138,9 @@
             color: var(--btn-ink);
         }
 
+        .theater-btn.vassal-tool { background-color: #2f4660; border-color: #4a6584; }
+        .theater-btn.vassal-tool:hover { background-color: #233a52; }
+        .theater-btn.vassal-tool span { color: #dbe6f2; }
         .theater-btn:focus-visible {
             outline: 3px solid var(--text-accent);
             outline-offset: 3px;
@@ -514,11 +517,11 @@
 
     <!-- VASSAL 用の道具（2026-12-11） -->
     <div class="btn-group" style="margin-top:20px;">
-        <a href="../dicelog/patch.html?lang=en" class="theater-btn" target="_blank" rel="noopener" data-umami-event="tool-logged-dice">
+        <a href="../dicelog/patch.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-logged-dice">
             Logged Dice for VASSAL
             <span>Verifiable dice rolls for PBEM: build them into any module in your browser</span>
         </a>
-        <a href="../scrollstop/index.html?lang=en" class="theater-btn" target="_blank" rel="noopener" data-umami-event="tool-scroll-stop">
+        <a href="../scrollstop/index.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-scroll-stop">
             VASSAL Scroll Stop Patch
             <span>Stops the map from scrolling while you drag a piece (Windows, Mac and Linux)</span>
         </a>
