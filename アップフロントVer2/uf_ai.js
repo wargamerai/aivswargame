@@ -2408,6 +2408,7 @@ async function aiTryGroupShift() {
     if (groupShiftBlockReason('ai', gi)) continue;
     const g = state.groups.ai[gi];
     if (hasPillbox(g) || (!window.__inChart && g._role === 'hold') || enemyNear(gi)) continue;
+    if (g._ufFallbackUsed) continue; // 弱いグループが射撃の筋から外れたあとは、敵の前へ戻さない（ユーザーの指示 2026-12-15）
     if (!aiHasCoverToMove(g, gi, false)) continue;
     const dest = shiftDestinations('ai', gi).find(j => enemyNear(j));
     if (dest == null) continue;
@@ -2417,6 +2418,127 @@ async function aiTryGroupShift() {
     _aiMarkActed(gi);
     renderField('ai'); renderHands();
     await showAIAction(started ? `AI: グループ側方移送 — GROUP ${g.name} → ${groupSlotName(dest)}（§17.7）`
+      : `AI: GROUP ${g.name} の側方移送は渡河失敗で中止（§17.7）`, card, gi);
+    return true;
+  }
+  return false;
+}
+
+// ===== 弱いグループは横へ移って相手の射撃の筋から外れる（ユーザーの指示 2026-12-15） =====
+//   シナリオE の対戦で人間の守備側がした動き: はっきり弱いグループ（火力が低く、今の距離で撃ち負けている）が、
+//   横向きの移動カードでグループ側方移送（§17.7）をして、隣の空いた位置（A〜D）へ移る。することはこれだけ（後退はしない）。
+//   基本は「近づいてうつ」なので、使うのはごく狭い場面だけ:
+//   ・守備側（state.aiRole === 'defender'）。対称のシナリオA では、はっきり撃ち負けている時だけ。攻撃側は使わない
+//   ・勝利条件が A／D／E のシナリオだけ（相手の勝ちが相手の距離チットか相対距離5で決まるので、横へ移っても勝ちを渡さない）。
+//     守る場所のあるシナリオ（B・C・建物の守備・トーチカ・DYO）、夜間では使わない（目標を勝手に捨てない）
+//   ・守りの地形にいるグループは移さない: 側方移送は横向きの移動カードの上に地形カードが置かれて成立し、
+//     その時に今の地形は捨てられる（平地より守りのよい地形を失う）。今の地形の修正が 0 以上（平地・地形なし）の時だけ
+//   ・移動中（一番上が移動カード）、守備の役割（hold）、AFV、塹壕・鉄条網・地雷原・河川・湿地、包囲、侵入している・されている、
+//     ピン状態の兵がいるグループでは使わない（§17.7 の側方移送の禁止は groupShiftBlockReason でも確かめる）
+//   ・弱い: 自分の火力 10未満、相手の一番強い火力が 6以上かつ自分の 1.5倍以上
+//   ・移った先の相手の火力（側面などの重みはつけない、そのままの火力）が、一番強い火力も合計も今より下がる時だけ。1グループ1回
+const UF_FALLBACK = { fpLine: 10, minThreat: 6, ratio: 1.5 };
+window.__ufFallbackStats = window.__ufFallbackStats || { shift: 0, done: 0, cancel: 0 };
+function _ufFallbackScenarioOK() {
+  const sc = state.scenario;
+  if (!sc || sc.dyo || sc.victoryPresets || state.isNight) return false;
+  if (aiMovementPolicy() === 'hold' || sc.defenderInitialBuildings) return false;
+  return ['A', 'D', 'E'].indexOf(sc.victoryPreset || sc.id) >= 0;
+}
+/** 相手の全グループが、位置 k のこのグループを撃つ火力（max と合計）。地形の修正は入れない */
+function _ufFallbackThreat(g, k) {
+  const R = window.INFANTRY_RULES;
+  const pKey = getFactionKey(state.player);
+  let max = 0, sum = 0;
+  (state.groups.player || []).forEach((e, j) => {
+    if (!_groupAlive(e)) return;
+    try { if (pillboxRelation('player', j, k) === 'blocked') return; } catch (err) { /* 判定できなければ数える */ }
+    const base = R.relativeRange(e.distance, g.distance || 0);
+    const rr = Math.abs(j - k) <= 1 ? base : Math.max(0, base - 1);
+    const fp = Math.max(0, R.calcGroupFirepower(e, pKey, rr, { moving: isMovingIgnoringOverlays(e), crewMap: buildCrewMapFromPairs(e) }) || 0);
+    if (fp > max) max = fp;
+    sum += fp;
+  });
+  return { max, sum };
+}
+/** このグループの今の火力（相手のどれかを撃つ一番大きい値） */
+function _ufFallbackOwnFP(g, gi) {
+  const R = window.INFANTRY_RULES;
+  const aiKey = getFactionKey(state.ai);
+  let best = 0;
+  (state.groups.player || []).forEach((e, j) => {
+    if (!_groupAlive(e)) return;
+    const base = R.relativeRange(g.distance, e.distance);
+    const rr = Math.abs(gi - j) <= 1 ? base : Math.max(0, base - 1);
+    best = Math.max(best, R.calcGroupFirepower(g, aiKey, rr, { moving: false, crewMap: buildCrewMapFromPairs(g) }) || 0);
+  });
+  return best;
+}
+/** 横へ移せるグループか（守りの地形にいない・動けない状態でない） */
+function _ufFallbackMovable(g, gi) {
+  const R = window.INFANTRY_RULES;
+  if (!_groupAlive(g) || g.forming || g._role === 'hold' || g.banzai || g.italianSurrender) return false;
+  if (window.AFV && window.AFV.isAfvGroup && window.AFV.isAfvGroup(g)) return false;
+  if (hasPillbox(g) || R.hasTerrainType(g, 'TRENCH') || R.hasTerrainType(g, 'WIRE') || R.hasTerrainType(g, 'MINEFIELD')) return false;
+  if (R.isInStream(g) || R.isInMarsh(g) || requiresLateralMovement(g, 'ai') || isMovingIgnoringOverlays(g)) return false;
+  if (g.encircled || g._immob || g._bog || g._stun || transferLocksRange('ai', gi)) return false;
+  if (g.cards.some(c => R.isAlive(c) && (R.isPinned(c) || c.infiltrating || c.transfer))) return false;
+  if (window.CC_ACTION && window.CC_ACTION.isInfiltratedByEnemy && window.CC_ACTION.isInfiltratedByEnemy(g)) return false;
+  // 平地より守りのよい地形にいれば移さない（成立の時に今の地形は捨てられる）
+  const t = (g.terrain || []).filter(c => c && c.terrain && ['MOVEMENT', 'SMOKE'].indexOf(c.terrain.type) < 0);
+  if (t.length && (R.calcTerrainMod(t, false, { japanBuildings: jungleRulesActive() }) || 0) < 0) return false;
+  return true;
+}
+/** はっきり弱いか: 火力 10未満で、相手の一番強い火力が 6以上かつ自分の 1.5倍以上。
+ *  守備側でない時（シナリオA）は、自分の火力 6未満・相手が 8以上で 3倍以上の時だけ */
+function _ufFallbackWeak(g, gi) {
+  const own = _ufFallbackOwnFP(g, gi);
+  const th = _ufFallbackThreat(g, gi).max;
+  if (state.aiRole === 'defender') {
+    return own < UF_FALLBACK.fpLine && th >= UF_FALLBACK.minThreat && th >= own * UF_FALLBACK.ratio;
+  }
+  return own < 6 && th >= 8 && th >= own * 3;
+}
+/** 横へ移る先: 空いた隣の位置のうち、相手の一番強い火力も合計も今より下がり、合計が一番小さい位置（なければ null） */
+function _ufFallbackDest(g, gi) {
+  const cur = _ufFallbackThreat(g, gi);
+  let best = null, bestSum = Infinity;
+  shiftDestinations('ai', gi).forEach(j => {
+    if (!isInitialGroupSlot(j)) return;
+    const t = _ufFallbackThreat(g, j);
+    if (t.max < cur.max && t.sum < cur.sum && t.sum < bestSum) { best = j; bestSum = t.sum; }
+  });
+  return best;
+}
+async function aiTryWeakFallback() {
+  const R = window.INFANTRY_RULES;
+  if (!R || !_ufFallbackScenarioOK() || state.aiRole === 'attacker') return false;
+  const stats = window.__ufFallbackStats;
+  const acted = state.aiActedGroups || new Set();
+  const fired = state.aiFiredGroups || new Set();
+  for (let gi = 0; gi < state.groups.ai.length; gi++) {
+    const g = state.groups.ai[gi];
+    if (!g || g.eliminated) continue;
+    // 宣言した側方移送が成立したか（成立するとグループは移った先の番号になる）。数えるだけ
+    if (g._ufShiftTo != null && !g.pendingShift) {
+      if (gi === g._ufShiftTo) stats.done++; else stats.cancel++;
+      g._ufShiftTo = null;
+    }
+    if (g._ufFallbackUsed || acted.has(gi) || fired.has(gi) || g.firedFPThisTurn > 0) continue;
+    if (!_ufFallbackMovable(g, gi) || groupShiftBlockReason('ai', gi)) continue;
+    if (!_ufFallbackWeak(g, gi)) continue;
+    const dest = _ufFallbackDest(g, gi);
+    if (dest == null) continue;
+    const mi = aiActionCardIndex('MOVEMENT');
+    if (mi < 0) return false;
+    const card = state.aiHand.splice(mi, 1)[0];
+    state.aiHandCount = state.aiHand.length;
+    const started = startGroupShift(g, 'ai', card, dest);
+    _aiMarkActed(gi);
+    g._ufFallbackUsed = true;
+    if (started) { g._ufShiftTo = dest; stats.shift++; } else stats.cancel++;
+    renderField('ai'); renderHands();
+    await showAIAction(started ? `AI: 弱い組の側方移送 — GROUP ${g.name} → ${groupSlotName(dest)}（§17.7・相手の射撃の筋から外れる）`
       : `AI: GROUP ${g.name} の側方移送は渡河失敗で中止（§17.7）`, card, gi);
     return true;
   }
@@ -3420,6 +3542,7 @@ async function chartTurn0(nat) {
     ['火炎放射器', [aiTryFlameFire]], // 2026-11-08 ユーザーの指示: 全部の行の中で一番先
     ['地雷原を抜ける', [aiTryMineLateral]],
     ['迫られたグループは後退', [aiTryRetreatFromCC]],
+    ['弱いグループは横へ移る（ユーザーの指示 2026-12-15）', [aiTryWeakFallback]],
     ['地形+横移動のとき移動カード', [aiTryCrossStream, typeof aiTryStreamExit === 'function' ? aiTryStreamExit : async () => false]],
     ['移動中の部隊に平地以外の有利な地形を置く', [
       () => aiTryPlaceOwnTerrain(),
