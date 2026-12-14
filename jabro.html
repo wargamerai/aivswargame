@@ -169,6 +169,27 @@
     #radioLog { min-height:70px; }
     .judgment-pane { min-height:114px; }
   }
+/* シナリオエディタ：画面いっぱいに大きく */
+.setup-card.wide { width:min(100%,1500px); padding:24px 28px; font-size:17px; }
+.setup-card.wide h1 { font-size:30px; }
+.setup-card.wide label, .setup-card.wide select, .setup-card.wide button { font-size:17px; }
+.setup-card.wide .sides { gap:22px; }
+.setup-card.wide .side-box { padding:12px 16px; }
+.setup-card.wide .side-box h2 { font-size:21px; }
+.setup-card.wide .roster-row { grid-template-columns:72px 1fr 1fr auto; gap:8px 10px; padding:12px 0; }
+.setup-card.wide .roster-row img { width:68px; height:68px; }
+.setup-card.wide .roster-row select { padding:7px 9px; font-size:16px; }
+.setup-card.wide .roster-row .remove { padding:6px 12px; font-size:17px; }
+.setup-card.wide .roster-row .stats { font-size:14px; line-height:1.5; }
+.setup-card.wide .add-unit { padding:8px 16px; font-size:16px; }
+.setup-card.wide input[type=checkbox] { width:20px; height:20px; }
+@media (min-width:900px) { .setup-card.wide .sides { grid-template-columns:1fr 1fr; } }
+.mode-tabs { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 6px; }
+.mode-tab { padding:14px 10px; font-size:19px; font-weight:700; border:2px solid #367ca6; border-radius:8px; background:#14212e; color:#cfe6f7; cursor:pointer; }
+.mode-tab span { display:block; margin-top:4px; font-size:13px; font-weight:400; color:#9fb6c8; }
+.mode-tab.on { background:#1d5f8a; border-color:#77caff; color:#fff; box-shadow:0 0 0 2px #77caff55; }
+.mode-tab.on span { color:#e4f3ff; }
+.setup-card.wide .mode-tab { font-size:21px; } .setup-card.wide .mode-tab span { font-size:14px; }
 </style>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
 </head>
@@ -177,8 +198,12 @@
   <form class="setup-card" id="launchForm">
     <a class="setup-banner" href="https://peasant-homepage.savorymedal9.chatgpt.site/?lang=ja" target="_blank" rel="noopener"><img src="peasant/banner-ja-compact.webp" width="648" height="216" alt="Pe@sant — ブラウザで楽しむクラシック・ボードウォーゲーム"></a>
     <h1>ガンダム</h1>
+    <div class="mode-tabs" role="group" aria-label="シナリオ">
+      <button type="button" class="mode-tab" data-mode="random">いつもの出撃<span>編成はおまかせ</span></button>
+      <button type="button" class="mode-tab" data-mode="editor">シナリオエディタ<span>地図・機体・パイロットを自分で組む</span></button>
+    </div>
     <div class="setup-mode">
-      <label>シナリオ
+      <label hidden>シナリオ
         <select id="scenarioMode">
           <option value="random">いつもの出撃（編成はおまかせ）</option>
           <option value="editor">シナリオエディタ（自分で組む）</option>
@@ -3666,6 +3691,16 @@ for (const button of document.querySelectorAll('[data-chart]')) {
     el('chartImage').alt = button.textContent + 'チャート';
   });
 }
+</script>
+<script>
+(() => {
+  const select = document.getElementById('scenarioMode');
+  const tabs = [...document.querySelectorAll('.mode-tab')];
+  const mark = () => tabs.forEach(tab => { const on = tab.dataset.mode === select.value; tab.classList.toggle('on', on); tab.setAttribute('aria-pressed', on); });
+  tabs.forEach(tab => tab.addEventListener('click', () => { select.value = tab.dataset.mode; select.dispatchEvent(new Event('change')); mark(); }));
+  select.addEventListener('change', mark);
+  mark();
+})();
 </script>
 </body>
 </html>
