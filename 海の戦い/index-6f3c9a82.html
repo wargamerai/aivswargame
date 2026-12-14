@@ -491,6 +491,8 @@ body.hide-force .force-label { display:none; }
       <div style="padding:2px 6px;display:flex;gap:4px;">
         <button class="locBtn" onclick="selectAllShipsHere()" style="font-size:0.75em;">全艦選択</button>
       </div>
+      <div id="shipSelectHint" role="status" aria-live="polite" style="display:none;margin:4px;padding:6px 8px;border:1px solid #4a6a9a;border-radius:4px;font-size:0.8em;line-height:1.4;"></div>
+      <style>@keyframes hintFlash{0%{background:#6a4a10}100%{background:transparent}} .hint-flash{animation:hintFlash 1s ease-out}</style>
       <div id="locShipList" style="padding:0 4px;"></div>
       <h3 style="margin-top:6px;">移動先</h3>
       <div id="destButtons" style="display:flex;flex-wrap:wrap;gap:3px;padding:4px 6px;"></div>
@@ -1233,7 +1235,7 @@ function renderLocShipList(){
   const el = document.getElementById('locShipList');
   if(!selectedLoc){
     title.textContent = '艦船一覧';
-    el.innerHTML = '<div style="padding:6px;color:#aac;font-size:0.8em;">港湾を選択してください</div>';
+    el.innerHTML = '<div style="padding:6px;color:#aac;font-size:0.8em;">地図の港を押すと、そこにいる艦が出ます。</div><div style="padding:0 6px 6px;color:#aac;font-size:0.8em;">艦を動かせるのは、自分の移動の段階だけです（連合軍は「2.連合移動」、枢軸は「3.枢軸移動」）。オンライン対戦では、自分の手番のときだけです。</div>';
     return;
   }
   title.textContent = `${selectedLoc === 'UboatPens' ? 'U-Boat Pens' : locLabel(selectedLoc)} の艦船 (複数選択可)`;
@@ -1241,13 +1243,17 @@ function renderLocShipList(){
   const ships = SHIPS.filter(s => !s.sunk && !s.removed && (inSelLoc(s) || (s.movedThisTurn && fromSelLoc(s))));
   if(!ships.length){
     el.innerHTML = '<div style="padding:6px;color:#aac;font-size:0.8em;">なし</div>';
+    showShipHint('', false);
     return;
   }
+  const selectable = ships.filter(canSelectForMove);
+  if(selectable.length) showShipHint('艦を押すと選べます（もう一度押すと解除）。何隻でも選べます。選ぶと行き先が出ます。', false);
+  else showShipHint(shipSelectReason(ships.find(s => inSelLoc(s)) || ships[0]) || 'この港の艦は、今は動かせません。', true);
   el.innerHTML = ships.map(s=>{
     const sel = selectedShipIds.includes(s.id) ? ' sel' : '';
     const dmgText = s.damage > 0 ? ` <span style="color:#fa8;">[損害${s.damage}]</span>` : '';
     if(s.failedMove){
-      return `<div class="ship-entry" style="opacity:0.4;cursor:not-allowed;background:#3a2a2a;">
+      return `<div class="ship-entry" onclick="toggleShip('${s.id}')" style="opacity:0.4;cursor:not-allowed;background:#3a2a2a;">
         <img src="images/${s.file}">
         <div>
           <div class="name">${s.name}${dmgText} <span style="color:#f88;">[移動失敗・配置不可]</span></div>
@@ -1258,7 +1264,7 @@ function renderLocShipList(){
     if(s.movedThisTurn && !inSelLoc(s)){
       // 移動済み: 移動先の海域色で表示
       const bg = SEA_COLOR[s.location] || '#1a3a2a';
-      return `<div class="ship-entry" style="background:${bg};cursor:default;">
+      return `<div class="ship-entry" onclick="toggleShip('${s.id}')" style="background:${bg};cursor:default;">
         <img src="images/${s.file}">
         <div>
           <div class="name" style="color:#fff;">${s.name}${dmgText} <span style="font-size:0.85em;">→ ${locLabel(s.location)}</span></div>
@@ -1266,7 +1272,7 @@ function renderLocShipList(){
         </div>
       </div>`;
     }
-    const click = canSelectForMove(s) ? ` onclick="toggleShip('${s.id}')"` : ' style="cursor:default;"';
+    const click = canSelectForMove(s) ? ` onclick="toggleShip('${s.id}')"` : ` onclick="toggleShip('${s.id}')" style="cursor:not-allowed;opacity:0.75;"`;
     return `<div class="ship-entry${sel}"${click}>
       <img src="images/${s.file}">
       <div>
@@ -1449,8 +1455,32 @@ function selectLoc(loc){
   selectedDest = null;
   renderPortButtons(); renderLocShipList(); renderDestButtons(); renderStatus();
 }
+// 艦を選べない理由（選べるときは空）
+function shipSelectReason(ship){
+  if(!ship) return '';
+  if(typeof onlineGame === 'function' && onlineGame() && !(typeof onlineResolving !== 'undefined' && onlineResolving) && !onlineMayAct()) return '今は相手の手番です。相手が終わるまでお待ちください。';
+  if(ship.side !== humanSide) return 'これは相手の艦です。動かせるのは自分の艦だけです。';
+  if(phaseIdx !== (humanSide === 'allies' ? 2 : 3)) return humanSide === 'allies'
+    ? '今は艦を動かす段階ではありません。連合軍が艦を動かせるのは「2.連合移動」の段階です。'
+    : '今は艦を動かす段階ではありません。枢軸が艦を動かせるのは「3.枢軸移動」の段階です。';
+  if(ship.failedMove) return 'この艦は出撃に失敗したので、このターンは動かせません。';
+  if(ship.returnPending) return 'この艦は帰還待ちなので動かせません。';
+  if(!inSelLoc(ship)) return 'この艦はこのターン、もう動きました。';
+  if(ship.sunk || ship.removed) return 'この艦はもう使えません。';
+  return '';
+}
+function showShipHint(text, warn){
+  const box = document.getElementById('shipSelectHint');
+  if(!box) return;
+  box.textContent = text;
+  box.style.display = text ? 'block' : 'none';
+  box.style.borderColor = warn ? '#f0a040' : '#4a6a9a';
+  box.style.color = warn ? '#ffd9a0' : '#cfe0ff';
+  if(warn){ box.classList.remove('hint-flash'); void box.offsetWidth; box.classList.add('hint-flash'); }
+}
 function toggleShip(id){
-  if(!canSelectForMove(SHIPS.find(s => s.id === id))) return;
+  const ship = SHIPS.find(s => s.id === id);
+  if(!canSelectForMove(ship)){ showShipHint(shipSelectReason(ship), true); return; }
   const i = selectedShipIds.indexOf(id);
   if(i >= 0) selectedShipIds.splice(i, 1);
   else selectedShipIds.push(id);

@@ -101,6 +101,8 @@
           ? tr('相手参加済み · 開始操作を待っています', 'Opponent joined · Waiting for setup')
           : tr('ホストの開始操作を待っています', 'Waiting for the host to start');
         else if (busy) progress = tr('処理中', 'Action in progress');
+        else if (room.seat && room.seat === room.activeSeat) progress = tr('★あなたの手番です。操作してください', '★Your turn. Make your moves');
+        else if (room.seat) progress = tr('相手の手番です（' + seatName(room.activeSeat) + 'の操作待ち）。終わるまでお待ちください', "Opponent's turn (" + seatName(room.activeSeat) + ' to act). Please wait');
         else progress = tr(seatName(room.activeSeat) + 'の操作待ち', seatName(room.activeSeat) + ' to act');
       }
       if (room.status === 'finished') progress = tr('対戦終了', 'Match finished');
