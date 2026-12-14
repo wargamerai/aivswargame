@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../nobrowserback.js"></script>
+<script src="../nv_i18n.js"></script>
+<script>
+// The F-16 guide uses the existing language switcher and its English fallback.
+(() => {
+    const keys = window.NV_I18N_KEYS;
+    const english = window.NV_I18N?.en;
+    if (!keys || !english) return;
+
+    const guide = [
+        ["F-16の遊び方",
+         "How to play F-16"],
+        ["ベトナム上空",
+         "Over Vietnam"],
+        ["シナリオを選ぶ",
+         "Choose a scenario"],
+        ["「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。ソ連軍のMiG-21にRHミサイルはありません。準備ができたら「出撃」を押します。",
+         "Over Korea is a gun-only matchup between F-86s and MiG-15s. Over Vietnam pits U.S. F-4s against Soviet MiG-21s. In Over Vietnam you can set aircraft counts and weapons. The Soviet MiG-21 carries no RH missiles. Select Start when ready."],
+        ["移動コマンドの前に姿勢を選ぶ",
+         "Choose your flight status before entering commands"],
+        ["高度の低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら、数字を入力する前に「飛行ステータス」の5×5の表を見ます。矢印キーで、緑枠の開始マスから上下左右に合計2マス以内の位置を選びます。たとえば「↑を1回・→を1回」で2マスです。姿勢を維持するならそのままで構いません。",
+         "Aircraft at lower altitudes act first. On a tie, Soviet aircraft go first. On your turn, look at the 5 × 5 Flight Status grid before typing any numbers. Use the arrow keys to select a cell up to two squares from the green starting cell, counting horizontal and vertical steps together. For example, up once and right once uses both steps. You can also keep your current status."],
+        ["上下で上昇・水平・降下の姿勢、左右で直進・左旋回・右旋回の列を選びます。選んだマスの青は必要な移動距離、赤は旋回回数の上限、下段は高度変化です。損傷中や爆装中は中央の3×3だけを使えます。",
+         "Up and down select the pitch row. Left and right select the straight-flight or turning column. In the selected cell, blue is the required travel distance, red is the turn limit, and the bottom number is the altitude change. Damaged or bomb-laden aircraft can use only the central 3 × 3 cells."],
+        ["移動コマンドを入力する",
+         "Enter movement commands"],
+        ["5は1ヘクス直進。4は左旋回、6は右旋回で、選んだ列の方向にだけ旋回できます。旋回には前の旋回から1ヘクス以上の移動が必要です。F-4の水平・直進は青が5なので、「55555」と入力します。",
+         "5 moves one hex straight ahead. 4 turns left and 6 turns right. You can turn only in the direction allowed by the selected column, and you need at least one hex of movement between turns. In an F-4 at straight and level, the blue number is 5, so enter 55555."],
+        ["高度変化は8で＋1、2で−1ずつ指定します。たとえば下段が「−1/−2」なら「2」で−1、「22」で−2です。省略すると下段の最初の値を使います。Enterで経路を表示し、もう一度Enterで実行します。Escでプレビューを取り消せます。",
+         "Each 8 adds one altitude level and each 2 subtracts one. If the cell shows −1/−2, enter 2 for −1 or 22 for −2. Omitting both uses the first altitude change shown. Press Enter to preview the route, then Enter again to execute it. Esc cancels the preview."],
+        ["特殊機動（マヌーバ）を使う",
+         "Use special maneuvers"],
+        ["ラテラルロール（1／3）。水平か降下の直進列で使えます。1は左斜め、3は右斜めに1ヘクス移動し、機首の向きは維持します。青の移動距離に数え、同じコマンド内で左右を混ぜることはできません。",
+         "Lateral roll (1 or 3). In the straight-flight column at level pitch or in a dive, 1 moves one hex diagonally left and 3 diagonally right while keeping your heading. Each counts toward the required distance. Use only one side in a command."],
+        ["スプリットS（7）／インメルマン（9）。前回も今回も急降下なら7、両方とも急上昇なら9を使えます。どちらも中央3列が条件です。青の必要距離を移動してから7か9で180度反転します。高度変化は選んだマスの値を使います。",
+         "Split-S (7) and Immelmann (9). Use 7 when both your previous and current pitch are steep dive, or 9 when both are steep climb. Both require one of the central three columns. Travel the required blue distance before ending your movement with 7 or 9 to reverse heading by 180 degrees. Use the selected cell’s altitude change."],
+        ["特殊機動を実行すると、次回の姿勢は水平・直進に戻ります。",
+         "After a special maneuver, your next flight status starts at straight and level."],
+        ["射撃する（高度差を確認）",
+         "Fire and check altitude separation"],
+        ["機関砲は高度差1以内、HSミサイルは2以内です。どちらも自機の前方に目標が必要で、HSはさらに目標の後方から狙います。射程なども満たした攻撃が移動直後の射撃メニューに出ます。確率を見て、ボタンか対応する数字キーで選びます。",
+         "Guns require an altitude difference of at most 1; HS missiles allow at most 2. For both, the target must be ahead of you. An HS shot also requires you to be behind the target. Attacks that also satisfy range and other conditions appear in the fire menu after movement. Check the displayed odds and select an attack with its button or number key."],
+        ["RHミサイルは全機の行動後の専用フェイズで、前方・高度差3以内の目標にロックオンして発射します。翌ターンも前方・高度差3以内なら命中判定を行います。高度差は上下どちらでも同じ数え方です。",
+         "RH missiles have a separate phase after all aircraft have acted. Lock onto and fire at a target ahead of you with an altitude difference of at most 3. Next turn, the target must still be ahead and within 3 levels for the hit roll. Altitude difference is measured the same way above and below."],
+        ["勝敗を確認する",
+         "Check the result"],
+        ["一方の機体が全滅するか、制限ターンに達すると終了です。撃墜は1機3点、損害を与えて残った機体は1機1点で、得点の多い側が勝ちです。",
+         "The game ends when one side loses all its aircraft or the turn limit is reached. Score three points per aircraft shot down and one per damaged aircraft still in play. The side with the higher score wins."],
+    ];
+    guide.forEach(([ja, en], index) => {
+        const key = `f16-play-guide-${index}`;
+        keys[ja] = key;
+        english[key] = en;
+    });
+})();
+</script>
+<script src="../nv_lang.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#caeaff">
+    <title>シナリオ選択 - Air Combat Game</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #173650;
+            --muted: #415d72;
+            --line: #9dbdd4;
+            --accent: #175c92;
+            --accent-hover: #114772;
+            --sky-panel: #e7f5ff;
+            --cloud: #fcfeff;
+            --red-ink: #852a3d;
+            --red-panel: #fff1f1;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: clamp(44px, 8vw, 92px) 16px 40px;
+            color: var(--ink);
+            font: 15px/1.55 Inter, "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+            background:
+                radial-gradient(ellipse at 0% 32%, #ffffffdf 0%, transparent 43%),
+                radial-gradient(ellipse at 95% 55%, #ffffffeb 0%, transparent 41%),
+                linear-gradient(170deg, #a9daf8 0%, #dcf2ff 55%, #f5fbff 100%);
+        }
+        button, select { font: inherit; }
+        :is(button, select, input):focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+        }
+
+        .play-guide {
+            width: 100%;
+            max-width: 680px;
+            margin-bottom: 14px;
+            padding: 0 16px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--cloud);
+        }
+        .play-guide summary {
+            padding: 11px 0;
+            color: var(--accent);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .play-guide summary:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+        .play-guide ol {
+            margin: 0;
+            padding: 2px 0 14px 22px;
+            font-size: 14px;
+        }
+        .play-guide li + li { margin-top: 9px; }
+        .play-guide strong, .play-guide li > span { display: block; }
+        .play-guide li > span + span { margin-top: 4px; }
+
+        #tabs, #card { width: 100%; max-width: 680px; }
+
+        #tabs { display: flex; gap: 8px; }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 6px;
+            font-weight: 700;
+            color: var(--accent);
+            background: #edf8ff;
+            border: 1px solid var(--line);
+            border-bottom: none;
+            border-radius: 10px 10px 0 0;
+            cursor: pointer;
+        }
+        .tab-btn:hover { background: #d3edff; }
+        .tab-btn.active {
+            color: #fff;
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+        .tab-btn.active:hover { background: var(--accent-hover); }
+
+        #card {
+            display: flex;
+            flex-direction: column;
+            gap: 17px;
+            padding: clamp(16px, 4vw, 27px);
+            background: var(--cloud);
+            border: 1px solid var(--line);
+            border-radius: 0 0 13px 13px;
+            box-shadow: 0 16px 42px #275f8a21;
+        }
+
+        .scenario-info { font-size: 13px; line-height: 1.7; }
+        .scenario-info h2 {
+            margin: 0 0 10px;
+            padding-bottom: 7px;
+            border-bottom: 1px solid var(--line);
+            font-size: clamp(20px, 4vw, 24px);
+            line-height: 1.35;
+        }
+        .scenario-info p { margin: 0 0 3px; }
+        .map-warning { color: #89511a; font-size: 12px; }
+        .team-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 13px;
+        }
+        .team-box {
+            padding: 11px 14px;
+            border-radius: 7px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+        .team-blue { color: var(--ink); background: var(--sky-panel); border-left: 4px solid #3b80b8; }
+        .team-red { color: var(--red-ink); background: var(--red-panel); border-left: 4px solid #bc5266; }
+
+        hr { width: 100%; margin: 0; border: none; border-top: 1px solid var(--line); }
+        .mode-section h3 { margin: 0 0 8px; font-size: 14px; }
+        .mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .mode-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 10px 12px;
+            background: var(--cloud);
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        label.mode-label:hover { border-color: var(--accent); }
+        .mode-label:has(input:checked) {
+            background: var(--sky-panel);
+            border-color: var(--accent);
+        }
+        .mode-label input { margin: 3px 0 0; flex-shrink: 0; accent-color: var(--accent); }
+        .mode-name { display: block; margin-bottom: 2px; font-weight: 700; }
+        .mode-desc { color: var(--muted); font-size: 12px; line-height: 1.4; }
+        .cfg-row { margin: 6px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        #red-count-input, .cfg-select {
+            padding: 4px 8px;
+            color: var(--ink);
+            background: var(--cloud);
+            border: 1px solid var(--line);
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            max-width: 100%;
+        }
+        #red-count-input { color: var(--red-ink); border-color: #bc5266; font-weight: 700; }
+
+        #start-btn {
+            width: 100%;
+            padding: 13px;
+            color: #fff;
+            background: var(--accent);
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 17px;
+            font-weight: 700;
+        }
+        #start-btn:hover, #start-btn:active { background: var(--accent-hover); }
+        #start-btn:disabled { color: var(--muted); background: #dce7ef; cursor: not-allowed; }
+
+        #nvLangAsk { background: rgba(186, 220, 242, 0.84) !important; }
+        #nvLangAsk > div {
+            color: var(--ink) !important;
+            background: var(--cloud) !important;
+            border: 1px solid var(--line) !important;
+            box-shadow: 0 18px 44px #275f8a2b;
+        }
+        #nvLangAsk button {
+            color: var(--accent) !important;
+            background: var(--sky-panel) !important;
+            border-color: var(--line) !important;
+        }
+        #nvLangAsk button:hover, #nvLangAsk button:focus-visible, #nvLangAsk button:active {
+            color: #fff !important;
+            background: var(--accent) !important;
+        }
+
+        @media (max-width: 520px) {
+            .team-row, .mode-grid { grid-template-columns: 1fr; }
+            body { padding-inline: 12px; }
+        }
+    </style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<script defer src="../peasant/banner.js" data-peasant-inside="#card"></script>
+</head>
+<body>
+    <details class="play-guide">
+        <summary>F-16の遊び方</summary>
+        <ol>
+            <li>
+                <strong>シナリオを選ぶ</strong>
+                <span>「朝鮮半島上空」はF-86対MiG-15の機関砲戦です。「ベトナム上空」は米軍のF-4対ソ連軍のMiG-21です。ベトナム上空では機数と武装を設定できます。ソ連軍のMiG-21にRHミサイルはありません。準備ができたら「出撃」を押します。</span>
+            </li>
+            <li>
+                <strong>移動コマンドの前に姿勢を選ぶ</strong>
+                <span>高度の低い機体から行動し、同じ高度ならソ連軍が先です。自機の番になったら、数字を入力する前に「飛行ステータス」の5×5の表を見ます。矢印キーで、緑枠の開始マスから上下左右に合計2マス以内の位置を選びます。たとえば「↑を1回・→を1回」で2マスです。姿勢を維持するならそのままで構いません。</span>
+                <span>上下で上昇・水平・降下の姿勢、左右で直進・左旋回・右旋回の列を選びます。選んだマスの青は必要な移動距離、赤は旋回回数の上限、下段は高度変化です。損傷中や爆装中は中央の3×3だけを使えます。</span>
+            </li>
+            <li>
+                <strong>移動コマンドを入力する</strong>
+                <span>5は1ヘクス直進。4は左旋回、6は右旋回で、選んだ列の方向にだけ旋回できます。旋回には前の旋回から1ヘクス以上の移動が必要です。F-4の水平・直進は青が5なので、「55555」と入力します。</span>
+                <span>高度変化は8で＋1、2で−1ずつ指定します。たとえば下段が「−1/−2」なら「2」で−1、「22」で−2です。省略すると下段の最初の値を使います。Enterで経路を表示し、もう一度Enterで実行します。Escでプレビューを取り消せます。</span>
+            </li>
+            <li>
+                <strong>特殊機動（マヌーバ）を使う</strong>
+                <span>ラテラルロール（1／3）。水平か降下の直進列で使えます。1は左斜め、3は右斜めに1ヘクス移動し、機首の向きは維持します。青の移動距離に数え、同じコマンド内で左右を混ぜることはできません。</span>
+                <span>スプリットS（7）／インメルマン（9）。前回も今回も急降下なら7、両方とも急上昇なら9を使えます。どちらも中央3列が条件です。青の必要距離を移動してから7か9で180度反転します。高度変化は選んだマスの値を使います。</span>
+                <span>特殊機動を実行すると、次回の姿勢は水平・直進に戻ります。</span>
+            </li>
+            <li>
+                <strong>射撃する（高度差を確認）</strong>
+                <span>機関砲は高度差1以内、HSミサイルは2以内です。どちらも自機の前方に目標が必要で、HSはさらに目標の後方から狙います。射程なども満たした攻撃が移動直後の射撃メニューに出ます。確率を見て、ボタンか対応する数字キーで選びます。</span>
+                <span>RHミサイルは全機の行動後の専用フェイズで、前方・高度差3以内の目標にロックオンして発射します。翌ターンも前方・高度差3以内なら命中判定を行います。高度差は上下どちらでも同じ数え方です。</span>
+            </li>
+            <li>
+                <strong>勝敗を確認する</strong>
+                <span>一方の機体が全滅するか、制限ターンに達すると終了です。撃墜は1機3点、損害を与えて残った機体は1機1点で、得点の多い側が勝ちです。</span>
+            </li>
+        </ol>
+    </details>
+    <!-- タブ -->
+    <div id="tabs">
+        <button class="tab-btn" onclick="selectTab(0, this)">🇰🇷 朝鮮半島上空</button>
+        <button class="tab-btn" onclick="selectTab(1, this)">ベトナム上空</button>
+    </div>
+
+    <div style="width:100%;max-width:680px;margin:8px 0;padding:12px 16px;background:#1e3a2e;border:2px solid #00ffcc;border-radius:6px;text-align:left;line-height:1.6;">
+        <div style="color:#eee;font-size:14px;">
+            このゲームはボードゲーム <strong style="color:#00ffcc;">F-16 FIGHTING FALCON</strong> を元にした AI 対戦版です。遊んで気に入ったら、ぜひ製品版もお買い上げください。コンポーネントの美しさとルールの厚みは本物の紙でこそ楽しめます。
+        </div>
+        <div style="margin-top:8px;text-align:center;">
+            <a href="https://a-gameshop.com/SHOP/F16_001.html" target="_blank" rel="noopener" style="color:#00ffcc;font-weight:bold;text-decoration:none;font-size:16px;">🛒 製品版を A-Gameshop で見る</a>
+        </div>
+    </div>
+
+    <!-- メインカード -->
+    <div id="card">
+        <!-- シナリオ詳細 -->
+        <div class="scenario-info" id="scenario-info"></div>
+
+        <hr>
+
+        <!-- モード選択（機体数入力を2番目の枠に組み込み） -->
+        <div class="mode-section">
+            <h3>🎮 プレイモード</h3>
+            <div class="mode-grid">
+                <label class="mode-label">
+                    <input type="radio" name="playMode" value="BLUE" checked>
+                    <span>
+                        <span class="mode-name">🟦 米軍をプレイ</span>
+                        <span class="mode-desc">自機で米軍を操作。ソ連軍はAIが行動。</span>
+                    </span>
+                </label>
+                <!-- ソ連機体数入力（朝鮮半島シナリオ用） -->
+                <div id="red-count-box" class="mode-label" style="cursor:default; align-items:center;">
+                    <span style="font-size:18px;">🟥</span>
+                    <span style="flex:1;">
+                        <span class="mode-name" style="margin-bottom:6px; display:block;">ソ連軍（AI）機体数</span>
+                        <span style="display:flex; align-items:center; gap:8px;">
+                            <select id="red-count-input">
+                                <option value="2">2機</option>
+                                <option value="3">3機</option>
+                                <option value="4">4機</option>
+                                <option value="5">5機</option>
+                            </select>
+                            <span class="mode-desc">2〜5機</span>
+                        </span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- スタートボタン -->
+        <button id="start-btn" onclick="startGame()">▶ 出撃 (START)</button>
+    </div>
+
+    <script>
+        const scenarios = [
+            {
+                name:            "朝鮮半島上空",
+                map:             "30 × 30 ヘクス（固定）",
+                mapMaxC:         29,
+                mapMaxR:         29,
+                fixedMap:        true,
+                turns:           15,
+                firstMove:       "ソ連軍",
+                victory:         "撃墜: 3点 / 損害付与: 1点　得点多い方の勝ち",
+                defaultRedCount: 2,
+                blueForce:  "F-86 × 2機<br><small>初期高度: 10+1D6（友軍同高度）／ 機関砲10発（eチャート）</small>",
+                redForce:   "MiG-15 × <span id='red-preview-0'>2</span>機（AI）<br><small>初期高度: 10+1D6（友軍同高度）／ 機関砲4発（fチャート）</small>"
+            },
+            {
+                name:            "ベトナム上空",
+                scenarioKey:     "フリーシナリオ", // Existing key in the scenario engine.
+                blueAircraft:    "F-4",
+                redAircraft:     "Mig-21",
+                map:             "54 × 28 ヘクス",
+                mapMaxC:         27,
+                mapMaxR:         53,
+                fixedMap:        false,
+                turns:           25,
+                firstMove:       "ソ連軍",
+                victory:         "撃墜: 3点 / 損害付与: 1点　得点多い方の勝ち",
+                defaultRedCount: 3,
+                blueForce:  "F-4 × 2機<br><small>初期高度: 25（固定）／ 機関砲3発(a), HSミサイル×4, RHミサイル×4</small>",
+                redForce:   "MiG-21 × <span id='red-preview-1'>3</span>機（AI）<br><small>初期高度: 20（固定）／ 機関砲5発(b), HSミサイル×2</small>"
+            }
+        ];
+
+        const GUN_RANKS = ['A','B','C','E','F','G'];
+        const MISSILE_TYPES = ['米国初期','米国発達','ソ連','フランス'];
+
+        function buildSideConfig(prefix, def) {
+            function sel(id, options, selected) {
+                return '<select id="'+id+'" class="cfg-select">' + options.map(function(o) {
+                    return '<option value="'+o+'"'+(o==selected?' selected':'')+'>'+o+'</option>';
+                }).join('') + '</select>';
+            }
+            function num(id, selected) {
+                let h = '<select id="'+id+'" class="cfg-select">';
+                for (let i = 0; i <= 10; i++) h += '<option value="'+i+'"'+(i==selected?' selected':'')+'>'+i+'</option>';
+                return h + '</select>';
+            }
+            return '<div class="cfg-row">機体: <strong>'+def.aircraft.replace(/^Mig-/, 'MiG-')+'</strong></div>'
+                + '<div class="cfg-row">機体数: '+num(prefix+'-count', def.count)+'</div>'
+                + '<div class="cfg-row">機関砲: '+sel(prefix+'-gun-rank', GUN_RANKS, def.gunRank)+' × '+num(prefix+'-gun-ammo', def.gunAmmo)+'発</div>'
+                + '<div class="cfg-row">ミサイル: '+sel(prefix+'-missile-type', MISSILE_TYPES, def.missileType)+'</div>'
+                + '<div class="cfg-row">HS: '+num(prefix+'-hs', def.hs)
+                + (def.rh === undefined ? '' : '　RH: '+num(prefix+'-rh', def.rh))+'</div>';
+        }
+
+        let currentIndex = 0;
+
+        function selectTab(index, btn) {
+            currentIndex = index;
+            document.querySelectorAll('.tab-btn').forEach((b, i) => {
+                const active = i === index;
+                b.classList.toggle('active', active);
+                b.setAttribute('aria-pressed', String(active));
+            });
+
+            const sc = scenarios[index];
+            const rcBox = document.getElementById('red-count-box');
+
+            if (index === 1) {
+                // ベトナム上空：機種を固定し、機数と武装を選ぶ
+                rcBox.style.display = 'none';
+                document.getElementById('scenario-info').innerHTML =
+                    '<h2>'+sc.name+'</h2>'
+                    + '<p><strong>マップ:</strong> '+sc.map+'</p>'
+                    + '<p><strong>制限ターン:</strong> '+sc.turns+'ターン　（先行: '+sc.firstMove+'）</p>'
+                    + '<p><strong>勝利条件:</strong> '+sc.victory+'</p>'
+                    + '<div class="team-row">'
+                    + '<div class="team-box team-blue"><strong>【米軍 🟦】</strong>'
+                    + buildSideConfig('blue', {aircraft:sc.blueAircraft, count:2, gunRank:'A', gunAmmo:3, missileType:'米国初期', hs:4, rh:4})
+                    + '</div>'
+                    + '<div class="team-box team-red"><strong>【ソ連軍 🟥】</strong>'
+                    + buildSideConfig('red', {aircraft:sc.redAircraft, count:3, gunRank:'B', gunAmmo:5, missileType:'ソ連', hs:2})
+                    + '</div></div>';
+            } else {
+                rcBox.style.display = '';
+                document.getElementById('scenario-info').innerHTML = `
+                    <h2>${sc.name}</h2>
+                    <p><strong>マップ:</strong> ${sc.map}${sc.fixedMap ? '　<span class="map-warning">⚠ マップ外に出た機体は除去</span>' : ''}</p>
+                    <p><strong>制限ターン:</strong> ${sc.turns}ターン　（先行: ${sc.firstMove}）</p>
+                    <p><strong>勝利条件:</strong> ${sc.victory}</p>
+                    <div class="team-row">
+                        <div class="team-box team-blue"><strong>【米軍 🟦】</strong><br>${sc.blueForce}</div>
+                        <div class="team-box team-red"><strong>【ソ連軍 🟥】</strong><br>${sc.redForce}</div>
+                    </div>
+                `;
+                document.getElementById('red-count-input').value = String(sc.defaultRedCount);
+            }
+        }
+
+        // 機体数変更 → 赤プレビュー更新（朝鮮半島シナリオ用）
+        document.getElementById('red-count-input').addEventListener('change', function() {
+            const el = document.getElementById(`red-preview-${currentIndex}`);
+            if (el) el.textContent = this.value;
+        });
+
+        function startGame() {
+            const sc = scenarios[currentIndex];
+            const mode = document.querySelector('input[name="playMode"]:checked').value;
+
+            let config = {
+                scenario: sc.scenarioKey ?? sc.name,
+                mode:     mode,
+                mapMaxC:  sc.mapMaxC,
+                mapMaxR:  sc.mapMaxR,
+                fixedMap: sc.fixedMap
+            };
+
+            if (currentIndex === 1) {
+                // ベトナム上空：機種はシナリオ設定から取得
+                config.blueConfig = {
+                    aircraft:    sc.blueAircraft,
+                    count:       parseInt(document.getElementById('blue-count').value),
+                    gunRank:     document.getElementById('blue-gun-rank').value,
+                    gunAmmo:     parseInt(document.getElementById('blue-gun-ammo').value),
+                    missileType: document.getElementById('blue-missile-type').value,
+                    hsCount:     parseInt(document.getElementById('blue-hs').value),
+                    rhCount:     parseInt(document.getElementById('blue-rh').value)
+                };
+                config.redConfig = {
+                    aircraft:    sc.redAircraft,
+                    count:       parseInt(document.getElementById('red-count').value),
+                    gunRank:     document.getElementById('red-gun-rank').value,
+                    gunAmmo:     parseInt(document.getElementById('red-gun-ammo').value),
+                    missileType: document.getElementById('red-missile-type').value,
+                    hsCount:     parseInt(document.getElementById('red-hs').value),
+                    rhCount:     0
+                };
+            } else {
+                let redCount = parseInt(document.getElementById('red-count-input').value) || sc.defaultRedCount;
+                if (redCount < 2) redCount = 2;
+                if (redCount > 5) redCount = 5;
+                config.redCount = redCount;
+            }
+
+            sessionStorage.setItem('airCombatConfig', JSON.stringify(config));
+            window.location.href = 'index.html';
+        }
+
+        // 初期表示：最初のタブを選択
+        selectTab(0, document.querySelectorAll('.tab-btn')[0]);
+    </script>
+</body>
+</html>

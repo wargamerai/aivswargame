@@ -1,0 +1,33 @@
+.uf-choice-dialog {
+  box-sizing: border-box;
+  width: min(92vw, 34rem);
+  max-height: 88vh;
+  padding: 1rem;
+  color: #f5edd7;
+  background: #272822;
+  border: 1px solid #897252;
+  border-radius: .5rem;
+}
+.uf-choice-dialog::backdrop { background: #0009; }
+.uf-choice-dialog h2 { margin: 0 0 .75rem; font-size: 1.05rem; }
+.uf-choice-options { display: grid; gap: .4rem; max-height: 55vh; overflow-y: auto; padding: .2rem; }
+.uf-choice-dialog button,
+.uf-choice-options label {
+  min-height: 2.75rem;
+  padding: .45rem .65rem;
+  color: inherit;
+  font: inherit;
+  background: #414237;
+  border: 1px solid #82765f;
+  border-radius: .25rem;
+  cursor: pointer;
+}
+.uf-choice-options label { display: flex; align-items: center; gap: .65rem; }
+.uf-choice-options input { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; }
+.uf-choice-options img { display: block; max-height: 5rem; width: auto; margin: .4rem auto 0; }
+.uf-choice-options button:focus-visible,
+.uf-choice-options label:focus-within,
+.uf-choice-footer button:focus-visible { outline: 2px solid #e8bb62; outline-offset: 2px; }
+.uf-choice-footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
+.uf-choice-dialog button:disabled { opacity: .5; cursor: default; }
+.uf-choice-order { margin-left: auto; color: #f2cf8a; }

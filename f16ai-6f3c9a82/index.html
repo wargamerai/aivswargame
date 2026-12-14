@@ -1,0 +1,3189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../nv_i18n.js"></script>
+<script src="../nv_lang.js"></script>
+    <meta charset="UTF-8">
+    <meta name="theme-color" content="#def1ff">
+    <title>Air Combat Game - 完全統合版</title>
+    <style>
+        body {
+            display: flex;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 10px;
+            background: linear-gradient(155deg, #ccecff, #f5fbff);
+            color: #173650;
+            flex-direction: column;
+            height: 95vh;
+        }
+        #top-bar {
+            background-color: #f7fcff;
+            color: #173650;
+            padding: 5px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid #a5c4da;
+        }
+        #top-bar-row1 {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+        }
+        #order-display {
+            font-size: 12px;
+            color: #425d72;
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-top: 3px;
+            border-top: 1px solid #c1d8e8;
+            margin-top: 3px;
+            white-space: nowrap;
+        }
+        #main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        #unit-info-left {
+            line-height: 1.5;
+            color: #222;
+        }
+        #unit-info-title {
+            font-size: 12px !important;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 4px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 2px;
+        }
+        #alt-graph-panel {
+            width: 120px;
+            margin-right: 6px;
+            background: #ffffff;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            padding: 4px 2px;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        #alt-graph-panel h4 {
+            color: #666;
+            font-size: 10px;
+            margin: 0 0 2px 0;
+            text-align: center;
+        }
+        #alt-graph-canvas {
+            flex: 1;
+            width: 62px;
+        }
+        #map-container {
+            flex: 1;
+            background-color: #87ceeb; 
+            overflow: hidden;
+            border: 2px solid #8bafca;
+            border-radius: 5px;
+            position: relative; 
+        }
+        #game-map {
+            cursor: grab;
+        }
+        #game-map:active {
+            cursor: grabbing;
+        }
+        #ui-panel {
+            width: 350px;
+            margin-left: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+        }
+        .panel-box {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: background-color 0.3s;
+        }
+        h3 {
+            margin-top: 0;
+            font-size: 16px;
+            border-bottom: 2px solid #4169e1;
+            padding-bottom: 5px;
+        }
+        .hex {
+            fill: none;
+            stroke: rgba(255,255,255,0.4);
+            stroke-width: 0.5;
+        }
+        .hex-text {
+            font-size: 8px;
+            fill: rgba(255,255,255,0.6);
+            pointer-events: none;
+        }
+        .status-text {
+            font-size: 11px;
+            font-weight: bold;
+            fill: #111;
+            pointer-events: none;
+        }
+        #status-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 2px;
+            background-color: #ccc;
+            border: 2px solid #999;
+            margin-bottom: 5px;
+        }
+        .grid-cell {
+            background-color: #eee;
+            text-align: center;
+            padding: 6px 0;
+            font-weight: bold;
+            transition: 0.1s;
+            position: relative;
+            font-size: 12px;
+        }
+        .grid-cell.start {
+            background-color: #e0f8e0;
+            border: 2px solid #2e8b57;
+        }
+        .grid-cell.active {
+            background-color: #fffacd;
+            border: 2px solid #e65c00;
+            box-sizing: border-box;
+            transform: scale(1.05);
+            z-index: 1;
+        }
+        .grid-cell.disabled {
+            background-color: #ddd;
+            color: #999;
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .row-label {
+            font-size: 10px;
+            text-align: right;
+            padding-right: 5px;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .col-label {
+            font-size: 9px;
+            font-weight: bold;
+            text-align: center;
+            width: 20%;
+            display: inline-block;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            margin-bottom: 5px;
+            font-size: 14px;
+            background-color: #ffffe0;
+            transition: 0.2s;
+        }
+        input[type="text"]:focus {
+            outline: 2px solid #4169e1;
+        }
+        input[type="text"].preview-mode {
+            background-color: #ccffcc !important;
+            outline: 3px solid #32cd32;
+        }
+        #log-area {
+            height: 150px;
+            overflow-y: scroll;
+            background-color: #f9f9f9;
+            border: 1px solid #ccc;
+            padding: 10px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .instruction {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        .legend {
+            font-size: 11px;
+            color: #555;
+            text-align: right;
+            margin-bottom: 2px;
+        }
+        .error-text { color: red; font-weight: bold; }
+        .special-text { color: #cc00cc; font-weight: bold; }
+        .preview-text { color: #2e8b57; font-weight: bold; }
+        .phase-text { color: #0066cc; font-weight: bold; }
+        
+        .attack-btn {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: left;
+            padding-left: 15px;
+        }
+        .attack-btn:hover { opacity: 0.8; }
+        .btn-gun { background-color: #555; border: 1px solid #333; }
+        .btn-hs { background-color: #cc3333; border: 1px solid #990000; }
+        .btn-rh { background-color: #3333cc; border: 1px solid #000099; }
+        .btn-unlock { background-color: #888; border: 1px solid #555; }
+        
+        .btn-action {
+            background-color: #cc6600;
+            border: 1px solid #994400;
+            text-align: center;
+            padding-left: 0;
+            margin-top: 10px;
+        }
+
+        .hit-text { color: #ff3300; font-weight: bold; }
+
+        #combat-popup {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        #combat-popup-content {
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            max-width: 400px;
+            box-shadow: 0 0 20px rgba(0,255,255,0.5);
+        }
+
+        .locked-warning {
+            background-color: #ffe6e6 !important;
+            border: 2px solid #cc0000 !important;
+        }
+        
+        #floating-info {
+            display: none;
+            position: absolute;
+            background: rgba(255, 255, 255, 0.95);
+            border: 2px solid #4169e1;
+            border-radius: 5px;
+            padding: 10px;
+            pointer-events: none;
+            z-index: 1000;
+            font-size: 13px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+            white-space: nowrap;
+        }
+
+        #turn-splash {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: bold;
+            color: #ffcc00;
+            text-shadow: 4px 4px 15px rgba(0,0,0,0.8);
+            z-index: 10000;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+
+        #unit-splash {
+            position: absolute;
+            top: 35%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 50px;
+            font-weight: bold;
+            color: #00ffcc;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.8);
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+
+        #phase-splash {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 42px;
+            font-weight: bold;
+            color: #ff9900;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.9);
+            z-index: 9998;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.4s ease-in-out;
+            white-space: nowrap;
+        }
+    </style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+</head>
+<body>
+<script src="f16kitai.js"></script>
+<script src="data.js"></script>
+<script src="シナリオ.js"></script>
+<script src="aircombat_q_data.js"></script>
+<script src="ai_trained.js"></script>
+
+    <div id="combat-popup">
+        <div id="combat-popup-content">
+            <h2 id="popup-title" style="margin-top:0;">判定</h2>
+            <p id="popup-desc" style="font-size:18px; white-space:pre-wrap; font-weight:bold; line-height:1.6;"></p>
+            <button id="popup-btn" onclick="closeCombatPopup()" style="padding:10px 30px; font-size:16px; cursor:pointer; background:#4169e1; color:#fff; border:none; border-radius:5px; margin-top:10px; display:none;">確認</button>
+        </div>
+    </div>
+
+    <div id="top-bar">
+        <div id="top-bar-row1">
+            <span id="turn-display">TURN 1</span>
+            <span id="phase-display" style="margin-left: 10px;">フェイズ: 判定中...</span>
+            <div id="phase-badge" style="margin-left: 10px; padding: 3px 12px; border-radius: 5px; font-size: 13px; font-weight: bold; background: #e7f3fb; color: #425d72; border: 1px solid #a5c4da; white-space: nowrap;">－</div>
+            <div id="ai-controls" style="margin-left: auto;">
+                <button id="top-btn-arc" onclick="showArcDebug=!showArcDebug; this.style.background=showArcDebug?'#24583e':'#175c92'; drawMap();" style="background-color: #175c92; color: #fff; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.3);">🎯 射界表示</button>
+                <button id="top-btn-step" onclick="resumeStep()" style="background-color: #cc6600; color: #fff; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.3);">⏯ 次へ（確認）</button>
+                <button id="top-btn-fast" onclick="toggleFastMode()" style="background-color: #175c92; color: #fff; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.3);">⏩ 高速化</button>
+            </div>
+        </div>
+        <div id="order-display">行動順: 判定中...</div>
+    </div>
+        <div id="main-content">
+        <div id="alt-graph-panel">
+            <h4>高度</h4>
+            <svg id="alt-graph-svg" style="flex:1; width:116px;"></svg>
+            <div id="unit-info-left" style="border-top:1px solid #ccc; padding:4px 3px; overflow-y:auto; font-size:10px; flex-shrink:0;">
+                <div id="unit-info-title" style="font-size:11px; font-weight:bold; color:#333; margin-bottom:3px;">🛩</div>
+                <div id="unit-info"></div>
+                <div id="special-action-area"></div>
+            </div>
+        </div>
+        <div id="map-container">
+            <div id="turn-splash"></div>
+            <div id="unit-splash"></div>
+            <div id="phase-splash"></div>
+            <svg id="game-map" width="100%" height="100%"></svg>
+            <div id="floating-info"></div>
+        </div>
+        <div id="ui-panel">
+
+            <div class="panel-box" id="move-panel-ui">
+                <h3 id="status-title">🕹 飛行ステータス</h3>
+                <div id="status-instruction" style="display:none;"></div> 
+                <div class="legend"><strong><span style="color:#0066cc;">青:直進</span> / <span style="color:#cc0000;">赤:旋回</span> / 下:高度</strong></div>
+                
+                <div style="display: flex; margin-left: 40px; margin-bottom: 2px;">
+                    <span class="col-label">左急旋回</span>
+                    <span class="col-label">左旋回</span>
+                    <span class="col-label">直進</span>
+                    <span class="col-label">右旋回</span>
+                    <span class="col-label">右急旋回</span>
+                </div>
+
+                <div style="display: flex;">
+                    <div style="display: flex; flex-direction: column; justify-content: space-around; width: 40px;">
+                        <span class="row-label">急上昇</span>
+                        <span class="row-label">上昇</span>
+                        <span class="row-label">水平</span>
+                        <span class="row-label">降下</span>
+                        <span class="row-label">急降下</span>
+                    </div>
+                    <div id="status-grid" style="flex: 1;"></div>
+                </div>
+            </div>
+
+            <div class="panel-box" id="fire-panel-ui" style="display:none; border: 2px solid #cc3333;">
+                <h3>🎯 射撃メニュー</h3>
+                <p class="instruction">マウスでクリックするか、対応する<strong>数字キー</strong>を押してください。</p>
+                <div id="attack-controls-area"></div>
+            </div>
+
+            <div class="panel-box">
+                <h3>⌨️ コマンド入力</h3>
+                <p class="instruction">
+                    <strong>テンキー</strong>入力 ＋ <strong>Enter</strong>(プレビュー)<br>
+                    もう一度 <strong>Enter</strong> で実行（Esc/BackSpaceで取消）
+                </p>
+                <input type="text" id="command-input" placeholder="例: 5545, 885, 25" autocomplete="off">
+                <div id="plot-status" style="margin-top:6px; font-size:0.85em; line-height:1.5;"></div>
+            </div>
+
+            <div class="panel-box" style="flex: 1;">
+                <h3>📜 戦闘ログ</h3>
+                <div id="log-area">
+                    <div>ゲームシステムを起動しました。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // 機関砲(GUN)の命中判定データを強制的に上書き
+// 機関砲(GUN)とミサイル(HS/RH)の命中判定データを強制的に上書き
+window.COMBAT_CHARTS = window.COMBAT_CHARTS || {};
+
+// 機関砲
+window.COMBAT_CHARTS.GUN = {
+    'A': { '前方': [7, 4, 0], '後方側面': [9, 5, 3], '後方': [11, 7, 4] },
+    'B': { '前方': [4, 2, 0], '後方側面': [7, 3, 2], '後方': [9, 4, 3] },
+    'C': { '前方': [3, 2, 0], '後方側面': [6, 3, 2], '後方': [8, 4, 2] },
+    'E': { '前方': [2, 0, 0], '後方側面': [6, 3, 0], '後方': [7, 4, 0] },
+    'F': { '前方': [2, 0, 0], '後方側面': [4, 2, 0], '後方': [6, 3, 0] },
+    'G': { '前方': [6, 3, 0], '後方側面': [8, 5, 3], '後方': [10, 7, 5] }
+};
+
+// HSミサイル（熱源追尾）
+window.COMBAT_CHARTS.HS = {
+    '米国初期': { '1': 5, '2': 7, '3': 8, '4': 7, '5/7': 5, '8/10': 4, '11/13': 3, '14/16': 0, '17/20': 0, '21+': 0 },
+    'ソ連': { '1': 5, '2': 7, '3': 8, '4': 7, '5/7': 5, '8/10': 3, '11/13': 2, '14/16': 0, '17/20': 0, '21+': 0 }
+};
+
+// RHミサイル（レーダー誘導）
+window.COMBAT_CHARTS.RH = {
+    '米国初期': { '4/6': 6, '7/9': 7, '10/12': 7, '13/15': 6, '16/20': 5, '21/25': 4, '26/30': 3, '31+': 2 }
+};
+        const circNums = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩'];
+
+        let gameConfig = null;
+
+        function isAIControl(unit) {
+            if (!gameConfig) return false; 
+            let mode = gameConfig.mode;
+            if (mode === 'WATCH_NORMAL' || mode === 'WATCH_FAST') return true;
+            if (mode === 'BLUE' && unit.team === 'Red') return true;
+            if (mode === 'RED' && unit.team === 'Blue') return true;
+            return false;
+        }
+
+        function showTurnSplash(turn) {
+            let splash = document.getElementById('turn-splash');
+            splash.textContent = `TURN ${turn}`;
+            splash.style.opacity = 1;
+            setTimeout(() => { splash.style.opacity = 0; }, 1500);
+        }
+
+        function showUnitSplash(text) {
+            let splash = document.getElementById('unit-splash');
+            splash.textContent = text;
+            splash.style.opacity = 1;
+            setTimeout(() => { splash.style.opacity = 0; }, 1000);
+        }
+
+        function showPhaseSplash(text, color) {
+            let splash = document.getElementById('phase-splash');
+            splash.textContent = text;
+            splash.style.color = color || '#ff9900';
+            splash.style.opacity = 1;
+            setTimeout(() => { splash.style.opacity = 0; }, 1800);
+        }
+
+        function updatePhaseBadge(phase) {
+            let badge = document.getElementById('phase-badge');
+            if (!badge) return;
+            const map = {
+                'MOVE':       { label: '✈️ 移動フェイズ',       bg: '#e4f5eb', color: '#24583e', border: '#86baa0' },
+                'FIRE':       { label: '🔫 射撃フェイズ',       bg: '#fff0ee', color: '#8b2937', border: '#d7a0a8' },
+                'RH_RESOLVE': { label: '💥 RH命中判定フェイズ', bg: '#fff3d8', color: '#774d10', border: '#d6b873' },
+                'RH_LAUNCH':  { label: '🚀 RH発射フェイズ',     bg: '#e5f2ff', color: '#22547d', border: '#9bbbd7' },
+            };
+            let info = map[phase] || { label: '－', bg: '#e7f3fb', color: '#425d72', border: '#a5c4da' };
+            badge.textContent = info.label;
+            badge.style.background = info.bg;
+            badge.style.color = info.color;
+            badge.style.borderColor = info.border;
+        }
+
+        function keepFocus() {
+            let input = document.getElementById('command-input');
+            if (input && document.getElementById('combat-popup').style.display !== 'flex') {
+                input.focus();
+            }
+        }
+
+        let combatPopupResolve = null;
+        let isGameOver = false;
+        async function showCombatPopup(title, linesArray, isHit) {
+            document.getElementById('combat-popup').style.display = 'flex';
+            document.getElementById('popup-title').innerHTML = title;
+            document.getElementById('popup-title').style.color = isHit ? '#cc0000' : '#333';
+            
+            let descEl = document.getElementById('popup-desc');
+            descEl.innerHTML = linesArray.join('<br>');
+            
+            let btn = document.getElementById('popup-btn');
+            if (btn) {
+                btn.style.display = 'inline-block';
+                btn.focus();
+            }
+
+            return new Promise(resolve => { 
+                combatPopupResolve = resolve; 
+                if (gameConfig && gameConfig.mode === 'WATCH_FAST') {
+                    setTimeout(() => closeCombatPopup(), 500);
+                } else if (gameConfig && gameConfig.mode === 'WATCH_NORMAL') {
+                    setTimeout(() => closeCombatPopup(), 2500);
+                } else {
+                    const onKey = (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            window.removeEventListener('keydown', onKey);
+                            closeCombatPopup();
+                        }
+                    };
+                    window.addEventListener('keydown', onKey);
+                }
+            });
+        }
+        
+        function closeCombatPopup() {
+            if (document.getElementById('combat-popup').style.display === 'none') return;
+            document.getElementById('combat-popup').style.display = 'none';
+            if (combatPopupResolve) {
+                let temp = combatPopupResolve;
+                combatPopupResolve = null;
+                temp();
+            }
+            setTimeout(keepFocus, 10);
+        }
+
+        window.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && document.getElementById('combat-popup').style.display === 'flex') {
+                e.preventDefault();
+                if (!isGameOver) closeCombatPopup();
+            }
+        });
+
+        window.addEventListener('click', function() {
+            setTimeout(keepFocus, 10);
+        });
+
+        function playMissileAnimation(startX, startY, endX, endY, type, durationMs) {
+            return new Promise(resolve => {
+                const svg = document.getElementById('game-map');
+                let angle = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI;
+
+                let obj;
+                if (type === 'GUN') {
+                    obj = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    obj.setAttribute('r', '2');
+                    obj.setAttribute('fill', '#ffff00');
+                    obj.setAttribute('stroke', '#ff9900');
+                    obj.setAttribute('stroke-width', '1');
+                } else {
+                    obj = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                    obj.setAttribute('points', "0,-4 12,0 0,4 -2,0");
+                    obj.setAttribute('fill', 'orange');
+                    obj.setAttribute('stroke', 'red');
+                    obj.setAttribute('stroke-width', '1');
+                }
+                svg.appendChild(obj);
+
+                let startTime = null;
+                function animate(time) {
+                    if (!startTime) startTime = time;
+                    let progress = (time - startTime) / durationMs;
+                    if (progress > 1) progress = 1;
+
+                    let curX = startX + (endX - startX) * progress;
+                    let curY = startY + (endY - startY) * progress;
+                    
+                    if (type === 'GUN') {
+                        obj.setAttribute('cx', curX);
+                        obj.setAttribute('cy', curY);
+                    } else {
+                        obj.setAttribute('transform', `translate(${curX}, ${curY}) rotate(${angle}) scale(1.5)`);
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        // 【修正】安全確認: objがまだsvg内にある場合のみ削除する
+                        if (obj.parentNode === svg) {
+                            svg.removeChild(obj);
+                        }
+                        resolve();
+                    }
+                }
+                requestAnimationFrame(animate);
+            });
+        }
+
+        function addLog(message) {
+            const logArea = document.getElementById('log-area');
+            if (logArea) {
+                const newLog = document.createElement('div');
+                newLog.innerHTML = `> ${message}`;
+                logArea.appendChild(newLog);
+                logArea.scrollTop = logArea.scrollHeight;
+            }
+        }
+
+        const hexSize = 25;
+        const hStep = 1.5 * hexSize;
+        const vStep = Math.sqrt(3) * hexSize;
+
+        // マップの境界（シナリオ設定で決まる。朝鮮半島上空は固定20×20）
+        let mapMaxC = 27;
+        let mapMaxR = 53;
+
+        // マップ処理：固定マップはマップ外ユニットを除去、可変マップは自動拡張
+        function expandMapIfNeeded() {
+            // 固定マップ（朝鮮半島上空など）：マップ外に出た機体を除去
+            if (gameConfig && gameConfig.fixedMap) {
+                units.forEach(u => {
+                    if (u.status === 'destroyed') return;
+                    if (u.x < 0 || u.x > mapMaxC || u.y < 0 || u.y > mapMaxR) {
+                        u.status = 'destroyed';
+                        addLog(`✈ ${u.id} がマップ外に出たため戦闘離脱`);
+                    }
+                });
+                return;
+            }
+            // 可変マップ：端に近づいたら自動拡張
+            let changed = false;
+            units.forEach(u => {
+                if (u.status === 'destroyed') return;
+                if (u.x >= mapMaxC - 3) { mapMaxC += 10; changed = true; }
+                if (u.x <= 3) {
+                    let shift = 10;
+                    units.forEach(v => { v.x += shift; if(v.path) v.path.forEach(p => p.x += shift * hStep); });
+                    mapMaxC += shift;
+                    cameraX += shift * hStep;
+                    changed = true;
+                }
+                if (u.y <= 3) {
+                    // 上の端も、左の端と同じように広げる（ユーザーの指示 2026-11-03）
+                    let shift = 10;
+                    units.forEach(v => { v.y += shift; if(v.path) v.path.forEach(p => p.y += shift * vStep); });
+                    mapMaxR += shift;
+                    cameraY += shift * vStep;
+                    changed = true;
+                }
+                if (u.y >= mapMaxR - 3) { mapMaxR += 10; changed = true; }
+            });
+            if (changed) {
+                if (window.AI) {
+                    window.AI.mapMaxC = mapMaxC;
+                    window.AI.mapMaxR = mapMaxR;
+                }
+            }
+        }
+        const moveDist = Math.sqrt(3) * hexSize; 
+
+        const planePoints = "0,-15 8,2 3,4 5,12 2,12 -2,12 -5,12 -3,4 -8,2";
+        const dirOrder = [8, 9, 3, 2, 1, 7];
+        const dirAngles = {8: -90, 9: -30, 3: 30, 2: 90, 1: 150, 7: -150};
+        const pitchStates = ["急上昇", "上昇", "水平", "降下", "急降下"];
+        
+        let cameraX = 27 * hStep;
+        let cameraY = 14 * vStep;
+        let zoomLevel = 1;
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let lastTrailHistory = null; // シミュレーション軌跡を保持
+        let battleTrailHistory = {}; // 通常対戦の軌跡記録
+        let showArcDebug = false; // 射界デバッグ表示フラグ
+
+        let previewState = null; 
+        let currentFireOptions = []; 
+
+        let gameTurn = 1;
+        let turnOrder = [];
+        let currentOrderIndex = 0;
+        let activeUnitIndex = 0; 
+        let viewingUnitIndex = 0; 
+        let currentPhase = 'MOVE'; 
+
+        let units = [];
+
+        function createUnit(id, aircraft, team, x, y, dir, alt, gun, hs, rh, isBomb, gType, mType) {
+            let finalGunType = gType || (planeData[aircraft] && (planeData[aircraft].gunType || planeData[aircraft].gun_type));
+            let finalMissileType = mType || (planeData[aircraft] && (planeData[aircraft].missileType || planeData[aircraft].missile_type));
+
+            return { 
+                id: id, aircraft: aircraft, team: team, 
+                x: x, y: y, direction: dir, altitude: alt,  
+                pitch: pitchStates[2], speed: planeData[aircraft].speed[2][2], damage: 'なし',
+                initPitch: pitchStates[2], initSpeed: planeData[aircraft].speed[2][2],
+                missiles: { hs: hs, rh: rh }, gun: gun, bomb_equipped: isBomb,
+                gunType: finalGunType,
+                missileType: finalMissileType,
+                prevRow: 2, startRow: 2, startCol: 2, cursorRow: 2, cursorCol: 2,
+                path: [], status: 'alive', lockOnTargetId: null, rhMissileInFlight: null,
+                stepsSinceLastTurn: 0 
+            };
+        }
+
+        function loadScenario() {
+            gameConfig = JSON.parse(sessionStorage.getItem('airCombatConfig'));
+
+            if (!gameConfig) {
+                alert("シナリオが選択されていません。シナリオ選択画面に戻ります。");
+                window.location.href = 'scenario.html';
+                return;
+            }
+
+            // シナリオごとのマップサイズ設定
+            if (gameConfig.mapMaxC !== undefined) mapMaxC = gameConfig.mapMaxC;
+            if (gameConfig.mapMaxR !== undefined) mapMaxR = gameConfig.mapMaxR;
+            if (window.AI) {
+                window.AI.mapMaxC = mapMaxC;
+                window.AI.mapMaxR = mapMaxR;
+            }
+
+            units = setupScenarioUnits(gameConfig, createUnit);
+        }
+
+        window.onload = () => {
+            loadScenario();
+
+            units.forEach(u => {
+                let startX = u.x * hStep;
+                let startY = u.y * vStep + (u.x % 2) * (vStep / 2);
+                u.path.push({x: startX, y: startY});
+                battleTrailHistory[u.id] = [{ turn: 0, points: [{x: startX, y: startY}] }];
+            });
+
+            // 全ユニットの中心にカメラを向ける
+            if (units.length > 0) {
+                let sumX = 0, sumY = 0;
+                units.forEach(u => {
+                    sumX += u.x * hStep;
+                    sumY += u.y * vStep + (u.x % 2) * (vStep / 2);
+                });
+                cameraX = sumX / units.length;
+                cameraY = sumY / units.length;
+            }
+
+            // 次へ・高速化ボタンはAI vs AI観戦モードのみ表示
+            if (gameConfig && (gameConfig.mode === 'BLUE' || gameConfig.mode === 'RED')) {
+                document.getElementById('top-btn-step').style.display = 'none';
+                document.getElementById('top-btn-fast').style.display = 'none';
+            }
+
+            // 高速シミュレーションモードは専用エンジンで処理
+            const svg = document.getElementById('game-map');
+            const cmdInput = document.getElementById('command-input');
+            if (cmdInput) cmdInput.addEventListener('input', updatePlotStatus);
+
+            if (gameConfig && gameConfig.mode === 'WATCH_FAST') {
+                drawMap();
+                // ズーム・ドラッグイベントをシミュレーションモードでも有効化
+                svg.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const zoomSpeed = 0.1;
+                    zoomLevel = e.deltaY < 0
+                        ? Math.min(zoomLevel + zoomSpeed, 5)
+                        : Math.max(zoomLevel - zoomSpeed, 0.2);
+                    drawMap();
+                    if (lastTrailHistory) drawSimulationTrails(lastTrailHistory, false);
+                });
+                svg.addEventListener('mousedown', (e) => { isDragging = true; dragStartX = e.clientX; dragStartY = e.clientY; });
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDragging) return;
+                    cameraX -= (e.clientX - dragStartX) / zoomLevel;
+                    cameraY -= (e.clientY - dragStartY) / zoomLevel;
+                    dragStartX = e.clientX; dragStartY = e.clientY;
+                    drawMap();
+                    if (lastTrailHistory) drawSimulationTrails(lastTrailHistory, false);
+                });
+                window.addEventListener('mouseup', () => { isDragging = false; });
+                runInstantSimulation();
+                return;
+            }
+
+            startNewTurn(); 
+
+            initGrid();
+            updateGridUI(); 
+            updateUnitInfoDisplay();
+            drawMap();
+            keepFocus();
+            
+            cmdInput.addEventListener('keydown', function(e) {
+                if (isAIControl(units[activeUnitIndex])) return; 
+
+                if (viewingUnitIndex !== activeUnitIndex) {
+                    viewingUnitIndex = activeUnitIndex;
+                    initGrid();
+                    updateGridUI();
+                    updateUnitInfoDisplay();
+                    drawMap();
+                }
+
+                if (currentPhase === 'FIRE') {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addLog(`🔫 [射撃] ${units[activeUnitIndex].id} は射撃をスキップしました。`);
+                        finishCurrentUnitPhase();
+                    } else if (e.key >= '1' && e.key <= '9') {
+                        let idx = parseInt(e.key) - 1;
+                        if (idx >= 0 && idx < currentFireOptions.length) {
+                            e.preventDefault();
+                            document.getElementById('command-input').value = '';
+                            currentFireOptions[idx](); 
+                        }
+                    }
+                    return;
+                }
+
+                if (currentPhase === 'RH_LAUNCH') {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addLog(`📡 ${units[activeUnitIndex].id} はRH行動をスキップしました。`);
+                        currentOrderIndex++;
+                        processNextRHLaunchUnit();
+                    } else if (e.key >= '1' && e.key <= '9') {
+                        let idx = parseInt(e.key) - 1;
+                        if (idx >= 0 && idx < currentFireOptions.length) {
+                            e.preventDefault();
+                            document.getElementById('command-input').value = '';
+                            currentFireOptions[idx]();
+                        }
+                    }
+                    return;
+                }
+
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                    e.preventDefault();
+                    if (previewState) cancelPreview();
+                    handleArrowKeys(e.key);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (!previewState) {
+                        showPreview();
+                    } else {
+                        commitMovementCommand();
+                    }
+                } else if (e.key === 'Escape' || e.key === 'Backspace') {
+                    if (previewState) {
+                        if (e.key === 'Escape') e.preventDefault();
+                        cancelPreview();
+                    }
+                } else {
+                    if (previewState && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                        cancelPreview();
+                    }
+                }
+            });
+
+            svg.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomSpeed = 0.1;
+                if (e.deltaY < 0) {
+                    zoomLevel = Math.min(zoomLevel + zoomSpeed, 3);
+                } else {
+                    zoomLevel = Math.max(zoomLevel - zoomSpeed, 0.4);
+                }
+                drawMap();
+            });
+
+            svg.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - dragStartX;
+                const dy = e.clientY - dragStartY;
+                cameraX -= dx / zoomLevel;
+                cameraY -= dy / zoomLevel;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                
+                drawMap();
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+        };
+
+        function centerCameraOnUnit(u) {
+            cameraX = u.x * hStep;
+            cameraY = u.y * vStep + (u.x % 2) * (vStep / 2);
+        }
+
+        function startNewTurn() {
+            console.log(`[TURN] ===== ターン${gameTurn} 開始 =====`);
+            currentPhase = 'MOVE';
+            expandMapIfNeeded();
+            showTurnSplash(gameTurn);
+            
+            turnOrder = units.filter(u => u.status === 'alive').map((u, index) => ({ u, index: units.indexOf(u) })).sort((a, b) => {
+                if (a.u.altitude !== b.u.altitude) {
+                    return a.u.altitude - b.u.altitude; 
+                }
+                // 同高度の場合はソ連(Red)が先
+                if (a.u.team === 'Red' && b.u.team !== 'Red') return -1;
+                if (b.u.team === 'Red' && a.u.team !== 'Red') return 1;
+                return 0; 
+            });
+
+            currentOrderIndex = 0;
+            switchActiveUnit(turnOrder[currentOrderIndex].index);
+            console.log(`[TURN] 行動順: ${turnOrder.map((o,i) => `${i+1}.${o.u.id}(高度${o.u.altitude})`).join(' → ')}`);
+            
+            let maxTurnsDisp = 15;
+            if (window.SCENARIO_INFO && window.SCENARIO_INFO[gameConfig.scenario]) {
+                maxTurnsDisp = window.SCENARIO_INFO[gameConfig.scenario].maxTurns;
+            }
+            let remaining = maxTurnsDisp - gameTurn;
+            document.getElementById('turn-display').textContent = `TURN ${gameTurn} / ${maxTurnsDisp}（残り${remaining}）`;
+            updateTopBar();
+            addLog(`🔄 --- 第${gameTurn}ターン 開始 ---`);
+            addLog(`▶️ [移動フェイズ] 行動順1番: ${units[activeUnitIndex].id} の移動です。`);
+        }
+
+        function updateTopBar() {
+            let u = units[activeUnitIndex];
+            let phaseName = currentPhase === 'MOVE' ? '移動' : (currentPhase === 'FIRE' ? '射撃（機関砲・HSミサイル）' : (currentPhase === 'RH_LAUNCH' ? 'RHロックオン・発射' : 'RHミサイル命中判定'));
+            document.getElementById('phase-display').textContent = `フェイズ: ${u.id} [${phaseName}]`;
+            
+            if (currentPhase === 'FIRE') {
+                document.getElementById('phase-display').style.color = '#8b2937';
+                document.getElementById('move-panel-ui').style.display = 'block';
+            } else {
+                document.getElementById('phase-display').style.color = '#174d77';
+                document.getElementById('move-panel-ui').style.display = 'block';
+                document.getElementById('fire-panel-ui').style.display = 'none';
+            }
+
+            let orderHtml = turnOrder.map((o, i) => {
+                let isCurrent = (i === currentOrderIndex);
+                let color = isCurrent ? '#fff' : '#425d72';
+                let bg = isCurrent ? '#175c92' : 'transparent';
+                let border = isCurrent ? '1px solid #175c92' : '1px solid transparent';
+                return `<span style="color: ${color}; background: ${bg}; border: ${border}; padding: 2px 6px; border-radius: 4px; margin: 0 2px;">${circNums[i]}${o.u.id}</span>`;
+            }).join('');
+            document.getElementById('order-display').innerHTML = orderHtml;
+            updatePhaseBadge(currentPhase);
+        }
+
+        function proceedToNextUnit() {
+            console.log(`[PHASE] proceedToNextUnit: phase:${currentPhase} orderIndex:${currentOrderIndex} → ${currentOrderIndex+1} / ${turnOrder.length}`);
+            currentOrderIndex++;
+
+            // destroyedユニットをスキップ
+            while (currentOrderIndex < turnOrder.length && units[turnOrder[currentOrderIndex].index].status === 'destroyed') {
+                console.log(`[PHASE] ${units[turnOrder[currentOrderIndex].index].id} は撃墜済みのためスキップ`);
+                currentOrderIndex++;
+            }
+
+            if (currentOrderIndex >= turnOrder.length) {
+                currentPhase = 'RH_RESOLVE';
+                updateTopBar();
+                startRHPhaseLogic();
+                return;
+            }
+            
+            currentPhase = 'MOVE';
+            switchActiveUnit(turnOrder[currentOrderIndex].index);
+            addLog(`▶️ [移動フェイズ] 行動順${currentOrderIndex+1}番: ${units[activeUnitIndex].id} の移動です。`);
+            updateTopBar();
+        }
+
+        function switchActiveUnit(idx) {
+            activeUnitIndex = idx;
+            viewingUnitIndex = idx; 
+            let u = units[activeUnitIndex];
+
+            // カーソルを必ずstartRow/startColにリセット（前ターンの残留を防ぐ）
+            u.cursorRow = u.startRow;
+            u.cursorCol = u.startCol;
+            u.speed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+            u.pitch = pitchStates[u.cursorRow];
+
+            // コマンド入力欄とプレビューもリセット
+            let cmdInput = document.getElementById('command-input');
+            if (cmdInput) cmdInput.value = '';
+            previewState = null;
+
+            centerCameraOnUnit(u);
+            initGrid();
+            updateGridUI();
+            updateUnitInfoDisplay();
+            drawMap(); 
+            
+            let orderIdx = turnOrder.findIndex(o => o.u.id === u.id);
+            let numStr = orderIdx !== -1 ? circNums[orderIdx] + " " : "";
+            showUnitSplash(`${numStr}${u.id} のフェイズ`);
+            
+            if (isAIControl(u)) {
+                setTimeout(() => processAIMovePhase(), 1200); 
+            } else {
+                setTimeout(keepFocus, 10);
+            }
+        }
+
+        function processAIMovePhase() {
+            let u = units[activeUnitIndex];
+            let enemies = units.filter(t => t.team !== u.team && t.status === 'alive');
+            
+            let moveInfo = AI.decideMove(u, enemies);
+            
+            u.cursorRow = moveInfo.r;
+            u.cursorCol = moveInfo.c;
+            u.speed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+            u.pitch = pitchStates[u.cursorRow];
+            document.getElementById('command-input').value = moveInfo.cmd;
+            
+            showPreview(); 
+            
+            if (!previewState) {
+                addLog(`⚠️ AIのコマンド[${moveInfo.cmd}]がエラーになったため、安全装置により強制直進します。`);
+                let minSpeed = Math.min(...parseSpeeds(u.speed));
+                document.getElementById('command-input').value = '5'.repeat(minSpeed);
+                showPreview();
+            }
+            
+            let delay = (gameConfig && gameConfig.mode === 'WATCH_FAST') ? 0 : 1500;
+            setTimeout(() => {
+                commitMovementCommand();
+            }, delay);
+        }
+
+        function updateUnitInfoDisplay() {
+            const info = document.getElementById('unit-info');
+            const title = document.getElementById('unit-info-title');
+            const actionArea = document.getElementById('special-action-area');
+            
+            let u = units[viewingUnitIndex]; 
+            let isActive = (viewingUnitIndex === activeUnitIndex); 
+            
+            title.textContent = `🛩 ${u.id}`;
+            if (!isActive) {
+                title.textContent += " (確認中)"; 
+            }
+            
+            actionArea.innerHTML = '';
+            let damageColor = (u.damage === '損害あり') ? 'red' : 'green';
+            let html = '';
+
+            let isLocked = units.some(other => other.lockOnTargetId === u.id && other.status !== 'destroyed');
+
+            if (u.bomb_equipped) {
+                if (currentPhase === 'MOVE' && !isAIControl(u) && isActive) {
+                    let btn = document.createElement('button');
+                    btn.className = 'attack-btn btn-action';
+                    btn.textContent = '💣 爆装を投棄する';
+                    btn.onclick = () => {
+                        units.forEach(unit => {
+                            if (unit.team === u.team && unit.bomb_equipped) {
+                                unit.bomb_equipped = false;
+                                addLog(`💣 ${unit.id} が爆装を投棄しました。機動制限が解除されます。`);
+                            }
+                        });
+                        updateUnitInfoDisplay();
+                        initGrid();
+                        updateGridUI();
+                        keepFocus();
+                    };
+                    actionArea.appendChild(btn);
+                }
+            }
+
+            html += `
+                <div style="line-height:1.8; font-size:13px;">
+                    <div>高度: <b>${u.altitude}</b> &nbsp; 速度: <b>${u.initSpeed}</b></div>
+                    <div>状態: <b>${u.initPitch}</b></div>
+                    <div style="color:#4169e1;">機関砲: <b>${u.gun}</b></div>
+                    <div style="color:#4169e1;">HS: <b>${u.missiles.hs}</b></div>
+                    <div style="color:#4169e1;">RH: <b>${u.missiles.rh}</b></div>
+                    <div style="color:${damageColor}; font-weight:bold;">損害: ${u.damage}</div>
+                </div>`;
+            
+            if (u.lockOnTargetId) {
+                html += `<p><span style="color:blue; font-weight:bold;">📡 ロックオン中: ${u.lockOnTargetId}</span></p>`;
+            }
+            info.innerHTML = html;
+
+            let panels = document.querySelectorAll('.panel-box');
+            panels.forEach(p => {
+                if (isLocked) {
+                    p.classList.add('locked-warning');
+                } else {
+                    p.classList.remove('locked-warning');
+                }
+            });
+        }
+
+        function parseSpeeds(speedStr) { 
+            return speedStr.toString().split('/').map(Number); 
+        }
+
+        // 高度オプションを展開する（"-1/-4" → [-1,-2,-3,-4]、"1/2" → [1,2]）
+        function parseAltOptions(altStr) {
+            let parts = altStr.toString().split('/').map(Number);
+            if (parts.length === 1) return parts;
+            let a = parts[0], b = parts[parts.length - 1];
+            if (a === b) return [a];
+            let step = a < b ? 1 : -1;
+            let result = [];
+            for (let v = a; v !== b + step; v += step) result.push(v);
+            return result;
+        }
+        
+        function parseMaxTurns(turnStr) { 
+            return Math.max(...turnStr.toString().split('/').map(Number)) || 0; 
+        }
+
+        function initGrid() {
+            const grid = document.getElementById('status-grid');
+            grid.innerHTML = '';
+            let u = units[viewingUnitIndex]; 
+            
+            for (let r = 0; r < 5; r++) {
+                for (let c = 0; c < 5; c++) {
+                    let cell = document.createElement('div');
+                    cell.className = 'grid-cell';
+                    
+                    if ((u.damage === '損害あり' || u.bomb_equipped) && (r < 1 || r > 3 || c < 1 || c > 3)) {
+                        cell.classList.add('disabled');
+                    }
+                    if (r === u.startRow && c === u.startCol) {
+                        cell.classList.add('start');
+                    }
+                    cell.id = `cell-${r}-${c}`;
+                    
+                    let s_val = planeData[u.aircraft].speed[r][c];
+                    let t_val = planeData[u.aircraft].turn[r][c];
+                    let a_val = planeData[u.aircraft].alt[r][c];
+                    
+                    if(a_val === "0") a_val = "±0";
+                    if(a_val.length > 0 && a_val !== "±0" && !a_val.startsWith("-")) a_val = "+" + a_val;
+
+                    cell.innerHTML = `
+                        <div style="display: flex; justify-content: space-around; font-size: 13px;">
+                            <span style="color: #0066cc;">${s_val}</span>
+                            <span style="color: #cc0000;">${t_val}</span>
+                        </div>
+                        <div style="margin-top: 2px; font-size: 10px; color: #444;">${a_val}</div>
+                    `;
+                    grid.appendChild(cell);
+                }
+            }
+        }
+
+        function updateGridUI() {
+            document.querySelectorAll('.grid-cell').forEach(c => {
+                c.classList.remove('active');
+                c.classList.remove('start');
+            });
+            let u = units[viewingUnitIndex]; 
+            const activeCell = document.getElementById(`cell-${u.cursorRow}-${u.cursorCol}`);
+            if (activeCell) activeCell.classList.add('active');
+
+            const startCell = document.getElementById(`cell-${u.startRow}-${u.startCol}`);
+            if (startCell) startCell.classList.add('start');
+            updatePlotStatus();
+        }
+
+        function handleArrowKeys(key) {
+            let u = units[activeUnitIndex];
+            let newRow = u.cursorRow;
+            let newCol = u.cursorCol;
+
+            if (key === 'ArrowUp') newRow = Math.max(0, u.cursorRow - 1);
+            if (key === 'ArrowDown') newRow = Math.min(4, u.cursorRow + 1);
+            if (key === 'ArrowLeft') newCol = Math.max(0, u.cursorCol - 1);
+            if (key === 'ArrowRight') newCol = Math.min(4, u.cursorCol + 1);
+
+            if ((u.damage === '損害あり' || u.bomb_equipped) && (newRow < 1 || newRow > 3 || newCol < 1 || newCol > 3)) return;
+
+            if (newRow !== u.cursorRow || newCol !== u.cursorCol) {
+                let distance = Math.abs(newRow - u.startRow) + Math.abs(newCol - u.startCol);
+                if (distance <= 2) {
+                    u.cursorRow = newRow;
+                    u.cursorCol = newCol;
+                    u.speed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+                    u.pitch = pitchStates[u.cursorRow];
+                    
+                    updateGridUI();
+                    drawMap(); 
+                } else {
+                    addLog(`⚠️ 現在のステータス(緑枠)から2マス分までしか変更できません。`);
+                }
+            }
+        }
+
+        function snapToHex(cx, cy) {
+            let closestDist = Infinity;
+            let closestHex = {c: 0, r: 0};
+            for (let c = 0; c <= mapMaxC; c++) {
+                for (let r = 0; r <= mapMaxR; r++) {
+                    let hx = c * hStep;
+                    let hy = r * vStep + (c % 2) * (vStep / 2);
+                    let dist = Math.hypot(cx - hx, cy - hy);
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestHex = {c, r};
+                    }
+                }
+            }
+            return closestHex;
+        }
+
+        function validateAndSimulate(inputStr) {
+            if (!inputStr) return null;
+            let u = units[activeUnitIndex];
+            
+            let reqSpeeds = parseSpeeds(u.speed);
+            let maxTurns = parseMaxTurns(planeData[u.aircraft].turn[u.cursorRow][u.cursorCol]);
+            let altOptions = parseAltOptions(planeData[u.aircraft].alt[u.cursorRow][u.cursorCol]);
+            
+            let allowedTurnCmd = null;
+            if (u.cursorCol === 0 || u.cursorCol === 1) allowedTurnCmd = '4';
+            if (u.cursorCol === 3 || u.cursorCol === 4) allowedTurnCmd = '6';
+
+            let canLateral = (u.cursorCol === 2) && (u.cursorRow === 2 || u.cursorRow === 3);
+            let canImmelmann = (u.prevRow === 0) && (u.cursorRow === 0) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+            let canSplitS = (u.prevRow === 4) && (u.cursorRow === 4) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+
+            let upCount = (inputStr.match(/8/g) || []).length;
+            let downCount = (inputStr.match(/2/g) || []).length;
+            
+            if (upCount > 0 && downCount > 0) {
+                addLog(`<span class="error-text">❌ 上昇(8)と下降(2)は同時に指定できません。</span>`);
+                return null;
+            }
+            
+            let altInput = upCount > 0 ? upCount : -downCount;
+            
+            if ((upCount > 0 || downCount > 0) && !altOptions.includes(altInput)) {
+                let reqStr = altOptions.map(v => v > 0 ? '+' + v : (v === 0 ? '±0' : v)).join(' または ');
+                let inpStr = altInput > 0 ? '+' + altInput : altInput;
+                addLog(`<span class="error-text">❌ 高度変化の指定が間違っています。（入力: ${inpStr} / 要求: ${reqStr}）</span>`);
+                return null;
+            }
+            
+            let finalAltChange = (upCount === 0 && downCount === 0) ? (altOptions[0] || 0) : altInput;
+
+            let speedCount = 0;
+            let turnCount = 0;
+            let stepsSinceLastTurn = u.stepsSinceLastTurn; 
+            let usedLateral = null;
+            let hasFlipped = false;
+
+            for (let i = 0; i < inputStr.length; i++) {
+                let cmd = inputStr[i];
+                
+                if (cmd === '8' || cmd === '2') continue; 
+
+                if (hasFlipped) {
+                    addLog(`<span class="error-text">❌ 反転機動(7または9)の後に移動を続けることはできません。</span>`);
+                    return null;
+                }
+
+                if (cmd === '5') {
+                    speedCount++;
+                    stepsSinceLastTurn++;
+                } else if (cmd === '4' || cmd === '6') {
+                    if (allowedTurnCmd === null) {
+                        addLog(`<span class="error-text">❌ 現在のステータスでは旋回できません。（直進のみ）</span>`);
+                        return null;
+                    }
+                    if (cmd !== allowedTurnCmd) {
+                        let dirName = allowedTurnCmd === '4' ? '左(4)' : '右(6)';
+                        addLog(`<span class="error-text">❌ 現在のステータスでは【${dirName}】にしか旋回できません。</span>`);
+                        return null;
+                    }
+                    if (stepsSinceLastTurn < 1) {
+                        addLog(`<span class="error-text">❌ 旋回する前には、必ず1マス以上直進(5)する必要があります。</span>`);
+                        return null;
+                    }
+                    turnCount++;
+                    stepsSinceLastTurn = 0; 
+                } else if (cmd === '1' || cmd === '3') {
+                    if (!canLateral) {
+                        addLog(`<span class="error-text">❌ ラテラルロール(1/3)は「水平/降下の直進」ステータスでのみ可能です。</span>`);
+                        return null;
+                    }
+                    if (usedLateral !== null && usedLateral !== cmd) {
+                        addLog(`<span class="error-text">❌ 左右のラテラルロールは混在できません。</span>`);
+                        return null;
+                    }
+                    usedLateral = cmd;
+                    speedCount++;
+                    stepsSinceLastTurn++;
+                } else if (cmd === '7') {
+                    if (!canSplitS) {
+                        addLog(`<span class="error-text">❌ スプリットS(7)の条件（降下または急降下からの継続）を満たしていません。</span>`);
+                        return null;
+                    }
+                    hasFlipped = true;
+                } else if (cmd === '9') {
+                    if (!canImmelmann) {
+                        addLog(`<span class="error-text">❌ インメルマン(9)の条件（上昇または急上昇からの継続）を満たしていません。</span>`);
+                        return null;
+                    }
+                    hasFlipped = true;
+                } else {
+                    addLog(`<span class="error-text">❌ 無効なコマンド [${cmd}] が含まれています。</span>`);
+                    return null;
+                }
+            }
+
+            let minSpeed = Math.min(...reqSpeeds);
+            let maxSpeed = Math.max(...reqSpeeds);
+            if (!reqSpeeds.includes(speedCount)) {
+                if (speedCount < minSpeed) {
+                    const shortBy = Math.min(...reqSpeeds.filter(v => v > speedCount)) - speedCount;
+                    addLog(`<span class="error-text">❌ 移動力があと ${shortBy}マス足りません。5 を ${shortBy}回追加してください。（入力: ${speedCount}マス / 必要: ${reqSpeeds.join(' または ')}マス）</span>`);
+                } else if (speedCount > maxSpeed) {
+                    addLog(`<span class="error-text">❌ 移動力が ${speedCount - maxSpeed}マス多すぎます。（入力: ${speedCount}マス / 必要: ${reqSpeeds.join(' または ')}マス）</span>`);
+                } else {
+                    addLog(`<span class="error-text">❌ 移動力消費が一致しません。（入力: ${speedCount}マス / 要求: ${reqSpeeds.join(' または ')}マス）</span>`);
+                }
+                return null;
+            }
+
+            if (turnCount > maxTurns) {
+                addLog(`<span class="error-text">❌ 旋回の回数が多すぎます。（入力: ${turnCount}回 / 上限: ${maxTurns}回）</span>`);
+                return null;
+            }
+
+            let currentDirIdx = dirOrder.indexOf(u.direction);
+            let cx = u.x * hStep;
+            let cy = u.y * vStep + (u.x % 2) * (vStep / 2);
+            let simPath = [{x: cx, y: cy}]; 
+
+            for (let i = 0; i < inputStr.length; i++) {
+                let cmd = inputStr[i];
+                if (cmd === '4') {
+                    currentDirIdx = (currentDirIdx + 5) % 6;
+                } else if (cmd === '6') {
+                    currentDirIdx = (currentDirIdx + 1) % 6;
+                } else if (cmd === '5') { 
+                    let rad = Math.PI / 180 * dirAngles[dirOrder[currentDirIdx]];
+                    cx += moveDist * Math.cos(rad);
+                    cy += moveDist * Math.sin(rad);
+                    simPath.push({x: cx, y: cy}); 
+                } else if (cmd === '1') { 
+                    let rad = Math.PI / 180 * dirAngles[dirOrder[(currentDirIdx + 5) % 6]];
+                    cx += moveDist * Math.cos(rad);
+                    cy += moveDist * Math.sin(rad);
+                    simPath.push({x: cx, y: cy}); 
+                } else if (cmd === '3') { 
+                    let rad = Math.PI / 180 * dirAngles[dirOrder[(currentDirIdx + 1) % 6]];
+                    cx += moveDist * Math.cos(rad);
+                    cy += moveDist * Math.sin(rad);
+                    simPath.push({x: cx, y: cy}); 
+                } else if (cmd === '7' || cmd === '9') { 
+                    currentDirIdx = (currentDirIdx + 3) % 6; 
+                }
+            }
+            
+            let closestHex = snapToHex(cx, cy);
+            let finalX = closestHex.c * hStep;
+            let finalY = closestHex.r * vStep + (closestHex.c % 2) * (vStep / 2);
+            
+            if (simPath.length > 0) {
+                simPath[simPath.length - 1] = {x: finalX, y: finalY};
+            }
+            
+            return { 
+                cmdStr: inputStr,
+                path: simPath,
+                finalDirIdx: currentDirIdx, 
+                finalC: closestHex.c,
+                finalR: closestHex.r, 
+                usedLateral: usedLateral,
+                hasFlipped: hasFlipped,
+                altChange: finalAltChange,
+                finalSteps: stepsSinceLastTurn 
+            };
+        }
+
+        // プロットの今の状態: 何がいくつ足りないかを入力中に見せる
+        function plotReport(inputStr) {
+            const u = units[activeUnitIndex];
+            const reqSpeeds = parseSpeeds(u.speed);
+            const maxTurns = parseMaxTurns(planeData[u.aircraft].turn[u.cursorRow][u.cursorCol]);
+            const altOptions = parseAltOptions(planeData[u.aircraft].alt[u.cursorRow][u.cursorCol]);
+            const allowedTurn = (u.cursorCol === 0 || u.cursorCol === 1) ? '4' : (u.cursorCol === 3 || u.cursorCol === 4) ? '6' : null;
+            const canLateral = (u.cursorCol === 2) && (u.cursorRow === 2 || u.cursorRow === 3);
+            const canImmelmann = (u.prevRow === 0) && (u.cursorRow === 0) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+            const canSplitS = (u.prevRow === 4) && (u.cursorRow === 4) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+            const count = re => (inputStr.match(re) || []).length;
+            const lines = [];
+            const add = (ok, text) => lines.push({ ok, text });
+
+            // 移動
+            const moved = count(/[513]/g);
+            const speeds = reqSpeeds.join(' か ');
+            if (reqSpeeds.includes(moved)) add(true, `移動 ${moved}マス（必要 ${speeds}）`);
+            else {
+                const bigger = reqSpeeds.filter(v => v > moved);
+                if (bigger.length) add(false, `移動 ${moved}マス → あと ${Math.min(...bigger) - moved}マス足りない（必要 ${speeds}。5 を追加）`);
+                else add(false, `移動 ${moved}マス → ${moved - Math.max(...reqSpeeds)}マス多い（必要 ${speeds}）`);
+            }
+            // 旋回
+            const turns = count(/[46]/g);
+            const turnName = allowedTurn === '4' ? '左 4 のみ' : allowedTurn === '6' ? '右 6 のみ' : '旋回不可';
+            if (allowedTurn === null && turns > 0) add(false, `旋回 ${turns}回 → 今のステータスでは旋回できない`);
+            else if (turns > maxTurns) add(false, `旋回 ${turns}回 → ${turns - maxTurns}回多い（上限 ${maxTurns}回、${turnName}）`);
+            else if (allowedTurn && inputStr.includes(allowedTurn === '4' ? '6' : '4')) add(false, `旋回の向きが違う（${turnName}）`);
+            else add(true, `旋回 ${turns}回（上限 ${maxTurns}回、${turnName}）`);
+            // 旋回の前の直進
+            let steps = u.stepsSinceLastTurn, needStraight = false;
+            for (const c of inputStr) {
+                if (c === '5' || c === '1' || c === '3') steps++;
+                else if (c === '4' || c === '6') { if (steps < 1) needStraight = true; steps = 0; }
+            }
+            if (needStraight) add(false, '旋回の前に、5 で1マス以上の直進が足りない');
+            // 高度
+            const up = count(/8/g), down = count(/2/g);
+            const altText = altOptions.map(v => v > 0 ? '+' + v : (v === 0 ? '±0' : v)).join(' か ');
+            if (up > 0 && down > 0) add(false, '高度: 8 と 2 は同時に使えない');
+            else if (up > 0 || down > 0) {
+                const a = up > 0 ? up : -down;
+                if (altOptions.includes(a)) add(true, `高度 ${a > 0 ? '+' + a : a}（選べる ${altText}）`);
+                else add(false, `高度 ${a > 0 ? '+' + a : a} → 選べない（選べる ${altText}。8 が上、2 が下）`);
+            } else add(true, `高度 ${altOptions[0] > 0 ? '+' + altOptions[0] : (altOptions[0] === 0 || altOptions[0] === undefined ? '±0' : altOptions[0])}（選べる ${altText}）`);
+            // 特殊機動
+            if (/[13]/.test(inputStr) && !canLateral) add(false, 'ラテラルロール(1/3)は水平か降下の直進のステータスだけ');
+            if (inputStr.includes('1') && inputStr.includes('3')) add(false, 'ラテラルロールの左右は混ぜられない');
+            if (inputStr.includes('7') && !canSplitS) add(false, 'スプリットS(7)は降下か急降下の継続が必要');
+            if (inputStr.includes('9') && !canImmelmann) add(false, 'インメルマン(9)は上昇か急上昇の継続が必要');
+            const bad = inputStr.replace(/[1-9]/g, '');
+            if (bad) add(false, `使えない文字 [${bad}]`);
+            return lines;
+        }
+        function updatePlotStatus() {
+            const el = document.getElementById('plot-status');
+            const input = document.getElementById('command-input');
+            if (!el || !input || !units || !units[activeUnitIndex] || !planeData[units[activeUnitIndex].aircraft]) return;
+            el.innerHTML = plotReport(input.value.trim()).map(l =>
+                `<div style="color:${l.ok ? '#2e7d32' : '#c62828'};${l.ok ? '' : 'font-weight:bold;'}">${l.ok ? '✅' : '❌'} ${l.text}</div>`).join('');
+        }
+
+        function showPreview() {
+            const inputStr = document.getElementById('command-input').value;
+            if (!inputStr) {
+                const need = plotReport('').filter(l => !l.ok).map(l => l.text).join(' / ');
+                addLog(`<span class="error-text">❌ コマンドが未入力です。${need}</span>`);
+                return;
+            }
+            let simResult = validateAndSimulate(inputStr);
+            if (simResult) {
+                previewState = simResult;
+                document.getElementById('command-input').classList.add('preview-mode');
+                addLog(`<span class="preview-text">🟢 [プレビュー] ルート確認</span>`);
+                drawMap();
+            }
+        }
+
+        function cancelPreview() {
+            if (!previewState) return;
+            previewState = null;
+            document.getElementById('command-input').classList.remove('preview-mode');
+            addLog(`🟡 プレビューをキャンセルしました`);
+            drawMap();
+        }
+
+        function commitMovementCommand() {
+            if (!previewState) return;
+            let u = units[activeUnitIndex];
+            console.log(`[MOVE] ${u.id} 移動確定 → FIRE フェイズへ`);
+            u.x = previewState.finalC;
+            u.y = previewState.finalR;
+            u.direction = dirOrder[previewState.finalDirIdx];
+            u.path = previewState.path;
+            
+            u.altitude += previewState.altChange;
+            u.stepsSinceLastTurn = previewState.finalSteps;
+
+            document.getElementById('command-input').value = '';
+            document.getElementById('command-input').classList.remove('preview-mode');
+            updatePlotStatus();
+            addLog(`✈️ ${u.id} がコマンド [${previewState.cmdStr}] を実行しました。`);
+
+            // 軌跡を記録
+            if (previewState.path && previewState.path.length > 0) {
+                if (!battleTrailHistory[u.id]) battleTrailHistory[u.id] = [];
+                battleTrailHistory[u.id].push({ turn: gameTurn, points: previewState.path });
+            }
+
+            if (previewState.usedLateral !== null || previewState.hasFlipped) {
+                u.cursorRow = 2;
+                u.cursorCol = 2;
+                u.startRow = 2;
+                u.startCol = 2;
+                u.prevRow = 2; 
+                u.initPitch = pitchStates[2];
+                u.initSpeed = planeData[u.aircraft].speed[2][2];
+                if (previewState.hasFlipped) {
+                    addLog(`<span class="special-text">✨ 180度反転完了。姿勢が水平に戻りました。</span>`);
+                } else {
+                    addLog(`<span class="special-text">✨ 特殊機動完了。姿勢が水平に戻りました。</span>`);
+                }
+            } else {
+                u.prevRow = u.cursorRow;
+                u.startRow = u.cursorRow;
+                u.startCol = u.cursorCol;
+                u.initPitch = pitchStates[u.cursorRow];
+                u.initSpeed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+            }
+            updateGridUI();
+            updateUnitInfoDisplay();
+            previewState = null; 
+            drawMap();
+
+            currentPhase = 'FIRE';
+            updateTopBar();
+            openFireMenu();
+        }
+
+        function getValidRoutes(startX, startY, startDirIdx, reqSpeeds, maxTurns, allowedTurnCmd, canLateral, canImmelmann, canSplitS, initialSteps) {
+            let routes = [];
+            let maxReqSpeed = Math.max(...reqSpeeds); 
+            
+            function dfs(cx, cy, dirIdx, currentSpeed, currentTurns, stepsSinceLastTurn, pathCoords, usedLat) {
+                if (reqSpeeds.includes(currentSpeed)) {
+                    routes.push({ path: pathCoords, finalDirIdx: dirIdx });
+                    if (currentTurns < maxTurns && stepsSinceLastTurn >= 1 && allowedTurnCmd !== null) {
+                        let nextDirIdx = dirIdx;
+                        if (allowedTurnCmd === '4') nextDirIdx = (nextDirIdx + 5) % 6;
+                        if (allowedTurnCmd === '6') nextDirIdx = (nextDirIdx + 1) % 6;
+                        routes.push({ path: pathCoords, finalDirIdx: nextDirIdx });
+                    }
+                    if (canImmelmann || canSplitS) {
+                        let flippedDirIdx = (dirIdx + 3) % 6;
+                        routes.push({ path: pathCoords, finalDirIdx: flippedDirIdx });
+                    }
+                }
+                
+                if (currentSpeed >= maxReqSpeed) return;
+
+                let rad5 = Math.PI / 180 * dirAngles[dirOrder[dirIdx]];
+                let nx5 = cx + moveDist * Math.cos(rad5);
+                let ny5 = cy + moveDist * Math.sin(rad5);
+                dfs(nx5, ny5, dirIdx, currentSpeed + 1, currentTurns, stepsSinceLastTurn + 1, [...pathCoords, {x: nx5, y: ny5}], usedLat);
+
+                if (currentTurns < maxTurns && stepsSinceLastTurn >= 1 && allowedTurnCmd !== null) {
+                    let nextDirIdx = dirIdx;
+                    if (allowedTurnCmd === '4') nextDirIdx = (nextDirIdx + 5) % 6;
+                    if (allowedTurnCmd === '6') nextDirIdx = (nextDirIdx + 1) % 6;
+                    dfs(cx, cy, nextDirIdx, currentSpeed, currentTurns + 1, 0, pathCoords, usedLat);
+                }
+                if (canLateral) {
+                    if (usedLat === null || usedLat === '1') {
+                        let rad1 = Math.PI / 180 * dirAngles[dirOrder[(dirIdx + 5) % 6]];
+                        let nx1 = cx + moveDist * Math.cos(rad1); let ny1 = cy + moveDist * Math.sin(rad1);
+                        dfs(nx1, ny1, dirIdx, currentSpeed + 1, currentTurns, stepsSinceLastTurn + 1, [...pathCoords, {x: nx1, y: ny1}], '1');
+                    }
+                    if (usedLat === null || usedLat === '3') {
+                        let rad3 = Math.PI / 180 * dirAngles[dirOrder[(dirIdx + 1) % 6]];
+                        let nx3 = cx + moveDist * Math.cos(rad3); let ny3 = cy + moveDist * Math.sin(rad3);
+                        dfs(nx3, cy + moveDist * Math.sin(rad3), dirIdx, currentSpeed + 1, currentTurns, stepsSinceLastTurn + 1, [...pathCoords, {x: nx3, y: ny3}], '3');
+                    }
+                }
+            }
+            dfs(startX, startY, startDirIdx, 0, 0, initialSteps, [{x: startX, y: startY}], null);
+            
+            let uniqueRoutes = []; let seen = new Set();
+            for (let r of routes) {
+                let lastPt = r.path[r.path.length - 1];
+                let key = `${Math.round(lastPt.x)},${Math.round(lastPt.y)},${r.finalDirIdx}`;
+                if (!seen.has(key)) { seen.add(key); uniqueRoutes.push(r); }
+            }
+            return uniqueRoutes;
+        }
+        
+        function getHexDistance(u1, u2) {
+            let q1 = u1.x;
+            let r1 = u1.y - (u1.x - (u1.x & 1)) / 2;
+            let q2 = u2.x;
+            let r2 = u2.y - (u2.x - (u2.x & 1)) / 2;
+            return (Math.abs(q1 - q2) + Math.abs(q1 + r1 - q2 - r2) + Math.abs(r1 - r2)) / 2;
+        }
+
+        function getArcToPoint(attacker, tx, ty, targetUnit = null) {
+            let ax = attacker.x * hStep;
+            let ay = attacker.y * vStep + (attacker.x % 2) * (vStep / 2);
+            
+            if (Math.abs(tx - ax) < 1 && Math.abs(ty - ay) < 1) {
+                if (targetUnit) {
+                    let aAngle = dirAngles[attacker.direction];
+                    let tAngle = dirAngles[targetUnit.direction];
+                    let diff = Math.abs((aAngle - tAngle + 360) % 360);
+                    if (diff > 180) diff = 360 - diff;
+                    
+                    // 120度ズレている場合は射撃不可（範囲外）
+                    if (Math.round(diff) === 120) return "範囲外";
+                }
+                return "前方"; 
+            }
+            
+            let angleToTarget = Math.atan2(ty - ay, tx - ax) * 180 / Math.PI;
+            let rel = (angleToTarget - dirAngles[attacker.direction] + 360) % 360;
+            let eps = 1e-9;
+            
+            if (rel >= 330 - eps || rel <= 30 + eps) return "前方";
+            if (rel >= 150 - eps && rel <= 210 + eps) return "後方";
+            if (rel > 30 + eps && rel < 150 - eps) {
+                return (rel >= 90 - eps) ? "後方右側面" : "前方右側面";
+            }
+            if (rel > 210 + eps && rel < 330 - eps) {
+                return (rel <= 270 + eps) ? "後方左側面" : "前方左側面";
+            }
+            return "範囲外";
+        }
+
+        function getTargetAspect(attacker, target) {
+            let ax = attacker.x * hStep;
+            let ay = attacker.y * vStep + (attacker.x % 2) * (vStep / 2);
+            let tx = target.x * hStep;
+            let ty = target.y * vStep + (target.x % 2) * (vStep / 2);
+            
+            if (Math.abs(tx - ax) < 1 && Math.abs(ty - ay) < 1) {
+                let aAngle = dirAngles[attacker.direction];
+                let tAngle = dirAngles[target.direction];
+                let diff = Math.abs((aAngle - tAngle + 360) % 360);
+                if (diff > 180) diff = 360 - diff;
+                
+                let rDiff = Math.round(diff);
+                if (rDiff === 0) return "後方";
+                if (rDiff === 60) return "後方側面";
+                if (rDiff === 180) return "前方";
+                return "側面";
+            }
+
+            let angle = Math.atan2(ay - ty, ax - tx) * 180 / Math.PI;
+            let targetFacing = dirAngles[target.direction];
+            let diff = Math.abs((angle - targetFacing + 540) % 360 - 180);
+
+            if (diff < 30) return "前方";
+            else if (diff > 150) return "後方";
+            else if (diff >= 90) return "後方側面";
+            else return "側面";
+        }
+
+        function addFireOption(parent, text, cb, cls) {
+            let num = currentFireOptions.length + 1;
+            let btnText = `[${num}] ${text}`;
+            currentFireOptions.push(cb); 
+            
+            let b = document.createElement('button'); 
+            b.className = `attack-btn ${cls}`; 
+            b.textContent = btnText; 
+            b.onclick = cb; 
+            parent.appendChild(b);
+        }
+
+        // チャートの「5/7」や「21+」を正確に解析して目標値を取得する関数
+        function getMissileTargetValue(type, missileType, dist) {
+            if (!window.COMBAT_CHARTS || !window.COMBAT_CHARTS[type] || !window.COMBAT_CHARTS[type][missileType]) return 0;
+            let row = window.COMBAT_CHARTS[type][missileType];
+            for (let key in row) {
+                let val = Number(row[key]) || 0;
+                if (key.includes('+')) {
+                    if (dist >= parseInt(key)) return val;
+                } else if (key.includes('/')) {
+                    let parts = key.split('/');
+                    if (dist >= parseInt(parts[0]) && dist <= parseInt(parts[1])) return val;
+                } else {
+                    if (dist === parseInt(key)) return val;
+                }
+            }
+            return 0;
+        }
+
+        function openFireMenu() {
+            let u = units[activeUnitIndex];
+            console.log(`[FIRE] openFireMenu: ${u.id} (index:${activeUnitIndex}, orderIndex:${currentOrderIndex})`);
+            let area = document.getElementById('attack-controls-area');
+            area.innerHTML = ''; 
+            currentFireOptions = []; 
+            
+            let targets = units.filter(t => t.id !== u.id && t.status !== 'destroyed');
+            
+            if (isAIControl(u)) {
+                let enemies = targets.filter(t => t.team !== u.team);
+                // missileTypeが未設定の場合はCOMBAT_CHARTSから自動補完
+                if (!u.missileType && window.COMBAT_CHARTS && window.COMBAT_CHARTS.HS) {
+                    let nation = window.PLANE_CHART_TYPE[u.aircraft] || (u.team === 'Red' ? 'ソ連' : '米国後期');
+                    let keys = Object.keys(window.COMBAT_CHARTS.HS);
+                    u.missileType = keys.find(k => nation.includes(k) || k.includes(nation)) || keys[0] || '';
+                }
+                let attackInfo = AI.decideAttack(u, enemies);
+                console.log(`[FIRE] ${u.id} decideAttack結果:`, JSON.stringify(attackInfo), `missileType:${u.missileType} hs:${u.missiles.hs}`);
+                let delay = (gameConfig && gameConfig.mode === 'WATCH_FAST') ? 0 : 1200;
+                
+                setTimeout(() => {
+                    if (attackInfo.type === 'SKIP') {
+                        addLog(`🔫 [射撃] ${u.id} は射撃機会をスキップしました。`);
+                        finishCurrentUnitPhase();
+                    } else if (attackInfo.type === 'GUN' || attackInfo.type === 'HS') {
+                        let isValid = false;
+                        if (attackInfo.type === 'GUN') {
+                            let aspectKey = attackInfo.aspect;
+                            let val = 0;
+                            if (aspectKey === "前方" || aspectKey === "後方" || aspectKey === "後方側面") {
+                                val = (window.COMBAT_CHARTS && window.COMBAT_CHARTS.GUN && window.COMBAT_CHARTS.GUN[u.gunType] && window.COMBAT_CHARTS.GUN[u.gunType][aspectKey]) 
+                                      ? (window.COMBAT_CHARTS.GUN[u.gunType][aspectKey][attackInfo.dist] || 0) : 0;
+                            }
+                            if (val > 0) isValid = true;
+                        } else {
+                            // HSのmissileTypeフォールバック
+                            let hsMType = u.missileType;
+                            if (window.COMBAT_CHARTS && window.COMBAT_CHARTS.HS && !window.COMBAT_CHARTS.HS[hsMType]) {
+                                let keys = Object.keys(window.COMBAT_CHARTS.HS);
+                                let nation = window.PLANE_CHART_TYPE[u.aircraft] || '';
+                                hsMType = keys.find(k => nation.includes(k) || k.includes(nation)) || keys[0] || hsMType;
+                            }
+                            let val = getMissileTargetValue('HS', hsMType, attackInfo.dist);
+                            if (val > 0) isValid = true;
+                        }
+
+                        if (isValid) {
+                            executeAttack(attackInfo.targetId, attackInfo.type, attackInfo.dist, attackInfo.aspect);
+                        } else {
+                            addLog(`🔫 [射撃] ${u.id} は射程内に有効な目標がないためスキップしました。`);
+                            finishCurrentUnitPhase();
+                        }
+                    } else if (attackInfo.type === 'RH_FIRE' || attackInfo.type === 'RH_LOCK' || attackInfo.type === 'RH_KEEP') {
+                        // RH系はRH_LAUNCHフェイズで処理するためスキップ
+                        addLog(`🔫 [射撃] ${u.id} は射撃機会をスキップしました。`);
+                        finishCurrentUnitPhase();
+                    }
+                }, delay);
+                return;
+            }
+
+            let canAttack = false;
+            let mType = u.missileType;// 適当な決めつけを排除し、シナリオから読み込んだデータを使用
+            let enemyTargets = targets.filter(t => t.team !== u.team);
+
+            enemyTargets.forEach(t => {
+                let dist = getHexDistance(u, t);
+                let tx = t.x * hStep;
+                let ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+                let arc = getArcToPoint(u, tx, ty, t);
+                let targetAspect = getTargetAspect(t, u);  // 目標から見た攻撃機の位置（チャートのアスペクト）
+                let altDiff = Math.abs(u.altitude - t.altitude);
+
+                // 機関砲判定
+                if (arc === "前方" && altDiff <= 1 && u.gun > 0) {
+                    
+                    let aspectKey = targetAspect;
+                    let val = 0;
+                    if ((aspectKey === "前方" || aspectKey === "後方" || aspectKey === "後方側面") && 
+                        window.COMBAT_CHARTS && window.COMBAT_CHARTS.GUN && window.COMBAT_CHARTS.GUN[u.gunType] && window.COMBAT_CHARTS.GUN[u.gunType][aspectKey]) {
+                        val = window.COMBAT_CHARTS.GUN[u.gunType][aspectKey][dist] || 0;
+                    }
+                    
+                    if (val > 0) {
+                        // 2D6累積確率: val以下の目が出る確率
+                        const d6prob = v => { let n=0; for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) if(a+b<=v) n++; return Math.round(n/36*100); };
+                        let killPct = val >= 2 ? d6prob(val - 1) : 0;
+                        let dmgPct = d6prob(val) - killPct;
+                        addFireOption(area, `機関砲 vs ${t.id} (${targetAspect}) [撃墜${killPct}% 損害${dmgPct}%]`, () => executeAttack(t.id, 'GUN', dist, targetAspect), 'btn-gun');
+                        canAttack = true;
+                    }
+                }
+                
+                // HSミサイル判定
+                let hsVal = getMissileTargetValue('HS', mType, dist);
+                if (arc === "前方" && altDiff <= 2 && u.missiles.hs > 0 && targetAspect === "後方" && hsVal > 0) {
+                    let hsPct = Math.min(100, (()=>{ let n=0; for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) if(a+b<=hsVal) n++; return Math.round(n/36*100); })());
+                    addFireOption(area, `HSミサイル vs ${t.id} (距離${dist}) [命中${hsPct}%]`, () => executeAttack(t.id, 'HS', dist, targetAspect), 'btn-hs');
+                    canAttack = true;
+                }
+                
+                // RHミサイル判定はRH_LAUNCHフェイズで行うためここでは表示しない
+            });
+
+            if (!canAttack) {
+                finishCurrentUnitPhase();
+            } else {
+                addFireOption(area, `攻撃をキャンセル (スキップ)`, () => {
+                    addLog(`🔫 攻撃をキャンセルしました。`);
+                    finishCurrentUnitPhase();
+                }, 'btn-unlock');
+
+                document.getElementById('fire-panel-ui').style.display = 'block';
+                addLog(`<span class="phase-text">🎯 射撃を選択してください</span>`);
+                keepFocus();
+            }
+        }
+
+        async function executeAttack(targetId, type, dist, targetAspect) {
+            let u = units[activeUnitIndex];
+            let t = units.find(unit => unit.id === targetId);
+            let sum = (Math.floor(Math.random()*6)+1) + (Math.floor(Math.random()*6)+1);
+            let val = 0;
+            
+            let isHit = false;
+            let resultText = "";
+
+            if (u.rhMissileInFlight) {
+                addLog(`⚠️ 他の攻撃を行ったため、飛翔中のRHミサイル（目標:${u.rhMissileInFlight.targetId}）の誘導が外れました！`);
+                u.rhMissileInFlight = null;
+            }
+
+            let ax = u.x * hStep, ay = u.y * vStep + (u.x % 2) * (vStep / 2);
+            let tx = t.x * hStep, ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+            
+            if (type === 'GUN') {
+                u.gun--;
+                updateUnitInfoDisplay();
+                if (!gameConfig || gameConfig.mode !== 'WATCH_FAST') {
+                    playMissileAnimation(ax, ay, tx, ty, 'GUN', 150);
+                    setTimeout(() => playMissileAnimation(ax, ay, tx, ty, 'GUN', 150), 50);
+                    setTimeout(() => playMissileAnimation(ax, ay, tx, ty, 'GUN', 150), 100);
+                    await new Promise(r => setTimeout(r, 250));
+                }
+            } else {
+                u.missiles.hs--; 
+                updateUnitInfoDisplay();
+                if (!gameConfig || gameConfig.mode !== 'WATCH_FAST') {
+                    await playMissileAnimation(ax, ay, tx, ty, 'MISSILE', 300);
+                }
+            }
+
+            if (type === 'GUN') {
+                let aspectKey = targetAspect;
+                val = 0;
+                if (aspectKey === "前方" || aspectKey === "後方" || aspectKey === "後方側面") {
+                    val = (window.COMBAT_CHARTS && window.COMBAT_CHARTS.GUN && window.COMBAT_CHARTS.GUN[u.gunType] && window.COMBAT_CHARTS.GUN[u.gunType][aspectKey]) 
+                          ? (window.COMBAT_CHARTS.GUN[u.gunType][aspectKey][dist] || 0) : 0;
+                }
+                
+                if (sum < val) { 
+                    isHit = true;
+                    t.status = 'destroyed'; 
+                    resultText = `💥 撃墜！ ${t.id} を破壊しました！`;
+                } else if (sum === val) { 
+                    isHit = true;
+                    t.damage = '損害あり'; 
+                    resultText = `⚠️ 命中！ ${t.id} に損害を与えました！`;
+                } else {
+                    resultText = `☁️ 外れました...`;
+                }
+            } else {
+                let mType = u.missileType;
+                val = getMissileTargetValue('HS', mType, dist);
+                
+                if (sum <= val) { 
+                    isHit = true;
+                    t.status = 'destroyed'; 
+                    resultText = `🚀 命中！ ${t.id} を撃墜しました！`;
+                } else {
+                    resultText = `☁️ ミサイルは外れました。`;
+                }
+            }
+            
+            addLog(`🎲 ${type}判定: 2D6=${sum} -> ${resultText}`);
+            
+            // Q学習報酬フィードバック
+            if (typeof AirCombatRL !== 'undefined' && isAIControl && isAIControl(u)) {
+                AirCombatRL.applyReward(u.id, dist, true, isHit);
+            }
+            
+            let lines = [
+                `🎲 2D6 = <span style="font-size:24px; color:#4169e1;">${sum}</span>`,
+                `(目標値: ${val}${type==='GUN'?'未満で撃墜, 同値で損害':'以下'})`,
+                ` `,
+                resultText
+            ];
+            await showCombatPopup(`🎯 ${type} 攻撃判定 vs ${t.id}`, lines, isHit);
+
+            finishCurrentUnitPhase();
+        }
+
+        async function executeRHLaunch(targetId) {
+            let u = units[activeUnitIndex];
+            let t = units.find(unit => unit.id === targetId);
+            
+            if (u.rhMissileInFlight) {
+                addLog(`⚠️ 新たなRHミサイルを発射したため、前のRHミサイルの誘導は切れました。`);
+            }
+
+            let ax = u.x * hStep, ay = u.y * vStep + (u.x % 2) * (vStep / 2);
+            let tx = t.x * hStep, ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+            let mx = (ax + tx) / 2, my = (ay + ty) / 2;
+
+            await playMissileAnimation(ax, ay, mx, my, 'MISSILE', 200);
+            
+            u.missiles.rh--; 
+            updateUnitInfoDisplay();
+            let launchDist = getHexDistance(u, t);
+            u.rhMissileInFlight = { targetId: targetId, turnFired: gameTurn, launchDist: launchDist };
+            addLog(`🚀 ${targetId} へRHミサイルを発射！(次ターンに誘導を維持していれば命中判定を行います)`);
+            console.log(`[RH_LAUNCH] executeRHLaunch完了: phase:${currentPhase}`);
+            // RH_LAUNCHフェイズ中はfinishCurrentUnitPhaseを呼ばない（呼び元がprocessNextRHLaunchUnitを管理）
+            if (currentPhase !== 'RH_LAUNCH') {
+                finishCurrentUnitPhase();
+            }
+        }
+
+        function saveMapAsPNG() {
+            const svg = document.getElementById('game-map');
+            const svgData = new XMLSerializer().serializeToString(svg);
+            const svgRect = svg.getBoundingClientRect();
+            const canvas = document.createElement('canvas');
+            canvas.width = svgRect.width;
+            canvas.height = svgRect.height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const img = new Image();
+            const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            img.onload = () => {
+                ctx.drawImage(img, 0, 0);
+                URL.revokeObjectURL(url);
+                const a = document.createElement('a');
+                a.download = `air_combat_result_turn${gameTurn}.png`;
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+            };
+            img.src = url;
+        }
+
+        function finishCurrentUnitPhase() {
+            console.log(`[PHASE] finishCurrentUnitPhase: ${units[activeUnitIndex]?.id} phase:${currentPhase}`);
+            document.getElementById('fire-panel-ui').style.display = 'none';
+            drawMap();
+            updateUnitInfoDisplay();
+            proceedToNextUnit();
+        }
+
+        // ゲーム終了条件と点数計算の判定
+        function checkGameState() {
+            if (!gameConfig) return false;
+            
+            let maxTurns = 15;
+            if (window.SCENARIO_INFO && window.SCENARIO_INFO[gameConfig.scenario]) {
+                maxTurns = window.SCENARIO_INFO[gameConfig.scenario].maxTurns;
+            }
+
+            let redAlive = units.filter(u => u.team === 'Red' && u.status !== 'destroyed').length;
+            let blueAlive = units.filter(u => u.team === 'Blue' && u.status !== 'destroyed').length;
+
+            let isGameOver = false;
+            let reason = "";
+
+            if (redAlive === 0) {
+                isGameOver = true;
+                reason = "ソ連軍の機体がすべて撃墜されました。";
+            } else if (blueAlive === 0) {
+                isGameOver = true;
+                reason = "米軍の機体がすべて撃墜されました。";
+            } else if (gameTurn >= maxTurns) {
+                isGameOver = true;
+                reason = `最大ターン(${maxTurns}ターン)が終了しました。`;
+            }
+
+            if (isGameOver) {
+                let redScore = 0;
+                let blueScore = 0;
+
+                units.forEach(u => {
+                    if (u.team === 'Blue') {
+                        if (u.status === 'destroyed') redScore += 3;
+                        else if (u.damage === '損害あり') redScore += 1;
+                    } else if (u.team === 'Red') {
+                        if (u.status === 'destroyed') blueScore += 3;
+                        else if (u.damage === '損害あり') blueScore += 1;
+                    }
+                });
+
+                let resultMsg = `${reason}<br><br>【最終スコア】<br>米軍: <span style="color:#4169e1;">${blueScore}点</span><br>ソ連軍: <span style="color:#dc143c;">${redScore}点</span><br><br>`;
+                if (blueScore > redScore) resultMsg += "🏆 米軍の勝利です！";
+                else if (redScore > blueScore) resultMsg += "🏆 ソ連軍の勝利です！";
+                else resultMsg += "🤝 引き分けです！";
+
+                addLog(`🏁 ゲーム終了: ${reason}`);
+                addLog(`📊 スコア - 米軍:${blueScore} / ソ連軍:${redScore}`);
+                
+                // ゲーム終了専用ポップアップ（自動クローズしない）
+                document.getElementById('combat-popup').style.display = 'flex';
+                document.getElementById('popup-title').innerHTML = '🏁 ゲーム終了';
+                document.getElementById('popup-title').style.color = '#333';
+                document.getElementById('popup-desc').innerHTML = resultMsg;
+                
+                // 確認ボタンを非表示にして、シナリオに戻るボタンのみ表示
+                let btn = document.getElementById('popup-btn');
+                if (btn) btn.style.display = 'none';
+                
+                // シナリオに戻るボタンを追加（既存なら再利用）
+                let retBtn = document.getElementById('popup-return-btn');
+                if (!retBtn) {
+                    retBtn = document.createElement('button');
+                    retBtn.id = 'popup-return-btn';
+                    retBtn.style.cssText = 'padding:12px 30px; font-size:16px; cursor:pointer; background:#4169e1; color:#fff; border:none; border-radius:5px; margin-top:15px;';
+                    retBtn.textContent = '📜 シナリオ選択に戻る';
+                    retBtn.onclick = () => { window.location.href = 'scenario.html'; };
+                    document.getElementById('combat-popup-content').appendChild(retBtn);
+                }
+                retBtn.style.display = 'inline-block';
+
+                // 軌跡をマップに描画
+                lastTrailHistory = battleTrailHistory;
+                drawSimulationTrails(battleTrailHistory, false);
+
+                isGameOver = true;
+                return true;
+            }
+            return false;
+        }
+
+        async function startRHPhaseLogic() {
+            showPhaseSplash('💥 RH命中判定', '#ffcc00');
+            updatePhaseBadge('RH_RESOLVE');
+            let anyFired = false;
+            let anyInFlight = false;
+            
+            for (let u of units) {
+                if (u.status === 'destroyed') {
+                    u.lockOnTargetId = null;
+                    u.rhMissileInFlight = null;
+                    continue;
+                }
+
+                if (!u.lockOnTargetId) {
+                    if (u.rhMissileInFlight) u.rhMissileInFlight = null;
+                    continue;
+                }
+
+                let t = units.find(unit => unit.id === u.lockOnTargetId);
+                
+                if (!t || t.status === 'destroyed') {
+                    addLog(`❌ ${u.id} のロック解除（対象消失）`);
+                    u.lockOnTargetId = null; 
+                    u.rhMissileInFlight = null;
+                    continue; 
+                }
+
+                let tx = t.x * hStep;
+                let ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+                let arc = getArcToPoint(u, tx, ty);
+                
+                if (arc !== "前方") {
+                    addLog(`❌ ${u.id} のロック解除（目標が前方射界から外れたため）`);
+                    if (u.rhMissileInFlight) {
+                        addLog(`⚠️ 飛翔中のRHミサイルは誘導を失いました。`);
+                    }
+                    u.lockOnTargetId = null; 
+                    u.rhMissileInFlight = null;
+                    continue; 
+                }
+                
+                if (u.rhMissileInFlight && u.rhMissileInFlight.targetId === t.id) {
+                    if (u.rhMissileInFlight.turnFired < gameTurn) {
+                        anyFired = true;
+
+                        let ux = u.x * hStep, uy = u.y * vStep + (u.x % 2) * (vStep / 2);
+                        let mx = (ux + tx) / 2, my = (uy + ty) / 2;
+                        centerCameraOnUnit(t);
+                        drawMap();
+
+                        await playMissileAnimation(mx, my, tx, ty, 'MISSILE', 200);
+
+                        let dist = u.rhMissileInFlight.launchDist !== undefined ? u.rhMissileInFlight.launchDist : getHexDistance(u, t);
+                        let mType = u.missileType;
+
+                        if (Math.abs(u.altitude - t.altitude) <= 3) {
+                            let sum = (Math.floor(Math.random()*6)+1) + (Math.floor(Math.random()*6)+1);
+                            let val = getMissileTargetValue('RH', mType, dist);
+                            
+                            let isHit = false;
+                            let resultText = "";
+                            let valStr = "";
+                            
+                            if (val <= 0) {
+                                resultText = `☁️ RHミサイル外れ (射程外)`;
+                                valStr = "-";
+                            } else {
+                                valStr = val + "以下";
+                                if (sum <= val) { 
+                                    isHit = true;
+                                    t.status = 'destroyed'; 
+                                    resultText = `💥 RH命中！ ${t.id} 撃墜！`;
+                                } else {
+                                    resultText = `☁️ RHミサイル外れ`;
+                                }
+                            }
+                            
+                            addLog(`🎲 RH判定 (${u.id}→${t.id}): 2D6=${sum} -> ${resultText}`);
+                            
+                            let lines = [
+                                `🎲 2D6 = <span style="font-size:24px; color:#4169e1;">${sum}</span>`,
+                                `(目標値: ${valStr})`,
+                                ` `,
+                                resultText
+                            ];
+                            await showCombatPopup(`📡 RH命中判定 (${u.id} → ${t.id})`, lines, isHit);
+                            
+                        } else {
+                            addLog(`⚠️ 高度差(±3)オーバーにより ${u.id} のRHは誘導不能で外れました。`);
+                        }
+                        
+                        u.rhMissileInFlight = null; 
+                        u.lockOnTargetId = null; 
+                    } else {
+                        anyInFlight = true;
+                        addLog(`📡 ${u.id} のRHミサイルは飛翔中です。（次ターン命中判定）`);
+                    }
+                }
+            }
+            
+            if (!anyFired && !anyInFlight) {
+                addLog(`📡 [RHミサイル命中判定フェイズ] （現在は飛翔中のミサイルはありません）`);
+            } else if (!anyFired && anyInFlight) {
+                addLog(`📡 [RHミサイル命中判定フェイズ] （今回は命中判定を行うミサイルはありません。次ターンに判定します）`);
+            }
+            
+            drawMap();
+            let delay = (gameConfig && gameConfig.mode === 'WATCH_FAST') ? 0 : 500;
+            setTimeout(() => { if (checkGameState()) return; startRHLaunchPhase(); }, delay);
+        }
+
+        function onUnitClick(e, unitIndex) {
+            e.stopPropagation();
+        }
+
+        // ===== RH発射・ロックオンフェイズ =====
+        async function startRHLaunchPhase() {
+            currentPhase = 'RH_LAUNCH';
+            currentOrderIndex = 0;
+            showPhaseSplash('🚀 RH発射フェイズ', '#4499ff');
+            updatePhaseBadge('RH_LAUNCH');
+            console.log(`[RH_LAUNCH] フェイズ開始 Turn:${gameTurn} 機体数:${turnOrder.length}`);
+            updateTopBar();
+            await processNextRHLaunchUnit();
+        }
+
+        async function processNextRHLaunchUnit() {
+            console.log(`[RH_LAUNCH] processNext: orderIndex:${currentOrderIndex} / ${turnOrder.length}`);
+            if (currentOrderIndex >= turnOrder.length) {
+                // 全機体終了 → 次ターンへ
+                addLog(`🚀 [RH発射フェイズ] 全機体終了`);
+                let delay = (gameConfig && gameConfig.mode === 'WATCH_FAST') ? 0 : 300;
+                setTimeout(() => { if (checkGameState()) return; gameTurn++; startNewTurn(); }, delay);
+                return;
+            }
+
+            let o = turnOrder[currentOrderIndex];
+            let u = units[o.index];
+
+            if (u.status !== 'alive') {
+                currentOrderIndex++;
+                await processNextRHLaunchUnit();
+                return;
+            }
+
+            // RHミサイルを持っていない機体はスキップ
+            if (!u.missiles || (u.missiles.rh <= 0 && !u.lockOnTargetId && !u.rhMissileInFlight)) {
+                currentOrderIndex++;
+                await processNextRHLaunchUnit();
+                return;
+            }
+
+            activeUnitIndex = o.index;
+            updateTopBar();
+            console.log(`[RH_LAUNCH] 処理中: ${u.id} isAI:${isAIControl(u)} index:${o.index}`);
+
+            if (isAIControl(u)) {
+                // AI処理
+                let enemies = units.filter(t => t.team !== u.team && t.status === 'alive');
+                let attackInfo = AI.decideAttack(u, enemies);
+                let delay = (gameConfig && gameConfig.mode === 'WATCH_FAST') ? 0 : 800;
+                setTimeout(async () => {
+                    if (attackInfo.type === 'RH_FIRE') {
+                        await executeRHLaunch(attackInfo.targetId);
+                    } else if (attackInfo.type === 'RH_LOCK') {
+                        u.lockOnTargetId = attackInfo.targetId;
+                        addLog(`📡 ${u.id} が ${attackInfo.targetId} をロックオンしました！`);
+                    } else if (attackInfo.type === 'RH_KEEP') {
+                        addLog(`📡 ${u.id} がロックオンを継続しました。`);
+                    } else {
+                        addLog(`📡 ${u.id} はRH行動なし。`);
+                    }
+                    currentOrderIndex++;
+                    await processNextRHLaunchUnit();
+                }, delay);
+            } else {
+                // プレイヤー処理 - 操作完了まで待機
+                await new Promise(resolve => openRHLaunchMenu(resolve));
+                currentOrderIndex++;
+                await processNextRHLaunchUnit();
+            }
+        }
+
+        async function openRHLaunchMenu(onDone) {
+            let u = units[activeUnitIndex];
+            console.log(`[RH_LAUNCH] openRHLaunchMenu: ${u.id} (index:${activeUnitIndex}, orderIndex:${currentOrderIndex})`);
+            let area = document.getElementById('attack-controls-area');
+            area.innerHTML = '';
+            currentFireOptions = [];
+
+            let targets = units.filter(t => t.id !== u.id && t.status === 'alive' && t.team !== u.team);
+            let mType = u.missileType;
+            let canAct = false;
+
+            targets.forEach(t => {
+                let dist = getHexDistance(u, t);
+                let tx = t.x * hStep;
+                let ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+                let arc = getArcToPoint(u, tx, ty, t);
+                let altDiff = Math.abs(u.altitude - t.altitude);
+                let rhVal = getMissileTargetValue('RH', mType, dist);
+
+                if (arc === "前方" && altDiff <= 3 && rhVal > 0) {
+                    let rhPct = Math.min(100, (()=>{ let n=0; for(let a=1;a<=6;a++) for(let b=1;b<=6;b++) if(a+b<=rhVal) n++; return Math.round(n/36*100); })());
+
+                    if (u.lockOnTargetId === t.id) {
+                        if (u.missiles.rh > 0 && (!u.rhMissileInFlight || u.rhMissileInFlight.targetId !== t.id)) {
+                            addFireOption(area, `🚀 RHミサイル発射 vs ${t.id} [命中${rhPct}%]`, async () => {
+                                await executeRHLaunch(t.id);
+                                if (onDone) onDone();
+                            }, 'btn-rh');
+                            canAct = true;
+                        }
+                        if (u.rhMissileInFlight && u.rhMissileInFlight.targetId === t.id) {
+                            addFireOption(area, `📡 ロックオン継続 → ${t.id}`, () => {
+                                addLog(`📡 ロックオンを継続しました。`);
+                                if (onDone) onDone();
+                            }, 'btn-gun');
+                            canAct = true;
+                        }
+                        addFireOption(area, `❌ ロックオン解除 (${t.id})`, () => {
+                            if (u.rhMissileInFlight) {
+                                addLog(`⚠️ ロックオンを解除したため、飛翔中のRHミサイルは失われました。`);
+                                u.rhMissileInFlight = null;
+                            }
+                            u.lockOnTargetId = null;
+                            addLog(`📡 ロックオンを解除しました。`);
+                            drawMap();
+                            openRHLaunchMenu(onDone);
+                        }, 'btn-unlock');
+                        canAct = true;
+                    } else if (!u.lockOnTargetId && u.missiles.rh > 0) {
+                        addFireOption(area, `📡 ロックオン → ${t.id} [命中${rhPct}%]`, () => {
+                            u.lockOnTargetId = t.id;
+                            addLog(`📡 ${t.id} をロックオンしました！`);
+                            drawMap();
+                            openRHLaunchMenu(onDone);
+                        }, 'btn-rh');
+                        canAct = true;
+                    }
+                }
+            });
+
+            if (!canAct) {
+                addLog(`📡 ${u.id} はRH行動なし。`);
+                if (onDone) onDone();
+                return;
+            }
+
+            addFireOption(area, `スキップ`, () => {
+                addLog(`📡 ${u.id} はRH行動をスキップしました。`);
+                if (onDone) onDone();
+            }, 'btn-unlock');
+
+            document.getElementById('fire-panel-ui').style.display = 'block';
+            addLog(`<span class="phase-text">📡 ${u.id} のRHロックオン・発射を選択してください</span>`);
+            keepFocus();
+        }
+        function drawAltGraph() {
+            const svg = document.getElementById('alt-graph-svg');
+            if (!svg) return;
+            const panel = document.getElementById('alt-graph-panel');
+            const W = 116;
+            const H = Math.max(200, panel.clientHeight - 24);
+            svg.setAttribute('width', W);
+            svg.setAttribute('height', H);
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+            svg.innerHTML = '';
+
+            if (!units || units.length === 0) return;
+            const alive = units.filter(u => u.status !== 'destroyed');
+            if (alive.length === 0) return;
+
+            let altMin = Math.max(0, Math.min(...alive.map(u => u.altitude)) - 2);
+            let altMax = Math.min(40, Math.max(...alive.map(u => u.altitude)) + 2);
+            if (altMax - altMin < 5) altMax = Math.min(40, altMin + 5);
+            altMin = Math.floor(altMin);
+            altMax = Math.ceil(altMax);
+
+            const ordered = [...alive].sort((a, b) => {
+                let oa = turnOrder.findIndex(o => o.u.id === a.id);
+                let ob = turnOrder.findIndex(o => o.u.id === b.id);
+                if (oa === -1) oa = 999; if (ob === -1) ob = 999;
+                return ob - oa;
+            });
+
+            const altUnits = {};
+            for (let a = altMin; a <= altMax; a++) altUnits[a] = [];
+            ordered.forEach(u => { if (altUnits[u.altitude] !== undefined) altUnits[u.altitude].push(u); });
+
+            const numH = 22;
+            const unitH = 22;
+
+            const rowY = {};
+            let y = 4;
+            for (let a = altMax; a >= altMin; a--) {
+                rowY[a] = y;
+                y += numH + altUnits[a].length * unitH;
+            }
+
+            // 白背景
+            let bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            bg.setAttribute('x', 0); bg.setAttribute('y', 0);
+            bg.setAttribute('width', W); bg.setAttribute('height', Math.max(H, y + 4));
+            bg.setAttribute('fill', '#ffffff'); svg.appendChild(bg);
+
+            for (let a = altMax; a >= altMin; a--) {
+                const ry = rowY[a];
+                const isMajor = (a % 5 === 0);
+
+                // 区切り線
+                let line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', 0); line.setAttribute('x2', W);
+                line.setAttribute('y1', ry); line.setAttribute('y2', ry);
+                line.setAttribute('stroke', isMajor ? '#aaa' : '#e0e0e0');
+                line.setAttribute('stroke-width', isMajor ? '1' : '0.5');
+                svg.appendChild(line);
+
+                // 高度数字
+                let lbl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                lbl.setAttribute('x', 4);
+                lbl.setAttribute('y', ry + 17);
+                lbl.setAttribute('font-size', isMajor ? '17' : '13');
+                lbl.setAttribute('font-weight', isMajor ? 'bold' : 'normal');
+                lbl.setAttribute('fill', isMajor ? '#111' : '#999');
+                lbl.textContent = a;
+                svg.appendChild(lbl);
+
+                // 機体名（数字の直下、青/赤バック＋白文字）
+                altUnits[a].forEach((u, i) => {
+                    const isBlue = u.team === 'Blue';
+                    const isActive = (units.indexOf(u) === activeUnitIndex);
+                    const bgColor = isBlue ? (isActive ? '#1144ee' : '#2255cc') : (isActive ? '#ee1111' : '#cc2222');
+                    const uy = ry + numH + i * unitH;
+                    const fontSize = isActive ? 17 : 15;
+
+                    // バック
+                    let rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    rect.setAttribute('x', 2);
+                    rect.setAttribute('y', uy + 1);
+                    rect.setAttribute('width', W - 4);
+                    rect.setAttribute('height', unitH - 2);
+                    rect.setAttribute('rx', '2');
+                    rect.setAttribute('fill', bgColor);
+                    svg.appendChild(rect);
+
+                    // 白文字
+                    let nameT = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    nameT.setAttribute('x', 6);
+                    nameT.setAttribute('y', uy + unitH - 5);
+                    nameT.setAttribute('font-size', fontSize);
+                    nameT.setAttribute('font-weight', 'bold');
+                    nameT.setAttribute('fill', '#ffffff');
+                    nameT.textContent = u.id;
+                    svg.appendChild(nameT);
+                });
+            }
+        }
+
+        function drawMap() {
+            const svg = document.getElementById('game-map');
+            svg.innerHTML = ''; 
+            
+            let svgRect = svg.getBoundingClientRect();
+            let svgW = svgRect.width || 800;
+            let svgH = svgRect.height || 800;
+
+            let viewW = svgW / zoomLevel;
+            let viewH = svgH / zoomLevel;
+            let viewX = cameraX - viewW / 2;
+            let viewY = cameraY - viewH / 2;
+            
+            svg.setAttribute('viewBox', `${viewX} ${viewY} ${viewW} ${viewH}`);
+
+            for (let c = 0; c <= mapMaxC; c++) {
+                for (let r = 0; r <= mapMaxR; r++) {
+                    let absX = c * hStep;
+                    let absY = r * vStep + (c % 2) * (vStep / 2);
+                    
+                    if (absX < viewX - hexSize*2 || absX > viewX + viewW + hexSize*2 ||
+                        absY < viewY - hexSize*2 || absY > viewY + viewH + hexSize*2) {
+                        continue;
+                    }
+
+                    let points = [];
+                    for (let i = 0; i < 6; i++) {
+                        let angle_rad = Math.PI / 180 * (60 * i);
+                        points.push(`${absX + hexSize * Math.cos(angle_rad)},${absY + hexSize * Math.sin(angle_rad)}`);
+                    }
+                    
+                    let polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                    polygon.setAttribute('points', points.join(' '));
+                    polygon.setAttribute('class', 'hex');
+
+                    // 射界表示モード：前方射界のみ、距離ごとに命中率グラデーション
+                    if (showArcDebug && viewingUnitIndex >= 0 && units[viewingUnitIndex]) {
+                        let vu = units[viewingUnitIndex];
+                        if (c === vu.x && r === vu.y) {
+                            polygon.style.fill = 'rgba(255,255,255,0.6)';
+                        } else {
+                            let tx = c * hStep, ty = r * vStep + (c % 2) * (vStep / 2);
+                            let arc = getArcToPoint(vu, tx, ty);
+                            let dist = Math.round(getHexDistance(vu, {x: c, y: r}));
+                            let fillColor = null;
+                            if (arc === "前方") {
+                                // 命中率に応じたグラデーション
+                                // 1-3:  0 → 表示なし
+                                // 4-6:  6 → 濃い緑
+                                // 7-12: 7 → 黄緑（最高）
+                                // 13-15:6 → 黄
+                                // 16-20:5 → オレンジ
+                                // 21-25:4 → 薄い赤
+                                // 26-30:3 → 暗い赤
+                                if (dist <= 3)       fillColor = null;
+                                else if (dist <= 6)  fillColor = 'rgba(0,220,80,0.55)';
+                                else if (dist <= 12) fillColor = 'rgba(160,220,0,0.50)';
+                                else if (dist <= 15) fillColor = 'rgba(220,200,0,0.50)';
+                                else if (dist <= 20) fillColor = 'rgba(255,130,0,0.45)';
+                                else if (dist <= 25) fillColor = 'rgba(220,50,50,0.40)';
+                                else if (dist <= 30) fillColor = 'rgba(150,30,30,0.35)';
+                            }
+                            if (fillColor) polygon.style.fill = fillColor;
+                        }
+                    }
+
+                    svg.appendChild(polygon);
+                }
+            }
+
+            // 射界表示ON時：正面軸上に各距離帯1個だけ巨大な命中数を表示
+            if (showArcDebug && viewingUnitIndex >= 0 && units[viewingUnitIndex]) {
+                let vu = units[viewingUnitIndex];
+                let ux = vu.x * hStep, uy = vu.y * vStep + (vu.x % 2) * (vStep / 2);
+                let facingRad = dirAngles[vu.direction] * Math.PI / 180;
+
+                const bands = [
+                    { dist: 5,  hit: 6 },
+                    { dist: 9,  hit: 7 },
+                    { dist: 14, hit: 6 },
+                    { dist: 18, hit: 5 },
+                    { dist: 23, hit: 4 },
+                    { dist: 28, hit: 3 },
+                ];
+
+                bands.forEach(band => {
+                    // 機体の向きの正面方向にdist分進んだ座標を計算
+                    let px = ux + Math.cos(facingRad) * band.dist * hStep;
+                    let py = uy + Math.sin(facingRad) * band.dist * vStep;
+
+                    let numText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    numText.setAttribute('x', px);
+                    numText.setAttribute('y', py + 35);
+                    numText.setAttribute('text-anchor', 'middle');
+                    numText.setAttribute('font-size', String(hexSize * 3.5));
+                    numText.setAttribute('font-weight', 'bold');
+                    numText.setAttribute('fill', 'rgba(255,255,255,0.18)');
+                    numText.setAttribute('pointer-events', 'none');
+                    numText.textContent = band.hit;
+                    svg.appendChild(numText);
+                });
+            }
+
+            units.forEach((u, idx) => {
+                if (idx === activeUnitIndex && currentPhase === 'MOVE') {
+                    let absX = u.x * hStep;
+                    let absY = u.y * vStep + (u.x % 2) * (vStep / 2);
+                    let color = u.team === 'Blue' ? '#4169e1' : '#dc143c';
+
+                    if (previewState) {
+                        let pointsStr = previewState.path.map(p => `${p.x},${p.y}`).join(' ');
+                        let polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                        polyline.setAttribute('points', pointsStr);
+                        polyline.setAttribute('stroke', '#32cd32');
+                        polyline.setAttribute('stroke-width', '4');
+                        polyline.setAttribute('stroke-dasharray', '6,4');
+                        polyline.setAttribute('fill', 'none');
+                        svg.appendChild(polyline);
+
+                        let lastPt = previewState.path[previewState.path.length - 1];
+                        let ghostVisualAngle = dirAngles[dirOrder[previewState.finalDirIdx]] + 90;
+                        let ghostPlane = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                        ghostPlane.setAttribute('points', planePoints);
+                        ghostPlane.setAttribute('fill', '#32cd32');
+                        ghostPlane.setAttribute('opacity', '0.6');
+                        ghostPlane.setAttribute('transform', `translate(${lastPt.x}, ${lastPt.y}) rotate(${ghostVisualAngle})`);
+                        svg.appendChild(ghostPlane);
+
+                    } else {
+                        let reqSpeeds = parseSpeeds(u.speed);
+                        let maxTurns = parseMaxTurns(planeData[u.aircraft].turn[u.cursorRow][u.cursorCol]);
+                        let allowedTurnCmd = null;
+                        if (u.cursorCol === 0 || u.cursorCol === 1) allowedTurnCmd = '4';
+                        if (u.cursorCol === 3 || u.cursorCol === 4) allowedTurnCmd = '6';
+                        let canLateral = (u.cursorCol === 2) && (u.cursorRow === 2 || u.cursorRow === 3);
+                        let canImmelmann = (u.prevRow === 0) && (u.cursorRow === 0) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+                        let canSplitS = (u.prevRow === 4) && (u.cursorRow === 4) && (u.cursorCol >= 1 && u.cursorCol <= 3);
+
+                        let currentDirIdx = dirOrder.indexOf(u.direction);
+                        let validRoutes = getValidRoutes(absX, absY, currentDirIdx, reqSpeeds, maxTurns, allowedTurnCmd, canLateral, canImmelmann, canSplitS, u.stepsSinceLastTurn);
+
+                        validRoutes.forEach(route => {
+                            let pointsStr = route.path.map(p => `${p.x},${p.y}`).join(' ');
+                            let polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                            polyline.setAttribute('points', pointsStr);
+                            polyline.setAttribute('stroke', '#ffcc00');
+                            polyline.setAttribute('stroke-width', '2');
+                            polyline.setAttribute('stroke-dasharray', '4,4');
+                            polyline.setAttribute('fill', 'none');
+                            svg.appendChild(polyline);
+
+                            let lastPt = route.path[route.path.length - 1];
+                            let ghostVisualAngle = dirAngles[dirOrder[route.finalDirIdx]] + 90;
+                            let ghostPlane = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                            ghostPlane.setAttribute('points', planePoints);
+                            ghostPlane.setAttribute('fill', color);
+                            ghostPlane.setAttribute('opacity', '0.25');
+                            ghostPlane.setAttribute('transform', `translate(${lastPt.x}, ${lastPt.y}) rotate(${ghostVisualAngle})`);
+                            svg.appendChild(ghostPlane);
+                        });
+                    }
+                }
+            });
+
+            units.forEach(u => {
+                if (u.status === 'destroyed') return;
+                
+                if (u.path && u.path.length > 1) {
+                    let pointsStr = u.path.map(p => `${p.x},${p.y}`).join(' ');
+                    let polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+                    polyline.setAttribute('points', pointsStr);
+                    
+                    let color = u.team === 'Blue' ? '#4169e1' : '#dc143c';
+                    let lineWidth = 3; 
+                    if (u.pitch.includes('上昇')) lineWidth = 6; 
+                    else if (u.pitch.includes('降下')) lineWidth = 1.5; 
+                    
+                    polyline.setAttribute('stroke', color);
+                    polyline.setAttribute('stroke-width', lineWidth);
+                    polyline.setAttribute('stroke-dasharray', '8,6');
+                    polyline.setAttribute('fill', 'none');
+                    polyline.setAttribute('opacity', '0.7');
+                    svg.appendChild(polyline);
+                }
+                
+                if (u.lockOnTargetId) {
+                    let t = units.find(target => target.id === u.lockOnTargetId);
+                    if (t && t.status !== 'destroyed') {
+                        let ux = u.x * hStep;
+                        let uy = u.y * vStep + (u.x % 2) * (vStep / 2);
+                        let tx = t.x * hStep;
+                        let ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+                        
+                        let reticle = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                        
+                        let circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                        circle.setAttribute('cx', tx);
+                        circle.setAttribute('cy', ty);
+                        circle.setAttribute('r', 25);
+                        circle.setAttribute('fill', 'none');
+                        circle.setAttribute('stroke', 'red');
+                        circle.setAttribute('stroke-width', '2');
+                        circle.setAttribute('stroke-dasharray', '5,5');
+                        reticle.appendChild(circle);
+
+                        let path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        path.setAttribute('d', `M ${tx-35} ${ty} L ${tx-15} ${ty} M ${tx+15} ${ty} L ${tx+35} ${ty} M ${tx} ${ty-35} L ${tx} ${ty-15} M ${tx} ${ty+15} L ${tx} ${ty+35}`);
+                        path.setAttribute('stroke', 'red');
+                        path.setAttribute('stroke-width', '2');
+                        reticle.appendChild(path);
+                        
+                        let lockText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        lockText.setAttribute('x', tx + 20);
+                        lockText.setAttribute('y', ty - 20);
+                        lockText.setAttribute('fill', 'red');
+                        lockText.setAttribute('font-size', '12px');
+                        lockText.setAttribute('font-weight', 'bold');
+                        lockText.textContent = "LOCKED";
+                        reticle.appendChild(lockText);
+
+                        svg.appendChild(reticle);
+
+                        let lockLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                        lockLine.setAttribute('x1', ux);
+                        lockLine.setAttribute('y1', uy);
+                        lockLine.setAttribute('x2', tx);
+                        lockLine.setAttribute('y2', ty);
+                        lockLine.setAttribute('stroke', 'red');
+                        lockLine.setAttribute('stroke-width', '1');
+                        lockLine.setAttribute('stroke-dasharray', '4,4');
+                        lockLine.setAttribute('opacity', '0.5');
+                        svg.appendChild(lockLine);
+                    }
+                }
+                
+                if (u.rhMissileInFlight) {
+                    let t = units.find(target => target.id === u.rhMissileInFlight.targetId);
+                    if (t && t.status !== 'destroyed') {
+                        let ux = u.x * hStep;
+                        let uy = u.y * vStep + (u.x % 2) * (vStep / 2);
+                        let tx = t.x * hStep;
+                        let ty = t.y * vStep + (t.x % 2) * (vStep / 2);
+                        
+                        let mx = (ux + tx) / 2;
+                        let my = (uy + ty) / 2;
+                        let angle = Math.atan2(ty - uy, tx - ux) * 180 / Math.PI;
+
+                        let missilePoints = "0,-4 12,0 0,4 -2,0"; 
+                        let missile = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                        missile.setAttribute('points', missilePoints);
+                        missile.setAttribute('fill', 'orange');
+                        missile.setAttribute('stroke', 'red');
+                        missile.setAttribute('stroke-width', '1');
+                        missile.setAttribute('transform', `translate(${mx}, ${my}) rotate(${angle}) scale(1.5)`);
+                        svg.appendChild(missile);
+                        
+                        let mText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        mText.setAttribute('x', mx - 20);
+                        mText.setAttribute('y', my - 15);
+                        mText.setAttribute('font-size', '11px');
+                        mText.setAttribute('fill', 'red');
+                        mText.setAttribute('font-weight', 'bold');
+                        mText.textContent = "🚀 RH飛翔中";
+                        svg.appendChild(mText);
+                    }
+                }
+            });
+
+            // --- ラベル配置: 引き出し線付き・重なり回避 ---
+            const LABEL_W = 155, LABEL_H = 14, LABEL_MARGIN = 6;
+            const ANCHOR_DIST = 38;
+            // 候補方向: 右→右下→右上→左→左下→左上→下→上
+            const anchorAngles = [0, 45, -45, 180, 135, -135, 90, -90];
+
+            // 生存機体の座標を収集
+            const aliveUnitsList = units.map((u, idx) => ({ u, idx }))
+                .filter(({ u }) => u.status !== 'destroyed');
+
+            // ラベル配置結果: idx -> {lx, ly, ax, ay}
+            const labelPositions = {};
+            const placedRects = []; // {x, y, w, h} 左上基準
+
+            function rectsOverlap(a, b) {
+                return a.x < b.x + b.w + LABEL_MARGIN &&
+                       a.x + a.w + LABEL_MARGIN > b.x &&
+                       a.y < b.y + b.h + LABEL_MARGIN &&
+                       a.y + a.h + LABEL_MARGIN > b.y;
+            }
+
+            for (let { u, idx } of aliveUnitsList) {
+                let ux = u.x * hStep;
+                let uy = u.y * vStep + (u.x % 2) * (vStep / 2);
+                let placed = false;
+
+                for (let deg of anchorAngles) {
+                    let rad = deg * Math.PI / 180;
+                    let ax = ux + ANCHOR_DIST * Math.cos(rad);
+                    let ay = uy + ANCHOR_DIST * Math.sin(rad);
+                    // ラベルは引き出し先の右or左に配置
+                    let lx = deg > 90 || deg < -90 ? ax - LABEL_W : ax;
+                    let ly = ay - LABEL_H / 2;
+                    let rect = { x: lx, y: ly, w: LABEL_W, h: LABEL_H };
+
+                    if (!placedRects.some(r => rectsOverlap(r, rect))) {
+                        labelPositions[idx] = { lx, ly, ax, ay, ux, uy };
+                        placedRects.push(rect);
+                        placed = true;
+                        break;
+                    }
+                }
+                // どこにも置けなければ最終候補に強制配置
+                if (!placed) {
+                    let rad = 0;
+                    let ax = ux + ANCHOR_DIST;
+                    let ay = uy + (placedRects.length % 3 - 1) * (LABEL_H + LABEL_MARGIN) * 2;
+                    labelPositions[idx] = { lx: ax, ly: ay - LABEL_H / 2, ax, ay, ux, uy };
+                    placedRects.push({ x: ax, y: ay - LABEL_H / 2, w: LABEL_W, h: LABEL_H });
+                }
+            }
+            // --- ここまで ---
+
+            units.forEach((u, idx) => {
+                let absX = u.x * hStep;
+                let absY = u.y * vStep + (u.x % 2) * (vStep / 2);
+
+                if (u.status === 'destroyed') {
+                    let boom = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    boom.setAttribute('x', absX - 12);
+                    boom.setAttribute('y', absY + 5);
+                    boom.setAttribute('font-size', '24px');
+                    boom.textContent = "💥";
+                    svg.appendChild(boom);
+
+                    let deadText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                    deadText.setAttribute('x', absX - 10);
+                    deadText.setAttribute('y', absY + 20);
+                    deadText.setAttribute('font-size', '11px');
+                    deadText.setAttribute('fill', '#fff');
+                    deadText.setAttribute('font-weight', 'bold');
+                    deadText.textContent = "撃墜";
+                    svg.appendChild(deadText);
+
+                    return; 
+                }
+                
+                let color = u.team === 'Blue' ? '#4169e1' : '#dc143c';
+                let visualAngle = (dirAngles[u.direction] || 0) + 90; 
+
+                let g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.style.cursor = 'pointer';
+                g.addEventListener('click', (e) => onUnitClick(e, idx));
+
+                if (idx === viewingUnitIndex) {
+                    let halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    halo.setAttribute('cx', absX);
+                    halo.setAttribute('cy', absY);
+                    halo.setAttribute('r', 18);
+                    halo.setAttribute('fill', 'none');
+                    halo.setAttribute('stroke', 'rgba(255,255,255,0.8)');
+                    halo.setAttribute('stroke-width', '2');
+                    halo.setAttribute('stroke-dasharray', '4,2');
+                    svg.appendChild(halo);
+                }
+
+                let plane = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+                plane.setAttribute('points', planePoints);
+                plane.setAttribute('fill', color);
+                plane.setAttribute('transform', `translate(${absX}, ${absY}) rotate(${visualAngle})`);
+                
+                if (idx === viewingUnitIndex) {
+                    plane.setAttribute('stroke', 'white');
+                    plane.setAttribute('stroke-width', '1.5');
+                }
+                g.appendChild(plane);
+
+                let lp = labelPositions[idx];
+                if (!lp) { svg.appendChild(g); return; }
+
+                let orderIdx = turnOrder.findIndex(o => o.u.id === u.id);
+                let numStr = orderIdx !== -1 ? circNums[orderIdx] + " " : "";
+
+                const colLabels = ["左急旋回", "左旋回", "直進", "右旋回", "右急旋回"];
+                let pitchLabel = pitchStates[u.cursorRow] || "";
+                let colLabel = colLabels[u.cursorCol] || "";
+                let flightStatus = colLabel === "直進" ? `${pitchLabel}直進` : `${pitchLabel}${colLabel}`;
+
+                // 距離表示：手番中の機体との距離、なければ最寄りの敵との距離
+                let distStr = '';
+                let activeUnit = units[activeUnitIndex];
+                if (activeUnit && activeUnit.id !== u.id) {
+                    // 手番機体と自分が同チームなら、手番機体の敵（=自分の敵）との距離
+                    // 手番機体と自分が別チームなら、手番機体との距離を表示
+                    if (activeUnit.team !== u.team) {
+                        let d = Math.round(getHexDistance(u, activeUnit));
+                        distStr = ` 距離:${d}`;
+                    } else {
+                        // 同チーム同士→手番機体が相手にしている敵との距離
+                        let enemies = units.filter(t => t.team !== u.team && t.status === 'alive');
+                        if (enemies.length > 0) {
+                            let minDist = Math.min(...enemies.map(t => getHexDistance(u, t)));
+                            distStr = ` 距離:${Math.round(minDist)}`;
+                        }
+                    }
+                }
+                let labelStr = `${numStr}${u.id} [${flightStatus}]${distStr}`;
+
+                // 引き出し線
+                let leaderLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                leaderLine.setAttribute('x1', lp.ux);
+                leaderLine.setAttribute('y1', lp.uy);
+                leaderLine.setAttribute('x2', lp.ax);
+                leaderLine.setAttribute('y2', lp.ay);
+                leaderLine.setAttribute('stroke', 'rgba(255,255,255,0.6)');
+                leaderLine.setAttribute('stroke-width', '1');
+                leaderLine.setAttribute('stroke-dasharray', '3,2');
+                svg.appendChild(leaderLine);
+
+                // テキスト背景（白縁）
+                let bgText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                bgText.setAttribute('x', lp.lx);
+                bgText.setAttribute('y', lp.ly + LABEL_H);
+                bgText.setAttribute('class', 'status-text');
+                bgText.setAttribute('stroke', 'rgba(255,255,255,0.8)');
+                bgText.setAttribute('stroke-width', '3');
+                bgText.setAttribute('fill', 'none');
+                bgText.textContent = labelStr;
+                svg.appendChild(bgText);
+
+                // テキスト本体
+                let statusText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                statusText.setAttribute('x', lp.lx);
+                statusText.setAttribute('y', lp.ly + LABEL_H);
+                statusText.setAttribute('class', 'status-text');
+                statusText.textContent = labelStr;
+
+                svg.appendChild(g);
+                svg.appendChild(statusText);
+            });
+            drawAltGraph();
+        }
+        
+        // ==========================================
+        // 高速シミュレーションエンジン（全ターン同期処理）
+        // ==========================================
+        function runInstantSimulation() {
+            let maxTurns = 15;
+            if (window.SCENARIO_INFO && window.SCENARIO_INFO[gameConfig.scenario]) {
+                maxTurns = window.SCENARIO_INFO[gameConfig.scenario].maxTurns;
+            }
+
+            // 全機体の軌跡履歴を保存（ターン番号付き・全経由ヘクス）
+            let trailHistory = {}; // unitId -> [{turn, points:[{x,y},...]}]
+            units.forEach(u => {
+                let sx = u.x * hStep;
+                let sy = u.y * vStep + (u.x % 2) * (vStep / 2);
+                trailHistory[u.id] = [{ turn: 0, points: [{x: sx, y: sy}] }];
+            });
+
+            let simLogs = [];
+            function simLog(msg) { simLogs.push(msg.replace(/<[^>]*>/g, '')); }
+
+            for (let turn = 1; turn <= maxTurns; turn++) {
+                // 生存機体チェック
+                let redAlive = units.filter(u => u.team === 'Red' && u.status !== 'destroyed').length;
+                let blueAlive = units.filter(u => u.team === 'Blue' && u.status !== 'destroyed').length;
+                if (redAlive === 0 || blueAlive === 0) break;
+
+                simLog(`--- 第${turn}ターン ---`);
+
+                // 行動順決定
+                let order = units.filter(u => u.status === 'alive')
+                    .map(u => u)
+                    .sort((a, b) => {
+                        if (a.altitude !== b.altitude) return a.altitude - b.altitude;
+                        if (a.aircraft === 'MiG-15' && b.aircraft !== 'MiG-15') return -1;
+                        if (b.aircraft === 'MiG-15' && a.aircraft !== 'MiG-15') return 1;
+                        return 0;
+                    });
+
+                window.fastSimMovedUnits = new Set();
+                window.fastSimTurn = turn;
+                for (let u of order) {
+                    if (u.status !== 'alive') continue;
+                    // validateAndSimulateがunits[activeUnitIndex]を参照するので合わせる
+                    activeUnitIndex = units.indexOf(u);
+                    let enemies = units.filter(t => t.team !== u.team && t.status !== 'destroyed');
+                    let moveInfo = AI.decideMove(u, enemies);
+                    window.fastSimMovedUnits?.add(u.id);
+                    u.cursorRow = moveInfo.r;
+                    u.cursorCol = moveInfo.c;
+                    u.speed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+                    u.pitch = pitchStates[u.cursorRow];
+
+                    // コマンドを即時実行（位置だけ更新）
+                    let sim = validateAndSimulate(moveInfo.cmd);
+                    if (sim) {
+                        u.x = sim.finalC;
+                        u.y = sim.finalR;
+                        u.direction = dirOrder[sim.finalDirIdx];
+                        u.altitude += sim.altChange;
+                        u.stepsSinceLastTurn = sim.finalSteps;
+                        if (sim.usedLateral !== null || sim.hasFlipped) {
+                            u.cursorRow = 2; u.cursorCol = 2; u.startRow = 2; u.startCol = 2;
+                            u.prevRow = 2; u.initPitch = pitchStates[2];
+                            u.initSpeed = planeData[u.aircraft].speed[2][2];
+                        } else {
+                            u.prevRow = u.cursorRow; u.startRow = u.cursorRow;
+                            u.startCol = u.cursorCol; u.initPitch = pitchStates[u.cursorRow];
+                            u.initSpeed = planeData[u.aircraft].speed[u.cursorRow][u.cursorCol];
+                        }
+                        trailHistory[u.id].push({ turn, points: sim.path });
+                        simLog(`✈️ ${u.id} → (${u.x},${u.y}) Alt:${u.altitude}`);
+                    }
+                }
+
+                // 射撃フェーズ
+                for (let u of order) {
+                    if (u.status !== 'alive') continue;
+                    let enemies = units.filter(t => t.team !== u.team && t.status !== 'destroyed');
+                    let attackInfo = AI.decideAttack(u, enemies);
+                    if (attackInfo.type === 'SKIP') continue;
+
+                    if (attackInfo.type === 'GUN' || attackInfo.type === 'HS') {
+                        let t = units.find(unit => unit.id === attackInfo.targetId);
+                        if (!t || t.status === 'destroyed') continue;
+                        let sum = (Math.floor(Math.random()*6)+1) + (Math.floor(Math.random()*6)+1);
+                        let val = 0;
+                        if (attackInfo.type === 'GUN') {
+                            let ak = attackInfo.aspect;
+                            if (window.COMBAT_CHARTS?.GUN?.[u.gunType]?.[ak]) {
+                                val = window.COMBAT_CHARTS.GUN[u.gunType][ak][attackInfo.dist] || 0;
+                            }
+                            if (val <= 0) { continue; } // 命中不可能な射撃はスキップ（弾節約）
+                            u.gun--;
+                            if (sum < val) { t.status = 'destroyed'; simLog(`💥 ${u.id} が ${t.id} を機関砲で撃墜！(2D6=${sum} < ${val})`); }
+                            else if (sum === val) { t.damage = '損害あり'; simLog(`⚠️ ${u.id} が ${t.id} に損害！(2D6=${sum} = ${val})`); }
+                            else { simLog(`☁️ ${u.id} の機関砲が外れ(2D6=${sum})`); }
+                        } else {
+                            val = getMissileTargetValue('HS', u.missileType, attackInfo.dist);
+                            if (val <= 0) { continue; } // 命中不可能なミサイルはスキップ
+                            u.missiles.hs--;
+                            if (sum <= val) { t.status = 'destroyed'; simLog(`🚀 ${u.id} が ${t.id} をHSで撃墜！(2D6=${sum} ≤ ${val})`); }
+                            else { simLog(`☁️ ${u.id} のHSが外れ(2D6=${sum})`); }
+                        }
+                    } else if (attackInfo.type === 'RH_LOCK') {
+                        u.lockOnTargetId = attackInfo.targetId;
+                        simLog(`📡 ${u.id} が ${attackInfo.targetId} をロックオン`);
+                    } else if (attackInfo.type === 'RH_FIRE') {
+                        u.rhMissileInFlight = { targetId: attackInfo.targetId, turnFired: turn };
+                        u.missiles.rh--;
+                        simLog(`🚀 ${u.id} がRH発射 → ${attackInfo.targetId}`);
+                    }
+                }
+
+                // RH命中判定
+                for (let u of units) {
+                    if (u.status === 'destroyed' || !u.rhMissileInFlight) continue;
+                    if (u.rhMissileInFlight.turnFired >= turn) continue;
+                    let t = units.find(unit => unit.id === u.rhMissileInFlight.targetId);
+                    if (!t || t.status === 'destroyed') { u.rhMissileInFlight = null; u.lockOnTargetId = null; continue; }
+                    let dist = getHexDistance(u, t);
+                    let val = getMissileTargetValue('RH', u.missileType, dist);
+                    let sum = (Math.floor(Math.random()*6)+1) + (Math.floor(Math.random()*6)+1);
+                    if (val > 0 && sum <= val) { t.status = 'destroyed'; simLog(`💥 ${u.id} のRHが ${t.id} に命中！撃墜！(2D6=${sum})`); }
+                    else { simLog(`☁️ ${u.id} のRHが外れ(2D6=${sum})`); }
+                    u.rhMissileInFlight = null; u.lockOnTargetId = null;
+                }
+            }
+
+            // 結果表示
+            window.fastSimMovedUnits = null;
+            window.fastSimTurn = null;
+            showSimulationResult(trailHistory, simLogs);
+        }
+
+        function showSimulationResult(trailHistory, simLogs) {
+            // スコア計算
+            let blueScore = 0, redScore = 0;
+            units.forEach(u => {
+                if (u.team === 'Blue') { if (u.status === 'destroyed') redScore += 3; else if (u.damage === '損害あり') redScore += 1; }
+                else { if (u.status === 'destroyed') blueScore += 3; else if (u.damage === '損害あり') blueScore += 1; }
+            });
+            let winner = blueScore > redScore ? '🏆 米軍の勝利！' : redScore > blueScore ? '🏆 ソ連軍の勝利！' : '🤝 引き分け！';
+
+            // ログエリアに結果を出力
+            const logArea = document.getElementById('log-area');
+            logArea.innerHTML = '';
+            simLogs.forEach(msg => {
+                let d = document.createElement('div');
+                d.textContent = '> ' + msg;
+                logArea.appendChild(d);
+            });
+            logArea.scrollTop = logArea.scrollHeight;
+
+            // トップバーに結果表示
+            document.getElementById('turn-display').textContent = `シミュレーション完了`;
+            document.getElementById('phase-display').textContent =
+                `米軍:${blueScore}点 / ソ連軍:${redScore}点　${winner}`;
+            document.getElementById('phase-display').style.color = '#774d10';
+
+            // マップに軌跡を描画
+            lastTrailHistory = trailHistory;
+            drawSimulationTrails(trailHistory, true);
+        }
+
+        function drawSimulationTrails(trailHistory, resetCamera = true) {
+            const svg = document.getElementById('game-map');
+            let svgRect = svg.getBoundingClientRect();
+            let svgW = svgRect.width || 800;
+            let svgH = svgRect.height || 600;
+
+            if (resetCamera) {
+                // 初回のみ：マップ全体が見えるようにカメラとズームを調整
+                let mapW = mapMaxC * hStep;
+                let mapH = mapMaxR * vStep;
+                let zoomW = svgW / (mapW + hexSize * 4);
+                let zoomH = svgH / (mapH + hexSize * 4);
+                zoomLevel = Math.min(zoomW, zoomH);
+                cameraX = mapW / 2;
+                cameraY = mapH / 2;
+                drawMap();
+            }
+
+            const teamColors = { Blue: '#00eeff', Red: '#ff4444' };
+            const teamOffset = { Blue: -3, Red: 3 }; // 重なり防止のためチームごとにずらす
+
+            // Red → Blue の順に描画（Blueが上になる）
+            ['Red', 'Blue'].forEach(team => {
+                units.filter(u => u.team === team).forEach(u => {
+                    let history = trailHistory[u.id];
+                    if (!history || history.length < 2) return;
+                    let color = teamColors[team];
+                    let offset = teamOffset[team] / zoomLevel;
+
+                    for (let t = 1; t < history.length; t++) {
+                        let pts = history[t].points;
+                        if (!pts || pts.length < 2) continue;
+
+                        for (let i = 1; i < pts.length; i++) {
+                            let line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                            line.setAttribute('x1', pts[i-1].x + offset);
+                            line.setAttribute('y1', pts[i-1].y + offset);
+                            line.setAttribute('x2', pts[i].x + offset);
+                            line.setAttribute('y2', pts[i].y + offset);
+                            line.setAttribute('stroke', color);
+                            line.setAttribute('stroke-width', `${2.5 / zoomLevel}`);
+                            line.setAttribute('stroke-dasharray', `${6 / zoomLevel},${3 / zoomLevel}`);
+                            line.setAttribute('opacity', '0.9');
+                            svg.appendChild(line);
+                        }
+
+                        // ターン番号をセグメントの中間付近に表示
+                        let mid = pts[Math.floor(pts.length / 2)];
+                        let label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                        label.setAttribute('x', mid.x + offset + 4 / zoomLevel);
+                        label.setAttribute('y', mid.y + offset - 3 / zoomLevel);
+                        label.setAttribute('font-size', `${9 / zoomLevel}px`);
+                        label.setAttribute('fill', color);
+                        label.setAttribute('font-weight', 'bold');
+                        label.textContent = `T${history[t].turn}`;
+                        svg.appendChild(label);
+                    }
+                });
+            });
+        }
+        // ==========================================
+        // --- ここから：観戦コントロール追加プログラム（既存のコードは一切消しません） ---
+        let aiWatchMode = 'STEP';
+        let aiStepResolver = null;
+
+        window.waitForStep = function() {
+            return new Promise(resolve => {
+                if (aiWatchMode === 'FAST') {
+                    resolve();
+                } else {
+                    aiStepResolver = resolve;
+                    let btn = document.getElementById('top-btn-step');
+                    if (btn) {
+                        btn.style.backgroundColor = '#ff3300';
+                        btn.innerText = '⏯ 次へ進む (待機中)';
+                        btn.style.boxShadow = '0 0 10px #ff3300';
+                    }
+                }
+            });
+        };
+
+        window.resumeStep = function() {
+            if (aiStepResolver) {
+                let resolve = aiStepResolver;
+                aiStepResolver = null;
+                let btn = document.getElementById('top-btn-step');
+                if (btn) {
+                    btn.style.backgroundColor = '#cc6600';
+                    btn.innerText = '⏯ 次へ（確認）';
+                    btn.style.boxShadow = '0 2px 4px rgba(0,0,0,0.3)';
+                }
+                resolve();
+            }
+        };
+
+        window.toggleFastMode = function() {
+            let btnFast = document.getElementById('top-btn-fast');
+            if (aiWatchMode === 'STEP') {
+                aiWatchMode = 'FAST';
+                if(btnFast) {
+                    btnFast.style.backgroundColor = '#0066cc';
+                    btnFast.innerText = '⏩ 高速モード中';
+                }
+                resumeStep(); // 待機中なら即座に解除して進める
+            } else {
+                aiWatchMode = 'STEP';
+                if(btnFast) {
+                    btnFast.style.backgroundColor = '#175c92';
+                    btnFast.innerText = '⏩ 高速化';
+                }
+            }
+        };
+
+        // 既存の行動終了処理を安全にラップして、AIの行動直後（ログ出力後）に必ず待機させる
+        const _originalFinishPhase = window.finishCurrentUnitPhase || finishCurrentUnitPhase;
+        finishCurrentUnitPhase = async function() {
+            // RH_LAUNCHフェイズ中はproceedToNextUnitを呼ばせない
+            if (currentPhase === 'RH_LAUNCH') {
+                console.log(`[PHASE] finishCurrentUnitPhase: RH_LAUNCHフェイズ中のため無視`);
+                return;
+            }
+            let u = units[activeUnitIndex];
+            let isWatchNormal = gameConfig && gameConfig.mode === 'WATCH_NORMAL';
+            if (isWatchNormal && u && typeof isAIControl === 'function' && isAIControl(u)) {
+                await window.waitForStep();
+            }
+            await _originalFinishPhase();
+        };
+        // --- ここまで ---
+    </script>
+<div id="debug-panel" style="display:none; position:fixed; bottom:0; left:0; right:0; height:200px; background:#111; color:#0f0; font-size:11px; font-family:monospace; z-index:9999; border-top:2px solid #0f0;">
+  <div style="display:flex; justify-content:space-between; padding:2px 6px; background:#222; border-bottom:1px solid #0f0;">
+    <span>🖥 デバッグログ（テキスト選択→コピー可）</span>
+    <span>
+      <button onclick="navigator.clipboard.writeText(document.getElementById('debug-log').textContent).then(()=>alert('コピーしました'))" style="margin-right:8px; font-size:10px; background:#060; color:#0f0; border:1px solid #0f0;">📋 コピー</button>
+      <button onclick="document.getElementById('debug-log').textContent=''" style="margin-right:8px; font-size:10px;">クリア</button>
+      <button onclick="document.getElementById('debug-panel').style.display='none'" style="font-size:10px;">閉じる</button>
+    </span>
+  </div>
+  <pre id="debug-log" style="margin:0; padding:6px; height:170px; overflow-y:auto; white-space:pre-wrap; word-break:break-all; user-select:text;"></pre>
+</div>
+
+<button id="debug-toggle" onclick="var p=document.getElementById('debug-panel'); p.style.display=p.style.display==='none'?'block':'none';" 
+  style="position:fixed; bottom:4px; right:4px; z-index:10000; background:#222; color:#0f0; border:1px solid #0f0; font-size:10px; padding:2px 6px; cursor:pointer;">
+  DEBUGログ
+</button>
+
+<script>
+(function() {
+    var el = document.getElementById('debug-log');
+    var orig = console.log.bind(console);
+    console.log = function() {
+        orig.apply(console, arguments);
+        var msg = Array.from(arguments).map(function(a) {
+            return (typeof a === 'object') ? JSON.stringify(a) : String(a);
+        }).join(' ');
+        el.textContent += msg + '\n';
+        el.scrollTop = el.scrollHeight;
+    };
+})();
+</script>
+<script>
+// ブラウザの「戻る」でゲームから離れないようにする（ユーザーの指示 2026-11-03）
+history.pushState(null, '', location.href);
+window.addEventListener('popstate', () => { history.pushState(null, '', location.href); });
+</script>
+</body>
+</html>

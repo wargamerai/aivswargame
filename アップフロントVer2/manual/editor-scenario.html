@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>シナリオエディタ | Up Front 遊び方</title>
+  <link rel="stylesheet" href="manual.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へ移動</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html">Up Front <span>遊び方</span></a>
+      <nav aria-label="説明書のページ"><a href="index.html">案内</a><a href="editors.html">エディタ</a><a href="scenarios.html">シナリオ一覧</a><a href="play.html">準備と手番</a><a href="online.html">オンライン対戦</a><a class="game-link" href="../index-6f3c9a82.html">ゲームを開く</a></nav>
+    </div>
+  </header>
+  <div class="container with-sidebar">
+    <main id="main"><nav class="crumb" aria-label="現在の位置"><a href="editors.html">エディタの使い方</a> <span aria-hidden="true">›</span> <span aria-current="page">シナリオエディタ</span></nav><article class="editor-content"><h1>シナリオエディタの使い方</h1>
+<p class="lead">自軍と相手軍の初期戦力、勝利条件、特別ルール、使える地形を指定して、1回分の対局を作ります。自軍が攻撃側、相手軍が守備側です。</p><nav class="editor-sections" aria-label="このページの項目"><ul><li><a href="#open">エディタを開く</a></li><li><a href="#victory">勝利条件</a></li><li><a href="#special">特別ルール</a></li><li><a href="#forces">両軍の編成</a></li><li><a href="#decks">カード・山札</a></li><li><a href="#example">作成例　1944年の市街戦を1戦作る</a></li><li><a href="#save">試遊・保存・再編集</a></li></ul></nav>
+
+<h2 id="open">エディタを開く</h2>
+<ol class="steps">
+  <li>タイトル画面で<strong>「チャレンジ」</strong>タブを選び、下の<strong>「スタート」</strong>を押します。</li>
+  <li>「シナリオエディタ」がチャレンジのタブを開いた状態で表示されます。上段の<strong>「勝利条件」</strong>をクリックすると、通常のシナリオ作成に切り替わります。</li>
+</ol>
+
+<h2 id="victory">勝利条件</h2>
+<p>一覧の記号と説明を読み、使う勝利条件にチェックします。初期選択の<strong>B</strong>は、時間切れに建物の陣地点と損害点の合計を比べる条件です。複数選ぶと、いずれかの条件を先に満たした側が勝ちます。同じ判定で両軍が達成した場合は引き分けです。時間切れの結末も選んだ条件に従います。記号で指定するのは勝利条件で、編成や特別ルールは後続のタブで選択します。</p>
+
+<h2 id="special">特別ルール</h2>
+<p><strong>「時間帯」</strong>で昼・夜を選び、<strong>「AIの方針」</strong>で従来どおり・前進・死守・後退を指定します。下の一覧は記号別に並んでいます。使う項目だけにチェックします。初めて試すなら昼、AIは従来どおり、特別ルールはすべて空欄で始められます。</p>
+<ul>
+  <li><strong>C・Oのトーチカ開始</strong>には、守備側にトーチカへ入れるカード2枚以上と、外にもう1グループが必要です。トーチカを非機能・除外の対象にしないようにします。</li>
+  <li><strong>Kの勝利条件やK3</strong>を使うときは、区間切り替えの<strong>K2</strong>も選びます。</li>
+  <li><strong>Pの勝利条件</strong>には初期負傷兵を置く<strong>P2</strong>が必要です。守備側は歩兵6名以上で、車両・歩兵砲・トーチカ開始は外します。</li>
+  <li><strong>H1</strong>を選ぶと増援の登場は第2山からです。どちらかの軍で増援カードを選びます。</li>
+</ul>
+
+<h2 id="forces">両軍の編成</h2>
+<ol class="steps">
+  <li><strong>「年代」</strong>は1936〜1945年の範囲で入力できます。空欄なら年代指定なしです。年代を変更して「指定年代の対象外」と出た選択済みカードは外すか、年代を選び直します。</li>
+  <li><strong>「自軍」</strong>と<strong>「相手軍」</strong>を切り替え、それぞれ<strong>「陣営」</strong>を選びます。異なる国を指定し、両軍に開始時のカードを選びます。国を変えると、その軍の選択は作り直しになります。右側の「選択したカード」で一覧を確認でき、画像はShiftを押しながらクリックすると拡大します。</li>
+  <li><strong>「ポイント上限」</strong>は軍ごとに任意です。集計には開始時のカードと増援が入り、一部の部隊種別や無線支援はポイント計算に反映されます。上限を使うなら、ポイント未登録のカードを外してください。</li>
+  <li><strong>「増援」</strong>を開き、開始時と重複しないカードを、歩兵など最大10枚または車両1両選びます。<strong>「登場可能になる山札」</strong>は通常の3巡なら第1山〜第3山です。自軍に設定した増援は、指定の山に入り移動カードなどの条件がそろうと、対局画面の「増援」から登場させられます。</li>
+  <li><strong>「持ち込む装備」</strong>で爆薬などを選択します。パンツァーファウストの個数を選べるのはドイツ、対戦車磁気地雷を選べるのはドイツとソ連です。各装備を分担できる開始時の兵士をそろえ、対戦車用の副次兵器に上限の案内が出たら個数を減らすか編成を見直します。</li>
+</ol>
+<p>イタリア・フランス・日本・フィンランドでは<strong>「部隊種別」</strong>が表示されます。フランスと、年代を1943年以降にしたイタリアでは<strong>「パルチザン（§37）」</strong>を選択できます。イタリア・フランスが無線を持ち込む場合は<strong>「無線支援の射撃力」</strong>を5・6・7から選びます。</p>
+
+<h2 id="decks">カード・山札</h2>
+<p>表の左側のチェックは、対局中ずっとそのカードを<strong>攻撃側・守備側のどちらで非機能にするか</strong>を軍ごとに指定します。右端の<strong>「最初に除外する枚数」</strong>は、捨て札や判定に出た該当カードを、両軍共通で何枚まで取り除くかです。たとえば建物に2と入れると、捨て札・判定に出た最初の2枚を除外します。特別ルールでも同じ地形を除外する指定があれば、多い方が有効です。</p>
+
+<h2 id="example">作成例　1944年の市街戦を1戦作る</h2>
+<ol class="steps">
+  <li>「勝利条件」は<strong>Bだけ</strong>にチェックします。「特別ルール」は昼、AIは従来どおり、チェックなしにします。</li>
+  <li>「両軍の編成」で年代を<strong>1944</strong>に設定します。自軍を<strong>ドイツ</strong>にして、<strong>#1 DIETTINGER、#2 HESSEL、#4 SCHUMACHER、#6 BERNHOFF</strong>を選びます。計132 ptです。</li>
+  <li>相手軍を<strong>アメリカ</strong>にして、<strong>#1 BURNETT、#2 MOORES、#4 McELROY、#7 ANDERSON</strong>を選びます。計113 ptです。両軍とも「ポイント上限」は150、増援と装備は選択なしにします。</li>
+  <li>「カード・山札」は全項目の非機能を外し、除外枚数を空欄にします。「保存」に移って「シナリオ名」を<strong>1944年の市街戦</strong>にします。</li>
+  <li><strong>「決定して試遊」</strong>を押します。配置先Aにドイツの#1・#4、配置先Bに#2・#6を置いて<strong>「ゲーム開始」</strong>を押します。編成画面の<strong>「シナリオ情報」</strong>で勝利条件も確認できます。</li>
+</ol>
+
+<h2 id="save">試遊・保存・再編集</h2>
+<ul>
+  <li><strong>試遊</strong>では、自軍の開始時カードをすべて配置します。通常の歩兵は1グループ2〜10枚、車両は1両で1グループ、歩兵砲は単独でも配置できます。初期配置は最大4グループです。試遊の編成画面で「戻る」を押すと、エディタに戻れます。</li>
+  <li><strong>ファイルに保存</strong>を押すと、シナリオ名を付けたJSONがダウンロードされます。これは新しい対局を始めるための設定ファイルです。</li>
+  <li><strong>再編集</strong>するときは、「保存」タブの「ファイルから読み込む」でそのJSONを選びます。すぐに編成して対局を始める場合は、タイトル画面の<strong>「Load」</strong>から同じJSONを開きます。</li>
+  <li>設定が受理されず別のタブに切り替わったら、ダイアログ下部の案内を確認します。片方の開始時カードが空欄、年代対象外のカードが残っている、ポイント上限を超えた、装備の担当者が足りない、といった場合に該当箇所を直せます。</li>
+</ul>
+
+<p><strong>この版の読み込みに関する注意</strong>　日本かフィンランドを編成した場合、エディタで書き出したJSONを読み込めないことがあります。この編成は、エディタの「決定して試遊」から確認できます。</p>
+
+<p>自軍と予算を指定し、相手の陣営や戦力を対局開始時に決めたい場合は、<a href="editor-challenge.html">チャレンジの設定ガイド</a>を参照してください。</p>
+
+</article></main>
+    <aside class="chapter-nav"><nav aria-label="エディタの使い方"><p>エディタの使い方</p><ul><li><a href="editors.html">エディタ一覧</a></li><li><a href="editor-scenario.html" aria-current="page">シナリオエディタ</a></li><li><a href="editor-campaign.html">キャンペーンエディタ</a></li><li><a href="editor-challenge.html">チャレンジ</a></li></ul></nav></aside>
+  </div>
+  <footer>Up Front ブラウザ版 ・ 年代別編成とエディタ設定の配布版に対応</footer>
+</body>
+</html>

@@ -1,0 +1,3180 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>バルジの戦い — Panzers in the Snow</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; font-family:'Segoe UI',Arial,sans-serif; }
+
+/* === トップバー === */
+#topbar { display:flex; align-items:center; justify-content:space-between; height:40px; background:#16213e; border-bottom:1px solid #333; padding:0 12px; font-size:0.9em; }
+#topbar .info { display:flex; gap:16px; align-items:center; }
+#topbar .info span { white-space:nowrap; }
+.phase-label { background:#0f3460; padding:2px 10px; border-radius:3px; font-weight:bold; color:#e94560; }
+.vp-box { display:flex; gap:8px; }
+.vp-de { color:#c55; } .vp-al { color:#5a5; }
+#topbar button { background:#0f3460; color:#e0e0e0; border:1px solid #444; padding:3px 12px; border-radius:3px; cursor:pointer; font-size:0.85em; }
+#topbar button:hover { background:#1a508b; }
+
+/* === メインレイアウト === */
+#main { display:flex; height:calc(100% - 40px); }
+
+/* === 中央マップ === */
+#mapArea { flex:1; position:relative; overflow:hidden; background:#1a1a2e; cursor:grab; }
+#mapArea.dragging { cursor:grabbing; }
+#zoomControl { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:rgba(22,33,62,0.85); padding:4px 12px; border-radius:16px; display:flex; align-items:center; gap:4px; z-index:10; color:#aaa; }
+#mapCanvas { position:absolute; top:0; left:0; image-rendering:auto; }
+
+/* === 右パネル === */
+#rightPanel { width:320px; min-width:280px; background:#16213e; border-left:1px solid #333; display:flex; flex-direction:column; overflow:hidden; }
+#phaseInfo { padding:10px; border-bottom:1px solid #333; }
+#phaseInfo h3 { font-size:1em; color:#e94560; margin-bottom:6px; }
+#actionPanel { flex:1; overflow-y:auto; padding:10px; }
+#actionPanel .section { margin-bottom:12px; }
+#actionPanel .section h4 { font-size:0.85em; color:#aaa; margin-bottom:4px; border-bottom:1px solid #333; padding-bottom:2px; }
+.unit-card { background:#0f3460; border:1px solid #444; border-radius:4px; padding:6px 8px; margin-bottom:4px; cursor:pointer; font-size:0.85em; display:flex; justify-content:space-between; align-items:center; }
+.unit-card:hover { background:#1a508b; }
+.unit-card.selected { border-color:#e94560; background:#2a1040; }
+.unit-card .name { font-weight:bold; }
+.unit-card .stats { color:#aaa; font-size:0.8em; }
+.btn { display:inline-block; background:#0f3460; color:#e0e0e0; border:1px solid #555; padding:5px 14px; border-radius:3px; cursor:pointer; font-size:0.85em; margin:2px; }
+.btn:hover { background:#1a508b; }
+.btn.primary { background:#e94560; border-color:#e94560; color:#fff; }
+.btn.primary:hover { background:#c03050; }
+.btn:disabled { opacity:0.4; cursor:default; }
+
+/* === ログ === */
+#logPanel { height:120px; border-top:1px solid #333; overflow-y:auto; padding:6px 10px; font-size:0.8em; font-family:monospace; background:#0d1117; color:#8b949e; }
+#logPanel .log-turn { color:#e94560; font-weight:bold; }
+#logPanel .log-combat { color:#ffa657; }
+#logPanel .log-move { color:#79c0ff; }
+
+/* === スタート画面 === */
+#startScreen { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(10,10,30,0.95); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:100; }
+#startScreen h1 { font-size:2em; color:#e94560; margin-bottom:8px; text-shadow:0 0 20px rgba(233,69,96,0.5); }
+#startScreen h2 { font-size:1.1em; color:#aaa; margin-bottom:30px; }
+#startScreen .mode-btn { display:block; width:300px; padding:14px; margin:6px; background:#0f3460; border:2px solid #333; border-radius:6px; color:#e0e0e0; font-size:1em; cursor:pointer; text-align:center; }
+#startScreen .mode-btn:hover { background:#1a508b; border-color:#e94560; }
+#startScreen .mode-btn .desc { font-size:0.8em; color:#888; margin-top:4px; }
+
+/* === フラッシュ通知 === */
+#flashOverlay { position:fixed; top:0; left:0; width:100%; height:100%; display:flex; align-items:center; justify-content:center; z-index:200; pointer-events:none; opacity:0; transition:opacity 0.4s; }
+#flashOverlay.show { opacity:1; }
+#flashOverlay .flash-text { font-size:3.2em; font-weight:bold; padding:24px 60px; border-radius:14px; text-shadow:0 0 40px rgba(0,0,0,0.9), 0 2px 8px rgba(0,0,0,0.6); letter-spacing:0.05em; }
+#flashOverlay.german .flash-text { background:rgba(120,60,60,0.95); color:#ffd; border:3px solid #e94560; box-shadow:0 0 60px rgba(233,69,96,0.5); }
+#flashOverlay.allied .flash-text { background:rgba(40,100,60,0.95); color:#ffd; border:3px solid #5ae960; box-shadow:0 0 60px rgba(90,233,96,0.5); }
+#flashOverlay .flash-text { animation: flashPop 0.4s ease-out; }
+@keyframes flashPop { 0% { transform:scale(0.6); opacity:0; } 60% { transform:scale(1.1); } 100% { transform:scale(1); opacity:1; } }
+
+/* === 履歴パネル === */
+#historyOverlay { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(10,10,30,0.85); z-index:150; display:none; }
+#historyOverlay.show { display:flex; align-items:center; justify-content:center; }
+#historyPanel { width:500px; max-width:90vw; max-height:80vh; background:#16213e; border:2px solid #444; border-radius:8px; display:flex; flex-direction:column; overflow:hidden; }
+#historyPanel .hist-header { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; border-bottom:1px solid #333; }
+#historyPanel .hist-header h3 { color:#e94560; font-size:1em; margin:0; }
+#historyPanel .hist-tabs { display:flex; gap:4px; padding:8px 14px; border-bottom:1px solid #333; flex-wrap:wrap; }
+#historyPanel .hist-tab { background:#0f3460; color:#aaa; border:1px solid #333; padding:3px 10px; border-radius:3px; cursor:pointer; font-size:0.85em; }
+#historyPanel .hist-tab.active { background:#e94560; color:#fff; border-color:#e94560; }
+#historyPanel .hist-body { flex:1; overflow-y:auto; padding:10px 14px; font-size:0.85em; font-family:monospace; color:#8b949e; }
+#historyPanel .hist-body .log-turn { color:#e94560; font-weight:bold; }
+#historyPanel .hist-body .log-combat { color:#ffa657; }
+#historyPanel .hist-body .log-move { color:#79c0ff; }
+
+/* === ダイス演出 === */
+.dice-result { font-size:2em; font-weight:bold; color:#ffa657; text-align:center; padding:10px; animation: diceFlash 0.3s ease; }
+@keyframes diceFlash { 0% { transform:scale(1.5); opacity:0; } 100% { transform:scale(1); opacity:1; } }
+
+/* === 戦闘パネル === */
+.combat-info { background:#1a1a2e; border:1px solid #444; border-radius:4px; padding:8px; margin:6px 0; font-size:0.85em; }
+.combat-info .ratio { font-size:1.2em; font-weight:bold; color:#e94560; text-align:center; }
+.combat-info .mods { color:#aaa; font-size:0.8em; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<script defer src="../peasant/banner.js" data-peasant-before="#startScreen &gt; h1"></script>
+</head>
+<body>
+
+<!-- スタート画面 -->
+<div id="startScreen">
+  <h1>バルジの戦い</h1>
+  <h2>Panzers in the Snow</h2>
+  <div style="color:#888;font-size:0.85em;margin:-22px 0 18px;">v1.4</div>
+  <button class="mode-btn" disabled style="opacity:0.4; cursor:not-allowed;">
+    ドイツ軍でプレイ
+    <div class="desc">連合軍はAIが操作</div>
+  </button>
+  <button class="mode-btn" onclick="startGame('allied')">
+    連合軍でプレイ
+    <div class="desc">ドイツ軍はAIが操作</div>
+  </button>
+  <button class="mode-btn" onclick="startGame('hotseat')">
+    2人対戦（ホットシート）
+    <div class="desc">両方人間が操作</div>
+  </button>
+  <button class="mode-btn" onclick="startGame('watch')">
+    AI観戦
+    <div class="desc">両方AIが自動進行</div>
+  </button>
+</div>
+
+<!-- トップバー -->
+<div id="topbar">
+  <div class="info">
+    <span id="turnLabel">ターン 1/6</span>
+    <span class="phase-label" id="phaseLabel">増援フェーズ</span>
+    <span id="sideLabel">ドイツ軍</span>
+  </div>
+  <div class="vp-box">
+    <span class="vp-de">独: <b id="vpGerman">0</b>VP</span>
+    <span class="vp-al">連: <b id="vpAllied">0</b>VP</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:4px;">
+    <button onclick="zoomBy(-10)" style="background:#0f3460;color:#e0e0e0;border:1px solid #444;padding:3px 10px;border-radius:3px;cursor:pointer;font-size:1em;font-weight:bold;">−</button>
+    <input type="range" id="zoomSlider" min="30" max="200" value="70" style="width:140px;vertical-align:middle;">
+    <button onclick="zoomBy(10)" style="background:#0f3460;color:#e0e0e0;border:1px solid #444;padding:3px 10px;border-radius:3px;cursor:pointer;font-size:1em;font-weight:bold;">+</button>
+    <span id="zoomLabel" style="font-size:0.75em;min-width:30px;">70%</span>
+  </div>
+  <div>
+    <button onclick="toggleHistory()">履歴</button>
+    <button onclick="endPhase()">フェーズ終了</button>
+  </div>
+</div>
+
+<!-- メイン -->
+<div id="main">
+  <!-- 中央マップ -->
+  <div id="mapArea">
+    <canvas id="mapCanvas"></canvas>
+  </div>
+
+  <!-- 右パネル -->
+  <div id="rightPanel">
+    <div id="phaseInfo">
+      <h3 id="phaseTitle">増援フェーズ</h3>
+      <div id="phaseDesc">増援ユニットを配置してください</div>
+    </div>
+    <div id="actionPanel">
+      <!-- 動的に更新 -->
+    </div>
+    <div id="logPanel"></div>
+    <button id="copyDbgBtn" onclick="copyDebugLog()" style="position:fixed;bottom:10px;right:10px;z-index:999;padding:6px 12px;background:#444;color:#fff;border:1px solid #666;border-radius:4px;cursor:pointer;font-size:12px;">ログコピー</button>
+  </div>
+</div>
+
+<div id="flashOverlay"><div class="flash-text"></div></div>
+
+<!-- 履歴パネル -->
+<div id="historyOverlay" onclick="if(event.target===this)closeHistory()">
+  <div id="historyPanel">
+    <div class="hist-header">
+      <h3>行動履歴</h3>
+      <button class="btn" onclick="closeHistory()" style="padding:2px 10px;">✕</button>
+    </div>
+    <div class="hist-tabs" id="histTabs"></div>
+    <div class="hist-body" id="histBody"></div>
+  </div>
+</div>
+
+<script src="mapdata.js"></script>
+<script src="bulge_units.js?v=1.3"></script>
+<script src="bulge_mcts.js?v=1.4"></script>
+<script>
+'use strict';
+
+// ブラウザバック無効化（マップ横移動でジェスチャー誤爆防止）
+history.pushState(null, '', location.href);
+window.addEventListener('popstate', () => history.pushState(null, '', location.href));
+
+// ========== 定数 ==========
+const COLS = MAP_CONFIG.cols;
+const ROWS = MAP_CONFIG.rows;
+const HEX_SIZE = MAP_CONFIG.hexSize;
+const BASE_OX = MAP_CONFIG.offsetX;
+const BASE_OY = MAP_CONFIG.offsetY;
+
+// ========== ゲーム状態 ==========
+const G = {
+  turn: 1,
+  maxTurn: 6,
+  phase: 'reinforce',     // reinforce, recovery, operation
+  opPhase: 'select',      // select, move, attack, retreat, advance, done
+  activeSide: 'german',
+  germanDone: false,
+  alliedDone: false,
+  units: [],
+  selectedUnit: null,
+  reachable: null,         // Map: hexId -> {cost, path}
+  attackTargets: null,     // Set of hexIds
+  // 戦闘状態
+  combat: {
+    defHex: null,          // 防御側hex
+    attackers: [],         // 攻撃参加ユニットID
+    defenders: [],         // 防御側ユニット（自動: defHex内の全敵）
+    result: null,          // CRT結果
+    retreatingUnits: [],   // 退却待ちユニット
+    advanceEligible: [],   // 戦闘後前進可能ユニット
+  },
+  vpGerman: 0,
+  vpAllied: 0,
+  mode: 'german',          // german, allied, hotseat, watch
+  log: [],
+  undoStack: [],
+  britishDeployedTurn: 0,  // 英軍投入ターン（0=未投入）
+  useMC: true,             // モンテカルロAI（常時有効）
+  reserves: { german: [], allied: [] },  // 増援待機リスト
+};
+
+// ========== マップ描画 ==========
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+const mapArea = document.getElementById('mapArea');
+let mapImg = new Image();
+let mapLoaded = false;
+
+// パン・ズーム
+let panX = 0, panY = 0, zoom = 0.7;
+let dragStart = null;
+
+function hexCorner(cx, cy, size, i) {
+  const angle = Math.PI / 180 * (60 * i + 30);
+  return { x: cx + size * Math.cos(angle), y: cy + size * Math.sin(angle) };
+}
+
+function hexCenter(col, row) {
+  const s = HEX_SIZE;
+  const w = Math.sqrt(3) * s;
+  const h = s * 2;
+  let x = BASE_OX + col * w + w / 2;
+  const y = BASE_OY + row * h * 0.75 + s;
+  if (row % 2 === 1) x += w / 2;
+  return { x, y };
+}
+
+function hexId(col, row) {
+  return String(col + 1).padStart(2, '0') + String(row + 1).padStart(2, '0');
+}
+
+// 内部hexId → マップ表示用番号に変換
+function dispHex(id) {
+  if (!id || id === 'eliminated' || id === 'exited') return id || '';
+  const cc = parseInt(id.substring(0, 2));
+  const rr = id.substring(2, 4);
+  return rr + String(23 - cc).padStart(2, '0');
+}
+
+function parseHexId(id) {
+  return { col: parseInt(id.substring(0, 2)) - 1, row: parseInt(id.substring(2, 4)) - 1 };
+}
+
+function getNeighbors(col, row) {
+  const even = row % 2 === 0;
+  if (even) {
+    return [[col, row-1],[col+1, row],[col, row+1],[col-1, row+1],[col-1, row],[col-1, row-1]];
+  } else {
+    return [[col+1, row-1],[col+1, row],[col+1, row+1],[col, row+1],[col-1, row],[col, row-1]];
+  }
+}
+
+// fromHex→toHexの方向インデックス(0-5)を返す。隣接でなければ-1
+function getDirection(fromHex, toHex) {
+  const f = parseHexId(fromHex);
+  const neighbors = getNeighbors(f.col, f.row);
+  const t = parseHexId(toHex);
+  for (let d = 0; d < 6; d++) {
+    if (neighbors[d][0] === t.col && neighbors[d][1] === t.row) return d;
+  }
+  return -1;
+}
+
+// fromHex→toHex間に道路があるか
+function hasRoadBetween(fromHex, toHex) {
+  const dir = getDirection(fromHex, toHex);
+  if (dir < 0) return false;
+  const routes = ROAD_MAP[fromHex] || [];
+  return routes.includes(dir);
+}
+
+function getNeighborIds(hid) {
+  const { col, row } = parseHexId(hid);
+  return getNeighbors(col, row)
+    .filter(([c, r]) => c >= 0 && c < COLS && r >= 0 && r < ROWS)
+    .map(([c, r]) => hexId(c, r));
+}
+
+function hexDist(id1, id2) {
+  const a = parseHexId(id1), b = parseHexId(id2);
+  const ax = a.col - (a.row - (a.row & 1)) / 2;
+  const az = a.row;
+  const ay = -ax - az;
+  const bx = b.col - (b.row - (b.row & 1)) / 2;
+  const bz = b.row;
+  const by = -bx - bz;
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz));
+}
+
+function drawHexPath(cx, cy, size) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const c = hexCorner(cx, cy, size, i);
+    if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y);
+  }
+  ctx.closePath();
+}
+
+// 道路線描画
+function drawRoads() {
+  for (let route = 1; route <= 5; route++) {
+    const hexes = new Set();
+    for (const [id, routes] of Object.entries(ROAD_MAP)) {
+      if (routes.includes(route)) hexes.add(id);
+    }
+    if (hexes.size === 0) continue;
+    ctx.strokeStyle = 'rgba(180,140,80,0.6)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    const drawn = new Set();
+    for (const id of hexes) {
+      const { col, row } = parseHexId(id);
+      const c1 = hexCenter(col, row);
+      for (const [nc, nr] of getNeighbors(col, row)) {
+        if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) continue;
+        const nid = hexId(nc, nr);
+        if (!hexes.has(nid)) continue;
+        const key = [id, nid].sort().join('-');
+        if (drawn.has(key)) continue;
+        drawn.add(key);
+        const c2 = hexCenter(nc, nr);
+        ctx.beginPath();
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+// 河川描画
+function drawRivers() {
+  if (!RIVER_MAP) return;
+  ctx.strokeStyle = 'rgba(80,140,255,0.7)';
+  ctx.lineWidth = 3;
+  for (const [id1, id2] of RIVER_MAP) {
+    const a = parseHexId(id1), b = parseHexId(id2);
+    const c1 = hexCenter(a.col, a.row), c2 = hexCenter(b.col, b.row);
+    const mx = (c1.x + c2.x) / 2, my = (c1.y + c2.y) / 2;
+    // 辺の中点付近に線を引く
+    const dx = c2.x - c1.x, dy = c2.y - c1.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const nx = -dy / len * HEX_SIZE * 0.4, ny = dx / len * HEX_SIZE * 0.4;
+    ctx.beginPath();
+    ctx.moveTo(mx - nx, my - ny);
+    ctx.lineTo(mx + nx, my + ny);
+    ctx.stroke();
+  }
+}
+
+// メイン描画
+function draw() {
+  const W = mapImg.naturalWidth || 2400;
+  const H = mapImg.naturalHeight || 2000;
+  canvas.width = W;
+  canvas.height = H;
+  canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  canvas.style.transformOrigin = '0 0';
+
+  ctx.clearRect(0, 0, W, H);
+
+  // 背景画像
+  if (mapLoaded) ctx.drawImage(mapImg, 0, 0);
+
+  // 地形・道路・河川オーバーレイは非表示（マップ画像に含まれるため）
+
+  // hexグリッド線
+  ctx.strokeStyle = 'rgba(200,200,200,0.15)';
+  ctx.lineWidth = 0.5;
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const id = hexId(c, r);
+      if (TERRAIN_MAP[id] === 'x') continue;
+      const center = hexCenter(c, r);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.stroke();
+    }
+  }
+
+  // 増援配置可能hexハイライト
+  if (G.reinforceValidHexes) {
+    for (const hid of G.reinforceValidHexes) {
+      const { col, row } = parseHexId(hid);
+      const center = hexCenter(col, row);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.fillStyle = 'rgba(255,200,0,0.35)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,200,0,0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // 到達可能hexハイライト
+  if (G.reachable) {
+    for (const [hid, info] of G.reachable) {
+      const { col, row } = parseHexId(hid);
+      const center = hexCenter(col, row);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.fillStyle = 'rgba(100,200,255,0.25)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(100,200,255,0.5)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  // 攻撃可能hexハイライト
+  if (G.attackTargets) {
+    for (const hid of G.attackTargets) {
+      const { col, row } = parseHexId(hid);
+      const center = hexCenter(col, row);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.fillStyle = 'rgba(255,80,80,0.3)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,80,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // 攻撃参加ユニットのhexハイライト
+  if (G.combat && G.combat.attackers.length > 0) {
+    const atkHexes = new Set();
+    for (const id of G.combat.attackers) {
+      const u = G.units.find(x => x.id === id);
+      if (u) atkHexes.add(u.hexId);
+    }
+    for (const hid of atkHexes) {
+      const { col, row } = parseHexId(hid);
+      const center = hexCenter(col, row);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.fillStyle = 'rgba(255,200,50,0.25)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,200,50,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
+  // 退却可能hexハイライト（緑）
+  if (G.opPhase === 'retreat' && G.combat.retreatingUnits.length > 0) {
+    const ru = G.combat.retreatingUnits[0];
+    const unit = G.units.find(u => u.id === ru);
+    if (unit) {
+      const retreatHexes = getRetreatHexes(unit);
+      for (const hid of retreatHexes) {
+        const { col, row } = parseHexId(hid);
+        const center = hexCenter(col, row);
+        drawHexPath(center.x, center.y, HEX_SIZE);
+        ctx.fillStyle = 'rgba(80,255,80,0.3)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(80,255,80,0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 前進可能hexハイライト（青緑）
+  if (G.opPhase === 'advance' && G.combat.defHex && G.combat.advanceEligible.length > 0) {
+    const { col, row } = parseHexId(G.combat.defHex);
+    const center = hexCenter(col, row);
+    drawHexPath(center.x, center.y, HEX_SIZE);
+    ctx.fillStyle = 'rgba(80,200,255,0.35)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(80,200,255,0.8)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // 「前進」テキスト
+    ctx.fillStyle = 'rgba(80,200,255,0.9)';
+    ctx.font = `bold ${Math.round(HEX_SIZE * 0.25)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('前進', center.x, center.y);
+  }
+
+  // NW突破マーカー
+  if (G.exitMarkers) {
+    for (const hid of G.exitMarkers) {
+      const { col, row } = parseHexId(hid);
+      const center = hexCenter(col, row);
+      drawHexPath(center.x, center.y, HEX_SIZE);
+      ctx.fillStyle = 'rgba(255,200,0,0.35)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,200,0,0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // 突破テキスト
+      ctx.fillStyle = 'rgba(255,200,0,0.9)';
+      ctx.font = `bold ${Math.round(HEX_SIZE * 0.25)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('突破', center.x, center.y);
+    }
+  }
+
+  // 移動経路線の描画
+  drawMovePaths();
+
+  // ユニット描画
+  drawUnits();
+
+  // hex番号（小さく）
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = `${Math.round(HEX_SIZE * 0.2)}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const id = hexId(c, r);
+      if (TERRAIN_MAP[id] === 'x') continue;
+      const center = hexCenter(c, r);
+      ctx.fillText(dispHex(id), center.x, center.y - HEX_SIZE * 0.85);
+    }
+  }
+}
+
+// ========== 移動経路描画 ==========
+const MOVE_PATH_DURATION = 4000; // 経路表示時間(ms)
+
+function clearExpiredPaths() {
+  // 確認待ち中は経路を消さない
+  if (G._awaitConfirm) return;
+  const now = Date.now();
+  for (const u of G.units) {
+    if (u._movePathExpiry && now > u._movePathExpiry) {
+      delete u.movePath;
+      delete u._movePathExpiry;
+      delete u._lastMovedAt;
+    }
+  }
+}
+
+// movePath削除を即時ではなく遅延にする
+function expireMovePath(unit) {
+  if (unit.movePath) {
+    unit._movePathExpiry = Date.now() + MOVE_PATH_DURATION;
+    unit._lastMovedAt = Date.now();
+    startPathAnimation();
+  }
+}
+
+// 経路表示中のアニメーションループ
+let _pathAnimId = null;
+function startPathAnimation() {
+  if (_pathAnimId) return;
+  function tick() {
+    const hasActive = G.units.some(u => u._movePathExpiry && Date.now() < u._movePathExpiry);
+    if (hasActive) {
+      draw();
+      _pathAnimId = requestAnimationFrame(tick);
+    } else {
+      _pathAnimId = null;
+      draw(); // 最終クリア描画
+    }
+  }
+  _pathAnimId = requestAnimationFrame(tick);
+}
+
+function drawMovePaths() {
+  clearExpiredPaths();
+  const now = Date.now();
+  const PATH_COLORS = { german: 'rgba(255,100,100,', allied: 'rgba(100,180,255,' };
+  for (const u of G.units) {
+    if (!u.movePath || u.movePath.length < 2 || u.eliminated || u.exited) continue;
+    // フェードアウト計算（確認待ち中はフェードしない）
+    let alpha = 0.8;
+    if (u._movePathExpiry && !G._awaitConfirm) {
+      const remaining = u._movePathExpiry - now;
+      alpha = Math.max(0.1, Math.min(0.8, remaining / MOVE_PATH_DURATION));
+    }
+    const baseColor = PATH_COLORS[u.side] || 'rgba(255,255,100,';
+    const color = baseColor + alpha + ')';
+
+    // 経路線（太く＋グロー）
+    ctx.save();
+    ctx.shadowColor = baseColor + '0.6)';
+    ctx.shadowBlur = 15;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([14, 8]);
+    ctx.beginPath();
+    for (let i = 0; i < u.movePath.length; i++) {
+      const { col, row } = parseHexId(u.movePath[i]);
+      const c = hexCenter(col, row);
+      if (i === 0) ctx.moveTo(c.x, c.y);
+      else ctx.lineTo(c.x, c.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 移動元に丸
+    const start = parseHexId(u.movePath[0]);
+    const sc = hexCenter(start.col, start.row);
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, 14, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // 矢印（太く）
+    const last = parseHexId(u.movePath[u.movePath.length - 1]);
+    const prev = parseHexId(u.movePath[u.movePath.length - 2]);
+    const lc = hexCenter(last.col, last.row);
+    const pc = hexCenter(prev.col, prev.row);
+    const angle = Math.atan2(lc.y - pc.y, lc.x - pc.x);
+    const arrLen = 28;
+    ctx.save();
+    ctx.shadowColor = baseColor + '0.8)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(lc.x, lc.y);
+    ctx.lineTo(lc.x - arrLen * Math.cos(angle - 0.4), lc.y - arrLen * Math.sin(angle - 0.4));
+    ctx.moveTo(lc.x, lc.y);
+    ctx.lineTo(lc.x - arrLen * Math.cos(angle + 0.4), lc.y - arrLen * Math.sin(angle + 0.4));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 最後に動いたユニットのhex強調（パルスグロー）
+  for (const u of G.units) {
+    if (!u._lastMovedAt || u.eliminated || u.exited) continue;
+    const elapsed = now - u._lastMovedAt;
+    if (elapsed > MOVE_PATH_DURATION) continue;
+    const { col, row } = parseHexId(u.hexId);
+    const center = hexCenter(col, row);
+    const pulse = 0.4 + 0.3 * Math.sin(elapsed / 200);
+    const glowColor = u.side === 'german' ? `rgba(255,100,100,${pulse})` : `rgba(100,180,255,${pulse})`;
+    drawHexPath(center.x, center.y, HEX_SIZE * 1.05);
+    ctx.strokeStyle = glowColor;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+}
+
+// ========== ユニット画像プリロード ==========
+const unitImgCache = {};
+
+function preloadAllUnitImages() {
+  const allUnits = [].concat(
+    (typeof INITIAL_SETUP !== 'undefined' ? INITIAL_SETUP.german : []),
+    (typeof INITIAL_SETUP !== 'undefined' ? INITIAL_SETUP.allied : []),
+    (typeof REINFORCEMENTS !== 'undefined' ? Object.values(REINFORCEMENTS).flat() : [])
+  );
+  for (const u of allUnits) {
+    // 表面
+    if (u.img) {
+      const keyF = IMG_BASE + u.img;
+      if (!unitImgCache[keyF]) {
+        const img = new Image();
+        img.src = keyF;
+        img.onload = () => { unitImgCache[keyF]._loaded = true; };
+        unitImgCache[keyF] = img;
+        unitImgCache[keyF]._loaded = false;
+      }
+    }
+    // 裏面
+    if (u.imgBack) {
+      const keyB = IMG_BACK + u.imgBack;
+      if (!unitImgCache[keyB]) {
+        const img = new Image();
+        img.src = keyB;
+        img.onload = () => { unitImgCache[keyB]._loaded = true; };
+        unitImgCache[keyB] = img;
+        unitImgCache[keyB]._loaded = false;
+      }
+    }
+  }
+}
+function getUnitImg(u) {
+  const isFlipped = u.flipped; // actedでは裏にしない、flippedのみ
+  const imgFile = isFlipped && u.imgBack ? u.imgBack : u.img;
+  if (!imgFile) return null;
+  const base = isFlipped && u.imgBack ? IMG_BACK : IMG_BASE;
+  const key = base + imgFile;
+  if (!unitImgCache[key]) {
+    const img = new Image();
+    img.src = key;
+    img.onload = () => { if (!unitImgCache[key]._loaded) { unitImgCache[key]._loaded = true; draw(); } };
+    unitImgCache[key] = img;
+    unitImgCache[key]._loaded = false;
+  }
+  return unitImgCache[key]._loaded ? unitImgCache[key] : null;
+}
+
+// ========== ユニット描画 ==========
+const UNIT_COLORS = {
+  de: { bg: '#4a4a5a', border: '#777', text: '#fff', flippedBg: '#2a2a35' },
+  us: { bg: '#3a6a3a', border: '#5a9a5a', text: '#fff', flippedBg: '#1a3a1a' },
+  uk: { bg: '#6a5a3a', border: '#9a8a5a', text: '#fff', flippedBg: '#3a2a1a' },
+};
+
+function drawUnits() {
+  const unitsByHex = {};
+  for (const u of G.units) {
+    if (u.eliminated || u.exited) continue;
+    if (!unitsByHex[u.hexId]) unitsByHex[u.hexId] = [];
+    unitsByHex[u.hexId].push(u);
+  }
+
+  for (const [hid, units] of Object.entries(unitsByHex)) {
+    const { col, row } = parseHexId(hid);
+    const center = hexCenter(col, row);
+    const count = units.length;
+    const baseSize = HEX_SIZE * 0.92;
+    const sz = count > 1 ? baseSize * 0.72 : baseSize;
+
+    for (let i = 0; i < count; i++) {
+      const u = units[i];
+      const offsetX = count > 1 ? (i === 0 ? -sz * 0.15 : sz * 0.3) : 0;
+      const offsetY = count > 1 ? (i === 0 ? sz * 0.15 : -sz * 0.35) : 0;
+      const ux = center.x + offsetX;
+      const uy = center.y + offsetY;
+      const half = sz / 2;
+      const isSelected = G.selectedUnit === u;
+
+      // 選択中ハイライト
+      if (isSelected) { ctx.shadowColor = '#e94560'; ctx.shadowBlur = 14; }
+
+      // 画像があれば画像で描画
+      const img = getUnitImg(u);
+      if (img) {
+        ctx.drawImage(img, ux - half, uy - half, sz, sz);
+        // 選択時の枠
+        if (isSelected) {
+          ctx.strokeStyle = '#e94560';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(ux - half, uy - half, sz, sz);
+        }
+      } else {
+        // フォールバック: 色付き矩形+数字
+        const colors = UNIT_COLORS[u.nation] || UNIT_COLORS.de;
+        const isFlipped = u.flipped;
+        ctx.fillStyle = isFlipped ? colors.flippedBg : colors.bg;
+        ctx.strokeStyle = isSelected ? '#e94560' : colors.border;
+        ctx.lineWidth = isSelected ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.roundRect(ux - half, uy - half, sz, sz, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        const power = isFlipped ? u.def : u.atk;
+        const fontSize = Math.round(sz * 0.55);
+        ctx.fillStyle = colors.text;
+        ctx.font = `bold ${fontSize}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(power, ux, uy);
+      }
+      ctx.shadowBlur = 0;
+    }
+  }
+}
+
+// hexを画面中央にパン
+function panToHex(hid) {
+  const { col, row } = parseHexId(hid);
+  const center = hexCenter(col, row);
+  const rect = mapArea.getBoundingClientRect();
+  panX = rect.width / 2 - center.x * zoom;
+  panY = rect.height / 2 - center.y * zoom;
+  clampPan();
+  draw();
+}
+
+// ========== マップ操作 ==========
+function pixelToHex(px, py) {
+  // canvas座標に変換
+  const rect = canvas.getBoundingClientRect();
+  const cx = (px - rect.left) / zoom;
+  const cy = (py - rect.top) / zoom;
+
+  let closest = null, minDist = Infinity;
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const center = hexCenter(c, r);
+      const dx = cx - center.x, dy = cy - center.y;
+      const dist = dx * dx + dy * dy;
+      if (dist < minDist) { minDist = dist; closest = { col: c, row: r }; }
+    }
+  }
+  if (closest && minDist < (HEX_SIZE * 1.2) * (HEX_SIZE * 1.2)) return closest;
+  return null;
+}
+
+// パン制限: マップが画面外に出すぎないようにする
+function clampPan() {
+  const W = (mapImg.naturalWidth || 2400) * zoom;
+  const H = (mapImg.naturalHeight || 2000) * zoom;
+  const rect = mapArea.getBoundingClientRect();
+  const vw = rect.width, vh = rect.height;
+  if (W >= vw) { panX = Math.max(-W + vw, Math.min(0, panX)); }
+  else { panX = (vw - W) / 2; }
+  if (H >= vh) { panY = Math.max(-H + vh, Math.min(0, panY)); }
+  else { panY = (vh - H) / 2; }
+}
+
+// パン
+mapArea.addEventListener('mousedown', e => {
+  if (e.button === 0) {
+    dragStart = { x: e.clientX - panX, y: e.clientY - panY, moved: false };
+    mapArea.classList.add('dragging');
+  }
+});
+window.addEventListener('mousemove', e => {
+  if (dragStart) {
+    const dx = e.clientX - dragStart.x - panX;
+    const dy = e.clientY - dragStart.y - panY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragStart.moved = true;
+    panX = e.clientX - dragStart.x;
+    panY = e.clientY - dragStart.y;
+    clampPan();
+    draw();
+  }
+});
+window.addEventListener('mouseup', e => {
+  if (dragStart && !dragStart.moved) {
+    handleMapClick(e);
+  }
+  dragStart = null;
+  mapArea.classList.remove('dragging');
+});
+
+// スクロール: 通常=パン、Ctrl/Cmd=ズーム
+mapArea.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const oldZoom = zoom;
+    zoom *= e.deltaY < 0 ? 1.1 : 0.9;
+    zoom = Math.max(0.3, Math.min(2.0, zoom));
+    const rect = mapArea.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    panX = mx - (mx - panX) * (zoom / oldZoom);
+    panY = my - (my - panY) * (zoom / oldZoom);
+    clampPan();
+    syncZoomSlider();
+  } else {
+    panX -= e.deltaX * 1.5;
+    panY -= e.deltaY * 1.5;
+    clampPan();
+  }
+  draw();
+}, { passive: false });
+
+// ========== マップクリック ==========
+function handleMapClick(e) {
+  // AI操作中はクリック無効（ただし退却/前進は人間ユニットかもしれないので許可）
+  if (G.phase === 'operation' && isAISide(G.activeSide)) {
+    if (G.opPhase !== 'retreat' && G.opPhase !== 'advance') return;
+    // 退却/前進: 退却ユニットが人間側なら許可
+    const ru = G.combat.retreatingUnits && G.combat.retreatingUnits[0];
+    const retreatUnit = ru ? G.units.find(u => u.id === ru) : null;
+    const advUnit = G.combat.advanceEligible && G.combat.advanceEligible[0] ? G.units.find(u => u.id === G.combat.advanceEligible[0]) : null;
+    const checkUnit = G.opPhase === 'retreat' ? retreatUnit : advUnit;
+    if (checkUnit && isAISide(checkUnit.side)) return; // AIユニットならブロック
+  }
+  const hex = pixelToHex(e.clientX, e.clientY);
+  if (!hex) return;
+  const hid = hexId(hex.col, hex.row);
+
+  // 増援配置モード
+  if (G.phase === 'reinforce' && G.reinforceQueue && G.reinforceQueue.length > 0) {
+    onReinforceClick(hid);
+    return;
+  }
+
+  if (G.phase === 'operation') {
+    if (G.opPhase === 'reserve_place') {
+      placeReserveUnit(hid);
+    } else if (G.opPhase === 'select' || G.opPhase === 'move') {
+      onMoveClick(hid);
+    } else if (G.opPhase === 'attack' || G.opPhase === 'retreat' || G.opPhase === 'advance') {
+      onAttackClick(hid);
+    }
+  }
+}
+
+// 増援配置クリック処理
+function onReinforceClick(hid) {
+  if (!G.reinforceValidHexes || !G.reinforceValidHexes.includes(hid)) return;
+  const u = G.reinforceQueue[0];
+  u.hexId = hid;
+  G.units.push(u);
+  addLog('turn', `増援配置: ${u.name} → ${dispHex(hid)}`);
+  G.reinforceQueue.shift();
+  if (G.reinforceQueue.length > 0) {
+    prepareNextReinforce();
+  } else {
+    G.reinforceValidHexes = null;
+    // 全増援配置完了 → 回復フェーズへ
+    G.phase = 'recovery';
+    startRecoveryPhase();
+    updateUI(); draw();
+    scheduleAI(300);
+  }
+}
+
+// ========== 移動システム ==========
+function getMoveCost(fromId, toId, unit) {
+  const terrain = TERRAIN_MAP[toId] || 'p';
+  if (terrain === 'x') return Infinity;
+
+  const facility = FACILITY_MAP && FACILITY_MAP[toId];
+  const sharedRoad = hasRoadBetween(fromId, toId);
+
+  // 河川チェック
+  let riverCross = false;
+  if (RIVER_MAP) {
+    const pair1 = fromId + '-' + toId;
+    const pair2 = toId + '-' + fromId;
+    for (const [a, b] of RIVER_MAP) {
+      if ((a === fromId && b === toId) || (a === toId && b === fromId)) {
+        riverCross = true;
+        break;
+      }
+    }
+  }
+
+  let cost;
+  if (sharedRoad) {
+    // 道路は1/3。ドイツ軍の非機械化部隊（歩兵）だけ1（地形効果表の注3。ユーザーの確認 2026-12-05）
+    cost = (unit.side === 'german' && !isMechanized(unit)) ? 1 : 1/3;
+  } else {
+    switch (terrain) {
+      case 'p': cost = 1; break;
+      case 'r': cost = 3; break;
+      case 'f': cost = 3; break;
+      default: cost = 1;
+    }
+  }
+
+  // 河川: +2（道路沿いなら不要）
+  if (riverCross && !sharedRoad) cost += 2;
+
+  dbg('MoveCost', `${dispHex(fromId)}→${dispHex(toId)} 地形:${terrain} 道路:${sharedRoad} 河川:${riverCross} cost:${cost} ${unit.name}`);
+  return cost;
+}
+
+function isMechanized(unit) {
+  return unit.type === 'panzer' || unit.type === 'panzergrenadier';
+}
+
+function getUnitsAt(hexId) {
+  return G.units.filter(u => u.hexId === hexId && !u.eliminated && !u.exited);
+}
+
+function canEnter(hexId, unit) {
+  const terrain = TERRAIN_MAP[hexId];
+  if (!terrain || terrain === 'x') return false;
+  // 敵ユニットのいるhexには入れない
+  const occupants = getUnitsAt(hexId);
+  if (occupants.some(u => u.side !== unit.side)) return false;
+  // スタック制限: 同hex同側2ユニットまで（機械化師団のみ）
+  const friendly = occupants.filter(u => u.side === unit.side);
+  if (friendly.length >= 1) {
+    // 機械化師団ペアのみ可
+    if (!unit.mechPair) return false;
+    if (friendly.length >= 2) return false;
+    if (friendly[0].id !== unit.mechPair) return false;
+  }
+  return true;
+}
+
+function calcReachable(unit) {
+  const start = unit.hexId;
+  const maxMP = 6; // 全ユニット移動力6
+  const dist = new Map();
+  const prev = new Map();
+  const pq = [[0, start]];
+  dist.set(start, 0);
+
+  while (pq.length > 0) {
+    pq.sort((a, b) => a[0] - b[0]);
+    const [cost, hid] = pq.shift();
+    if (cost > dist.get(hid)) continue;
+
+    // ZOC判定: 味方がカバーしている敵のZOCは無効
+    // 敵ZOCから敵ZOCへの1hex移動は可能
+    if (hid !== start) {
+      let zocLog = [];
+      const hasActiveEnemyZOC = getNeighborIds(hid).some(adj => {
+        const enemies = getUnitsAt(adj).filter(e => e.side !== unit.side);
+        if (enemies.length === 0) return false;
+        // この敵hexに味方が隣接していればZOC無効（移動中のユニット自身は除く）
+        const covers = getNeighborIds(adj).filter(fn =>
+          getUnitsAt(fn).some(f => f.side === unit.side && f.id !== unit.id)
+        );
+        const active = covers.length === 0;
+        zocLog.push({enemyHex:dispHex(adj), enemies:enemies.map(e=>e.name), coveredBy:covers.map(c=>dispHex(c)), active});
+        return active;
+      });
+      if (zocLog.length > 0) {
+        const zocStr = zocLog.map(z => `敵${z.enemyHex}[${z.enemies}]${z.active?'→ZOC有効':'→味方'+z.coveredBy+'でカバー'}`).join(' | ');
+        dbg('ZOC', `${dispHex(hid)} unit:${unit.name} stop:${hasActiveEnemyZOC} ${zocStr}`);
+      }
+      if (hasActiveEnemyZOC) {
+        continue;
+      }
+    }
+
+    const nids = getNeighborIds(hid);
+    for (const nid of nids) {
+      const terrain = TERRAIN_MAP[nid];
+      if (!terrain || terrain === 'x') continue;
+      // 敵がいるhexには入れない
+      if (getUnitsAt(nid).some(u => u.side !== unit.side)) continue;
+      // 装甲部隊: 森hexとの間は道路接続が必要（入る・出る両方）
+      if (isMechanized(unit)) {
+        const fromTerrain = TERRAIN_MAP[hid];
+        if (terrain === 'f' || fromTerrain === 'f') {
+          if (!hasRoadBetween(hid, nid)) continue;
+        }
+      }
+      const mc = getMoveCost(hid, nid, unit);
+      const nc = cost + mc;
+      if (nc <= maxMP && (!dist.has(nid) || nc < dist.get(nid))) {
+        dist.set(nid, nc);
+        prev.set(nid, hid);
+        pq.push([nc, nid]);
+      }
+    }
+  }
+
+  dist.delete(start);
+  const result = new Map();
+  for (const [hid, cost] of dist) {
+    // 停止可能チェック: 味方がいるhexには停止不可（mechPairのみ例外）
+    const friendly = getUnitsAt(hid).filter(u => u.side === unit.side);
+    if (friendly.length > 0) {
+      if (!unit.mechPair) continue; // スタック不可
+      if (friendly.length >= 2) continue; // 既に2ユニット
+      if (friendly[0].id !== unit.mechPair) continue; // ペア相手ではない
+    }
+    // パスを逆算
+    const path = [];
+    let cur = hid;
+    while (cur && cur !== start) {
+      path.unshift(cur);
+      cur = prev.get(cur);
+    }
+    result.set(hid, { cost, path });
+  }
+  return result;
+}
+
+function onMoveClick(hid) {
+  // ユニット選択
+  const units = getUnitsAt(hid).filter(u => u.side === G.activeSide && !u.acted && !u.flipped);
+  if (units.length > 0 && (!G.selectedUnit || !G.reachable || !G.reachable.has(hid))) {
+    G.selectedUnit = units[0];
+    G.reachable = calcReachable(G.selectedUnit);
+    G.opPhase = 'move';
+    updateRightPanel();
+    draw();
+    return;
+  }
+
+  // 移動実行
+  if (G.selectedUnit && G.reachable && G.reachable.has(hid)) {
+    const info = G.reachable.get(hid);
+    const fromHex = G.selectedUnit.hexId;
+    // スタック判定は移動前に行う（hexId変更前）
+    const stacked = isStacked(G.selectedUnit);
+    const pair = stacked ? G.units.find(u => u.id === G.selectedUnit.mechPair) : null;
+    // 経路を記録（移動元を先頭に追加）
+    G.selectedUnit.movePath = [fromHex, ...info.path];
+    G.selectedUnit.hexId = hid;
+    G.selectedUnit.acted = true;
+    // スタック中なら相方も一緒に移動
+    if (stacked && pair && !pair.acted) {
+      pair.hexId = hid;
+      pair.acted = true;
+      pair.movePath = [fromHex, ...info.path];
+      addLog('move', `${pair.name} → ${dispHex(hid)} (スタック移動)`);
+    }
+    // 裏にはしない — 相手の手番開始時にまとめて裏にする
+    const pathStr = G.selectedUnit.movePath.map(h => dispHex(h)).join('→');
+    addLog('move', `${G.selectedUnit.name}: ${pathStr} (${info.cost.toFixed(1)}MP)`);
+
+    // 隣接敵チェック → 攻撃フェーズへ
+    const movedUnit = G.selectedUnit;
+    const adjEnemy = getNeighborIds(hid).some(nid =>
+      getUnitsAt(nid).some(u => u.side !== G.activeSide)
+    );
+    G.selectedUnit = null;
+    G.reachable = null;
+
+    if (adjEnemy) {
+      // 敵隣接 → この1ユニットで攻撃フェーズ（必須）
+      movedUnit.mustAttack = true;
+      if (stacked && pair) pair.mustAttack = true;
+      G.opPhase = 'attack';
+      resetCombat();
+      addLog('turn', `━ ${movedUnit.name} 攻撃フェーズ ━`);
+    } else {
+      // 敵隣接なし → 即サイド切替
+      movedUnit.flipped = true; expireMovePath(movedUnit);
+      if (stacked && pair) { pair.flipped = true; expireMovePath(pair); }
+      switchSide();
+    }
+    updateRightPanel();
+    draw();
+  }
+}
+
+// ========== 戦闘システム ==========
+function resetCombat() {
+  G.combat = { defHex: null, attackers: [], defenders: [], result: null, retreatingUnits: [], advanceEligible: [] };
+}
+
+function onAttackClick(hid) {
+  const enemySide = G.activeSide === 'german' ? 'allied' : 'german';
+
+  if (G.opPhase === 'attack') {
+    // 敵hexクリック → 防御対象選択
+    const defenders = getUnitsAt(hid).filter(u => u.side === enemySide);
+    if (defenders.length > 0) {
+      resetCombat();
+      G.combat.defHex = hid;
+      G.combat.defenders = defenders;
+      // 隣接自軍を攻撃候補としてハイライト
+      G.attackTargets = new Set([hid]);
+      updateRightPanel();
+      draw();
+      return;
+    }
+
+    // 自軍hexクリック → 攻撃参加トグル
+    if (G.combat.defHex) {
+      const myUnits = getUnitsAt(hid).filter(u => u.side === G.activeSide && u.acted);
+      // このhexが防御hexに隣接しているか
+      if (myUnits.length > 0 && getNeighborIds(G.combat.defHex).includes(hid)) {
+        for (const u of myUnits) {
+          const idx = G.combat.attackers.indexOf(u.id);
+          if (idx >= 0) G.combat.attackers.splice(idx, 1);
+          else G.combat.attackers.push(u.id);
+        }
+        updateRightPanel();
+        draw();
+        return;
+      }
+    }
+  }
+
+  // 退却先選択
+  if (G.opPhase === 'retreat') {
+    const ru = G.combat.retreatingUnits[0];
+    if (!ru) return;
+    const unit = G.units.find(u => u.id === ru);
+    if (!unit) return;
+    // 退却先として有効か
+    const validRetreats = getRetreatHexes(unit);
+    if (validRetreats.includes(hid)) {
+      unit.hexId = hid;
+      addLog('combat', `${unit.name} → ${dispHex(hid)} に退却`);
+      G.combat.retreatingUnits.shift();
+      if (G.combat.retreatingUnits.length === 0) {
+        // 退却完了 → 戦闘後前進チェック
+        checkAdvance();
+      }
+      updateRightPanel();
+      draw();
+    }
+    return;
+  }
+
+  // 戦闘後前進
+  if (G.opPhase === 'advance') {
+    if (hid === G.combat.defHex && G.combat.advanceEligible.length > 0) {
+      const uid = G.combat.advanceEligible[0];
+      const unit = G.units.find(u => u.id === uid);
+      if (unit) {
+        // 装甲部隊が森に前進する場合、道路経由でのみ可能
+        const defTerrain = TERRAIN_MAP[hid];
+        if (defTerrain === 'f' && isMechanized(unit)) {
+          if (!hasRoadBetween(unit.hexId, hid)) {
+            addLog('combat', `${unit.name}: 装甲部隊は道路なしで森に前進不可`);
+            G.combat.advanceEligible.shift();
+            if (G.combat.advanceEligible.length === 0) finishCombat();
+            updateRightPanel(); draw();
+            return;
+          }
+        }
+        G.combat.advanceEligible.shift();
+        // 前進の前に組で重なっていた時だけ、相方も一緒に前進する（崩して別の所にいる相方は動かさない）
+        const wasStacked = isStacked(unit);
+        unit.hexId = hid;
+        addLog('combat', `${unit.name} → ${dispHex(hid)} に前進`);
+        // mechPairも一緒に前進（スタック解除禁止）
+        if (unit.mechPair && wasStacked) {
+          const pair = G.units.find(p => p.id === unit.mechPair && !p.eliminated);
+          if (pair) {
+            pair.hexId = hid;
+            G.combat.advanceEligible = G.combat.advanceEligible.filter(id => id !== pair.id);
+            addLog('combat', `${pair.name} → ${dispHex(hid)} に前進（スタック）`);
+          }
+        }
+      }
+    }
+    if (G.combat.advanceEligible.length === 0) {
+      finishCombat();
+    }
+    updateRightPanel();
+    draw();
+    return;
+  }
+}
+
+function getRetreatHexes(unit) {
+  // BFS: 味方がいるhexを通過して空きhexを探す（退却時は味方カバー無効）
+  const result = [];
+  const visited = new Set([unit.hexId]);
+  const queue = [unit.hexId]; // BFS開始
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    const neighbors = getNeighborIds(cur);
+    for (const nid of neighbors) {
+      if (visited.has(nid)) continue;
+      visited.add(nid);
+      const terrain = TERRAIN_MAP[nid];
+      if (!terrain || terrain === 'x') { dbg('RETREAT-BFS', `${dispHex(nid)} 除外:地形なし/通行不可`); continue; }
+      // 敵がいるhexには退却不可
+      if (getUnitsAt(nid).some(u => u.side !== unit.side)) { dbg('RETREAT-BFS', `${dispHex(nid)} 除外:敵ユニット`); continue; }
+      // 敵ZOCには退却不可（退却時は味方カバー無効 — 敵ZOCは常に有効）
+      const zocEnemies = getNeighborIds(nid).filter(adj =>
+        getUnitsAt(adj).some(e => e.side !== unit.side && !e.eliminated)
+      );
+      if (zocEnemies.length > 0) { dbg('RETREAT-BFS', `${dispHex(nid)} 除外:敵ZOC [${zocEnemies.map(e=>dispHex(e)).join(',')}]`); continue; }
+
+      // 味方がいるか
+      const friendly = getUnitsAt(nid).filter(u => u.side === unit.side);
+      if (friendly.length === 0 || (unit.mechPair && friendly.length < 2 && friendly[0].id === unit.mechPair)) {
+        // 空きhex（またはmechPair可能）→ 退却先候補
+        dbg('RETREAT-BFS', `${dispHex(nid)} → 候補`);
+        result.push(nid);
+      } else {
+        // 味方がいる → 通過してさらに奥を探索
+        dbg('RETREAT-BFS', `${dispHex(nid)} 味方あり→通過`);
+        queue.push(nid);
+      }
+    }
+  }
+  dbg('RETREAT', `${unit.name} from:${dispHex(unit.hexId)} valid:[${result.map(h=>dispHex(h)).join(',')}]`);
+  return result;
+}
+
+function executeCombat() {
+  const cb = G.combat;
+  if (!cb.defHex || cb.attackers.length === 0) return;
+
+  const attackers = cb.attackers.map(id => G.units.find(u => u.id === id)).filter(Boolean);
+  const defenders = cb.defenders;
+  const defHexId = cb.defHex;
+
+  const atkPower = attackers.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+  const defPower = defenders.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+  let diff = atkPower - defPower;
+
+  // 戦闘支援: 防御hexに隣接する自軍hexで、攻撃者を除いた味方がいるhex数
+  const facility = FACILITY_MAP && FACILITY_MAP[defHexId];
+  let support = 0;
+  if (facility !== 'c') {
+    for (const nid of getNeighborIds(defHexId)) {
+      const friendly = getUnitsAt(nid).filter(u => u.side === G.activeSide && !cb.attackers.includes(u.id));
+      support += friendly.length;
+    }
+  }
+
+  // 森林防御: 結果を1段階防御側有利にシフト
+  const terrain = TERRAIN_MAP[defHexId];
+  const isForest = terrain === 'f';
+
+  // ダイスロール (1d6) + 戦闘支援
+  const die = Math.floor(Math.random() * 6) + 1;
+  const modDie = die + support;
+
+  // CRT参照
+  let result = lookupCRT(diff, modDie);
+  // 森林結果修正: 1段階防御側有利にシフト
+  const rawResult = result;
+  if (isForest) {
+    const FOREST_SHIFT = { DE:'EX', EX:'DD', DD:'DR', DR:'NE', NE:'AR', AR:'AR' };
+    result = FOREST_SHIFT[result] || result;
+  }
+  cb.result = result;
+
+  const atkDetail = attackers.map(u => `${u.name}@${dispHex(u.hexId)}${u.flipped?'(裏)':''}=${u.flipped?u.def:u.atk}`).join(', ');
+  const defDetail = defenders.map(u => `${u.name}@${dispHex(u.hexId||defHexId)}${u.flipped?'(裏)':''}=${u.flipped?u.def:u.atk}`).join(', ');
+  dbg('COMBAT', `def:${dispHex(defHexId)} 地形:${terrain} 施設:${facility||'なし'} | ATK[${atkDetail}]=${atkPower} DEF[${defDetail}]=${defPower} diff:${diff} support:${support} forest:${isForest} die:${die} mod:${modDie} → ${rawResult}${isForest ? '→森林→'+result : ''}`);
+  addLog('combat', `━━━ 戦闘解決 ━━━`);
+  addLog('combat', `攻撃力: ${atkPower} vs 防御力: ${defPower} (差分: ${diff > 0 ? '+' : ''}${diff})`);
+  if (support > 0) addLog('combat', `戦闘支援: +${support}`);
+  addLog('combat', `ダイス: ${die}${support ? ` → 修正後: ${modDie}` : ''} → ${rawResult}${isForest ? ` → 森林修正 → ${result}` : ''}`);
+
+  // 右パネルに戦闘結果を大きく表示
+  const RESULT_NAMES_JP = { AR:'攻撃側退却', NE:'効果なし', DR:'防御側退却', DD:'防御側混乱', EX:'相互損害', DE:'防御側壊滅' };
+  const panel = document.getElementById('actionPanel');
+  panel.innerHTML = `
+    <div style="text-align:center;padding:10px;">
+      <div style="font-size:0.9em;color:#aaa;margin-bottom:8px;">攻撃 ${atkPower} vs 防御 ${defPower} (${diff > 0 ? '+' : ''}${diff})</div>
+      ${support > 0 ? `<div style="color:#79c0ff;font-size:0.85em;">戦闘支援 +${support}</div>` : ''}
+      <div class="dice-result" style="margin:12px 0;">🎲 ${die}${support ? ` → ${modDie}` : ''}</div>
+      ${isForest ? `<div style="color:#3fb950;font-size:0.85em;margin:4px 0;">森林結果修正: ${rawResult} → ${result}</div>` : ''}
+      <div style="font-size:2em;font-weight:bold;color:${result === 'DE' ? '#e94560' : result === 'NE' ? '#aaa' : '#ffa657'};margin:8px 0;">${RESULT_NAMES_JP[result] || result}</div>
+      <div style="font-size:1.1em;color:#888;margin-top:4px;">(${result})</div>
+    </div>`;
+
+  // 1ターン目のEX/DEを記録（14CC解禁用）
+  if (G.turn === 1 && (result === 'EX' || result === 'DE')) {
+    G._turn1CombatTriggered = true;
+  }
+
+  // 攻撃参加ユニットのmustAttackをクリア
+  for (const u of attackers) { delete u.mustAttack; }
+
+  // AI戦闘は長めに表示して結果を確認できるようにする
+  const delay = isAISide(G.activeSide) ? 3000 : 1500;
+  setTimeout(() => applyCombatResult(result, attackers, defenders, defHexId), delay);
+}
+
+function applyCombatResult(result, attackers, defenders, defHexId) {
+  const cb = G.combat;
+  const RESULT_NAMES = { AR:'攻撃側退却', NE:'効果なし', DR:'防御側退却', DD:'防御側混乱退却', EX:'相互損害', DE:'防御側壊滅' };
+  addLog('combat', `→ ${RESULT_NAMES[result] || result}`);
+
+  switch (result) {
+    case 'AR':
+      cb.retreatingUnits = attackers.map(u => u.id);
+      G.opPhase = 'retreat';
+      updateRightPanel();
+      draw();
+      scheduleAI(600);
+      return;
+    case 'NE':
+      finishCombat();
+      return;
+    case 'DR':
+      cb.retreatingUnits = defenders.map(u => u.id);
+      G.opPhase = 'retreat';
+      updateRightPanel();
+      draw();
+      scheduleAI(600);
+      return;
+    case 'DD':
+      for (const u of defenders) u.flipped = true;
+      cb.retreatingUnits = defenders.map(u => u.id);
+      G.opPhase = 'retreat';
+      updateRightPanel();
+      draw();
+      scheduleAI(600);
+      return;
+    case 'EX':
+      // 攻撃側1ユニット除去、防御側1ユニット除去
+      eliminateUnit(attackers[0]);
+      eliminateUnit(defenders[0]);
+      // 残り防御側がいなければ前進可能
+      if (defenders.filter(u => !u.eliminated).length === 0) {
+        checkAdvance();
+      } else {
+        finishCombat();
+      }
+      return;
+    case 'DE':
+      for (const u of defenders) eliminateUnit(u);
+      checkAdvance();
+      return;
+  }
+}
+
+function checkAdvance() {
+  const cb = G.combat;
+  dbg('checkAdvance', {defHex:cb.defHex, attackers:cb.attackers});
+  if (!cb.defHex) { finishCombat(); return; }
+  // 防御hexが空なら攻撃側が前進可能
+  const remaining = getUnitsAt(cb.defHex).filter(u => !u.eliminated);
+  if (remaining.length === 0) {
+    const attackers = cb.attackers.map(id => G.units.find(u => u.id === id)).filter(u => u && !u.eliminated);
+    if (attackers.length > 0) {
+      cb.advanceEligible = attackers.map(u => u.id);
+      G.opPhase = 'advance';
+      addLog('combat', `戦闘後前進: ${dispHex(cb.defHex)} をクリックで前進（スキップ可）`);
+      updateRightPanel();
+      draw();
+      scheduleAI(600);
+      return;
+    }
+  }
+  finishCombat();
+}
+
+function finishCombat() {
+  dbg('finishCombat', {side:G.activeSide, defHex:G.combat.defHex});
+  // 戦闘結果で盤面が変わったのでMC計画をクリア（再計算させる）
+  if (G._germanMCQueue) G._germanMCQueue = [];
+  // 操作ユニットを裏にする
+  G.units.filter(u => u.side === G.activeSide && u.acted && !u.flipped).forEach(u => {
+    u.flipped = true; expireMovePath(u);
+  });
+  resetCombat();
+  G.attackTargets = null;
+  // 1ユニット操作完了 → サイド切替
+  switchSide();
+}
+
+function skipAdvance() {
+  G.combat.advanceEligible = [];
+  finishCombat();
+}
+
+function eliminateUnit(unit) {
+  // 連合軍の除去hex記録（穴埋め用）
+  if (unit.side === 'allied' && unit.hexId !== 'eliminated') {
+    if (!G.eliminatedAlliedHexes) G.eliminatedAlliedHexes = [];
+    G.eliminatedAlliedHexes.push(unit.hexId);
+  }
+  unit.eliminated = true;
+  unit.hexId = 'eliminated';
+  addLog('combat', `${unit.name} 除去`);
+}
+
+// ========== ターン管理 ==========
+function endPhase() {
+  dbg('endPhase', {phase:G.phase, opPhase:G.opPhase, side:G.activeSide});
+  // AI操作中は人間のボタンクリック無効（AI自身からの呼び出しは許可）
+  if (G.phase === 'operation' && isAISide(G.activeSide) && !aiRunning) return;
+  G.passCount = 0; // 通常のフェーズ終了ではパスカウントリセット
+  if (G.phase === 'reinforce') {
+    placeReinforcements();
+    // 増援はreservesに追加済み（作戦フェーズで呼び出し）→ 即座に回復へ
+    G.phase = 'recovery';
+    startRecoveryPhase();
+    updateUI(); draw();
+    scheduleAI(300);
+    return;
+  } else if (G.phase === 'recovery') {
+    // 回復フェーズ完了 → 作戦フェーズへ
+    addLog('turn', `回復フェーズ完了`);
+    G.phase = 'operation';
+    G.opPhase = 'select';
+    G.activeSide = 'german';
+    G.germanDone = false;
+    G.alliedDone = false;
+    addLog('turn', `ターン${G.turn} 作戦フェーズ開始 — ドイツ軍`);
+  } else if (G.phase === 'operation' && (G.opPhase === 'attack')) {
+    // 攻撃必須チェック: mustAttackフラグが残っているユニットがいれば終了不可
+    const mustAttackUnits = G.units.filter(u =>
+      u.side === G.activeSide && u.mustAttack && !u.eliminated && !u.exited
+    );
+    if (mustAttackUnits.length > 0 && !isAISide(G.activeSide)) {
+      addLog('combat', `攻撃必須のユニットがあります: ${mustAttackUnits.map(u => u.name).join(', ')}`);
+      return;
+    }
+    // mustAttackフラグをクリア
+    G.units.filter(u => u.side === G.activeSide).forEach(u => { delete u.mustAttack; });
+    // 1ユニット操作完了 → 相手側へ交代
+    switchSide();
+  }
+  G.selectedUnit = null;
+  G.reachable = null;
+  G.attackTargets = null;
+  updateUI();
+  draw();
+
+  // AIチェック（フラッシュ表示のため長めに待つ）
+  scheduleAI(2000);
+}
+
+// 1ユニット操作後のサイド切り替え
+function switchSide() {
+  dbg('switchSide', {from:G.activeSide});
+  // 操作済みユニットを裏にする（今操作した1ユニット分）
+  // actedかつまだflippedでないユニットをflip
+  G.units.filter(u => u.side === G.activeSide && u.acted && !u.flipped).forEach(u => {
+    u.flipped = true; expireMovePath(u);
+  });
+  // サイド切り替え
+  const nextSide = G.activeSide === 'german' ? 'allied' : 'german';
+  G.activeSide = nextSide;
+  G.opPhase = 'select';
+  G.passCount = 0; // 操作したらパスカウントリセット
+  G.selectedUnit = null;
+  G.reachable = null;
+  G.attackTargets = null;
+  const sideName = nextSide === 'german' ? 'ドイツ軍' : '連合軍';
+  addLog('turn', `${sideName}の手番`);
+  // 人間vsAI: 人間の手番に戻る時は確認待ち（フラッシュは確認後に出す）
+  if (!isAISide(nextSide) && G.mode !== 'hotseat' && G.mode !== 'watch') {
+    G._awaitConfirm = true;
+    updateUI();
+    draw();
+    updateRightPanel();
+    return; // 自動進行しない
+  }
+  showFlash(`${sideName}の手番`, nextSide);
+  updateUI();
+  draw();
+  // AIチェック（フラッシュが見えるよう長めに待つ）
+  scheduleAI(1800);
+}
+
+function nextTurn() {
+  G.turn++;
+  if (G.turn > G.maxTurn) {
+    endGame();
+    return;
+  }
+  G.phase = 'reinforce';
+  G.units.forEach(u => { u.acted = false; u.mustAttack = false; delete u.movePath; delete u._movePathExpiry; delete u._lastMovedAt; delete u._unstacked; delete u._aiAttacked; });
+  delete G._britishSkippedThisTurn;
+  addLog('turn', `═══ ターン${G.turn} ═══`);
+  updateUI();
+  draw();
+
+  // AIチェック
+  scheduleAI(800);
+}
+
+function getEntryHexes(tag) {
+  const hexes = [];
+  if (typeof TAG_MAP !== 'undefined') {
+    for (const [hid, t] of Object.entries(TAG_MAP)) {
+      if (t === tag) hexes.push(hid);
+    }
+  }
+  return hexes;
+}
+
+function getValidEntryHexes(u) {
+  if (!u.entryTag) return [];
+  const entryHexes = getEntryHexes(u.entryTag);
+  return entryHexes.filter(hid => {
+    // 敵がいるhexは不可
+    if (getUnitsAt(hid).some(o => o.side !== u.side)) return false;
+    // スタックチェック
+    const friendlyCount = getUnitsAt(hid).filter(o => o.side === u.side).length;
+    if (friendlyCount === 0) return true;
+    if (u.mechPair && friendlyCount < 2) return true;
+    return false;
+  });
+}
+
+function prepareNextReinforce() {
+  const u = G.reinforceQueue[0];
+  G.reinforceValidHexes = getValidEntryHexes(u);
+  if (G.reinforceValidHexes.length === 0) {
+    addLog('turn', `${u.name}: 登場hex使用不可 → 次ターンに延期`);
+    G.reinforceQueue.shift();
+    if (G.reinforceQueue.length > 0) { prepareNextReinforce(); return; }
+    G.reinforceValidHexes = null;
+  }
+  updateUI(); draw();
+}
+
+function placeReinforcements() {
+  // 同ターン二重実行防止
+  if (!G._reinforcedTurns) G._reinforcedTurns = [];
+  if (G._reinforcedTurns.includes(G.turn)) return;
+  G._reinforcedTurns.push(G.turn);
+
+  const reinforcements = REINFORCEMENTS[G.turn];
+  if (!reinforcements || reinforcements.length === 0) return;
+
+  // 増援を待機リスト(reserves)に追加（作戦フェーズで呼び出し可能）
+  for (const rUnit of reinforcements) {
+    if (rUnit.nation === 'uk') continue;
+    const u = Object.assign({}, rUnit, {
+      acted: false, flipped: false, eliminated: false, exited: false
+    });
+    G.reserves[u.side].push(u);
+    addLog('turn', `増援待機: ${u.name}（${u.entryTag || dispHex(u.hexId)}）`);
+  }
+  // 配置は作戦フェーズで行う（reinforceQueueは使わない）
+  G.reinforceQueue = [];
+}
+
+function startRecoveryPhase() {
+  // 連合軍: 全ターン自動回復
+  let alRecovered = 0;
+  for (const u of G.units) {
+    if (u.side !== 'allied' || !u.flipped || u.eliminated) continue;
+    u.flipped = false;
+    alRecovered++;
+  }
+  if (alRecovered > 0) addLog('turn', `連合軍: ${alRecovered}ユニット回復`);
+
+  // ドイツ軍: ターンごとに燃料制限
+  const deFlipped = G.units.filter(u => u.side === 'german' && u.flipped && !u.eliminated);
+
+  // 燃料集積所ボーナス
+  const hasFuel = getUnitsAt('1304').some(f => f.side === 'german');
+  const fuelBonus = hasFuel ? 2 : 0;
+
+  // 回復上限を計算
+  let recoveryMax = 0;
+  let isDiceMode = false;
+  if (G.turn <= 2) {
+    recoveryMax = deFlipped.length; // 全回復
+  } else if (G.turn === 3) {
+    recoveryMax = 12 + fuelBonus;
+  } else if (G.turn === 4) {
+    recoveryMax = 10 + fuelBonus;
+  } else {
+    isDiceMode = true; // ターン5-6はダイス判定
+  }
+
+  if (deFlipped.length === 0) {
+    addLog('turn', `ドイツ軍: 回復対象なし`);
+    // 回復対象なし → 自動で作戦フェーズへ
+    G.phase = 'recovery';
+    return;
+  }
+
+  if (isDiceMode) {
+    // ターン5-6: 自動ダイス判定
+    let recovered = 0, failed = 0;
+    for (const u of deFlipped) {
+      const die = Math.floor(Math.random() * 6) + 1;
+      const mechBonus = isMechanized(u) ? fuelBonus : 0;
+      const total = die + 4 + mechBonus;
+      if (total >= 7) {
+        u.flipped = false;
+        recovered++;
+        addLog('turn', `${u.name}: 回復 (D${die}+4${mechBonus ? '+2燃料' : ''}=${total})`);
+      } else {
+        failed++;
+        addLog('turn', `${u.name}: 回復失敗 (D${die}+4${mechBonus ? '+2燃料' : ''}=${total})`);
+      }
+    }
+    if (recovered > 0) addLog('turn', `ドイツ軍: ${recovered}ユニット回復`);
+    if (failed > 0) addLog('turn', `ドイツ軍: ${failed}ユニット回復失敗`);
+    return;
+  }
+
+  // ターン1-4: 手動選択モード
+  G.recovery = {
+    max: Math.min(recoveryMax, deFlipped.length),
+    remaining: Math.min(recoveryMax, deFlipped.length),
+    recovered: [],  // 回復済みユニットID
+    fuelBonus: fuelBonus,
+  };
+
+  if (G.turn <= 2) {
+    // ターン1-2: 全回復（自動）
+    for (const u of deFlipped) {
+      u.flipped = false;
+      G.recovery.recovered.push(u.id);
+    }
+    G.recovery.remaining = 0;
+    addLog('turn', `ドイツ軍: 全${deFlipped.length}ユニット回復（燃料制限なし）`);
+  }
+  addLog('turn', `ドイツ軍 回復フェーズ: 上限${G.recovery.max}ユニット`);
+}
+
+function recoverUnit(id) {
+  if (!G.recovery || G.recovery.remaining <= 0) return;
+  const unit = G.units.find(u => u.id === id);
+  if (!unit || !unit.flipped || unit.eliminated || unit.side !== 'german') return;
+  unit.flipped = false;
+  G.recovery.recovered.push(id);
+  G.recovery.remaining--;
+  addLog('turn', `${unit.name} 回復`);
+  updateRightPanel();
+  draw();
+}
+
+function undoRecovery() {
+  if (!G.recovery || G.recovery.recovered.length === 0) return;
+  const lastId = G.recovery.recovered.pop();
+  const unit = G.units.find(u => u.id === lastId);
+  if (unit) {
+    unit.flipped = true;
+    G.recovery.remaining++;
+    addLog('turn', `${unit.name} 回復取消`);
+  }
+  updateRightPanel();
+  draw();
+}
+
+function endGame() {
+  // VP計算
+  calcVP();
+  const winner = G.vpGerman > G.vpAllied ? 'ドイツ軍' : G.vpGerman < G.vpAllied ? '連合軍' : '引き分け';
+  addLog('turn', `═══ ゲーム終了 ═══`);
+  addLog('turn', `独${G.vpGerman}VP vs 連${G.vpAllied}VP → ${winner}の勝利！`);
+  updateUI();
+}
+
+function calcVP() {
+  // 都市VP
+  G.vpGerman = 0;
+  G.vpAllied = 0;
+  if (FACILITY_MAP) {
+    for (const [hid, fac] of Object.entries(FACILITY_MAP)) {
+      if (fac !== 'c') continue;
+      const hasGerman = getUnitsAt(hid).some(u => u.side === 'german');
+      if (hasGerman) G.vpGerman++;
+      else G.vpAllied++;
+    }
+  }
+  // NW突破ボーナス
+  const exitCount = G.units.filter(u => u.side === 'german' && u.exited && u._exitedNW).length;
+  G.vpGerman += exitCount;
+  // 英軍投入VP
+  if (G.britishDeployedTurn > 0) {
+    G.vpGerman += BRITISH_VP_COST[G.britishDeployedTurn] || 0;
+  }
+}
+
+// NW突破hexリスト
+function getNWExitHexes() {
+  const hexes = [];
+  if (typeof TAG_MAP !== 'undefined') {
+    for (const [hid, t] of Object.entries(TAG_MAP)) {
+      if (t === 'reinforce_nw') hexes.push(hid);
+    }
+  }
+  return hexes;
+}
+
+// イギリス軍投入VP: T3=4, T4=2, T5=1, T6=0
+const BRITISH_VP_COST = { 3: 4, 4: 2, 5: 1, 6: 0 };
+
+function getBritishPendingUnits() {
+  // まだ投入されていない英軍ユニット（全ターンの増援から収集）
+  if (G.britishDeployedTurn > 0) return []; // 既に投入済み
+  const pending = [];
+  for (const turn of [3, 4, 5, 6]) {
+    const rein = REINFORCEMENTS[turn];
+    if (!rein) continue;
+    for (const u of rein) {
+      if (u.nation === 'uk') pending.push(u);
+    }
+  }
+  return pending;
+}
+
+function deployBritish() {
+  G.britishDeployedTurn = G.turn;
+  const vpCost = BRITISH_VP_COST[G.turn] || 0;
+  addLog('turn', `英軍投入! (ドイツ軍 +${vpCost}VP)`);
+
+  // 英軍ユニットを収集
+  const britishUnits = [];
+  for (const turn of [3, 4, 5, 6]) {
+    const rein = REINFORCEMENTS[turn];
+    if (!rein) continue;
+    for (const rUnit of rein) {
+      if (rUnit.nation !== 'uk') continue;
+      britishUnits.push(Object.assign({}, rUnit, {
+        acted: false, flipped: false, eliminated: false, exited: false
+      }));
+    }
+  }
+
+  if (britishUnits.length === 0) {
+    calcVP(); updateUI(); draw(); scheduleAI(300);
+    return;
+  }
+
+  // 全英軍ユニットをreservesに追加（作戦フェーズで呼び出し）
+  for (const u of britishUnits) {
+    G.reserves.allied.push(u);
+    addLog('turn', `英軍増援待機: ${u.name}`);
+  }
+  calcVP(); updateUI(); draw(); scheduleAI(300);
+}
+
+function skipBritish() {
+  addLog('turn', `英軍投入を見送り（現在T${G.turn}: 投入時 独+${BRITISH_VP_COST[G.turn] || 0}VP）`);
+  G._britishSkippedThisTurn = true;
+  updateRightPanel();
+  scheduleAI(300);
+}
+
+function canExitNW(unit) {
+  if (!unit || unit.side !== 'german' || !isMechanized(unit)) return false;
+  if (unit.eliminated || unit.exited || unit.acted) return false;
+  return getNWExitHexes().includes(unit.hexId);
+}
+
+function exitUnitNW(id) {
+  const unit = G.units.find(u => u.id === id);
+  if (!unit || unit.side !== 'german' || !isMechanized(unit)) return;
+  const nwHexes = getNWExitHexes();
+  if (!nwHexes.includes(unit.hexId)) return;
+  unit.exited = true;
+  unit._exitedNW = true;
+  unit.acted = true;
+  unit.hexId = 'exited';
+  addLog('turn', `${unit.name} NW突破! (+1VP)`);
+  // 選択解除
+  G.selectedUnit = null;
+  G.reachable = null;
+  G.opPhase = 'select';
+  // 突破マーカー記録
+  if (!G.exitMarkers) G.exitMarkers = [];
+  G.exitMarkers.push(unit.hexId);
+  calcVP();
+  updateUI();
+  draw();
+}
+
+// ========== UI更新 ==========
+function updateUI() {
+  document.getElementById('turnLabel').textContent = `ターン ${G.turn}/${G.maxTurn}`;
+  const phaseNames = { reinforce: '増援フェーズ', recovery: '回復フェーズ', operation: '作戦フェーズ' };
+  document.getElementById('phaseLabel').textContent = phaseNames[G.phase] || G.phase;
+  document.getElementById('sideLabel').textContent = G.activeSide === 'german' ? 'ドイツ軍' : '連合軍';
+  document.getElementById('vpGerman').textContent = G.vpGerman;
+  document.getElementById('vpAllied').textContent = G.vpAllied;
+  updateRightPanel();
+}
+
+function updateRightPanel() {
+  const title = document.getElementById('phaseTitle');
+  const desc = document.getElementById('phaseDesc');
+  const panel = document.getElementById('actionPanel');
+
+  if (G.phase === 'reinforce') {
+    title.textContent = '増援フェーズ';
+    let reinHtml = '';
+    // 待機リストの表示
+    const allReserves = [...G.reserves.german, ...G.reserves.allied];
+    if (allReserves.length > 0) {
+      desc.textContent = `増援 ${allReserves.length}ユニットが待機中（作戦フェーズで呼び出し可能）`;
+      reinHtml = '<div class="section"><h4 style="color:#ffa657;">待機中の増援</h4>';
+      for (const u of allReserves) {
+        const sideLabel = u.side === 'german' ? '独' : '連';
+        reinHtml += `<div style="color:#aaa;font-size:0.85em;padding:2px 0;">[${sideLabel}] ${u.name} (${u.atk}/${u.def})</div>`;
+      }
+      reinHtml += '</div>';
+    } else {
+      desc.textContent = 'このターンの増援はありません';
+    }
+    reinHtml += '<div class="section"><button class="btn primary" onclick="endPhase()">回復フェーズへ</button></div>';
+    // 英軍投入選択（T3以降、未投入の場合）
+    if (G.turn >= 3 && G.britishDeployedTurn === 0) {
+      const vpCost = BRITISH_VP_COST[G.turn] || 0;
+      reinHtml += `<div class="section" style="border:1px solid #9a8a5a;border-radius:4px;padding:8px;margin-top:8px;background:#1a1a2e;">
+        <h4 style="color:#9a8a5a;">英軍増援</h4>
+        <div style="color:#aaa;font-size:0.85em;margin:4px 0;">投入するとドイツ軍に <b style="color:#e94560;">${vpCost}VP</b> が加算されます</div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="btn primary" onclick="deployBritish()">英軍投入 (独+${vpCost}VP)</button>
+          <button class="btn" onclick="skipBritish()">見送り</button>
+        </div>
+      </div>`;
+    }
+    panel.innerHTML = reinHtml;
+  } else if (G.phase === 'recovery') {
+    title.textContent = '回復フェーズ — ドイツ軍';
+    if (G.recovery && G.recovery.remaining > 0) {
+      desc.textContent = `残り回復可能数: ${G.recovery.remaining} / ${G.recovery.max}`;
+      const deFlipped = G.units.filter(u => u.side === 'german' && u.flipped && !u.eliminated);
+      let html = '<div class="section"><h4>裏面のユニット（クリックで回復）</h4>';
+      for (const u of deFlipped) {
+        html += `<div class="unit-card" onclick="recoverUnit('${u.id}')">
+          <span class="name">${u.name}</span>
+          <span class="stats">${u.type} [${dispHex(u.hexId)}]</span>
+        </div>`;
+      }
+      if (deFlipped.length === 0) html += '<div style="color:#888;">回復対象なし</div>';
+      html += '</div>';
+      // 回復対象がいて回復回数が残っている間は完了ボタンを無効化
+      const canFinish = deFlipped.length === 0 || G.recovery.remaining === 0;
+      html += `<div class="section" style="display:flex;gap:8px;">
+        <button class="btn" onclick="undoRecovery()">やり直し</button>
+        <button class="btn primary" onclick="endPhase()" ${canFinish ? '' : 'disabled style="opacity:0.4;cursor:not-allowed;"'}>回復完了 → 作戦へ</button>
+      </div>`;
+      if (!canFinish) html += `<div style="color:#ffa657;font-size:0.85em;margin-top:4px;">回復対象を選択してください（残り${G.recovery.remaining}回）</div>`;
+      panel.innerHTML = html;
+    } else {
+      desc.textContent = G.recovery ? '回復完了' : '回復対象なし';
+      const hasRecovered = G.recovery && G.recovery.recovered && G.recovery.recovered.length > 0;
+      panel.innerHTML = `<div class="section" style="display:flex;gap:8px;">
+        ${hasRecovered ? '<button class="btn" onclick="undoRecovery()">やり直し</button>' : ''}
+        <button class="btn primary" onclick="endPhase()">回復完了 → 作戦へ</button>
+      </div>`;
+    }
+  } else if (G.phase === 'operation') {
+    const sideName = G.activeSide === 'german' ? 'ドイツ軍' : '連合軍';
+    title.textContent = `作戦フェーズ — ${sideName}`;
+
+    // AI行動確認待ち
+    if (G._awaitConfirm) {
+      desc.textContent = 'AIの行動を確認してください';
+      panel.innerHTML = `<div class="section" style="text-align:center;padding:16px;">
+        <div style="color:#ffa657;font-size:1em;margin-bottom:12px;">ログを確認して続行</div>
+        <button class="btn primary" onclick="confirmAI()" style="font-size:1.1em;padding:8px 30px;">確認 → 続行</button>
+      </div>`;
+      return;
+    }
+
+    if (G.selectedUnit) {
+      const u = G.selectedUnit;
+      const stacked = isStacked(u);
+      const pairUnit = stacked ? G.units.find(x => x.id === u.mechPair) : null;
+      desc.textContent = stacked ? `${u.name} + ${pairUnit.name} を移動中` : `${u.name} を移動中`;
+      let infoHtml = `<div><b>${u.name}</b> (${u.type}) 攻撃:${u.atk} 防御:${u.def}</div>`;
+      if (stacked && pairUnit) {
+        infoHtml += `<div><b>${pairUnit.name}</b> (${pairUnit.type}) 攻撃:${pairUnit.atk} 防御:${pairUnit.def}</div>`;
+        infoHtml += `<div style="color:#ffa657;font-size:0.8em;margin-top:4px;">⚡ 機械化師団スタック中</div>`;
+      }
+      panel.innerHTML = `
+        <div class="section">
+          <h4>選択中のユニット</h4>
+          <div class="combat-info">
+            ${infoHtml}
+            <div>位置: ${dispHex(u.hexId)}</div>
+          </div>
+          ${stacked && u.side === 'german' ? `<button class="btn" onclick="unstackUnit('${u.id}')" style="margin-left:6px;">スタック解除</button>` : ''}
+          <button class="btn" onclick="cancelSelect()">選択解除</button>
+          <button class="btn" onclick="stayInPlace()" style="margin-left:6px;">移動しない</button>
+          ${canExitNW(u) ? `<button class="btn primary" onclick="exitUnitNW('${u.id}')" style="margin-top:6px;display:block;width:100%;">NW突破 (+1VP)</button>` : ''}
+        </div>`;
+    } else if (G.opPhase === 'attack') {
+      // 攻撃フェーズ
+      const cb = G.combat;
+      if (cb.defHex) {
+        desc.textContent = `攻撃対象: ${dispHex(cb.defHex)}`;
+        const defs = cb.defenders.map(u => `${u.name}(${u.flipped ? u.def : u.atk})`).join(', ');
+        const atks = cb.attackers.map(id => {
+          const u = G.units.find(x => x.id === id);
+          return u ? `${u.name}(${u.flipped ? u.def : u.atk})` : '';
+        }).join(', ');
+        const atkTotal = cb.attackers.reduce((s, id) => { const u = G.units.find(x => x.id === id); return s + (u ? (u.flipped ? u.def : u.atk) : 0); }, 0);
+        const defTotal = cb.defenders.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+        let html = `<div class="section"><h4>防御側 (${dispHex(cb.defHex)})</h4><div class="combat-info">${defs}<div class="ratio">防御力: ${defTotal}</div></div></div>`;
+        html += `<div class="section"><h4>攻撃参加ユニット</h4><div class="combat-info">${atks || '（隣接する自軍hexをクリック）'}<div class="ratio">攻撃力: ${atkTotal}</div></div></div>`;
+        if (cb.attackers.length > 0) {
+          html += `<button class="btn primary" onclick="executeCombat()">攻撃実行</button> `;
+        }
+        html += `<button class="btn" onclick="resetCombat();updateRightPanel();draw();">キャンセル</button>`;
+        html += `<br><br><button class="btn" onclick="endPhase()">攻撃終了 → 相手へ</button>`;
+        panel.innerHTML = html;
+      } else {
+        desc.textContent = '敵hexをクリックして攻撃対象を選択';
+        panel.innerHTML = `<div class="section"><button class="btn primary" onclick="endPhase()">攻撃終了 → 相手へ</button> <button class="btn" onclick="passPhase()">パス</button></div>`;
+      }
+    } else if (G.opPhase === 'retreat') {
+      const ru = G.combat.retreatingUnits[0];
+      const unit = ru ? G.units.find(u => u.id === ru) : null;
+      desc.textContent = unit ? `${unit.name} の退却先を選択` : '退却先を選択';
+      let retreatInfo = '';
+      if (unit) {
+        const retreatHexes = getRetreatHexes(unit);
+        retreatInfo = retreatHexes.length > 0
+          ? `<div style="color:#5f5;margin:4px 0;">退却可能: ${retreatHexes.map(h => dispHex(h)).join(', ')}</div><div>緑色のhexをクリックしてください</div>`
+          : `<div style="color:#f55;margin:4px 0;">退却先なし</div><button class="btn" style="background:#e94560;margin-top:6px;" onclick="eliminateNoRetreat()">ユニット除去</button>`;
+      }
+      panel.innerHTML = `<div class="combat-info"><b>${unit ? unit.name : '?'}</b> (${unit ? dispHex(unit.hexId) : '?'})<br>${retreatInfo}</div>`;
+    } else if (G.opPhase === 'advance') {
+      desc.textContent = '戦闘後前進';
+      panel.innerHTML = `<div class="combat-info">${dispHex(G.combat.defHex)} をクリックで前進</div>
+        <button class="btn" onclick="skipAdvance()">前進しない</button>`;
+    } else if (G.opPhase === 'reserve_place') {
+      // 増援配置先選択中
+      const ru = G._reserveUnit;
+      desc.textContent = ru ? `${ru.name} の登場先を選択` : '登場先を選択';
+      let html = '';
+      if (ru) {
+        const imgBase = ru.flipped && ru.imgBack ? IMG_BACK : IMG_BASE;
+        const imgFile = ru.flipped && ru.imgBack ? ru.imgBack : ru.img;
+        const imgTag = imgFile ? `<img src="${imgBase}${imgFile}" style="width:64px;height:64px;object-fit:contain;border-radius:3px;border:1px solid #555;">` : '';
+        html += `<div class="section"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          ${imgTag}<div><div style="color:#79c0ff;font-size:1.1em;"><b>${ru.name}</b></div>
+          <div style="color:#aaa;font-size:0.85em;">攻撃:${ru.atk} 防御:${ru.def} (${ru.type})</div></div></div>
+          <div style="color:#aaa;font-size:0.85em;">黄色のhexをクリックして配置 → 移動へ</div></div>`;
+      }
+      html += `<div class="section"><button class="btn" onclick="cancelReserve()">キャンセル</button></div>`;
+      panel.innerHTML = html;
+    } else {
+      desc.textContent = 'ユニットをクリックして移動';
+      // ユニットリスト
+      const sideUnits = G.units.filter(u => u.side === G.activeSide && !u.eliminated && !u.exited);
+      let html = '<div class="section"><h4>ユニット一覧</h4>';
+      for (const u of sideUnits) {
+        const status = u.acted ? '✓' : u.flipped ? '混乱' : '';
+        html += `<div class="unit-card" onclick="selectUnit('${u.id}')">
+          <span class="name">${u.name}</span>
+          <span class="stats">${u.atk}/${u.def} ${status}</span>
+        </div>`;
+      }
+      html += '</div>';
+      // 増援待機リスト
+      const reserves = G.reserves[G.activeSide];
+      if (reserves && reserves.length > 0) {
+        html += '<div class="section" style="border:1px solid #ffa657;border-radius:4px;padding:8px;background:#1a1a2e;"><h4 style="color:#ffa657;">増援待機</h4>';
+        const shown = [];
+        for (const u of reserves) {
+          if (shown.includes(u.id)) continue;
+          shown.push(u.id);
+          if (u.mechPair) shown.push(u.mechPair);
+          const pairName = u.mechPair ? ` + ${reserves.find(p => p.id === u.mechPair)?.name || ''}` : '';
+          html += `<div class="unit-card" onclick="callReserve('${u.id}')" style="border-color:#ffa657;">
+            <span class="name">${u.name}${pairName}</span>
+            <span class="stats">${u.atk}/${u.def}</span>
+          </div>`;
+        }
+        html += '</div>';
+      }
+      html += `<div class="section" style="display:flex;gap:8px;">
+        <button class="btn" onclick="passPhase()">パス</button>
+        <button class="btn" onclick="undoLastMove()" style="background:#555;">移動やり直し</button>
+      </div>`;
+      panel.innerHTML = html;
+    }
+  }
+}
+
+// 退却先なしユニットを除去して次へ進む
+function eliminateNoRetreat() {
+  const ru = G.combat.retreatingUnits[0];
+  if (!ru) return;
+  const unit = G.units.find(u => u.id === ru);
+  if (!unit) return;
+  eliminateUnit(unit);
+  addLog('combat', `${unit.name}: 退却先なし → 除去`);
+  G.combat.retreatingUnits.shift();
+  if (G.combat.retreatingUnits.length === 0) {
+    checkAdvance();
+  }
+  updateRightPanel();
+  draw();
+  scheduleAI(500);
+}
+
+// 最後に移動したユニットを元の位置に戻す
+function undoLastMove() {
+  // 今のターンで移動済み（acted=true）かつmovePathがあるユニットから最後のものを探す
+  const movedUnits = G.units.filter(u =>
+    u.side === G.activeSide && u.acted && u.movePath && u.movePath.length > 0 && !u.eliminated && !u.exited
+  );
+  if (movedUnits.length === 0) {
+    addLog('move', '移動やり直し: 対象なし');
+    return;
+  }
+  // 最後に移動したユニット（配列の末尾）
+  const unit = movedUnits[movedUnits.length - 1];
+  const origHex = unit.movePath[0];
+  addLog('move', `移動やり直し: ${unit.name} → ${dispHex(origHex)} に戻す`);
+  unit.hexId = origHex;
+  unit.acted = false;
+  delete unit.movePath;
+  delete unit.mustAttack;
+  // スタック相方も戻す
+  if (unit.mechPair) {
+    const pair = G.units.find(u => u.id === unit.mechPair);
+    if (pair && pair.acted && pair.movePath && pair.movePath[0]) {
+      pair.hexId = pair.movePath[0];
+      pair.acted = false;
+      delete pair.movePath;
+      delete pair.mustAttack;
+      addLog('move', `移動やり直し: ${pair.name} → ${dispHex(pair.hexId)} に戻す`);
+    }
+  }
+  // 攻撃フェーズ中ならselectに戻す
+  if (G.opPhase === 'attack') {
+    G.opPhase = 'select';
+    resetCombat();
+  }
+  G.selectedUnit = null;
+  G.reachable = null;
+  updateRightPanel();
+  draw();
+}
+
+function cancelSelect() {
+  G.selectedUnit = null;
+  G.reachable = null;
+  G.opPhase = 'select';
+  updateRightPanel();
+  draw();
+}
+
+// 移動しない: その場に留まり、隣接敵がいれば攻撃フェーズへ
+function stayInPlace() {
+  if (!G.selectedUnit) return;
+  const unit = G.selectedUnit;
+  const stacked = isStacked(unit);
+  const pair = stacked ? G.units.find(u => u.id === unit.mechPair) : null;
+  unit.acted = true;
+  if (stacked && pair && !pair.acted) { pair.acted = true; }
+  addLog('move', `${unit.name}: 移動せず`);
+
+  // 隣接敵チェック → 攻撃フェーズ or サイド切替
+  const adjEnemy = getNeighborIds(unit.hexId).some(nid =>
+    getUnitsAt(nid).some(u => u.side !== G.activeSide)
+  );
+  G.selectedUnit = null;
+  G.reachable = null;
+
+  if (adjEnemy) {
+    unit.mustAttack = true;
+    if (stacked && pair) pair.mustAttack = true;
+    G.opPhase = 'attack';
+    resetCombat();
+    addLog('turn', `━ ${unit.name} 攻撃フェーズ ━`);
+  } else {
+    unit.flipped = true;
+    if (stacked && pair) pair.flipped = true;
+    switchSide();
+    return;
+  }
+  updateRightPanel();
+  draw();
+}
+
+// AI行動確認後に進行
+function confirmAI() {
+  G._awaitConfirm = false;
+  // 経路表示をクリア
+  for (const u of G.units) {
+    if (u._movePathExpiry) {
+      delete u.movePath;
+      delete u._movePathExpiry;
+      delete u._lastMovedAt;
+    }
+  }
+  const sideName = G.activeSide === 'german' ? 'ドイツ軍' : '連合軍';
+  showFlash(`${sideName}の手番`, G.activeSide);
+  updateRightPanel();
+  draw();
+}
+
+// スタック解除: mechPairを一時的に無効化して個別行動可能に
+function unstackUnit(id) {
+  const unit = G.units.find(u => u.id === id);
+  if (!unit || !unit.mechPair) return;
+  unit._unstacked = true;
+  const pair = G.units.find(u => u.id === unit.mechPair);
+  if (pair) pair._unstacked = true;
+  addLog('move', `${unit.name} スタック解除`);
+  G.selectedUnit = null;
+  G.reachable = null;
+  updateRightPanel();
+  draw();
+}
+
+// スタック中かチェック
+function isStacked(unit) {
+  if (!unit.mechPair) return false;
+  // スタックを崩したら、そのターンは別々に動く（ドイツ軍戦車だけの技。ユーザーの説明 2026-12-05）
+  if (unit._unstacked) return false;
+  const pair = G.units.find(u => u.id === unit.mechPair);
+  if (!pair || pair.eliminated) return false;
+  return unit.hexId === pair.hexId;
+}
+
+function selectUnit(id) {
+  const unit = G.units.find(u => u.id === id);
+  if (unit && !unit.acted && !unit.flipped) {
+    G.selectedUnit = unit;
+    G.reachable = calcReachable(unit);
+    G.opPhase = 'move';
+    updateRightPanel();
+    draw();
+  }
+}
+
+// ========== 増援呼び出し ==========
+function callReserve(unitId) {
+  const side = G.activeSide;
+  const idx = G.reserves[side].findIndex(u => u.id === unitId);
+  if (idx < 0) return;
+  const u = G.reserves[side][idx];
+  // mechPairも一緒に選択
+  G._reserveUnit = u;
+  G._reservePair = u.mechPair ? G.reserves[side].find(p => p.id === u.mechPair) : null;
+  G.reinforceValidHexes = getValidEntryHexes(u);
+  G.opPhase = 'reserve_place';
+  updateRightPanel();
+  draw();
+}
+
+function cancelReserve() {
+  G._reserveUnit = null;
+  G._reservePair = null;
+  G.reinforceValidHexes = null;
+  G.opPhase = 'select';
+  updateRightPanel();
+  draw();
+}
+
+function placeReserveUnit(hid) {
+  if (!G.reinforceValidHexes || !G.reinforceValidHexes.includes(hid)) return;
+  const u = G._reserveUnit;
+  const pair = G._reservePair;
+  if (!u) return;
+  const side = G.activeSide;
+
+  // 待機リストから除去してマップに配置
+  u.hexId = hid;
+  G.reserves[side] = G.reserves[side].filter(r => r.id !== u.id);
+  G.units.push(u);
+  addLog('turn', `増援登場: ${u.name} → ${dispHex(hid)}`);
+
+  if (pair) {
+    pair.hexId = hid;
+    G.reserves[side] = G.reserves[side].filter(r => r.id !== pair.id);
+    G.units.push(pair);
+    addLog('turn', `増援登場: ${pair.name} → ${dispHex(hid)}`);
+  }
+
+  // クリーンアップ
+  G._reserveUnit = null;
+  G._reservePair = null;
+  G.reinforceValidHexes = null;
+
+  // そのまま移動フローへ
+  G.selectedUnit = u;
+  G.reachable = calcReachable(u);
+  G.opPhase = 'move';
+  updateRightPanel();
+  draw();
+}
+
+// ========== ログ ==========
+function addLog(type, msg) {
+  G.log.push({ type, msg });
+  const el = document.getElementById('logPanel');
+  const div = document.createElement('div');
+  div.className = 'log-' + type;
+  div.textContent = msg;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+
+// フラッシュ通知
+function showFlash(text, side) {
+  const el = document.getElementById('flashOverlay');
+  el.className = 'show ' + (side || '');
+  el.querySelector('.flash-text').textContent = text;
+  setTimeout(() => { el.className = ''; }, 2500);
+}
+
+// ========== 行動履歴 ==========
+function toggleHistory() {
+  const el = document.getElementById('historyOverlay');
+  if (el.classList.contains('show')) { closeHistory(); return; }
+  el.classList.add('show');
+  buildHistoryTabs();
+}
+function closeHistory() {
+  document.getElementById('historyOverlay').classList.remove('show');
+}
+function buildHistoryTabs() {
+  // ログをターンごとに分類
+  const turns = {};
+  let curTurn = 1;
+  for (const entry of G.log) {
+    const m = entry.msg.match(/═══ ターン(\d+)/);
+    if (m) curTurn = parseInt(m[1]);
+    if (!turns[curTurn]) turns[curTurn] = [];
+    turns[curTurn].push(entry);
+  }
+  const tabs = document.getElementById('histTabs');
+  const turnKeys = Object.keys(turns).map(Number).sort((a, b) => a - b);
+  tabs.innerHTML = turnKeys.map(t =>
+    `<div class="hist-tab${t === G.turn ? ' active' : ''}" onclick="showHistoryTurn(${t})">${t === G.turn ? '現在' : 'T' + t}</div>`
+  ).join('') + `<div class="hist-tab" onclick="showHistoryTurn(0)">全て</div>`;
+  showHistoryTurn(G.turn);
+}
+function showHistoryTurn(turn) {
+  // タブのactive更新
+  document.querySelectorAll('#histTabs .hist-tab').forEach(tab => {
+    tab.classList.remove('active');
+    if ((turn === 0 && tab.textContent === '全て') ||
+        (turn === G.turn && tab.textContent === '現在') ||
+        (turn !== 0 && turn !== G.turn && tab.textContent === 'T' + turn)) {
+      tab.classList.add('active');
+    }
+  });
+  // ログ表示
+  const body = document.getElementById('histBody');
+  let entries = G.log;
+  if (turn > 0) {
+    let curTurn = 1;
+    entries = G.log.filter(entry => {
+      const m = entry.msg.match(/═══ ターン(\d+)/);
+      if (m) curTurn = parseInt(m[1]);
+      return curTurn === turn;
+    });
+  }
+  body.innerHTML = entries.map(e =>
+    `<div class="log-${e.type}">${e.msg}</div>`
+  ).join('');
+  body.scrollTop = body.scrollHeight;
+}
+
+// パス
+function passPhase() {
+  dbg('passPhase', {side:G.activeSide, passCount:G.passCount});
+  const sideName = G.activeSide === 'german' ? 'ドイツ軍' : '連合軍';
+  showFlash(`${sideName} パス`, G.activeSide);
+  addLog('turn', `${sideName}: パス`);
+
+  // パスフラグ管理
+  if (!G.passCount) G.passCount = 0;
+  G.passCount++;
+
+  // 両軍パスでターンエンド
+  if (G.passCount >= 2) {
+    addLog('turn', `両軍パス → ターン終了`);
+    showFlash('ターン終了', G.activeSide);
+    G.passCount = 0;
+    setTimeout(() => nextTurn(), 1600);
+    return;
+  }
+
+  // 相手側へ
+  const nextSide = G.activeSide === 'german' ? 'allied' : 'german';
+  G.activeSide = nextSide;
+  G.opPhase = 'select';
+  G.selectedUnit = null;
+  G.reachable = null;
+  G.attackTargets = null;
+  const nextName = nextSide === 'german' ? 'ドイツ軍' : '連合軍';
+  setTimeout(() => { showFlash(`${nextName}の手番`, nextSide); }, 1600);
+  addLog('turn', `${nextName}の手番`);
+  updateUI();
+  draw();
+
+  // AIチェック
+  scheduleAI(1800);
+}
+
+// ========== AI ==========
+
+// AI制御判定: そのサイドがAI操作かどうか
+function isAISide(side) {
+  if (G.mode === 'watch') return true;
+  if (G.mode === 'hotseat') return false;
+  if (G.mode === 'german') return side === 'allied';   // プレイヤー=独、AI=連合
+  if (G.mode === 'allied') return side === 'german';    // プレイヤー=連合、AI=独
+  return false;
+}
+
+// AI処理中フラグ（二重起動防止）
+let aiRunning = false;
+
+// AI一時停止（スペースキーでトグル）
+let aiPaused = false;
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && G.mode === 'watch') {
+    e.preventDefault();
+    aiPaused = !aiPaused;
+    if (aiPaused) {
+      showFlash('⏸ 一時停止', '');
+      if (aiTimerId) { clearTimeout(aiTimerId); aiTimerId = null; }
+    } else {
+      showFlash('▶ 再開', '');
+      scheduleAI(300);
+    }
+  }
+});
+
+// AIタイマー管理（重複防止）
+let aiTimerId = null;
+function scheduleAI(delay) {
+  if (aiPaused) return; // 一時停止中はスケジュールしない
+  if (aiTimerId) clearTimeout(aiTimerId);
+  aiTimerId = setTimeout(() => { aiTimerId = null; aiTick(); }, delay);
+}
+
+// デバッグログ（バッファに保存+コンソール出力）
+const _dbgBuf = [];
+function dbg(...args) {
+  const msg = args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ');
+  _dbgBuf.push(msg);
+  if (_dbgBuf.length > 5000) _dbgBuf.shift();
+  console.log('[BULGE]', ...args);
+}
+function copyDebugLog() {
+  const text = _dbgBuf.join('\n');
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyDbgBtn');
+    if (btn) { btn.textContent = 'コピー済み'; setTimeout(() => btn.textContent = 'ログコピー', 1500); }
+  });
+}
+
+// AIメインループ: 現在のフェーズに応じて1アクション実行
+function aiTick() {
+  dbg('aiTick', {phase:G.phase, opPhase:G.opPhase, side:G.activeSide, aiRunning, turn:G.turn});
+  if (aiRunning) return;
+  if (G.turn > G.maxTurn) return;
+
+  // 増援・回復フェーズはactiveSideに関係なく両軍処理
+  if (G.phase === 'reinforce') {
+    // 英軍投入選択（T3以降、未投入）
+    if (G.turn >= 3 && G.britishDeployedTurn === 0 && !G._britishSkippedThisTurn) {
+      if (isAISide('allied')) {
+        // AI連合: ターン5でデフォルト投入（VP1で済む）
+        if (G.turn >= 5) {
+          aiRunning = true;
+          setTimeout(() => {
+            addLog('turn', `[AI] 英軍投入決定 (T${G.turn})`);
+            deployBritish();
+            aiRunning = false;
+            aiTick();
+          }, 500);
+          return;
+        }
+        // T3-4: AIは見送り → そのまま増援終了へ
+      } else {
+        // 人間が連合軍 → 英軍投入選択は人間に任せる（ボタンクリック待ち）
+        return;
+      }
+    }
+    // 両軍ともAIか、人間の判断が不要な場合 → 増援フェーズ自動終了
+    // ホットシートの場合は人間がボタンを押す
+    if (G.mode === 'hotseat') return;
+    aiRunning = true;
+    setTimeout(() => {
+      endPhase();
+      aiRunning = false;
+      scheduleAI(300);
+    }, 300);
+    return;
+  }
+
+  if (G.phase === 'recovery') {
+    // 回復フェーズ: ドイツ軍手動回復が必要な場合
+    if (isAISide('german') && G.recovery && G.recovery.remaining > 0) {
+      aiRunning = true;
+      setTimeout(() => {
+        aiDoRecovery();
+        aiRunning = false;
+        // 回復後、再度aiTickで回復フェーズ終了を処理
+        scheduleAI(300);
+      }, 300);
+      return;
+    }
+    // 人間がドイツ軍で回復選択が必要な場合はスキップ
+    if (!isAISide('german') && G.recovery && G.recovery.remaining > 0) {
+      return; // 人間が手動で回復選択
+    }
+    // ホットシートの場合は人間がボタンを押す
+    if (G.mode === 'hotseat') return;
+    // 回復フェーズ終了（endPhase内でaiTickが呼ばれる）
+    aiRunning = true;
+    setTimeout(() => {
+      endPhase();
+      aiRunning = false;
+    }, 300);
+    return;
+  }
+
+  if (G.phase === 'operation') {
+    // retreat/advanceは敵サイドのユニットの可能性があるので先にチェック
+    if (G.opPhase === 'retreat') {
+      const retreatingUnit = G.combat.retreatingUnits[0] ?
+        G.units.find(u => u.id === G.combat.retreatingUnits[0]) : null;
+      const retreatSide = retreatingUnit ? retreatingUnit.side : G.activeSide;
+      if (isAISide(retreatSide)) {
+        aiRunning = true;
+        setTimeout(() => {
+          aiDoRetreat();
+          aiRunning = false;
+        }, 500);
+        return;
+      }
+      return; // 人間が退却先を選択
+    }
+
+    if (G.opPhase === 'advance') {
+      if (isAISide(G.activeSide)) {
+        aiRunning = true;
+        setTimeout(() => {
+          aiDoAdvance();
+          aiRunning = false;
+        }, 500);
+        return;
+      }
+      return; // 人間が前進選択
+    }
+
+    if (!isAISide(G.activeSide)) return; // 人間の手番
+
+    if (G.opPhase === 'select' || G.opPhase === 'move') {
+      aiRunning = true;
+      setTimeout(() => {
+        aiDoMovement();
+        aiRunning = false;
+      }, 500);
+      return;
+    }
+
+    if (G.opPhase === 'attack') {
+      aiRunning = true;
+      setTimeout(() => {
+        aiDoAttack();
+        aiRunning = false;
+      }, 500);
+      return;
+    }
+
+  }
+}
+
+// AI回復: 攻撃力の高いユニットから優先回復
+function aiDoRecovery() {
+  if (!G.recovery || G.recovery.remaining <= 0) return;
+  const flipped = G.units.filter(u => u.side === 'german' && u.flipped && !u.eliminated);
+  // 攻撃力降順でソート
+  flipped.sort((a, b) => b.atk - a.atk);
+  while (G.recovery.remaining > 0 && flipped.length > 0) {
+    const u = flipped.shift();
+    recoverUnit(u.id);
+    addLog('turn', `[AI] ${u.name} を回復`);
+  }
+}
+
+// AI移動: 1ユニット移動→攻撃or切替
+function aiDoMovement() {
+  dbg('aiDoMovement', {side:G.activeSide});
+  const side = G.activeSide;
+
+  // 連合軍の思考（bulge_mcts.js）があるときは、増援の登場と第82空挺の移動もその判断の中で行う
+  const alliedThink = side === 'allied' && G.useMC && typeof mcAlliedDoctrineMove === 'function';
+
+  // === 待機リストから増援呼び出し ===
+  const reserves = G.reserves[side];
+  if (!alliedThink && reserves && reserves.length > 0) {
+    // 先頭のユニット（mechPairがあればペアも）を呼び出す
+    const ru = reserves[0];
+    let valid = getValidEntryHexes(ru);
+    // 敵隣接しないhexを優先
+    const safe = valid.filter(hid => !getNeighborIds(hid).some(nid =>
+      G.units.some(e => e.hexId === nid && e.side !== ru.side && !e.eliminated && !e.exited)
+    ));
+    const placeHex = safe.length > 0 ? safe[0] : (valid.length > 0 ? valid[0] : null);
+    if (placeHex) {
+      ru.hexId = placeHex;
+      G.reserves[side] = G.reserves[side].filter(r => r.id !== ru.id);
+      G.units.push(ru);
+      addLog('turn', `[AI] 増援登場: ${ru.name} → ${dispHex(placeHex)}`);
+      // mechPairも配置
+      if (ru.mechPair) {
+        const pair = G.reserves[side].find(p => p.id === ru.mechPair);
+        if (pair) {
+          pair.hexId = placeHex;
+          G.reserves[side] = G.reserves[side].filter(r => r.id !== pair.id);
+          G.units.push(pair);
+          addLog('turn', `[AI] 増援登場: ${pair.name} → ${dispHex(placeHex)}`);
+        }
+      }
+      // 配置後、通常の移動処理へ（このユニットをそのまま移動させる）
+      // acted=falseのままなので、以降のunitsフィルタで拾われる
+    } else {
+      addLog('turn', `[AI] ${ru.name}: 登場hex使用不可 → 次手番に延期`);
+      // 配置できなくても通常の移動処理を続行
+    }
+  }
+
+  let units = G.units.filter(u =>
+    u.side === side && !u.acted && !u.flipped && !u.eliminated && !u.exited
+  );
+
+  // 死守都市の歩兵は移動候補から除外（mustHoldCityはbulge_mcts.jsで定義）
+  if (typeof mustHoldCity === 'function') {
+    units = units.filter(u => !mustHoldCity(u));
+  }
+
+  if (units.length === 0 && !alliedThink) {
+    passPhase();
+    return;
+  }
+
+  // === 強制都市移動（82空挺→バストーニュ、1歩兵→サンビット） ===
+  if (side === 'allied' && !alliedThink && typeof mustMarchToCity === 'function') {
+    const marchUnit = units.find(u => mustMarchToCity(u) !== null);
+    if (marchUnit) {
+      const cityHex = mustMarchToCity(marchUnit);
+      const cityName = cityHex === BASTOGNE ? 'バストーニュ' : 'サンビット';
+      const reachable = calcReachable(marchUnit);
+      // 目標都市に直接到達可能ならそこへ
+      let targetHex = reachable.has(cityHex) ? cityHex : null;
+      if (!targetHex) {
+        // 到達不可なら最も都市に近いhexへ
+        const tCol = parseInt(cityHex.substring(0, 2));
+        const tRow = parseInt(cityHex.substring(2));
+        let bestDist = Infinity;
+        for (const [hid] of reachable) {
+          const c = parseInt(hid.substring(0, 2));
+          const r = parseInt(hid.substring(2));
+          const d = Math.abs(c - tCol) + Math.abs(r - tRow);
+          if (d < bestDist) { bestDist = d; targetHex = hid; }
+        }
+      }
+      if (targetHex && targetHex !== marchUnit.hexId) {
+        const fromHex = marchUnit.hexId;
+        const info = reachable.get(targetHex);
+        if (info) marchUnit.movePath = [fromHex, ...info.path];
+        marchUnit.hexId = targetHex;
+        marchUnit.acted = true;
+        const pathStr = marchUnit.movePath ? marchUnit.movePath.map(h => dispHex(h)).join('→') : dispHex(targetHex);
+        addLog('move', `[AI] ${marchUnit.name}: ${pathStr}（${cityName}へ急行）`);
+        panToHex(targetHex);
+        // 目標都市到達なら攻撃しない、途中なら通常判定
+        if (targetHex === cityHex) {
+          marchUnit.flipped = true; expireMovePath(marchUnit);
+          switchSide();
+        } else {
+          const adjEnemy = getNeighborIds(targetHex).some(nid =>
+            getUnitsAt(nid).some(u => u.side !== side)
+          );
+          if (adjEnemy) {
+            marchUnit.mustAttack = true;
+            G.opPhase = 'attack';
+            resetCombat();
+            addLog('turn', `━ [AI] ${marchUnit.name} 攻撃 ━`);
+            updateRightPanel(); draw(); scheduleAI(600);
+          } else {
+            marchUnit.flipped = true; expireMovePath(marchUnit);
+            switchSide();
+          }
+        }
+        return;
+      } else {
+        marchUnit.acted = true; marchUnit.flipped = true;
+        addLog('move', `[AI] ${marchUnit.name}: パス`);
+        switchSide();
+        return;
+      }
+    }
+  }
+
+  // === 連合軍: 自発的パス（ドクトリン移動がない場合のみ、旧ロジック用）===
+  if (G.useMC && side === 'allied' && typeof mcAlliedDoctrineMove !== 'function' && mcShouldAlliedPass()) {
+    addLog('move', `[AI] 連合軍パス（ドイツの動きを待つ）`);
+    passPhase();
+    return;
+  }
+
+  // NW突破チェック（ドイツAI）
+  if (side === 'german') {
+    for (const u of units) {
+      if (canExitNW(u)) {
+        addLog('turn', `[AI] ${u.name} NW突破`);
+        exitUnitNW(u.id);
+        switchSide();
+        return;
+      }
+    }
+  }
+
+  // === 全体スキャン移動（MC有効時）===
+  let unit, bestHex;
+  dbg('AI-MOVE', `side:${side} useMC:${G.useMC} units:${units.map(u=>u.name+'@'+dispHex(u.hexId)).join(',')}`);
+  if (G.useMC) {
+    // 連合軍: ドクトリン移動 / ドイツ: MC計画移動
+    let result;
+    if (side === 'allied' && typeof mcAlliedDoctrineMove === 'function') {
+      result = mcAlliedDoctrineMove();
+    } else if (side === 'german' && typeof mcGermanMCPlan === 'function') {
+      result = mcGermanMCPlan();
+    } else {
+      result = mcGlobalScanMove(side);
+    }
+    if (!result) {
+      dbg('AI-MOVE', `結果なし → パス`);
+      passPhase();
+      return;
+    }
+    // 連合軍の思考の中で手番を終えた（増援が登場して止まった、など）
+    if (result.handled) return;
+    unit = result.unit;
+    bestHex = result.hex;
+    // スタック解除禁止
+    dbg('AI-MOVE', `選択: ${unit.name} ${dispHex(unit.hexId)} → ${dispHex(bestHex)}${result.unstack ? ' [スタック解除]' : ''}`);
+  } else {
+    // 旧ロジック: 最初のユニットを移動
+    if (side === 'german') {
+      units.sort((a, b) => (isMechanized(a) ? 0 : 1) - (isMechanized(b) ? 0 : 1));
+    }
+    unit = units[0];
+    const reachable = calcReachable(unit);
+    if (reachable.size === 0) {
+      unit.acted = true; unit.flipped = true;
+      addLog('move', `[AI] ${unit.name}: 移動先なし`);
+      switchSide();
+      return;
+    }
+    bestHex = aiPickMoveTarget(unit, reachable);
+  }
+
+  if (bestHex && bestHex !== unit.hexId) {
+    dbg('AI-MOVE-EXEC', `${unit.name} ${dispHex(unit.hexId)} → ${dispHex(bestHex)}`);
+    const destUnits = getUnitsAt(bestHex).filter(u => u.side === unit.side);
+    if (destUnits.length > 0 && !(unit.mechPair && destUnits.length < 2 && destUnits[0].id === unit.mechPair)) {
+      dbg('AI-MOVE-EXEC', `スタック制限で移動不可`);
+      unit.acted = true; unit.flipped = true;
+      // スタックペアも行動済みにする
+      if (unit.mechPair) {
+        const pair = G.units.find(u => u.id === unit.mechPair);
+        if (pair && pair.hexId === unit.hexId && !pair.acted) {
+          pair.acted = true; pair.flipped = true;
+        }
+      }
+      addLog('move', `[AI] ${unit.name}: スタック制限で移動不可`);
+      switchSide();
+      return;
+    }
+    const reachable = calcReachable(unit);
+    const info = reachable.get(bestHex);
+    const fromHex = unit.hexId;
+    const stacked = isStacked(unit);
+    // スタック解除禁止（常にペアで移動）
+    const pair = stacked ? G.units.find(u => u.id === unit.mechPair) : null;
+    if (info) {
+      unit.movePath = [fromHex, ...info.path];
+    }
+    unit.hexId = bestHex;
+    unit.acted = true;
+    if (stacked && pair && !pair.acted) {
+      pair.hexId = bestHex;
+      pair.acted = true;
+      if (info) pair.movePath = [fromHex, ...info.path];
+    }
+    const pathStr = unit.movePath ? unit.movePath.map(h => dispHex(h)).join('→') : dispHex(bestHex);
+    addLog('move', `[AI] ${unit.name}: ${pathStr}`);
+    panToHex(bestHex);
+
+    // 隣接敵チェック → 攻撃フェーズ or サイド切替
+    const adjEnemy = getNeighborIds(bestHex).some(nid =>
+      getUnitsAt(nid).some(u => u.side !== side)
+    );
+    dbg('AI-MOVE-EXEC', `${unit.name} 移動完了 adjEnemy:${adjEnemy}`);
+    if (adjEnemy) {
+      unit.mustAttack = true;
+      if (stacked && pair) pair.mustAttack = true;
+      G.opPhase = 'attack';
+      resetCombat();
+      addLog('turn', `━ [AI] ${unit.name} 攻撃 ━`);
+      updateRightPanel();
+      draw();
+      scheduleAI(600);
+    } else {
+      unit.flipped = true; expireMovePath(unit);
+      if (stacked && pair) { pair.flipped = true; expireMovePath(pair); }
+      switchSide();
+    }
+  } else {
+    unit.acted = true; unit.flipped = true;
+    addLog('move', `[AI] ${unit.name}: パス`);
+    passPhase();
+  }
+}
+
+// AI移動先選択: サイドに応じた戦略
+function aiPickMoveTarget(unit, reachable) {
+  const side = unit.side;
+  let bestHex = null;
+  let bestScore = -Infinity;
+
+  for (const [hid, info] of reachable) {
+    let score = 0;
+    const { col, row } = parseHexId(hid);
+    const isCity = FACILITY_MAP && FACILITY_MAP[hid] === 'c';
+    const isRoad = ROAD_MAP && ROAD_MAP[hid] && ROAD_MAP[hid].length > 0;
+
+    if (side === 'german') {
+      // ドイツAI: 西（col小さい）・都市・NW突破hex方向へ
+      score -= col * 3; // 西へ行くほど高得点
+      if (isCity) score += 20;
+      // NW突破hex近さ
+      const nwHexes = getNWExitHexes();
+      if (nwHexes.length > 0 && isMechanized(unit)) {
+        const minDist = Math.min(...nwHexes.map(nh => hexDist(hid, nh)));
+        score -= minDist * 2; // 近いほど高得点
+        if (nwHexes.includes(hid)) score += 30;
+      }
+      if (isRoad) score += 2;
+    } else {
+      // 連合AI: 都市防衛・退却
+      if (isCity) score += 25;
+      // 圧倒的劣勢なら後方へ退却（row小さい=北）
+      const adjEnemies = getNeighborIds(hid).reduce((s, nid) => {
+        return s + getUnitsAt(nid).filter(e => e.side !== side).reduce((es, e) => es + (e.flipped ? e.def : e.atk), 0);
+      }, 0);
+      const myPower = unit.flipped ? unit.def : unit.atk;
+      if (adjEnemies > myPower * 2) {
+        // 圧倒的劣勢 → 逃げる
+        score += col * 2; // 東（後方）へ
+      } else {
+        // 都市に近づく
+        const cityHexes = [];
+        if (FACILITY_MAP) {
+          for (const [fhid, fac] of Object.entries(FACILITY_MAP)) {
+            if (fac === 'c') cityHexes.push(fhid);
+          }
+        }
+        if (cityHexes.length > 0) {
+          const minCityDist = Math.min(...cityHexes.map(ch => hexDist(hid, ch)));
+          score -= minCityDist * 2;
+        }
+      }
+    }
+
+    // 装甲部隊は道路なし森を避ける（出られなくなる）
+    const terrain = TERRAIN_MAP[hid];
+    if (terrain === 'f' && isMechanized(unit) && !isRoad) {
+      score -= 50; // 大幅減点
+    }
+
+    // 敵に隣接している場合のボーナス/ペナルティ
+    const adjEnemyCount = getNeighborIds(hid).filter(nid =>
+      getUnitsAt(nid).some(e => e.side !== side)
+    ).length;
+    if (side === 'german') {
+      score += adjEnemyCount * 2; // 攻撃的
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestHex = hid;
+    }
+  }
+  return bestHex;
+}
+
+// AI攻撃: 有利な戦闘を実行
+function aiDoAttack() {
+  dbg('aiDoAttack', {side:G.activeSide});
+  const side = G.activeSide;
+  const enemySide = side === 'german' ? 'allied' : 'german';
+
+  // 行動済み・未攻撃・裏でない味方ユニットに隣接する敵hexを探す
+  const actedUnits = G.units.filter(u =>
+    u.side === side && u.acted && !u.eliminated && !u.exited && !u.flipped && !u._aiAttacked
+    && !(typeof isHoldingCity === 'function' && isHoldingCity(u))
+  );
+
+  // 攻撃可能な敵hexを収集
+  dbg('AI-ATTACK', `actedUnits:[${actedUnits.map(u=>u.name+'@'+dispHex(u.hexId)).join(',')}]`);
+  const enemyHexes = new Set();
+  for (const u of actedUnits) {
+    for (const nid of getNeighborIds(u.hexId)) {
+      const enemies = getUnitsAt(nid).filter(e => e.side === enemySide);
+      if (enemies.length > 0) enemyHexes.add(nid);
+    }
+  }
+  dbg('AI-ATTACK', `enemyHexes:[${[...enemyHexes].map(h=>dispHex(h)).join(',')}]`);
+
+  // 各敵hexについて攻撃力を計算し、有利なら攻撃
+  let bestAttack = null;
+  let bestDiff = -Infinity;
+
+  for (const defHex of enemyHexes) {
+    const defenders = getUnitsAt(defHex).filter(u => u.side === enemySide);
+
+    // 連合軍: 防御側が全員裏の場合のみ攻撃（表の敵には攻撃しない）
+    if (side === 'allied' && defenders.some(u => !u.flipped)) continue;
+
+    const defPower = defenders.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+
+    // 隣接する行動済み味方ユニットを攻撃参加候補に
+    const adjFriendly = [];
+    for (const nid of getNeighborIds(defHex)) {
+      const friends = getUnitsAt(nid).filter(u =>
+        u.side === side && u.acted && !u.eliminated && !u.exited && !u.flipped && !u._aiAttacked
+      );
+      adjFriendly.push(...friends);
+    }
+
+    const atkPower = adjFriendly.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+    const diff = atkPower - defPower;
+    dbg('AI-ATTACK-EVAL', `def:${dispHex(defHex)} atk:${atkPower}[${adjFriendly.map(u=>u.name).join(',')}] def:${defPower}[${defenders.map(u=>u.name).join(',')}] diff:${diff} 有利:${atkPower>=defPower}`);
+
+    // 差分+2以上なら攻撃候補（+1以下は効率が悪い）
+    // ドイツ軍は、交差点（道路が3方向以上）なら正面からでも攻める。交差点の値を足して比べる（ユーザーの指示 2026-12-05）
+    const jv = side === 'german' && typeof deJunctionValue === 'function' ? deJunctionValue(defHex) + deObjectiveValue(defHex) : 0;
+    const rank = diff + jv / 4;
+    if ((diff >= 2 || (jv >= 12 && diff >= 0)) && rank > bestDiff) {
+      bestDiff = rank;
+      bestAttack = { defHex, attackers: adjFriendly.map(u => u.id), defenders };
+    }
+  }
+
+  // 有利な攻撃がない場合、mustAttackユニットの強制攻撃を探す（ただしマイナス差分は見送り）
+  if (!bestAttack) {
+    const mustUnits = G.units.filter(u =>
+      u.side === side && u.mustAttack && !u.eliminated && !u.exited && !u.flipped && !u._aiAttacked
+    );
+    for (const mu of mustUnits) {
+      for (const nid of getNeighborIds(mu.hexId)) {
+        const enemies = getUnitsAt(nid).filter(e => e.side === enemySide);
+        if (enemies.length > 0) {
+          const coAttackers = getUnitsAt(mu.hexId).filter(u =>
+            u.side === side && u.acted && !u.eliminated && !u.exited && !u.flipped && !u._aiAttacked
+          );
+          const atkP = coAttackers.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+          const defP = enemies.reduce((s, u) => s + (u.flipped ? u.def : u.atk), 0);
+          // 都市への攻撃は+2未満なら見送り
+          const isCity = FACILITY_MAP && FACILITY_MAP[nid] === 'c';
+          if (isCity && atkP - defP < 2) {
+            dbg('AI-ATTACK', `${mu.name}: ${dispHex(nid)}への攻撃見送り（都市、差分${atkP - defP}、+2未満）`);
+            continue;
+          }
+          bestAttack = { defHex: nid, attackers: coAttackers.map(u => u.id), defenders: enemies };
+          break;
+        }
+      }
+      if (bestAttack) break;
+    }
+  }
+
+  dbg('AI-ATTACK', `bestAttack:${bestAttack ? dispHex(bestAttack.defHex) : 'なし'}`);
+  if (bestAttack) {
+    // 攻撃は強制（隣接=必ず攻撃）— mcDecideAttackはログ出力のみ
+    const atkUnits = bestAttack.attackers.map(id => G.units.find(u => u.id === id)).filter(Boolean);
+    if (G.useMC) mcDecideAttack(atkUnits, bestAttack.defenders, bestAttack.defHex); // ログのみ
+    if (false) { // 攻撃見送り無効化（ルール: 隣接=攻撃強制）
+    }
+    // 攻撃参加ユニットにフラグ
+    for (const uid of bestAttack.attackers) {
+      const u = G.units.find(x => x.id === uid);
+      if (u) u._aiAttacked = true;
+    }
+    // 戦闘セットアップ（人間と同じUI表示）
+    resetCombat();
+    G.combat.defHex = bestAttack.defHex;
+    G.combat.defenders = bestAttack.defenders;
+    G.combat.attackers = bestAttack.attackers;
+    // 攻撃対象hexと攻撃参加hexをハイライト
+    G.attackTargets = new Set([bestAttack.defHex]);
+    const atkNames = bestAttack.attackers.map(id => { const u = G.units.find(x => x.id === id); return u ? u.name : ''; }).join(', ');
+    const defNames = bestAttack.defenders.map(u => u.name).join(', ');
+    addLog('combat', `[AI] ${atkNames} → ${defNames} (${dispHex(bestAttack.defHex)}) を攻撃`);
+    // 戦闘hexに画面をパン
+    panToHex(bestAttack.defHex);
+    updateRightPanel();
+    // 攻撃ハイライトを見せてから実行（2秒待ち）
+    setTimeout(() => {
+      executeCombat();
+    }, 2000);
+  } else {
+    // 攻撃なし → mustAttackクリアして裏にしてサイド切替
+    G.units.filter(u => u.side === side).forEach(u => { delete u.mustAttack; });
+    G.units.filter(u => u.side === side && u.acted && !u.flipped).forEach(u => {
+      u.flipped = true; expireMovePath(u);
+    });
+    switchSide();
+  }
+}
+
+// AI退却: 最初の有効な退却先を選択
+function aiDoRetreat() {
+  dbg('aiDoRetreat', {retreating:G.combat.retreatingUnits});
+  const ru = G.combat.retreatingUnits[0];
+  if (!ru) {
+    checkAdvance();
+    scheduleAI(500);
+    return;
+  }
+  const unit = G.units.find(u => u.id === ru);
+  if (!unit) {
+    G.combat.retreatingUnits.shift();
+    scheduleAI(300);
+    return;
+  }
+  const validHexes = getRetreatHexes(unit);
+  if (validHexes.length > 0) {
+    // 退却先選択: 味方から1hex離れ（隣接でない）を必須条件にする
+    const unitPos = parseHexId(unit.hexId);
+    const preferredIndices = unit.side === 'german' ? [1, 0, 2] : [4, 5, 3];
+    const neighbors = getNeighbors(unitPos.col, unitPos.row);
+
+    // 味方から1hex離れたhexだけに絞る（味方に直接隣接していない）
+    const separated = validHexes.filter(h => {
+      const adjToH = getNeighborIds(h);
+      const adjFriend = adjToH.some(nid =>
+        getUnitsAt(nid).some(f => f.side === unit.side && f.id !== unit.id && !f.eliminated && !f.exited)
+      );
+      return !adjFriend;
+    });
+
+    // 候補があれば味方1hex離れのみ、なければ全候補にフォールバック
+    const candidates = separated.length > 0 ? separated : validHexes;
+    dbg('RETREAT-SELECT', `${unit.name} from:${dispHex(unit.hexId)} side:${unit.side} valid:[${validHexes.map(h=>dispHex(h)).join(',')}] separated:[${separated.map(h=>dispHex(h)).join(',')}] candidates:[${candidates.map(h=>dispHex(h)).join(',')}]`);
+
+    // 方向フィルタ: 優先方向（ドイツ=右系、連合=左系）のhexに絞る
+    const dirFiltered = candidates.filter(h => {
+      const destPos = parseHexId(h);
+      return preferredIndices.some(idx => {
+        const [nc, nr] = neighbors[idx];
+        return destPos.col === nc && destPos.row === nr;
+      });
+    });
+
+    const pool = dirFiltered.length > 0 ? dirFiltered : candidates;
+    dbg('RETREAT-DIR', `preferredIdx:[${preferredIndices}] dirFiltered:[${dirFiltered.map(h=>dispHex(h)).join(',')}] pool:[${pool.map(h=>dispHex(h)).join(',')}] fallback:${dirFiltered.length===0}`);
+
+    // 複数あれば: 道路あり+地形ありを優先
+    let bestHex = pool[0];
+    let bestScore = -Infinity;
+    for (const h of pool) {
+      let score = 0;
+      const roads = ROAD_MAP && ROAD_MAP[h];
+      if (roads && roads.length > 0) score += 5 + roads.length;
+      const terrain = TERRAIN_MAP[h];
+      if (terrain === 'f') score += 3; // 森林
+      if (FACILITY_MAP && FACILITY_MAP[h] === 'c') score += 4;
+      if (FACILITY_MAP && FACILITY_MAP[h] === 't') score += 2;
+      dbg('RETREAT-SCORE', `${dispHex(h)} road:${!!(roads&&roads.length>0)} terrain:${terrain} score:${score}`);
+      if (score > bestScore) { bestScore = score; bestHex = h; }
+    }
+    unit.hexId = bestHex;
+    dbg('RETREAT-RESULT', `${unit.name} → ${dispHex(bestHex)} score:${bestScore}`);
+    addLog('combat', `[AI] ${unit.name} → ${dispHex(bestHex)} に退却`);
+    G.combat.retreatingUnits.shift();
+    if (G.combat.retreatingUnits.length === 0) {
+      checkAdvance();
+    }
+    updateRightPanel();
+    draw();
+    scheduleAI(1500);
+  } else {
+    // 退却先なし → ユニット除去
+    eliminateUnit(unit);
+    addLog('combat', `[AI] ${unit.name}: 退却先なし → 除去`);
+    G.combat.retreatingUnits.shift();
+    if (G.combat.retreatingUnits.length === 0) {
+      checkAdvance();
+    }
+    updateRightPanel();
+    draw();
+    scheduleAI(1500);
+  }
+}
+
+// AI戦闘後前進: 常に前進
+function aiDoAdvance() {
+  dbg('aiDoAdvance', {eligible:G.combat.advanceEligible, defHex:G.combat.defHex});
+  if (G.combat.advanceEligible.length === 0) {
+    finishCombat();
+    scheduleAI(500);
+    return;
+  }
+  const uid = G.combat.advanceEligible[0];
+  const unit = G.units.find(u => u.id === uid);
+  const defHex = G.combat.defHex;
+
+  if (unit && defHex) {
+    // 装甲部隊が森に前進する場合、道路経由でのみ可能
+    const defTerrain = TERRAIN_MAP[defHex];
+    if (defTerrain === 'f' && isMechanized(unit)) {
+      if (!hasRoadBetween(unit.hexId, defHex)) {
+        addLog('combat', `[AI] ${unit.name}: 装甲部隊は道路なしで森に前進不可`);
+        G.combat.advanceEligible.shift();
+        if (G.combat.advanceEligible.length === 0) finishCombat();
+        updateRightPanel();
+        draw();
+        scheduleAI(500);
+        return;
+      }
+    }
+    // 戦闘後前進は必ずする。前進して敵に隣接すれば、包囲の見込みが出る（ユーザーの指示 2026-12-05）
+    const shouldAdvance = true;
+
+    G.combat.advanceEligible.shift();
+    if (shouldAdvance) {
+      unit.hexId = defHex;
+      addLog('combat', `[AI] ${unit.name} → ${dispHex(defHex)} に前進`);
+    }
+  } else {
+    G.combat.advanceEligible.shift();
+  }
+
+  if (G.combat.advanceEligible.length === 0) {
+    finishCombat();
+  }
+  updateRightPanel();
+  draw();
+  scheduleAI(500);
+}
+
+// ========== ゲーム開始 ==========
+function startGame(mode) {
+  G.mode = mode;
+  document.getElementById('startScreen').style.display = 'none';
+
+  // ユニット初期化
+  G.units = [];
+  if (typeof INITIAL_SETUP !== 'undefined') {
+    for (const u of INITIAL_SETUP.german) {
+      G.units.push(Object.assign({}, u, { side: 'german', acted: false, flipped: false, eliminated: false, exited: false }));
+    }
+    for (const u of INITIAL_SETUP.allied) {
+      G.units.push(Object.assign({}, u, { side: 'allied', acted: false, flipped: false, eliminated: false, exited: false }));
+    }
+  }
+
+  addLog('turn', `═══ ターン1 ═══`);
+  addLog('turn', `モード: ${mode === 'watch' ? 'AI観戦' : mode === 'hotseat' ? '2人対戦' : mode + 'プレイ'}`);
+
+  G.phase = 'reinforce';
+  updateUI();
+  draw();
+
+  // AI開始チェック
+  scheduleAI(800);
+}
+
+// ========== 初期化 ==========
+preloadAllUnitImages();
+mapImg.onload = () => { mapLoaded = true; draw(); };
+mapImg.onerror = () => { mapLoaded = false; draw(); };
+mapImg.src = 'ssbulgemap12.png';
+
+// ズームスライダー
+const zoomSlider = document.getElementById('zoomSlider');
+const zoomLabel = document.getElementById('zoomLabel');
+zoomSlider.addEventListener('input', () => {
+  const rect = mapArea.getBoundingClientRect();
+  const cx = rect.width / 2, cy = rect.height / 2;
+  const oldZoom = zoom;
+  zoom = parseInt(zoomSlider.value) / 100;
+  panX = cx - (cx - panX) * (zoom / oldZoom);
+  panY = cy - (cy - panY) * (zoom / oldZoom);
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+  clampPan();
+  draw();
+});
+function zoomBy(delta) {
+  const rect = mapArea.getBoundingClientRect();
+  const cx = rect.width / 2, cy = rect.height / 2;
+  const oldZoom = zoom;
+  zoom = Math.max(0.3, Math.min(2.0, (Math.round(zoom * 100) + delta) / 100));
+  panX = cx - (cx - panX) * (zoom / oldZoom);
+  panY = cy - (cy - panY) * (zoom / oldZoom);
+  clampPan();
+  syncZoomSlider();
+  draw();
+}
+function syncZoomSlider() {
+  zoomSlider.value = Math.round(zoom * 100);
+  zoomLabel.textContent = Math.round(zoom * 100) + '%';
+}
+
+// 初期描画
+draw();
+</script>
+<script defer src="../game-analytics.js"></script>
+</body>
+</html>

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wooden Ships &amp; Iron Men Manual</title>
+<style>
+  :root {
+    --bg-color: #151617;
+    --panel-bg: #2b2d30;
+    --text-main: #d0d3d4;
+    --text-accent: #ffffff;
+    --mute: #9a9ea2;
+    --btn-bg: #1e2022;
+    --border-color: #0a0a0b;
+    --accent-red: #8b0000;
+    --link: #8fb8ff;
+  }
+  body {
+    margin: 0;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    font: 16px/1.7 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+    background-image: repeating-linear-gradient(45deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 2px, transparent 2px, transparent 4px);
+  }
+  .container {
+    background-color: var(--panel-bg);
+    border: 4px solid var(--border-color);
+    border-radius: 4px;
+    margin: 24px auto;
+    padding: 28px 32px;
+    width: 92%;
+    max-width: 900px;
+    box-sizing: border-box;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.9), inset 0 0 20px rgba(0,0,0,0.6);
+  }
+  h1 { color: var(--text-accent); letter-spacing: 2px; margin: 0 0 6px; font-size: 2em; }
+  h2 { color: var(--text-accent); border-bottom: 2px solid var(--border-color); padding-bottom: 6px; margin-top: 34px; font-size: 1.35em; }
+  h3 { color: var(--text-accent); margin-top: 22px; font-size: 1.1em; }
+  a { color: var(--link); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .lang { display: flex; gap: 6px; flex-wrap: wrap; }
+  kbd { display: inline-block; background: #111; border: 1px solid #666; border-bottom-width: 2px; border-radius: 3px; padding: 0 6px; font-size: 0.9em; color: #fff; }
+  .lang button {
+    background: var(--btn-bg); color: var(--text-main); border: 2px solid var(--border-color);
+    padding: 6px 14px; font-size: 0.95em; cursor: pointer; border-radius: 2px;
+  }
+  .lang button.on { color: var(--text-accent); border-left: 5px solid var(--accent-red); }
+  .note { background: #18191a; border-left: 5px solid #5a5d60; padding: 10px 16px; margin: 14px 0; }
+  .btn { display: inline-block; background: var(--btn-bg); border: 1px solid #555; border-radius: 3px; padding: 0 6px; font-size: 0.9em; color: var(--text-accent); white-space: nowrap; }
+  .mk { display: inline-block; border-radius: 3px; padding: 0 5px; font-size: 0.85em; font-weight: bold; color: #000; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+  th, td { border-bottom: 1px solid #44474b; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--text-accent); }
+  ol li, ul li { margin-bottom: 4px; }
+  .back { margin-top: 30px; }
+  [data-lang] { display: none; }
+  body.en [data-lang="en"], body.ja [data-lang="ja"], body.de [data-lang="de"], body.fr [data-lang="fr"], body.es [data-lang="es"] { display: block; }
+  @media (max-width: 600px) { .container { padding: 18px 16px; width: auto; margin: 12px 16px; } table { font-size: 0.9em; } }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+</head>
+<body class="en">
+<div class="container">
+<div class="top">
+  <h1>Wooden Ships &amp; Iron Men (AH)</h1>
+  <div class="lang">
+    <button id="btn_ja" onclick="setLang('ja')">日本語</button>
+    <button id="btn_en" onclick="setLang('en')">English</button>
+    <button id="btn_de" onclick="setLang('de')">Deutsch</button>
+    <button id="btn_fr" onclick="setLang('fr')">Français</button>
+    <button id="btn_es" onclick="setLang('es')">Español</button>
+  </div>
+</div>
+
+<!-- ===================== English ===================== -->
+<div data-lang="en">
+<p>How to use the software: the screens and the controls of this browser version. It is not a rulebook.</p>
+<div class="note">You command the side shown as <b>Your fleet</b>; the AI commands the <b>Enemy fleet</b>. The game resolves the rules (dice, damage, wind) for you — your job is to plot movement and answer the dialog windows.</div>
+
+<h2>1. Starting a game</h2>
+<ol>
+  <li>Choose the language with the <b>🌐</b> buttons at the top of the scenario screen (日本語 / English / Deutsch / Français / Español). The battle screen uses this language, and the choice is remembered.</li>
+  <li>Choose the <b>Game mode</b>:
+    <ul>
+      <li><b>Human vs AI</b> — you play.</li>
+      <li><b>AI vs AI step by step</b> — the AI plays both sides; you advance phase by phase.</li>
+      <li><b>AI vs AI auto watch</b> — the AI plays both sides and the game runs by itself.</li>
+    </ul></li>
+  <li>In the <b>scenario</b> you want, press <span class="btn">Command: …</span> for the side you will command. The other side is played by the AI.</li>
+  <li>To continue a saved game: under <span class="btn">💾 Resume from save</span> choose the save file, then press <span class="btn">Continue</span>.</li>
+</ol>
+
+<h2>2. The screen</h2>
+<table>
+  <tr><th>Area</th><th>What it shows / does</th></tr>
+  <tr><td>Top bar</td><td>The phases of the turn (A–J, the current one is lit).</td></tr>
+  <tr><td>Left pane</td><td><b>Your fleet</b> and <b>Enemy fleet</b>: name, guns, type, crew quality, hull and sails. ★ marks the flagship. Click a ship to select it.</td></tr>
+  <tr><td>Map</td><td>Click a ship to select it. Hover over a hex to see its number and depth (bottom bar).</td></tr>
+  <tr><td>Right pane</td><td><b>Selected ship</b> (full details), <b>Movement plot</b> (keypad and plot buttons, only in phase C), <span class="btn">Next phase</span> and <span class="btn">End turn</span> below it and the <b>Action log</b>.</td></tr>
+  <tr><td>Bottom bar</td><td>Messages, the strength bar of both sides, <span class="btn">Arcs: OFF</span>, <span class="btn">Attack range: OFF</span>, the wind (direction / speed and change number), the zoom (<span class="btn">−</span> <span class="btn">＋</span>), <span class="btn">💾 Save</span> and <span class="btn">← Back to setup</span>.</td></tr>
+</table>
+
+<h2>3. Playing a turn</h2>
+<p>Press <span class="btn">Next phase</span> to move to the next phase. Each phase is resolved automatically; when you have a decision to make, a window opens.</p>
+<table>
+  <tr><th>Phase</th><th>What you do</th></tr>
+  <tr><td>A: Wind</td><td>Checked automatically at the start of each turn from Turn 2 (no check on Turn 1).</td></tr>
+  <tr><td>B: Unfouling</td><td>For a fouled ship: <b>Yes</b> / <b>No</b> — try to get free?</td></tr>
+  <tr><td>C: Movement notation</td><td>Plot the movement of each of your ships, then <span class="btn">▶ Execute plots</span>. See section 4.</td></tr>
+  <tr><td>E: Grapple</td><td>Next to an enemy ship: <b>Yes</b> / <b>No</b> — throw grapples?</td></tr>
+  <tr><td>F: Boarding preparation</td><td>For grappled ships: split the crew into <b>Boarding party (attack)</b>, <b>Boarding party (defense)</b> and <b>Upper deck party</b>, choose the <b>Attack target</b>, then <span class="btn">Confirm</span>.</td></tr>
+  <tr><td>G: Gunfire</td><td>For each broadside that can fire, a <b>Gunfire preview</b> opens. See section 5.</td></tr>
+  <tr><td>H: Melee</td><td>Resolved automatically.</td></tr>
+  <tr><td>I: Reload</td><td>Tick <span class="btn">Load</span> for empty broadsides and choose the shot type; for loaded broadsides choose the <b>Next shot type</b>. Then <span class="btn">Confirm</span>.</td></tr>
+  <tr><td>J: Full sail</td><td>Choose battle sails or full sail for each ship, then <span class="btn">Confirm</span>. With full sail, rigging damage from hits is doubled.</td></tr>
+</table>
+<p>After J, <span class="btn">Next phase</span> starts the next turn. (<span class="btn">End turn</span> jumps straight to the next turn and skips the remaining phases; normally use <span class="btn">Next phase</span>.)</p>
+
+<h2>4. Plotting movement (phase C)</h2>
+<ol>
+  <li>Select one of your ships (click it on the map or in the left pane).</li>
+  <li>Enter the moves with the keypad on the right, or with the number keys / numeric keypad:
+    <table>
+      <tr><th>Key</th><th>Meaning</th></tr>
+      <tr><td><kbd>5</kbd></td><td>Move forward 1 hex.</td></tr>
+      <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Turn to face that direction (8 = north, 9 = north-east, 3 = south-east, 2 = south, 1 = south-west, 7 = north-west). Only one hexside at a time (a direction next to the current heading), at most one turn per hex. A turn uses 1 movement point.</td></tr>
+      <tr><td><kbd>4</kbd></td><td>Back (uses 1 movement point; the ship stays).</td></tr>
+      <tr><td colspan="2">Drifting is automatic: a ship whose bow hex has not changed for two moves in a row drifts with the wind.</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Stop (stay this step).</td></tr>
+      <tr><td><span class="btn">CLR</span> / <kbd>C</kbd></td><td>Clear the plot of the selected ship.</td></tr>
+      <tr><td><span class="btn">Confirm (Enter)</span> / <kbd>Enter</kbd></td><td>Confirm the plot (a green ✓ appears). To change it before execution, press CLR and enter it again.</td></tr>
+    </table></li>
+  <li>The hexes the selected ship can reach this turn are shaded (blue for yours, orange for the enemy's), with short lines showing the directions it can face there.</li>
+  <li>The plotted course is drawn as a yellow dashed line with a faint ship at the end. The enemy's plots are hidden.</li>
+  <li>Orders given with the plot: <span class="btn">Full sail ON</span> / <span class="btn">Full sail OFF</span>, <span class="btn">Anchor</span> / <span class="btn">Weigh anchor</span> / <span class="btn">Anchor cable cut</span>, <span class="btn">Grapple</span> / <span class="btn">Ungrapple</span>.</li>
+  <li>When every one of your ships is confirmed, press <span class="btn">▶ Execute plots</span>. All ships move at the same time. Then press <span class="btn">Next phase</span>.</li>
+</ol>
+<div class="note">A ship that is grappled cannot be plotted, and a ship at anchor does not move. A ship cannot enter a hex occupied by another ship; it stops before it.</div>
+
+<h2>5. Gunfire (phase G)</h2>
+<p>The target is chosen automatically (the nearest enemy in each broadside's arc) and the shot loaded in that broadside is used. The <b>Gunfire preview</b> window shows the range, the modifiers and the hit table.</p>
+<ul>
+  <li>Choose what to aim at: <span class="btn">Hull</span> or <span class="btn">Sails</span>. Sometimes one is locked: in melee, or with grapeshot: hull only; with chain shot, or round shot at 6 hexes or more: sails only.</li>
+  <li><span class="btn">Fire</span> fires; <span class="btn">Cancel</span> holds this broadside.</li>
+  <li>The die is rolled and the <b>Gunfire result</b> is shown; press <span class="btn">Next</span>.</li>
+  <li>An empty broadside is shown with only <span class="btn">Skip</span>.</li>
+</ul>
+
+<h2>6. Display aids</h2>
+<ul>
+  <li><span class="btn">Arcs: OFF</span> → ON shows the firing arcs of the selected ship.</li>
+  <li><span class="btn">Attack range: OFF</span> → ON shows the hexes the selected ship can hit.</li>
+  <li>Zoom with <span class="btn">−</span> / <span class="btn">＋</span>.</li>
+</ul>
+
+<h2>7. Watching AI vs AI</h2>
+<p>In the AI vs AI modes the bottom bar has <span class="btn">Auto: OFF</span> (press to run the phases automatically; press again to stop) and <span class="btn">Next phase</span> (advance one phase).</p>
+
+<h2>8. Save and resume</h2>
+<ul>
+  <li><span class="btn">💾 Save</span> downloads the game as a file (<code>wsm_save_T…json</code>).</li>
+  <li>To continue: on the scenario screen, choose the file under <span class="btn">💾 Resume from save</span> and press <span class="btn">Continue</span>.</li>
+</ul>
+<p class="back"><a href="home-6f3c9a82.html">← Back to the entrance</a> · <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=en">Play</a></p>
+</div>
+
+<!-- ===================== 日本語 ===================== -->
+<div data-lang="ja">
+<p>ソフトの使い方です。このブラウザ版の画面と操作を説明します。ルールブックではありません。</p>
+<div class="note">あなたは <b>自軍艦隊</b> を指揮し、AI が <b>敵軍艦隊</b> を指揮します。ダイス・損害・風などのルールはゲームが処理します。あなたの仕事は、移動のプロットと、開く小窓への答えです。</div>
+
+<h2>1. ゲームを始める</h2>
+<ol>
+  <li>言語は、シナリオ選択の画面の上にある <b>🌐</b> のボタンで選びます（日本語 / English / Deutsch / Français / Español）。戦闘画面もこの言語で表示され、選んだ言語は覚えておきます。</li>
+  <li><b>ゲームモード</b> を選びます。
+    <ul>
+      <li><b>人間対AI</b>：あなたが遊びます。</li>
+      <li><b>AI対AI ステップ確認</b>：両軍とも AI。フェイズごとに止まります。</li>
+      <li><b>AI対AI オート観戦</b>：両軍とも AI。自動で進みます。</li>
+    </ul></li>
+  <li>遊ぶ <b>シナリオ</b> の、指揮する陣営の <span class="btn">指揮: …</span> を押すと始まります。もう片方は AI が指揮します。</li>
+  <li>セーブの続きから遊ぶ時は、<span class="btn">💾 セーブから再開</span> でファイルを選び、<span class="btn">続きから再開</span> を押します。</li>
+</ol>
+
+<h2>2. 画面</h2>
+<table>
+  <tr><th>場所</th><th>表示・働き</th></tr>
+  <tr><td>上のバー</td><td>ターンのフェイズ（A〜J、今のフェイズが光る）。</td></tr>
+  <tr><td>左の欄</td><td><b>自軍艦隊</b> と <b>敵軍艦隊</b>：艦名、砲数、艦種、乗員品質、船体、帆。★ が旗艦。クリックで艦を選びます。</td></tr>
+  <tr><td>地図</td><td>艦をクリックすると選べます。ヘクスにマウスを乗せると、番号と水深が下のバーに出ます。</td></tr>
+  <tr><td>右の欄</td><td><b>選択艦</b>（詳しい情報）、<b>移動プロット</b>（テンキーとプロットのボタン。C フェイズだけ）、その下に <span class="btn">次のフェイズ</span> と <span class="btn">ターン終了</span>、<b>行動ログ</b>。</td></tr>
+  <tr><td>下のバー</td><td>メッセージ、両軍の戦力バー、<span class="btn">射界: OFF</span>、<span class="btn">攻撃範囲: OFF</span>、風（風向／風速と変化番号）、ズーム（<span class="btn">−</span> <span class="btn">＋</span>）、<span class="btn">💾 保存</span>、<span class="btn">← 編成へ</span>。</td></tr>
+</table>
+
+<h2>3. ターンの進め方</h2>
+<p><span class="btn">次のフェイズ</span> を押すと次のフェイズへ進みます。各フェイズは自動で処理され、あなたが決めることがある時は小窓が開きます。</p>
+<table>
+  <tr><th>フェイズ</th><th>あなたがすること</th></tr>
+  <tr><td>A:風</td><td>2ターン目から、ターンの始めに自動で判定します（1ターン目は判定しません）。</td></tr>
+  <tr><td>B:絡み解除</td><td>絡んだ艦について、解除を試みるか <b>はい</b> / <b>いいえ</b>。</td></tr>
+  <tr><td>C:移動記入</td><td>自軍の各艦の移動をプロットし、<span class="btn">▶ プロット実行</span>。4章を見てください。</td></tr>
+  <tr><td>E:鉤縄</td><td>敵艦の隣にいる時、鉤縄を仕掛けるか <b>はい</b> / <b>いいえ</b>。</td></tr>
+  <tr><td>F:接舷準備</td><td>鉤縄でつながった艦の乗員を <b>攻撃隊</b>・<b>防御隊</b>・<b>上甲板隊</b> に分け、<b>攻撃目標</b> を選んで <span class="btn">確定</span>。</td></tr>
+  <tr><td>G:砲撃</td><td>撃てる舷ごとに <b>砲撃予告</b> が開きます。5章を見てください。</td></tr>
+  <tr><td>H:白兵</td><td>自動で処理します。</td></tr>
+  <tr><td>I:装填</td><td>空の舷は <span class="btn">装填する</span> にチェックして弾種を選び、装填済みの舷は <b>次回装填弾種</b> を選んで <span class="btn">確定</span>。</td></tr>
+  <tr><td>J:全帆</td><td>各艦の帆（戦闘帆 / 全帆）を選んで <span class="btn">確定</span>。全帆だと被弾時の索具の損害が2倍になります。</td></tr>
+</table>
+<p>J の後に <span class="btn">次のフェイズ</span> を押すと次のターンになります。（<span class="btn">ターン終了</span> は残りのフェイズを飛ばして次のターンへ進みます。ふだんは <span class="btn">次のフェイズ</span> を使ってください。）</p>
+
+<h2>4. 移動のプロット（C フェイズ）</h2>
+<ol>
+  <li>自軍の艦を選びます（地図か左の欄でクリック）。</li>
+  <li>右の欄のテンキー、またはキーボードの数字キー／テンキーで動きを入れます。
+    <table>
+      <tr><th>キー</th><th>意味</th></tr>
+      <tr><td><kbd>5</kbd></td><td>1ヘクス前進。</td></tr>
+      <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>その方向へ転舵（8＝北、9＝北東、3＝南東、2＝南、1＝南西、7＝北西）。今の向きの隣の方向だけで、1ヘクスで1回まで。転舵1回で移動力を1使います。</td></tr>
+      <tr><td><kbd>4</kbd></td><td>バック（移動力を1使い、その場に留まる）。</td></tr>
+      <tr><td colspan="2">漂流は自動です。艦首のヘクスが2回続けて変わらない艦は、風下へ流されます。</td></tr>
+      <tr><td><kbd>0</kbd></td><td>停止（その回は動かない）。</td></tr>
+      <tr><td><span class="btn">CLR</span> / <kbd>C</kbd></td><td>選んでいる艦のプロットを消す。</td></tr>
+      <tr><td><span class="btn">確定 (Enter)</span> / <kbd>Enter</kbd></td><td>プロットを確定（緑の ✓ が付く）。実行の前なら CLR で消して入れ直せる。</td></tr>
+    </table></li>
+  <li>選んだ船がこのターンに行けるヘクスに色が付き（自軍は青、敵は橙）、そこで向ける向きが短い線で出ます。</li>
+  <li>プロットした進路は黄色の点線で、行き先に薄い艦の絵が出ます。敵のプロットは見えません。</li>
+  <li>プロットと一緒に出す指示：<span class="btn">全帆ON</span> / <span class="btn">全帆OFF</span>、<span class="btn">投錨</span> / <span class="btn">抜錨</span> / <span class="btn">錨綱切断</span>、<span class="btn">鉤かけ</span> / <span class="btn">鉤はずし</span>。</li>
+  <li>自軍の艦を全部確定したら <span class="btn">▶ プロット実行</span>。全艦が同時に動きます。その後 <span class="btn">次のフェイズ</span>。</li>
+</ol>
+<div class="note">鉤縄でつながっている艦はプロットできません。錨泊中の艦は動きません。ほかの艦がいるヘクスへは入れず、そこで止まります。</div>
+
+<h2>5. 砲撃（G フェイズ）</h2>
+<p>目標は自動で決まります（各舷の射界で一番近い敵）。弾はその舷に装填済みのものを使います。<b>砲撃予告</b> の小窓に距離・修正・命中表が出ます。</p>
+<ul>
+  <li>狙う所を <span class="btn">船体</span> か <span class="btn">帆</span> で選びます。片方しか選べない時があります：白兵戦中・ぶどう弾は船体のみ、鎖弾・6ヘクス以上の球弾は帆のみ。</li>
+  <li><span class="btn">発射</span> で撃ちます。<span class="btn">キャンセル</span> でその舷は撃ちません。</li>
+  <li>ダイスを振り、<b>砲撃結果</b> が出ます。<span class="btn">次へ</span> を押します。</li>
+  <li>空の舷は <span class="btn">スキップ</span> だけが出ます。</li>
+</ul>
+
+<h2>6. 表示の補助</h2>
+<ul>
+  <li><span class="btn">射界: OFF</span> を ON にすると、選んだ艦の射界が出ます。</li>
+  <li><span class="btn">攻撃範囲: OFF</span> を ON にすると、選んだ艦が撃てるヘクスが出ます。</li>
+  <li>ズームは <span class="btn">−</span> / <span class="btn">＋</span> で。</li>
+</ul>
+
+<h2>7. AI 対 AI を見る</h2>
+<p>AI対AI のモードでは、下のバーに <span class="btn">オート: OFF</span>（押すと自動で進む。もう一度押すと止まる）と <span class="btn">次フェイズ</span>（1フェイズ進む）が出ます。</p>
+
+<h2>8. セーブと再開</h2>
+<ul>
+  <li><span class="btn">💾 保存</span> でゲームをファイル（<code>wsm_save_T…json</code>）にダウンロードします。</li>
+  <li>続きから遊ぶ時は、シナリオ選択の画面の <span class="btn">💾 セーブから再開</span> でファイルを選び、<span class="btn">続きから再開</span> を押します。</li>
+</ul>
+<p class="back"><a href="home-6f3c9a82.html">← 入り口へ戻る</a> · <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=ja">遊ぶ</a></p>
+</div>
+
+<!-- ===================== Deutsch ===================== -->
+<div data-lang="de">
+<p>Bedienung der Software: die Bildschirme und die Steuerung dieser Browserversion. Dies ist kein Regelheft.</p>
+<div class="note">Du führst die Seite <b>Eigene Flotte</b>, die KI führt die <b>Feindliche Flotte</b>. Die Regeln (Würfel, Schaden, Wind) wickelt das Spiel ab — du planst die Bewegung und beantwortest die Dialogfenster.</div>
+
+<h2>1. Ein Spiel beginnen</h2>
+<ol>
+  <li>Die Sprache wählst du mit den Knöpfen <b>🌐</b> oben im Szenario-Bildschirm (日本語 / English / Deutsch / Français / Español). Der Gefechtsbildschirm erscheint in dieser Sprache, und die Wahl wird gespeichert.</li>
+  <li>Wähle den <b>Spielmodus</b>:
+    <ul>
+      <li><b>Mensch gegen AI</b> — du spielst.</li>
+      <li><b>AI gegen AI Schrittweise</b> — die KI spielt beide Seiten; du gehst Phase für Phase weiter.</li>
+      <li><b>AI gegen AI Auto-Zuschauen</b> — die KI spielt beide Seiten und das Spiel läuft von selbst.</li>
+    </ul></li>
+  <li>Drücke im gewünschten <b>Szenario</b> <span class="btn">Kommando: …</span> für die Seite, die du führen willst. Die andere Seite führt die KI.</li>
+  <li>Gespeichertes Spiel fortsetzen: unter <span class="btn">💾 Spielstand fortsetzen</span> die Datei wählen, dann <span class="btn">Fortsetzen</span> drücken.</li>
+</ol>
+
+<h2>2. Der Bildschirm</h2>
+<table>
+  <tr><th>Bereich</th><th>Anzeige / Funktion</th></tr>
+  <tr><td>Obere Leiste</td><td>Die Phasen des Zuges (A–J, die aktuelle leuchtet).</td></tr>
+  <tr><td>Linker Bereich</td><td><b>Eigene Flotte</b> und <b>Feindliche Flotte</b>: Name, Geschütze, Typ, Besatzungsqualität, Rumpf und Segel. ★ = Flaggschiff. Klick wählt das Schiff.</td></tr>
+  <tr><td>Karte</td><td>Klick auf ein Schiff wählt es. Fährt die Maus über ein Feld, erscheinen Feldnummer und Tiefe in der unteren Leiste.</td></tr>
+  <tr><td>Rechter Bereich</td><td><b>Gewähltes Schiff</b> (alle Daten), <b>Bewegungsplan</b> (Ziffernblock und Planungsknöpfe, nur in Phase C), darunter <span class="btn">Nächste Phase</span> und <span class="btn">Zug beenden</span> und das <b>Aktionsprotokoll</b>.</td></tr>
+  <tr><td>Untere Leiste</td><td>Meldungen, der Stärkebalken beider Seiten, <span class="btn">Schussfelder: OFF</span>, <span class="btn">Angriffsbereich: OFF</span>, der Wind (Richtung / Stärke und Änderungszahl), der Zoom (<span class="btn">−</span> <span class="btn">＋</span>), <span class="btn">💾 Speichern</span> und <span class="btn">← Zur Aufstellung</span>.</td></tr>
+</table>
+
+<h2>3. Einen Zug spielen</h2>
+<p>Mit <span class="btn">Nächste Phase</span> geht es zur nächsten Phase. Jede Phase wird automatisch abgewickelt; musst du etwas entscheiden, öffnet sich ein Fenster.</p>
+<table>
+  <tr><th>Phase</th><th>Was du tust</th></tr>
+  <tr><td>A: Wind</td><td>Wird ab Zug 2 zu Beginn jedes Zuges automatisch geprüft (in Zug 1 keine Prüfung).</td></tr>
+  <tr><td>B: Entwirren</td><td>Für ein verheddertes Schiff: <b>Ja</b> / <b>Nein</b> — Lösen versuchen?</td></tr>
+  <tr><td>C: Bewegungsnotiz</td><td>Plane die Bewegung jedes eigenen Schiffes, dann <span class="btn">▶ Pläne ausführen</span>. Siehe Abschnitt 4.</td></tr>
+  <tr><td>E: Enterhaken</td><td>Neben einem feindlichen Schiff: <b>Ja</b> / <b>Nein</b> — Enterhaken werfen?</td></tr>
+  <tr><td>F: Entervorbereitung</td><td>Für verhakte Schiffe: die Besatzung auf <b>Enterkommando (Angriff)</b>, <b>Enterkommando (Abwehr)</b> und <b>Oberdeck-Trupp</b> verteilen, das <b>Angriffsziel</b> wählen, dann <span class="btn">Bestätigen</span>.</td></tr>
+  <tr><td>G: Beschuss</td><td>Für jede Breitseite, die feuern kann, öffnet sich eine <b>Beschussvorschau</b>. Siehe Abschnitt 5.</td></tr>
+  <tr><td>H: Nahkampf</td><td>Wird automatisch abgewickelt.</td></tr>
+  <tr><td>I: Nachladen</td><td>Bei leeren Breitseiten <span class="btn">Laden</span> ankreuzen und die Munition wählen; bei geladenen die <b>Nächste Munition</b> wählen. Dann <span class="btn">Bestätigen</span>.</td></tr>
+  <tr><td>J: Vollzeug</td><td>Für jedes Schiff Gefechtssegel oder Vollzeug wählen, dann <span class="btn">Bestätigen</span>. Unter Vollzeug verdoppelt sich der Takelageschaden bei Treffern.</td></tr>
+</table>
+<p>Nach J beginnt mit <span class="btn">Nächste Phase</span> der nächste Zug. (<span class="btn">Zug beenden</span> springt sofort zum nächsten Zug und überspringt die restlichen Phasen; normalerweise <span class="btn">Nächste Phase</span> verwenden.)</p>
+
+<h2>4. Bewegung planen (Phase C)</h2>
+<ol>
+  <li>Wähle eines deiner Schiffe (Klick auf der Karte oder im linken Bereich).</li>
+  <li>Gib die Bewegung mit dem Ziffernblock rechts oder mit den Zifferntasten / dem Nummernblock ein:
+    <table>
+      <tr><th>Taste</th><th>Bedeutung</th></tr>
+      <tr><td><kbd>5</kbd></td><td>1 Feld vorwärts.</td></tr>
+      <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>In diese Richtung wenden (8 = Nord, 9 = Nordost, 3 = Südost, 2 = Süd, 1 = Südwest, 7 = Nordwest). Nur um eine Feldseite (eine Richtung neben dem aktuellen Kurs), höchstens einmal pro Feld. Eine Wende kostet 1 Bewegungspunkt.</td></tr>
+      <tr><td><kbd>4</kbd></td><td>Zurück (kostet 1 Bewegungspunkt; das Schiff bleibt stehen).</td></tr>
+      <tr><td colspan="2">Das Treiben erfolgt automatisch: Ein Schiff, dessen Bugfeld sich zweimal hintereinander nicht ändert, treibt mit dem Wind.</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Halt (in diesem Schritt nicht bewegen).</td></tr>
+      <tr><td><span class="btn">CLR</span> / <kbd>C</kbd></td><td>Den Plan des gewählten Schiffes löschen.</td></tr>
+      <tr><td><span class="btn">Bestätigen (Enter)</span> / <kbd>Enter</kbd></td><td>Den Plan bestätigen (ein grünes ✓ erscheint). Vor dem Ausführen mit CLR löschen und neu eingeben.</td></tr>
+    </table></li>
+  <li>Die Felder, die das gewählte Schiff in diesem Zug erreichen kann, werden eingefärbt (eigene blau, feindliche orange); kurze Linien zeigen, in welche Richtungen es dort zeigen kann.</li>
+  <li>Der geplante Kurs wird als gelbe gestrichelte Linie mit einem blassen Schiff am Ende gezeigt. Die Pläne des Gegners sind verborgen.</li>
+  <li>Befehle zusammen mit dem Plan: <span class="btn">Vollzeug ON</span> / <span class="btn">Vollzeug OFF</span>, <span class="btn">Ankern</span> / <span class="btn">Anker lichten</span> / <span class="btn">Ankertau gekappt</span>, <span class="btn">Entern</span> / <span class="btn">Lösen</span>.</li>
+  <li>Sind alle eigenen Schiffe bestätigt, drücke <span class="btn">▶ Pläne ausführen</span>. Alle Schiffe fahren gleichzeitig. Danach <span class="btn">Nächste Phase</span>.</li>
+</ol>
+<div class="note">Ein verhaktes Schiff kann nicht geplant werden, ein ankerndes Schiff fährt nicht. In ein Feld mit einem anderen Schiff kann man nicht einfahren; das Schiff hält davor an.</div>
+
+<h2>5. Beschuss (Phase G)</h2>
+<p>Das Ziel wird automatisch gewählt (der nächste Gegner im Schussfeld der Breitseite), und es wird die in dieser Breitseite geladene Munition verwendet. Die <b>Beschussvorschau</b> zeigt Entfernung, Modifikatoren und Treffertabelle.</p>
+<ul>
+  <li>Wähle das Ziel: <span class="btn">Rumpf</span> oder <span class="btn">Segel</span>. Manchmal ist eines gesperrt: im Nahkampf oder mit Kartätschen nur Rumpf; mit Kettenkugeln oder Rundkugeln ab 6 Feldern nur Segel.</li>
+  <li><span class="btn">Feuern</span> feuert; <span class="btn">Abbrechen</span> hält diese Breitseite zurück.</li>
+  <li>Es wird gewürfelt und das <b>Beschussergebnis</b> erscheint; drücke <span class="btn">Weiter</span>.</li>
+  <li>Bei einer leeren Breitseite erscheint nur <span class="btn">Überspringen</span>.</li>
+</ul>
+
+<h2>6. Anzeigehilfen</h2>
+<ul>
+  <li><span class="btn">Schussfelder: OFF</span> → ON zeigt die Schussfelder des gewählten Schiffes.</li>
+  <li><span class="btn">Angriffsbereich: OFF</span> → ON zeigt die Felder, die das gewählte Schiff treffen kann.</li>
+  <li>Zoom mit <span class="btn">−</span> / <span class="btn">＋</span>.</li>
+</ul>
+
+<h2>7. KI gegen KI zusehen</h2>
+<p>In den Modi „AI gegen AI“ hat die untere Leiste <span class="btn">Auto: OFF</span> (drücken, um die Phasen automatisch ablaufen zu lassen; erneut drücken zum Anhalten) und <span class="btn">Nächste Phase</span> (eine Phase weiter).</p>
+
+<h2>8. Speichern und fortsetzen</h2>
+<ul>
+  <li><span class="btn">💾 Speichern</span> lädt das Spiel als Datei herunter (<code>wsm_save_T…json</code>).</li>
+  <li>Fortsetzen: im Szenario-Bildschirm unter <span class="btn">💾 Spielstand fortsetzen</span> die Datei wählen und <span class="btn">Fortsetzen</span> drücken.</li>
+</ul>
+<p class="back"><a href="home-6f3c9a82.html">← Zurück zum Eingang</a> · <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=de">Spielen</a></p>
+</div>
+
+<!-- ===================== Français ===================== -->
+<div data-lang="fr">
+<p>Mode d'emploi du logiciel : les écrans et les commandes de cette version pour navigateur. Ce n'est pas un livret de règles. (Traduction faite par l'IA.)</p>
+<div class="note">Vous commandez le camp affiché comme <b>Votre flotte</b> ; l'IA commande la <b>Flotte ennemie</b>. Le jeu applique les règles (dés, dégâts, vent) pour vous — votre rôle est de donner les ordres de mouvement et de répondre aux fenêtres de dialogue.</div>
+
+<h2>1. Commencer une partie</h2>
+<ol>
+  <li>Choisissez la langue avec les boutons <b>🌐</b> en haut de l'écran des scénarios (日本語 / English / Deutsch / Français / Español). L'écran de bataille utilise cette langue, et le choix est mémorisé.</li>
+  <li>Choisissez le <b>Mode de jeu</b> :
+    <ul>
+      <li><b>Humain contre IA</b> — vous jouez.</li>
+      <li><b>IA contre IA pas à pas</b> — l'IA joue les deux camps ; vous avancez phase par phase.</li>
+      <li><b>IA contre IA observation auto</b> — l'IA joue les deux camps et la partie avance seule.</li>
+    </ul></li>
+  <li>Dans le <b>scénario</b> voulu, appuyez sur <span class="btn">Commandement : …</span> pour le camp que vous commanderez. L'autre camp est joué par l'IA.</li>
+  <li>Pour continuer une partie sauvegardée : sous <span class="btn">💾 Reprendre la sauvegarde</span>, choisissez le fichier, puis appuyez sur <span class="btn">Continuer</span>.</li>
+</ol>
+
+<h2>2. L'écran</h2>
+<table>
+  <tr><th>Zone</th><th>Ce qu'elle montre / fait</th></tr>
+  <tr><td>Barre du haut</td><td>Les phases du tour (A–J, la phase en cours est allumée).</td></tr>
+  <tr><td>Panneau de gauche</td><td><b>Votre flotte</b> et <b>Flotte ennemie</b> : nom, canons, type, qualité de l'équipage, coque et voiles. ★ marque le navire amiral. Cliquez sur un navire pour le sélectionner.</td></tr>
+  <tr><td>Carte</td><td>Cliquez sur un navire pour le sélectionner. Survolez un hexagone pour voir son numéro et sa profondeur (barre du bas).</td></tr>
+  <tr><td>Panneau de droite</td><td><b>Navire sélectionné</b> (tous les détails), <b>Ordre de mouvement</b> (pavé et boutons d'ordre, seulement en phase C), <span class="btn">Phase suivante</span> et <span class="btn">Fin du tour</span> en dessous, et le <b>Journal des actions</b>.</td></tr>
+  <tr><td>Barre du bas</td><td>Messages, la barre de force des deux camps, <span class="btn">Arcs : OFF</span>, <span class="btn">Portée d'attaque : OFF</span>, le vent (direction / force et numéro de changement), le zoom (<span class="btn">−</span> <span class="btn">＋</span>), <span class="btn">💾 Sauvegarder</span> et <span class="btn">← Retour à la préparation</span>.</td></tr>
+</table>
+
+<h2>3. Jouer un tour</h2>
+<p>Appuyez sur <span class="btn">Phase suivante</span> pour passer à la phase suivante. Chaque phase est résolue automatiquement ; quand vous avez une décision à prendre, une fenêtre s'ouvre.</p>
+<table>
+  <tr><th>Phase</th><th>Ce que vous faites</th></tr>
+  <tr><td>A : Vent</td><td>Vérifié automatiquement au début de chaque tour à partir du tour 2 (pas de test au tour 1).</td></tr>
+  <tr><td>B : Dégagement</td><td>Pour un navire emmêlé : <b>Oui</b> / <b>Non</b> — tenter de se dégager ?</td></tr>
+  <tr><td>C : Notation du mouvement</td><td>Donnez l'ordre de mouvement de chacun de vos navires, puis <span class="btn">▶ Exécuter les ordres</span>. Voir la section 4.</td></tr>
+  <tr><td>E : Grappin</td><td>À côté d'un navire ennemi : <b>Oui</b> / <b>Non</b> — lancer les grappins ?</td></tr>
+  <tr><td>F : Préparation à l'abordage</td><td>Pour les navires agrippés : répartissez l'équipage entre <b>Groupe d'abordage (attaque)</b>, <b>Groupe d'abordage (défense)</b> et <b>Groupe du pont supérieur</b>, choisissez la <b>Cible de l'attaque</b>, puis <span class="btn">Confirmer</span>.</td></tr>
+  <tr><td>G : Tir</td><td>Pour chaque bordée qui peut tirer, un <b>Aperçu du tir</b> s'ouvre. Voir la section 5.</td></tr>
+  <tr><td>H : Mêlée</td><td>Résolue automatiquement.</td></tr>
+  <tr><td>I : Rechargement</td><td>Cochez <span class="btn">Charger</span> pour les bordées vides et choisissez le type de projectile ; pour les bordées chargées, choisissez le <b>Projectile suivant</b>. Puis <span class="btn">Confirmer</span>.</td></tr>
+  <tr><td>J : Toutes voiles</td><td>Choisissez voiles de combat ou toutes voiles pour chaque navire, puis <span class="btn">Confirmer</span>. Toutes voiles dehors, les dégâts au gréement dus aux coups sont doublés.</td></tr>
+</table>
+<p>Après J, <span class="btn">Phase suivante</span> commence le tour suivant. (<span class="btn">Fin du tour</span> passe directement au tour suivant et saute les phases restantes ; utilisez normalement <span class="btn">Phase suivante</span>.)</p>
+
+<h2>4. Donner les ordres de mouvement (phase C)</h2>
+<ol>
+  <li>Sélectionnez un de vos navires (cliquez dessus sur la carte ou dans le panneau de gauche).</li>
+  <li>Saisissez les mouvements avec le pavé à droite, ou avec les touches numériques / le pavé numérique :
+    <table>
+      <tr><th>Touche</th><th>Signification</th></tr>
+      <tr><td><kbd>5</kbd></td><td>Avancer d'1 hexagone.</td></tr>
+      <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Virer pour faire face à cette direction (8 = nord, 9 = nord-est, 3 = sud-est, 2 = sud, 1 = sud-ouest, 7 = nord-ouest). Un seul côté d'hexagone à la fois (une direction voisine du cap actuel), au plus un virage par hexagone. Un virage coûte 1 point de mouvement.</td></tr>
+      <tr><td><kbd>4</kbd></td><td>Reculer (coûte 1 point de mouvement ; le navire reste sur place).</td></tr>
+      <tr><td colspan="2">La dérive est automatique : un navire dont l'hexagone de proue n'a pas changé pendant deux mouvements de suite dérive avec le vent.</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Stop (rester sur place pour ce pas).</td></tr>
+      <tr><td><span class="btn">CLR</span> / <kbd>C</kbd></td><td>Effacer l'ordre du navire sélectionné.</td></tr>
+      <tr><td><span class="btn">Confirmer (Entrée)</span> / <kbd>Entrée</kbd></td><td>Confirmer l'ordre (un ✓ vert apparaît). Pour le modifier avant l'exécution, appuyez sur CLR et saisissez-le à nouveau.</td></tr>
+    </table></li>
+  <li>Les hexagones que le navire sélectionné peut atteindre ce tour sont ombrés (bleu pour les vôtres, orange pour ceux de l'ennemi), avec de petits traits montrant les directions qu'il peut y prendre.</li>
+  <li>La route ordonnée est tracée en pointillés jaunes, avec un navire pâle au bout. Les ordres de l'ennemi sont cachés.</li>
+  <li>Ordres donnés avec le mouvement : <span class="btn">Toutes voiles ON</span> / <span class="btn">Toutes voiles OFF</span>, <span class="btn">Ancre</span> / <span class="btn">Lever l'ancre</span> / <span class="btn">Câble d'ancre coupé</span>, <span class="btn">Grappin</span> / <span class="btn">Larguer les grappins</span>.</li>
+  <li>Quand tous vos navires sont confirmés, appuyez sur <span class="btn">▶ Exécuter les ordres</span>. Tous les navires bougent en même temps. Puis appuyez sur <span class="btn">Phase suivante</span>.</li>
+</ol>
+<div class="note">Un navire agrippé ne peut pas recevoir d'ordre, et un navire au mouillage ne bouge pas. Un navire ne peut pas entrer dans un hexagone occupé par un autre navire ; il s'arrête avant.</div>
+
+<h2>5. Tir (phase G)</h2>
+<p>La cible est choisie automatiquement (l'ennemi le plus proche dans l'arc de chaque bordée) et le projectile chargé dans cette bordée est utilisé. La fenêtre <b>Aperçu du tir</b> montre la portée, les modificateurs et la table de tir.</p>
+<ul>
+  <li>Choisissez ce que vous visez : <span class="btn">Coque</span> ou <span class="btn">Voiles</span>. Parfois l'un des deux est bloqué : en mêlée ou à la mitraille, coque seulement ; au boulet ramé, ou au boulet rond à 6 hexagones ou plus, voiles seulement.</li>
+  <li><span class="btn">Tir</span> fait feu ; <span class="btn">Annuler</span> retient cette bordée.</li>
+  <li>Le dé est lancé et le <b>Résultat du tir</b> s'affiche ; appuyez sur <span class="btn">Suivant</span>.</li>
+  <li>Une bordée vide n'affiche que <span class="btn">Passer</span>.</li>
+</ul>
+
+<h2>6. Aides à l'affichage</h2>
+<ul>
+  <li><span class="btn">Arcs : OFF</span> → ON montre les arcs de tir du navire sélectionné.</li>
+  <li><span class="btn">Portée d'attaque : OFF</span> → ON montre les hexagones que le navire sélectionné peut toucher.</li>
+  <li>Zoom avec <span class="btn">−</span> / <span class="btn">＋</span>.</li>
+</ul>
+
+<h2>7. Regarder IA contre IA</h2>
+<p>Dans les modes IA contre IA, la barre du bas a <span class="btn">Auto : OFF</span> (appuyez pour faire avancer les phases automatiquement ; appuyez encore pour arrêter) et <span class="btn">Phase suivante</span> (avancer d'une phase).</p>
+
+<h2>8. Sauvegarder et reprendre</h2>
+<ul>
+  <li><span class="btn">💾 Sauvegarder</span> télécharge la partie dans un fichier (<code>wsm_save_T…json</code>).</li>
+  <li>Pour continuer : sur l'écran des scénarios, choisissez le fichier sous <span class="btn">💾 Reprendre la sauvegarde</span> et appuyez sur <span class="btn">Continuer</span>.</li>
+</ul>
+<p class="back"><a href="home-6f3c9a82.html">← Retour à l'entrée</a> · <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=fr">Jouer</a></p>
+</div>
+
+<!-- ===================== Español ===================== -->
+<div data-lang="es">
+<p>Cómo usar el programa: las pantallas y los controles de esta versión para navegador. No es un reglamento. (Traducción hecha por la IA.)</p>
+<div class="note">Tú mandas el bando que aparece como <b>Tu flota</b>; la IA manda la <b>Flota enemiga</b>. El juego aplica las reglas (dados, daños, viento) por ti; tu tarea es dar las órdenes de movimiento y responder a las ventanas de diálogo.</div>
+
+<h2>1. Empezar una partida</h2>
+<ol>
+  <li>Elige el idioma con los botones <b>🌐</b> de la parte superior de la pantalla de escenarios (日本語 / English / Deutsch / Français / Español). La pantalla de batalla usa ese idioma, y la elección se recuerda.</li>
+  <li>Elige el <b>Modo de juego</b>:
+    <ul>
+      <li><b>Humano contra IA</b>: juegas tú.</li>
+      <li><b>IA contra IA paso a paso</b>: la IA juega ambos bandos; tú avanzas fase a fase.</li>
+      <li><b>IA contra IA observación automática</b>: la IA juega ambos bandos y la partida avanza sola.</li>
+    </ul></li>
+  <li>En el <b>escenario</b> que quieras, pulsa <span class="btn">Mando: …</span> para el bando que vas a mandar. El otro bando lo juega la IA.</li>
+  <li>Para continuar una partida guardada: en <span class="btn">💾 Continuar partida guardada</span> elige el archivo y pulsa <span class="btn">Continuar</span>.</li>
+</ol>
+
+<h2>2. La pantalla</h2>
+<table>
+  <tr><th>Zona</th><th>Qué muestra / hace</th></tr>
+  <tr><td>Barra superior</td><td>Las fases del turno (A–J; la actual está encendida).</td></tr>
+  <tr><td>Panel izquierdo</td><td><b>Tu flota</b> y <b>Flota enemiga</b>: nombre, cañones, tipo, calidad de la tripulación, casco y velas. ★ marca el buque insignia. Haz clic en un barco para seleccionarlo.</td></tr>
+  <tr><td>Mapa</td><td>Haz clic en un barco para seleccionarlo. Pasa el ratón sobre un hexágono para ver su número y profundidad (barra inferior).</td></tr>
+  <tr><td>Panel derecho</td><td><b>Barco seleccionado</b> (todos los detalles), <b>Orden de movimiento</b> (teclado y botones de órdenes, solo en la fase C), <span class="btn">Siguiente fase</span> y <span class="btn">Fin del turno</span> debajo, y el <b>Registro de acciones</b>.</td></tr>
+  <tr><td>Barra inferior</td><td>Mensajes, la barra de fuerza de ambos bandos, <span class="btn">Arcos: OFF</span>, <span class="btn">Alcance de ataque: OFF</span>, el viento (dirección / fuerza y número de cambio), el zoom (<span class="btn">−</span> <span class="btn">＋</span>), <span class="btn">💾 Guardar</span> y <span class="btn">← Volver a la preparación</span>.</td></tr>
+</table>
+
+<h2>3. Jugar un turno</h2>
+<p>Pulsa <span class="btn">Siguiente fase</span> para pasar a la fase siguiente. Cada fase se resuelve automáticamente; cuando tienes que decidir algo, se abre una ventana.</p>
+<table>
+  <tr><th>Fase</th><th>Qué haces</th></tr>
+  <tr><td>A: Viento</td><td>Se comprueba automáticamente al principio de cada turno desde el turno 2 (no hay prueba en el turno 1).</td></tr>
+  <tr><td>B: Desenganche</td><td>Para un barco enredado: <b>Sí</b> / <b>No</b>, ¿intentar soltarse?</td></tr>
+  <tr><td>C: Notación del movimiento</td><td>Da la orden de movimiento de cada uno de tus barcos y luego <span class="btn">▶ Ejecutar órdenes</span>. Ver la sección 4.</td></tr>
+  <tr><td>E: Garfios</td><td>Junto a un barco enemigo: <b>Sí</b> / <b>No</b>, ¿lanzar los garfios?</td></tr>
+  <tr><td>F: Preparación del abordaje</td><td>Para los barcos enganchados: reparte la tripulación entre <b>Grupo de abordaje (ataque)</b>, <b>Grupo de abordaje (defensa)</b> y <b>Grupo de la cubierta superior</b>, elige el <b>Objetivo del ataque</b> y pulsa <span class="btn">Confirmar</span>.</td></tr>
+  <tr><td>G: Fuego</td><td>Para cada andanada que puede disparar se abre una <b>Vista previa del fuego</b>. Ver la sección 5.</td></tr>
+  <tr><td>H: Cuerpo a cuerpo</td><td>Se resuelve automáticamente.</td></tr>
+  <tr><td>I: Recarga</td><td>Marca <span class="btn">Cargar</span> en las andanadas vacías y elige el tipo de munición; en las andanadas cargadas elige la <b>Siguiente munición</b>. Luego <span class="btn">Confirmar</span>.</td></tr>
+  <tr><td>J: Todo el trapo</td><td>Elige velas de combate o todo el trapo para cada barco y pulsa <span class="btn">Confirmar</span>. Con todo el trapo, los daños al aparejo por impactos se duplican.</td></tr>
+</table>
+<p>Tras la J, <span class="btn">Siguiente fase</span> empieza el turno siguiente. (<span class="btn">Fin del turno</span> salta directamente al turno siguiente y se salta las fases que quedan; normalmente usa <span class="btn">Siguiente fase</span>.)</p>
+
+<h2>4. Dar órdenes de movimiento (fase C)</h2>
+<ol>
+  <li>Selecciona uno de tus barcos (haz clic en él en el mapa o en el panel izquierdo).</li>
+  <li>Introduce los movimientos con el teclado de la derecha, o con las teclas numéricas / el teclado numérico:
+    <table>
+      <tr><th>Tecla</th><th>Significado</th></tr>
+      <tr><td><kbd>5</kbd></td><td>Avanzar 1 hexágono.</td></tr>
+      <tr><td><kbd>7</kbd> <kbd>8</kbd> <kbd>9</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Virar para encarar esa dirección (8 = norte, 9 = noreste, 3 = sureste, 2 = sur, 1 = suroeste, 7 = noroeste). Solo un lado de hexágono cada vez (una dirección vecina al rumbo actual), como máximo un giro por hexágono. Un giro cuesta 1 punto de movimiento.</td></tr>
+      <tr><td><kbd>4</kbd></td><td>Retroceder (cuesta 1 punto de movimiento; el barco se queda).</td></tr>
+      <tr><td colspan="2">La deriva es automática: un barco cuyo hexágono de proa no ha cambiado en dos movimientos seguidos deriva con el viento.</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Parar (quedarse en este paso).</td></tr>
+      <tr><td><span class="btn">CLR</span> / <kbd>C</kbd></td><td>Borrar la orden del barco seleccionado.</td></tr>
+      <tr><td><span class="btn">Confirmar (Intro)</span> / <kbd>Intro</kbd></td><td>Confirmar la orden (aparece un ✓ verde). Para cambiarla antes de ejecutarla, pulsa CLR e introdúcela de nuevo.</td></tr>
+    </table></li>
+  <li>Los hexágonos a los que el barco seleccionado puede llegar este turno aparecen sombreados (azul los tuyos, naranja los del enemigo), con rayitas que muestran las direcciones que puede tomar allí.</li>
+  <li>El rumbo ordenado se dibuja con una línea discontinua amarilla y un barco tenue al final. Las órdenes del enemigo están ocultas.</li>
+  <li>Órdenes que se dan con el movimiento: <span class="btn">Todo el trapo ON</span> / <span class="btn">Todo el trapo OFF</span>, <span class="btn">Ancla</span> / <span class="btn">Levar anclas</span> / <span class="btn">Cable del ancla cortado</span>, <span class="btn">Garfio</span> / <span class="btn">Soltar los garfios</span>.</li>
+  <li>Cuando todos tus barcos estén confirmados, pulsa <span class="btn">▶ Ejecutar órdenes</span>. Todos los barcos se mueven a la vez. Luego pulsa <span class="btn">Siguiente fase</span>.</li>
+</ol>
+<div class="note">Un barco enganchado no puede recibir órdenes, y un barco fondeado no se mueve. Un barco no puede entrar en un hexágono ocupado por otro barco; se detiene antes.</div>
+
+<h2>5. Fuego (fase G)</h2>
+<p>El objetivo se elige automáticamente (el enemigo más cercano en el arco de cada andanada) y se usa la munición cargada en esa andanada. La ventana <b>Vista previa del fuego</b> muestra el alcance, los modificadores y la tabla de impactos.</p>
+<ul>
+  <li>Elige a qué apuntar: <span class="btn">Casco</span> o <span class="btn">Velas</span>. A veces uno está bloqueado: en cuerpo a cuerpo o con metralla, solo casco; con palanqueta, o con bala rasa a 6 hexágonos o más, solo velas.</li>
+  <li><span class="btn">Fuego</span> dispara; <span class="btn">Cancelar</span> retiene esta andanada.</li>
+  <li>Se tira el dado y se muestra el <b>Resultado del fuego</b>; pulsa <span class="btn">Siguiente</span>.</li>
+  <li>Una andanada vacía solo muestra <span class="btn">Saltar</span>.</li>
+</ul>
+
+<h2>6. Ayudas de visualización</h2>
+<ul>
+  <li><span class="btn">Arcos: OFF</span> → ON muestra los arcos de tiro del barco seleccionado.</li>
+  <li><span class="btn">Alcance de ataque: OFF</span> → ON muestra los hexágonos a los que puede impactar el barco seleccionado.</li>
+  <li>Zoom con <span class="btn">−</span> / <span class="btn">＋</span>.</li>
+</ul>
+
+<h2>7. Ver IA contra IA</h2>
+<p>En los modos IA contra IA, la barra inferior tiene <span class="btn">Auto: OFF</span> (púlsalo para que las fases avancen solas; púlsalo otra vez para parar) y <span class="btn">Siguiente fase</span> (avanzar una fase).</p>
+
+<h2>8. Guardar y continuar</h2>
+<ul>
+  <li><span class="btn">💾 Guardar</span> descarga la partida en un archivo (<code>wsm_save_T…json</code>).</li>
+  <li>Para continuar: en la pantalla de escenarios, elige el archivo en <span class="btn">💾 Continuar partida guardada</span> y pulsa <span class="btn">Continuar</span>.</li>
+</ul>
+<p class="back"><a href="home-6f3c9a82.html">← Volver a la entrada</a> · <a href="../帆船の戦い/sandbox-6f3c9a82.html?lang=es">Jugar</a></p>
+</div>
+
+</div>
+<script>
+// 言語の切り替え。ゲームと同じ記憶（wsimLang）を使う
+function setLang(l){
+  document.body.className = l;
+  document.documentElement.lang = l;
+  ['ja','en','de','fr','es'].forEach(k => document.getElementById('btn_' + k).classList.toggle('on', k === l));
+  try { localStorage.setItem('wsimLang', l); } catch(e){}
+}
+let initLang = 'en';
+let v = null;
+try { v = localStorage.getItem('wsimLang'); } catch(e){}
+const q = new URLSearchParams(location.search).get('lang');
+const OK = ['ja','en','de','fr','es'];
+if (OK.includes(q)) initLang = q;
+else if (OK.includes(v)) initLang = v;
+setLang(initLang);
+</script>
+</body>
+</html>

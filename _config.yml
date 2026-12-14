@@ -1,0 +1,6 @@
+# Keep the Dunbain campaign offline while the practice duel is public.
+exclude:
+  - "dunbain/campaign.html"
+  - "dunbain/scenario.html"
+  - "server"
+  - "帆船の戦い/wsm_online_server.cjs"

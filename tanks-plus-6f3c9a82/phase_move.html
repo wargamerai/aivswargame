@@ -1,0 +1,2688 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<script src="scenarios.js"></script>
+<style>
+body { background:#f5f5fa; color:#222; font-family:monospace; padding:8px; font-size:1em; }
+h3 { color:#1a5a8a; margin-bottom:6px; font-size:1.1em; }
+
+.section-label { color:#555; font-size:0.9em; margin:8px 0 4px; font-weight:bold; }
+.unit-cards { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px; }
+.card {
+  background:#e0e8f4; border:2px solid #99b; padding:4px 8px;
+  border-radius:4px; cursor:pointer; font-size:0.9em; transition:all 0.15s;
+}
+.card:hover { background:#c8d8f0; }
+.card.selected { border-color:#cc3311; background:#ffe8e0; }
+.card.moved { opacity:0.4; cursor:default; }
+.card.disabled { opacity:0.3; pointer-events:none; }
+.card .c-name { font-weight:bold; }
+.card .c-info { color:#666; font-size:0.85em; }
+
+#moveInfo {
+  background:#e8f0e8; border:1px solid #8a8; padding:6px;
+  margin:6px 0; border-radius:3px; font-size:0.95em; line-height:1.5;
+  min-height:24px;
+}
+
+#modeLabel {
+  display:inline-block; padding:2px 8px; border-radius:3px;
+  font-weight:bold; font-size:0.9em; margin-bottom:4px;
+}
+#modeLabel.moving { background:#2a7a2a; color:#fff; }
+#modeLabel.facing { background:#cc7700; color:#fff; }
+#modeLabel.idle { background:#999; color:#fff; }
+
+.controls { margin:8px 0; display:flex; flex-wrap:wrap; gap:4px; }
+button {
+  background:#dde4f0; color:#334; border:1px solid #99a;
+  padding:6px 12px; font-size:0.9em; cursor:pointer; border-radius:3px; font-weight:bold;
+}
+button:hover { background:#c8d4ee; }
+button:disabled { background:#e8e8e8; color:#999; cursor:default; }
+button.action { background:#2a7a2a; color:#fff; border-color:#1a5a1a; }
+button.action:hover { background:#3a9a3a; }
+button.danger { background:#cc3311; color:#fff; border-color:#aa2200; }
+
+#log {
+  background:#f0f0f0; border:1px solid #ccc; padding:6px;
+  height:150px; overflow-y:auto; font-size:0.85em; line-height:1.5; margin-top:8px; color:#333;
+}
+.hit-text { color:#c00; font-weight:bold; }
+.dmg-text { color:#c00; font-weight:bold; }
+
+/* 防御射撃オーバーレイ */
+#dfOverlay {
+  display:none; position:fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.6); z-index:100;
+  justify-content:center; align-items:center;
+}
+#dfBody {
+  background:#fff; border:3px solid #c33; border-radius:8px;
+  padding:16px; max-width:350px; width:90%; text-align:center; font-size:0.95em;
+}
+#dfBody .r-dice { color:#1a5a8a; font-size:1.1em; margin:4px 0; }
+#dfBody .r-hit { font-size:1.2em; font-weight:bold; margin:6px 0; }
+#dfBody .r-hit.hit { color:#c00; }
+#dfBody .r-hit.miss { color:#888; }
+#dfBody .r-dmg { color:#c00; font-size:1.3em; font-weight:bold; margin:4px 0; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+</head>
+<body>
+<h3 id="phTitle">移動フェーズ</h3>
+
+<div id="modeLabel" class="idle">待機</div>
+
+<div class="section-label">▼ ユニットを選択</div>
+<div id="unitCards" class="unit-cards"></div>
+
+<div id="moveInfo">ユニット選択</div>
+
+<div class="controls">
+  <button onclick="undoMove()" id="btnUndo" disabled title="直前の移動を取り消す">戻す</button>
+  <button onclick="stopMoving()" id="btnStopMove" disabled title="このユニットの移動をやめて向き指定へ進む">移動終了</button>
+  <button onclick="skipFacing()" id="btnSkipFace" disabled title="現在の向きのまま確定する">向き変更なし</button>
+  <button onclick="confirmUnit()" id="btnConfirm" class="action" disabled title="向きを決定してこのユニットの行動を完了する">確定</button>
+  <button onclick="donePhase()" class="danger" title="全ユニットの移動フェーズを終了する">フェーズ終了</button>
+</div>
+
+<div id="log"></div>
+
+<!-- 防御射撃結果オーバーレイ -->
+<div id="dfOverlay">
+  <div id="dfBody"></div>
+</div>
+
+<script>
+let state = null;
+let phase = '';
+let activeSide = '';
+let selectedIdx = -1;
+let moveMode = 'idle'; // 'idle' | 'moving' | 'facing'
+let isAI = false;
+let autoPlay = false;
+let moveHistory = []; // { col, row, dir, mp } の配列
+let dfHistory = [];   // 防御射撃履歴（Undoできない位置を記録）
+let dfFirers = {};    // このフェーズで防御射撃した敵ユニットIDX
+// 防御射撃ステップ管理
+let dfQueue = [];      // 射撃可能な敵 [{idx,unit,db,dist,ft}]
+let dfCurrentIdx = 0;  // 現在処理中のキューインデックス
+let dfMovingUnit = null;
+let dfMovingIdx = -1;
+let dfResult = 'none'; // 最終結果
+
+const DIR_LABELS = ['東','北東','北西','西','南西','南東'];
+
+function log(text) {
+  const el = document.getElementById('log');
+  el.innerHTML += `<div>${text}</div>`;
+  el.scrollTop = el.scrollHeight;
+  parent.postMessage({ type:'GAME_LOG', text:text }, '*');
+}
+
+function roll() { return Math.floor(Math.random() * 6) + 1; }
+
+function init(stateData) {
+  const params = new URLSearchParams(window.location.search);
+  phase = params.get('phase') || 'mv1';
+
+  if (stateData && stateData.units) {
+    state = stateData;
+    console.log('[phase_move] INIT_STATEからstate受信', state.units.length, 'units');
+  } else {
+    const raw = localStorage.getItem('tanksState');
+    if (!raw) { log('状態なし — 親からのINIT_STATE待ち'); return; }
+    state = JSON.parse(raw);
+  }
+
+  initPhase();
+}
+
+function initPhase() {
+  // 移動する側を決定
+  if (phase.endsWith('1')) {
+    activeSide = state.firstPlayer;
+  } else {
+    activeSide = state.firstPlayer === state.side1 ? state.side2 : state.side1;
+  }
+
+  const nc = NATION_COLORS[activeSide];
+  document.getElementById('phTitle').textContent =
+    `移動フェーズ — ${nc ? nc.label : activeSide}`;
+
+  // 移動力を初期化
+  for (const u of state.units) {
+    if (u.side !== activeSide) continue;
+    if (u.status === 'destroyed') continue;
+    const db = UNIT_DB[u.name];
+    if (!db) continue;
+    if (u.fired) { u.remainMove = 0; continue; }
+    if (u.status === 'immobilized') { u.remainMove = 0; continue; }
+    u.remainMove = db.move;
+    u.moved = false;
+  }
+
+  log(`=== ${document.getElementById('phTitle').textContent} ===`);
+  renderCards();
+  updateUI();
+
+  if (isAI) {
+    document.getElementById('phTitle').textContent += '（AI思考中…）';
+    loadScenarioAI(function() {
+      setTimeout(aiMovePhase, 800);
+    });
+  }
+}
+
+// ===== シナリオAI動的ロード =====
+// シナリオAIがbase関数を呼べるよう保存
+var _baseAiDoMovement = aiDoMovement;
+
+function loadScenarioAI(callback) {
+  if (window._scenarioAILoaded === state.scenarioId) { callback(); return; }
+  var script = document.createElement('script');
+  script.src = 'ai_' + state.scenarioId + '.js';
+  script.onload = function() {
+    window._scenarioAILoaded = state.scenarioId;
+    console.log('[phase_move] Scenario AI loaded: ' + state.scenarioId);
+    callback();
+  };
+  script.onerror = function() {
+    console.warn('[phase_move] Scenario AI not found: ' + state.scenarioId + ', using defaults');
+    callback();
+  };
+  document.head.appendChild(script);
+}
+
+// ===== カード表示 =====
+function renderCards() {
+  const el = document.getElementById('unitCards');
+  el.innerHTML = '';
+  state.units.forEach((u, i) => {
+    if (u.side !== activeSide) return;
+    if (u.status === 'destroyed') return;
+    const db = UNIT_DB[u.name];
+    if (!db) return;
+
+    const card = document.createElement('div');
+    card.className = 'card' +
+      (i === selectedIdx ? ' selected' : '') +
+      (u.moved ? ' moved' : '') +
+      (u.fired || u.status === 'immobilized' ? ' disabled' : '');
+
+    const mp = u.remainMove !== undefined ? u.remainMove : db.move;
+    const unplaced = u.col < 1 ? ' <span style="color:#0c0;font-size:0.8em">[未配置]</span>' : '';
+    card.innerHTML = `<span class="c-name">${u.name}</span>
+      <span class="c-info"> MP:${mp} ${db.type==='atgun'?'(砲)':''}${unplaced}</span>`;
+
+    card.onclick = () => selectUnit(i);
+    el.appendChild(card);
+  });
+}
+
+function sendMovePath() {
+  // 移動経路をhubに送信（描画用）
+  if (selectedIdx < 0) {
+    parent.postMessage({ type:'MOVE_PATH', path:null }, '*');
+    return;
+  }
+  const u = state.units[selectedIdx];
+  const path = moveHistory.map(h => ({ col:h.col, row:h.row, mp:h.mp }));
+  path.push({ col:u.col, row:u.row, mp:u.remainMove });
+  parent.postMessage({ type:'MOVE_PATH', path:path }, '*');
+}
+
+function selectUnit(idx) {
+  if (selectedIdx >= 0 && selectedIdx !== idx) {
+    if (moveHistory.length > 0) confirmUnit();
+  }
+
+  const u = state.units[idx];
+  if (!u || u.side !== activeSide || u.status === 'destroyed') return;
+  if (u.fired || u.status === 'immobilized' || u.moved) return;
+
+  selectedIdx = idx;
+  moveHistory = [];
+  dfHistory = [];
+
+  const db = UNIT_DB[u.name];
+  if (u.col < 1) {
+    // 未配置ユニット → 配置モード
+    moveMode = 'placing';
+  } else if (db.type === 'atgun') {
+    // 対戦車砲は向き変更のみ
+    moveMode = 'facing';
+  } else {
+    moveMode = 'moving';
+  }
+
+  renderCards();
+  updateUI();
+  sendMovePath();
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:idx }, '*');
+}
+
+function updateUI() {
+  const modeEl = document.getElementById('modeLabel');
+  modeEl.className = moveMode;
+
+  if (moveMode === 'idle') modeEl.textContent = '待機 — ユニットを選択してください';
+  else if (moveMode === 'placing') modeEl.textContent = '配置 — マップ端のヘクスをクリックして配置';
+  else if (moveMode === 'moving') modeEl.textContent = '移動中 — 隣接ヘクスをクリックで移動 ／「移動終了」で向き指定へ';
+  else if (moveMode === 'facing') modeEl.textContent = '向き指定 — 隣接ヘクスをクリックで方向変更 ／「確定」で行動完了';
+
+  const infoEl = document.getElementById('moveInfo');
+  if (selectedIdx < 0) {
+    infoEl.textContent = 'ユニット選択';
+  } else {
+    const u = state.units[selectedIdx];
+    const db = UNIT_DB[u.name];
+    const dir = u.dir !== undefined ? DIR_LABELS[u.dir] : '-';
+    infoEl.innerHTML = `<b>${u.name}</b> | 残りMP: <b style="color:${u.remainMove>0?'#2a7a2a':'#c00'}">${u.remainMove}</b> | 向き: ${dir} | 位置: (${u.col},${u.row})`;
+  }
+
+  document.getElementById('btnUndo').disabled = (moveHistory.length === 0);
+  document.getElementById('btnStopMove').disabled = (selectedIdx < 0 || moveMode !== 'moving');
+  document.getElementById('btnSkipFace').disabled = (moveMode !== 'facing');
+  document.getElementById('btnConfirm').disabled = (selectedIdx < 0 || moveMode === 'moving' || moveMode === 'placing');
+}
+
+// ===== マップクリック処理 =====
+function handleMapSelect(col, row, side, unitIdx) {
+  if (moveMode === 'idle') {
+    // ユニット選択
+    if (unitIdx >= 0) selectUnit(unitIdx);
+    return;
+  }
+
+  if (moveMode === 'placing') {
+    handlePlacement(col, row);
+    return;
+  }
+
+  if (moveMode === 'moving') {
+    handleMove(col, row);
+    return;
+  }
+
+  if (moveMode === 'facing') {
+    handleFacing(col, row);
+    return;
+  }
+}
+
+// ===== 視認チェック =====
+// 移動/配置のたびに双方向で隠匿ユニットの視認判定
+function checkSpotting(movedUnit) {
+  let revealed = false;
+
+  // 1) 移動した側から敵の隠匿ユニットを発見
+  for (const target of state.units) {
+    if (target.side === movedUnit.side || !target.hidden) continue;
+    if (target.status === 'destroyed' || target.col < 1) continue;
+    const spotted = state.units.some(f =>
+      f.side === movedUnit.side && f.status !== 'destroyed' && f.col >= 1 &&
+      canSpot(f, target, state.terrain || {})
+    );
+    if (spotted) {
+      target.hidden = false;
+      log(`${target.name} を視認！`);
+      revealed = true;
+    }
+  }
+
+  // 2) 移動したユニット自身が隠匿なら、敵から視認されるかチェック
+  if (movedUnit.hidden && movedUnit.col >= 1) {
+    const enemySide = movedUnit.side === state.side1 ? state.side2 : state.side1;
+    const spotted = state.units.some(f =>
+      f.side === enemySide && f.status !== 'destroyed' && f.col >= 1 &&
+      canSpot(f, movedUnit, state.terrain || {})
+    );
+    if (spotted) {
+      movedUnit.hidden = false;
+      log(`${movedUnit.name} が敵に視認された！`);
+      revealed = true;
+    }
+  }
+
+  if (revealed) {
+    parent.postMessage({ type:'STATE_UPDATE', units: state.units }, '*');
+  }
+}
+
+// ===== 配置処理 =====
+function handlePlacement(col, row) {
+  if (selectedIdx < 0) return;
+  const u = state.units[selectedIdx];
+  const db = UNIT_DB[u.name];
+  if (!db) return;
+
+  const maxCol = state.mapMaxCol || 25;
+  const maxRow = state.mapMaxRow || 16;
+  const edge = u.enterEdge;
+
+  // 進入辺の検証
+  if (edge === 'right' && col !== maxCol) { log('右端のヘクスを選択してください'); return; }
+  if (edge === 'left' && col !== 1) { log('左端のヘクスを選択してください'); return; }
+  if (edge === 'top' && row !== 1) { log('上端のヘクスを選択してください'); return; }
+  if (edge === 'bottom' && row !== maxRow) { log('下端のヘクスを選択してください'); return; }
+  if (edge === 'topRight' && (row !== 1 || col <= Math.floor(maxCol / 2))) { log('上端右半分のヘクスを選択してください'); return; }
+  // 進入行の範囲制限
+  if (u.enterHexRows && (row < u.enterHexRows[0] || row > u.enterHexRows[1])) {
+    log(`行${u.enterHexRows[0]}〜${u.enterHexRows[1]}の範囲で配置してください`); return;
+  }
+
+  // スタッキングチェック
+  if (!checkStacking(col, row, u)) {
+    log('スタック制限超過');
+    return;
+  }
+
+  // 地形コスト
+  const terrainCost = getTerrainCost(col, row, undefined, undefined, u.name);
+  if (u.remainMove < terrainCost) {
+    log(`MP不足（必要:${terrainCost}, 残り:${u.remainMove}）`);
+    return;
+  }
+
+  // 初期方向: 進入辺の反対側
+  let initDir = 0;
+  if (edge === 'right') initDir = 3;      // West
+  else if (edge === 'left') initDir = 0;   // East
+  else if (edge === 'top') initDir = 5;    // SE
+  else if (edge === 'bottom') initDir = 2; // NW
+
+  // 配置実行
+  u.col = col;
+  u.row = row;
+  u.dir = u.dir !== undefined && u.dir !== 0 ? u.dir : initDir;
+  u.remainMove -= terrainCost;
+  u.justEntered = true;  // 初回回頭無料フラグ
+
+  log(`${u.name}: (${col},${row})に配置 [コスト${terrainCost}, 残りMP:${u.remainMove}]`);
+
+  pushState();
+
+  // 配置先で隠匿敵ユニットの視認チェック
+  checkSpotting(u);
+
+  if (u.remainMove > 0 && db.type !== 'atgun') {
+    moveMode = 'moving';
+  } else {
+    moveMode = 'facing';
+  }
+
+  renderCards();
+  updateUI();
+  sendMovePath();
+}
+
+// ===== 移動処理 =====
+function handleMove(col, row) {
+  if (selectedIdx < 0) return;
+  const u = state.units[selectedIdx];
+  const db = UNIT_DB[u.name];
+
+  // 隣接ヘクスかチェック
+  const neighbors = getNeighbors(u.col, u.row);
+  const moveDir = neighbors.findIndex(n => n && n.col === col && n.row === row);
+  if (moveDir < 0) {
+    log('隣接ヘクスを選択');
+    return;
+  }
+
+  // 旋回コスト計算（侵入直後の初回は無料）
+  let rotateCost = 0;
+  if (db.type !== 'infantry' && !u.justEntered) {
+    rotateCost = getRotateCost(u.dir, moveDir);
+  }
+
+  // 地形コスト
+  const terrainCost = getTerrainCost(col, row, u.col, u.row, u.name);
+
+  // 後退判定: 移動方向が後方3方向（120°/180°/240°）
+  let backwardExtra = 0;
+  if (db.type !== 'infantry') {
+    const diff = ((moveDir - u.dir) % 6 + 6) % 6;
+    const absDiff = Math.min(diff, 6 - diff); // 最短角度差
+    if (absDiff >= 2) { // 120°以上 = 後方（diff 2,3,4）
+      backwardExtra = 1;
+    }
+  }
+
+  const totalCost = rotateCost + terrainCost + backwardExtra;
+
+  if (u.remainMove < totalCost) {
+    log(`MP不足（旋回${rotateCost}+地形${terrainCost}${backwardExtra?'+後退1':''}=${totalCost}, 残り${u.remainMove}）`);
+    return;
+  }
+
+  // スタックチェック
+  if (!checkStacking(col, row, u)) {
+    log('スタック制限超過');
+    return;
+  }
+
+  // 移動実行
+  moveHistory.push({ col:u.col, row:u.row, dir:u.dir, mp:u.remainMove });
+  u.col = col;
+  u.row = row;
+  // 戦車は移動方向に向きを更新（歩兵は向きなし）
+  if (db.type !== 'infantry') {
+    u.dir = moveDir;
+  }
+  u.remainMove -= totalCost;
+  if (u.justEntered) delete u.justEntered;
+
+  // 建物通過で支配更新（hub側へ通知）
+  if (state.terrain && state.terrain[`${col},${row}`] === 'building') {
+    parent.postMessage({ type:'BUILDING_CONTROL', side: u.side }, '*');
+  }
+
+  const costDetail = [];
+  if (rotateCost > 0) costDetail.push(`旋回${rotateCost}`);
+  costDetail.push(`地形${terrainCost}`);
+  if (backwardExtra > 0) costDetail.push('後退+1');
+  log(`${u.name}: (${col},${row})へ移動 MP-${totalCost} (${costDetail.join('+')})`);
+
+  pushState();
+  sendMovePath();
+
+  // 移動先で隠匿敵ユニットの視認チェック
+  checkSpotting(u);
+
+  renderCards();
+
+  // マップ脱出チェック（突破シナリオ）
+  if (checkMapExit(u)) return;
+
+  // 防御射撃判定（非同期ステップ実行）
+  startDefensiveFire(u, selectedIdx);
+  // 以降の処理はafterDefensiveFire()で継続
+}
+
+// ===== マップ脱出判定（突破シナリオ） =====
+function checkMapExit(u) {
+  const scId = state.scenarioId;
+  if (scId !== 'sc2' && scId !== 'sc3' && scId !== 'sc4' && scId !== 'sc8') return false;
+
+  const maxRow = state.mapMaxRow || 16;
+  let canExit = false;
+
+  // sc2: enterBottom → 上端(row=1)から脱出
+  if (scId === 'sc2' && u.enterEdge === 'bottom' && u.row === 1) canExit = true;
+  // sc3: enterTop → 下端(row=maxRow)から脱出
+  if (scId === 'sc3' && u.enterEdge === 'top' && u.row === maxRow) canExit = true;
+  // sc4: enterLeft → 右端(col=maxCol)から脱出
+  const maxCol = state.mapMaxCol || 25;
+  if (scId === 'sc4' && u.enterEdge === 'left' && u.col === maxCol) canExit = true;
+  // sc8: enterLeft → 右端(col=maxCol)から脱出（突破）
+  if (scId === 'sc8' && u.enterEdge === 'left' && u.col === maxCol) canExit = true;
+
+  if (!canExit) return false;
+
+  // 脱出処理
+  u.escaped = true;
+  u.status = 'escaped';
+  u.col = -99;
+  u.row = -99;
+  u.remainMove = 0;
+  u.moved = true;
+  log(`★ ${u.name} がマップから脱出！`);
+
+  moveMode = 'idle';
+  selectedIdx = -1;
+  moveHistory = [];
+  dfHistory = [];
+  pushState();
+  renderCards();
+  updateUI();
+  parent.postMessage({ type:'STATE_UPDATE', units: state.units }, '*');
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:null }, '*');
+  parent.postMessage({ type:'MOVE_PATH', path:null }, '*');
+  return true;
+}
+
+// ===== 向き指定 =====
+function handleFacing(col, row) {
+  if (selectedIdx < 0) return;
+  const u = state.units[selectedIdx];
+  const db = UNIT_DB[u.name];
+
+  if (db.type === 'infantry') {
+    // 歩兵は向きなし、そのまま確定
+    confirmUnit();
+    return;
+  }
+
+  // クリックした隣接ヘクスの方向を向く
+  const neighbors = getNeighbors(u.col, u.row);
+  const dir = neighbors.findIndex(n => n && n.col === col && n.row === row);
+  if (dir < 0) {
+    log('隣接ヘクスをクリックして向きを指定');
+    return;
+  }
+
+  // 旋回コストチェック（侵入直後の初回回頭は無料）
+  const rotateCost = u.justEntered ? 0 : getRotateCost(u.dir, dir);
+  if (rotateCost > u.remainMove) {
+    log(`MP不足で旋回できません（旋回コスト${rotateCost}, 残りMP${u.remainMove}）`);
+    return;
+  }
+  u.remainMove -= rotateCost;
+  if (u.justEntered) delete u.justEntered;
+
+  u.dir = dir;
+  log(`${u.name}: 向き → ${DIR_LABELS[dir]}（旋回コスト${rotateCost}, 残りMP${u.remainMove}）（確定ボタンで決定）`);
+  pushState();
+  updateUI();
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:selectedIdx }, '*');
+}
+
+function stopMoving() {
+  if (selectedIdx < 0 || moveMode !== 'moving') return;
+  const u = state.units[selectedIdx];
+  moveMode = 'facing';
+  log(`${u.name}: 移動終了 → 向きを指定してください（残りMP: ${u.remainMove}）`);
+  updateUI();
+}
+
+function skipFacing() {
+  if (selectedIdx < 0 || moveMode !== 'facing') return;
+  confirmUnit();
+}
+
+// ===== 旋回コスト =====
+function getRotateCost(currentDir, targetDir) {
+  const diff = ((targetDir - currentDir) % 6 + 6) % 6;
+  // 最短旋回: 0→0, 1→1, 2→2, 3→3, 4→2, 5→1
+  return Math.min(diff, 6 - diff);
+}
+
+// ===== 地形コスト =====
+function getTerrainCost(col, row, fromCol, fromRow, unitName) {
+  // 歩兵は全地形1MP（ルール9.1(2)）
+  if (unitName) {
+    const udb = UNIT_DB[unitName];
+    if (udb && udb.type === 'infantry') return 1;
+  }
+  const key = `${col},${row}`;
+  const t = state.terrain[key];
+  // 丘→丘は同じ高さなのでコスト1
+  if (t === 'slope' && fromCol !== undefined) {
+    const fromT = state.terrain[`${fromCol},${fromRow}`];
+    if (fromT === 'slope') return 1;
+  }
+  return TERRAIN_COST[t] || 1;
+}
+
+// ===== スタックチェック =====
+function checkStacking(col, row, movingUnit) {
+  const mDb = UNIT_DB[movingUnit.name];
+  const mType = mDb ? mDb.type : '';
+  const isMTank = (mType === 'tank' || mType === 'sp');
+  const isMInf  = (mType === 'infantry' || mType === 'atgun');
+  const alive = state.units.filter(u =>
+    u.col === col && u.row === row &&
+    u.status !== 'destroyed' && u !== movingUnit
+  );
+  // 味方スタック: 2個まで
+  const friendly = alive.filter(u => u.side === movingUnit.side);
+  if (friendly.length >= 2) return false;
+  // 敵ヘクス進入: 戦車vs歩兵の組み合わせのみ
+  const enemies = alive.filter(u => u.side !== movingUnit.side);
+  for (let i = 0; i < enemies.length; i++) {
+    const oDb = UNIT_DB[enemies[i].name];
+    const oType = oDb ? oDb.type : '';
+    const isOTank = (oType === 'tank' || oType === 'sp');
+    const isOInf  = (oType === 'infantry' || oType === 'atgun');
+    if (!(isMTank && isOInf) && !(isMInf && isOTank)) return false;
+  }
+  return true;
+}
+
+// ===== ボカージュ修正 =====
+function countBocage(c1, r1, c2, r2) {
+  if (!state || !state.hexsideTerrain) return 0;
+  const h1 = hexCenter(c1, r1);
+  const h2 = hexCenter(c2, r2);
+  const checked = {};
+  let count = 0;
+  const dist = hexDist(c1, r1, c2, r2);
+  const steps = Math.max(dist * 4, 8);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = h1.x + (h2.x - h1.x) * t;
+    const py = h1.y + (h2.y - h1.y) * t;
+    const res = pixelToHexTwo(px, py);
+    const m1 = res.hex1, m2 = res.hex2;
+    if (!m2) continue;
+    if (hexDist(m1.col, m1.row, m2.col, m2.row) === 1) {
+      const a = `${m1.col},${m1.row}`, b = `${m2.col},${m2.row}`;
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      if (!checked[key]) {
+        checked[key] = true;
+        if (state.hexsideTerrain[key] === 'bocage') count++;
+      }
+    }
+  }
+  return count;
+}
+
+// ===== 防御射撃（ステップ実行） =====
+function startDefensiveFire(movingUnit, movingIdx) {
+  dfQueue = [];
+  dfCurrentIdx = 0;
+  dfMovingUnit = movingUnit;
+  dfMovingIdx = movingIdx;
+  dfResult = 'none';
+
+  state.units.forEach((e, ei) => {
+    if (e.side === activeSide) return;
+    if (e.status === 'destroyed') return;
+    if (e.col < 1) return; // マップ外（未配置/増援待ち）
+    if (e.ammoOut) return;
+    if (dfFirers[ei]) return;
+    const eDb = UNIT_DB[e.name];
+    if (!eDb) return;
+
+    const dist = hexDist(e.col, e.row, movingUnit.col, movingUnit.row);
+    if (!hasLOS(e.col, e.row, movingUnit.col, movingUnit.row)) return;
+
+    // 隠匿ユニットのみ視認距離チェック
+    if (movingUnit.hidden && !canSpot(e, movingUnit, state.terrain || {})) return;
+
+    // 歩兵の防御射撃（ルール9.4(5)/9.5(3)）
+    if (eDb.type === 'infantry') {
+      const mDb = UNIT_DB[movingUnit.name];
+      if (mDb && (mDb.type === 'tank' || mDb.type === 'apc')) {
+        // 対戦車攻撃（range依存）
+        const table = INF_VS_TANK[eDb.nation];
+        if (table && table[dist] !== undefined) {
+          dfQueue.push({ idx: ei, unit: e, db: eDb, dist, ft: null, isInfantry: true });
+        }
+      } else {
+        // 対歩兵攻撃
+        const key = eDb.nation + '_inf';
+        const table = ANTI_INF_TABLE[key];
+        if (table && table[dist] !== undefined) {
+          dfQueue.push({ idx: ei, unit: e, db: eDb, dist, ft: null, isInfantry: true });
+        }
+      }
+      return;
+    }
+
+    const di = distKey(dist);
+    if (di < 0 || !FIRE_TABLE[e.name]) return;
+    const ft = FIRE_TABLE[e.name][di];
+    if (!ft) return;
+    if (ft[1] <= 2) return; // 基本命中数2以下は防御射撃不可
+
+    if (eDb.turret !== 'rotating') {
+      if (!isInFixedArc(e, movingUnit)) return;
+    }
+
+    // 修正後命中数を事前計算（ソート用）
+    const mDb = UNIT_DB[movingUnit.name];
+    let dfMod = HIT_MODIFIERS.defensiveFire;
+    const mTerrain = state.terrain[`${movingUnit.col},${movingUnit.row}`] || 'plain';
+    if (mTerrain === 'forest') dfMod += 2;
+    if (mTerrain === 'building') dfMod += 2;
+    dfMod += countBocage(e.col, e.row, movingUnit.col, movingUnit.row);
+    if (mDb && mDb.small) dfMod += 1;
+    const effHit = ft[1] - dfMod;
+    dfQueue.push({ idx: ei, unit: e, db: eDb, dist, ft, effHit });
+  });
+
+  // 命中率最高のユニットだけ残す（AI/autoPlay時）
+  const dfShooterIsAI = !isAI || autoPlay;
+  if (dfShooterIsAI && dfQueue.length > 1) {
+    // 歩兵以外で最高effHitを見つけ、それだけ残す
+    dfQueue.sort((a, b) => (b.effHit || 0) - (a.effHit || 0));
+    dfQueue = [dfQueue[0]];
+  }
+
+  if (dfQueue.length === 0) {
+    afterDefensiveFire('none');
+    return;
+  }
+
+  showDfStep1();
+}
+
+// ステップ1: 射撃情報表示（サイコロ振る前）
+function showDfStep1() {
+  const enemy = dfQueue[dfCurrentIdx];
+  const e = enemy.unit;
+  const eDb = enemy.db;
+  const mDb = UNIT_DB[dfMovingUnit.name];
+
+  // 修正後命中数を事前計算
+  if (!enemy.isInfantry && enemy.ft) {
+    const hitNum_e = enemy.ft[1];
+    let mod_e = HIT_MODIFIERS.defensiveFire;
+    const mTerrain_e = state.terrain[`${dfMovingUnit.col},${dfMovingUnit.row}`] || 'plain';
+    if (mTerrain_e === 'forest') mod_e += 2;
+    if (mTerrain_e === 'building') mod_e += 2;
+    mod_e += countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+    if (mDb.small) mod_e += 1;
+    const effHit_e = hitNum_e - mod_e;
+    // 命中省略閾値（射撃側の陣営で参照）
+    const ss = window.skipBySide[e.side] || {};
+    const threshold = ss.hitSkip || 0;
+    if (threshold > 0 && effHit_e <= threshold) { nextDfStep(); return; }
+    // 撃破省略閾値（射撃側の陣営で参照）
+    const destroyThreshold = ss.destroySkip !== undefined ? ss.destroySkip : 99;
+    if (destroyThreshold < 99 && mDb) {
+      const pen_e = enemy.ft[0];
+      const armor_e = mDb.armor || 0;
+      const penDiff_e = Math.max(-3, Math.min(3, pen_e - Math.max(0, armor_e)));
+      if (penDiff_e <= destroyThreshold) { nextDfStep(); return; }
+    }
+  }
+
+  // hub.htmlに矢印表示
+  parent.postMessage({ type:'DF_ARROW', arrow: {
+    fromCol: e.col, fromRow: e.row,
+    toCol: dfMovingUnit.col, toRow: dfMovingUnit.row,
+    shooterSide: e.side
+  }}, '*');
+
+  // 歩兵の防御射撃プレビュー
+  if (enemy.isInfantry) {
+    const mTerrain = state.terrain[`${dfMovingUnit.col},${dfMovingUnit.row}`] || 'plain';
+    let mod = 1; const details = ['防御射撃+1'];
+    let hitNum = 0, atkType = '';
+    if (mDb.type === 'tank' || mDb.type === 'apc') {
+      atkType = '対戦車攻撃';
+      const table = INF_VS_TANK[eDb.nation];
+      hitNum = table ? table[enemy.dist] : 0;
+    } else {
+      atkType = '対歩兵';
+      const key = eDb.nation + '_inf';
+      const table = ANTI_INF_TABLE[key];
+      hitNum = table ? table[enemy.dist] : 0;
+      if (mTerrain === 'forest') { mod += 1; details.push('森+1'); }
+      if (mTerrain === 'building') { mod += 1; details.push('建物+1'); }
+    }
+    const bc = countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+    if (bc > 0) { mod += bc; details.push(`ボカージュ+${bc}`); }
+
+    let html = `<div style="margin-bottom:12px">`;
+    html += `<div style="font-size:1.2em;font-weight:bold;margin-bottom:8px">防御射撃 (${dfCurrentIdx+1}/${dfQueue.length})</div>`;
+    html += `<table style="width:100%;text-align:left;margin:8px 0;font-size:0.95em">`;
+    html += `<tr><td style="color:#666">攻撃:</td><td><b>${e.name}</b> (${atkType})</td></tr>`;
+    html += `<tr><td style="color:#666">目標:</td><td><b>${dfMovingUnit.name}</b></td></tr>`;
+    html += `<tr><td style="color:#666">距離:</td><td>${enemy.dist}ヘクス</td></tr>`;
+    html += `<tr><td style="color:#666">撃破:</td><td>${hitNum}以下</td></tr>`;
+    html += `<tr><td style="color:#666">修正:</td><td>+${mod} (${details.join(', ')})</td></tr>`;
+    html += `</table>`;
+    html += `<div style="display:flex;gap:8px;margin-top:4px">`;
+    html += `<button onclick="executeDfShot()" style="background:#c33;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer">射撃実行</button>`;
+    html += `<button onclick="nextDfStep()" style="background:#555;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer">スキップ</button>`;
+    html += `</div></div>`;
+    document.getElementById('dfBody').innerHTML = html;
+    document.getElementById('dfOverlay').style.display = 'flex';
+    // AI自動判断（autoPlayなら常に自動）
+    const dfShooterIsAI = !isAI || autoPlay;
+    if (dfShooterIsAI) setTimeout(() => executeDfShot(), autoPlay ? 300 : 400);
+    return;
+  }
+
+  const ft = enemy.ft;
+  const pen = ft[0];
+  const hitNum = ft[1];
+
+  // 修正値計算
+  let mod = HIT_MODIFIERS.defensiveFire;
+  const details = ['防御射撃+1'];
+  const mTerrain = state.terrain[`${dfMovingUnit.col},${dfMovingUnit.row}`] || 'plain';
+  if (mTerrain === 'forest') { mod += 2; details.push('森+2'); }
+  if (mTerrain === 'building') { mod += 2; details.push('建物+2'); }
+  const bocageDF1 = countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+  if (bocageDF1 > 0) { mod += bocageDF1; details.push(`ボカージュ+${bocageDF1}`); }
+  if (mDb.small) { mod += 1; details.push('小型+1'); }
+
+  let html = `<div style="margin-bottom:12px">`;
+  html += `<div style="font-size:1.2em;font-weight:bold;margin-bottom:8px">防御射撃 (${dfCurrentIdx+1}/${dfQueue.length})</div>`;
+  html += `<table style="width:100%;text-align:left;margin:8px 0;font-size:0.95em">`;
+  html += `<tr><td style="color:#666">攻撃:</td><td><b>${e.name}</b></td></tr>`;
+  html += `<tr><td style="color:#666">目標:</td><td><b>${dfMovingUnit.name}</b></td></tr>`;
+  html += `<tr><td style="color:#666">距離:</td><td>${enemy.dist}ヘクス</td></tr>`;
+  const effHitDF = hitNum - mod;
+  let hitChanceDF = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) { if (a + b <= effHitDF) hitChanceDF++; }
+  hitChanceDF = Math.round(hitChanceDF / 36 * 100);
+  const mArmor = mDb ? mDb.armor : 0;
+  const penDiffDF = pen - Math.max(0, mArmor);
+  const clampedPenDiffDF = Math.max(-3, Math.min(3, penDiffDF));
+  html += `<tr><td style="color:#666">貫通力:</td><td>${pen}</td></tr>`;
+  html += `<tr><td style="color:#666">装甲:</td><td>${mArmor} | 貫通差: ${clampedPenDiffDF >= 0 ? '+' : ''}${clampedPenDiffDF}</td></tr>`;
+  html += `<tr><td style="color:#666">命中数:</td><td>${hitNum}以下 (修正+${mod} → 有効${effHitDF})</td></tr>`;
+  html += `<tr><td style="color:#666">修正:</td><td>${details.join(' / ')}</td></tr>`;
+  html += `<tr><td style="color:#666">命中率:</td><td><b style="color:${hitChanceDF>=50?'#2a7a2a':'#cc3311'}">${hitChanceDF}%</b></td></tr>`;
+  html += `<tr><td style="color:#666">撃破判定:</td><td><b style="color:#c33">${clampedPenDiffDF >= 0 ? '+' : ''}${clampedPenDiffDF}</b></td></tr>`;
+  html += `</table>`;
+  html += `<div style="display:flex;gap:8px;margin-top:4px">`;
+  html += `<button onclick="executeDfShot()" style="background:#c33;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer">射撃実行</button>`;
+  html += `<button onclick="nextDfStep()" style="background:#555;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer">スキップ</button>`;
+  html += `</div>`;
+  html += `</div>`;
+
+  document.getElementById('dfBody').innerHTML = html;
+  document.getElementById('dfOverlay').style.display = 'flex';
+
+  // 防御射撃の自動判断: 射撃側がAI、またはautoPlayなら自動
+  // 命中・撃破省略は showDfStep1 冒頭で既に判定済み
+  const dfShooterIsAI = !isAI || autoPlay;
+  if (dfShooterIsAI) setTimeout(() => { executeDfShot(); }, 600);
+}
+
+// ステップ2: サイコロ振って結果表示
+function executeDfShot() {
+  const enemy = dfQueue[dfCurrentIdx];
+  const e = enemy.unit;
+  const eDb = enemy.db;
+  const mDb = UNIT_DB[dfMovingUnit.name];
+
+  dfFirers[enemy.idx] = true;
+  state.units[enemy.idx].dfFired = true;
+
+  const mTerrain = state.terrain[`${dfMovingUnit.col},${dfMovingUnit.row}`] || 'plain';
+
+  // 歩兵の防御射撃
+  if (enemy.isInfantry) {
+    const d1 = roll(), d2 = roll();
+    let total = d1 + d2;
+    let mod = 1; // 防御射撃+1
+    const details = ['防御射撃+1'];
+
+    if (mDb.type === 'tank' || mDb.type === 'apc') {
+      // 対戦車攻撃
+      const table = INF_VS_TANK[eDb.nation];
+      const hitNum = table ? table[enemy.dist] : 0;
+      const bc = countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+      if (bc > 0) { mod += bc; details.push(`ボカージュ+${bc}`); }
+      total += mod;
+
+      let html = `<div style="margin-bottom:12px">`;
+      html += `<div style="font-size:1.2em;font-weight:bold;margin-bottom:8px">防御射撃 (${dfCurrentIdx+1}/${dfQueue.length})</div>`;
+      html += `<div style="font-size:1.1em;font-weight:bold;margin-bottom:8px">${e.name} → ${dfMovingUnit.name} (対戦車攻撃)</div>`;
+      html += `<div class="r-dice">🎲 ${d1}+${d2}=${d1+d2} 修正+${mod} → ${total} (${hitNum}以下で撃破)</div>`;
+      html += `<div style="color:#888;font-size:0.8em">${details.join(' / ')}</div>`;
+      if (total <= hitNum) {
+        dfMovingUnit.status = 'destroyed';
+        html += `<div class="r-dmg" style="margin:8px 0">撃破！</div>`;
+        log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 対戦車攻撃 撃破`);
+        dfResult = 'destroyed';
+      } else {
+        html += `<div style="color:#888;margin:8px 0">無効</div>`;
+        log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 対戦車攻撃 無効`);
+      }
+      const isLast = (dfCurrentIdx >= dfQueue.length - 1) || dfResult === 'destroyed';
+      const btnLabel = isLast ? '確認' : '確認 → 次の射撃';
+      html += `<button onclick="nextDfStep()" style="background:#2a7a2a;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer;margin-top:8px">${btnLabel}</button>`;
+      html += `</div>`;
+      document.getElementById('dfBody').innerHTML = html;
+      pushState();
+      if (!isAI || autoPlay) setTimeout(() => nextDfStep(), autoPlay ? 800 : 600);
+      return;
+    } else {
+      // 対歩兵攻撃
+      const key = eDb.nation + '_inf';
+      const table = ANTI_INF_TABLE[key];
+      const hitNum = table ? table[enemy.dist] : 0;
+      if (mTerrain === 'forest') { mod += 1; details.push('森+1'); }
+      if (mTerrain === 'building') { mod += 1; details.push('建物+1'); }
+      const bc = countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+      if (bc > 0) { mod += bc; details.push(`ボカージュ+${bc}`); }
+      total += mod;
+
+      let html = `<div style="margin-bottom:12px">`;
+      html += `<div style="font-size:1.2em;font-weight:bold;margin-bottom:8px">防御射撃 (${dfCurrentIdx+1}/${dfQueue.length})</div>`;
+      html += `<div style="font-size:1.1em;font-weight:bold;margin-bottom:8px">${e.name} → ${dfMovingUnit.name} (対歩兵)</div>`;
+      html += `<div class="r-dice">🎲 ${d1}+${d2}=${d1+d2} 修正+${mod} → ${total} (${hitNum}以下で撃破)</div>`;
+      html += `<div style="color:#888;font-size:0.8em">${details.join(' / ')}</div>`;
+      if (total <= hitNum) {
+        dfMovingUnit.status = 'destroyed';
+        html += `<div class="r-dmg" style="margin:8px 0">撃破！</div>`;
+        log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 対歩兵射撃 撃破`);
+        dfResult = 'destroyed';
+      } else {
+        html += `<div style="color:#888;margin:8px 0">無効</div>`;
+        log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 対歩兵射撃 無効`);
+      }
+      const isLast = (dfCurrentIdx >= dfQueue.length - 1) || dfResult === 'destroyed';
+      const btnLabel = isLast ? '確認' : '確認 → 次の射撃';
+      html += `<button onclick="nextDfStep()" style="background:#2a7a2a;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer;margin-top:8px">${btnLabel}</button>`;
+      html += `</div>`;
+      document.getElementById('dfBody').innerHTML = html;
+      pushState();
+      if (!isAI || autoPlay) setTimeout(() => nextDfStep(), autoPlay ? 800 : 600);
+      return;
+    }
+  }
+
+  // 戦車/砲の防御射撃
+  const ft = enemy.ft;
+  const pen = ft[0];
+  const hitNum = ft[1];
+
+  let mod = HIT_MODIFIERS.defensiveFire;
+  const details = ['防御射撃+1'];
+  if (mTerrain === 'forest') { mod += 2; details.push('森+2'); }
+  if (mTerrain === 'building') { mod += 2; details.push('建物+2'); }
+  const bocageDF2 = countBocage(e.col, e.row, dfMovingUnit.col, dfMovingUnit.row);
+  if (bocageDF2 > 0) { mod += bocageDF2; details.push(`ボカージュ+${bocageDF2}`); }
+  if (mDb.small) { mod += 1; details.push('小型+1'); }
+
+  const d1 = roll(), d2 = roll();
+  const rawTotal = d1 + d2;
+  const modTotal = rawTotal + mod;
+  const isHit = (modTotal <= hitNum);
+
+  let html = `<div style="margin-bottom:12px">`;
+  html += `<div style="font-size:1.1em;font-weight:bold;margin-bottom:8px">${e.name} → ${dfMovingUnit.name}</div>`;
+  html += `<div class="r-dice">🎲 ${d1}+${d2}=${rawTotal} 修正+${mod} → ${modTotal} (命中${hitNum}以下)</div>`;
+
+  if (isHit) {
+    html += `<div class="r-hit hit" style="margin:8px 0">命中！</div>`;
+    log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 命中 (${d1}+${d2}=${rawTotal}+${mod}=${modTotal})`);
+
+    if (mDb.type === 'infantry' || mDb.type === 'atgun') {
+      // 対歩兵: 榴弾射撃の撃破判定（ルール9.6(3)(4)）
+      const antiInf = eDb.antiInf || 7;
+      const dd1 = roll(), dd2 = roll();
+      let dmgRoll = dd1 + dd2;
+      if (mTerrain === 'forest' || mTerrain === 'building') dmgRoll += 1;
+      const destroyed = (dmgRoll <= antiInf);
+      html += `<div style="margin:4px 0">対歩兵力: ${antiInf}</div>`;
+      html += `<div class="r-dice">撃破判定: ${dd1}+${dd2}=${dd1+dd2}${(mTerrain==='forest'||mTerrain==='building')?'+1':''} → ${dmgRoll}</div>`;
+      if (destroyed) {
+        dfMovingUnit.status = 'destroyed';
+        html += `<div class="r-dmg" style="margin:8px 0">撃破！</div>`;
+        log(`  → ${dfMovingUnit.name} 撃破！`);
+        dfResult = 'destroyed';
+      } else {
+        html += `<div style="color:#888;margin:8px 0">無効果</div>`;
+        log(`  → 無効果`);
+      }
+    } else {
+      // 対戦車: 通常撃破判定
+      const frontHit = isInArc(dfMovingUnit, e);
+      const armor = mDb.armor - (frontHit ? 0 : 2);
+      const penDiff = pen - Math.max(0, armor);
+      const dd1 = roll(), dd2 = roll();
+      const dmgTotal = dd1 + dd2;
+      const dmgResult = getDestructionResult(penDiff, dmgTotal);
+
+      html += `<div style="margin:4px 0">装甲${mDb.armor}${frontHit?'':'(側面-2→'+armor+')'} 貫通差${penDiff>=0?'+':''}${penDiff}</div>`;
+      html += `<div class="r-dice">撃破判定: ${dd1}+${dd2}=${dmgTotal}</div>`;
+
+      if (dmgResult === 'destroyed') {
+        dfMovingUnit.status = 'destroyed';
+        html += `<div class="r-dmg" style="margin:8px 0">破壊！</div>`;
+        log(`  → ${dfMovingUnit.name} 破壊！`);
+        dfResult = 'destroyed';
+      } else if (dmgResult === 'immobilized') {
+        dfMovingUnit.status = 'immobilized';
+        html += `<div style="color:#cc0;font-weight:bold;margin:8px 0">移動不能</div>`;
+        log(`  → ${dfMovingUnit.name} 移動不能`);
+        dfResult = 'immobilized';
+      } else {
+        html += `<div style="color:#888;margin:8px 0">無効果</div>`;
+        log(`  → 無効果`);
+      }
+    }
+  } else {
+    html += `<div class="r-hit miss" style="margin:8px 0">外れ</div>`;
+    log(`防御射撃: ${e.name} → ${dfMovingUnit.name}: 外れ`);
+  }
+
+  if (dfResult === 'none') dfResult = 'fired';
+
+  if (rawTotal === 12 && !(state.specialRules && state.specialRules.noAmmoOut)) {
+    e.ammoOut = true;
+    html += `<div style="color:#f00;margin:4px 0">⚠ ${e.name} 弾薬切れ</div>`;
+    log(`  ★ ${e.name} 弾薬切れ`);
+  }
+
+  const isLast = (dfCurrentIdx >= dfQueue.length - 1) || dfResult === 'destroyed' || dfResult === 'immobilized';
+  const btnLabel = isLast ? '確認' : '確認 → 次の射撃';
+  html += `<button onclick="nextDfStep()" style="background:#2a7a2a;color:#fff;border:none;padding:8px 24px;border-radius:4px;font-size:1em;cursor:pointer;margin-top:8px">${btnLabel}</button>`;
+  html += `</div>`;
+
+  document.getElementById('dfBody').innerHTML = html;
+  pushState();
+
+  // 射撃側がAI、または自動再生モードなら自動確認
+  if (!isAI || autoPlay) setTimeout(() => nextDfStep(), autoPlay ? 800 : 600);
+}
+
+// 次の射撃へ or 終了
+function nextDfStep() {
+  dfCurrentIdx++;
+  if (dfResult === 'destroyed' || dfResult === 'immobilized' || dfCurrentIdx >= dfQueue.length) {
+    // 終了
+    document.getElementById('dfOverlay').style.display = 'none';
+    parent.postMessage({ type:'DF_ARROW', arrow: null }, '*');
+    afterDefensiveFire(dfResult);
+    return;
+  }
+  showDfStep1();
+}
+
+// 防御射撃完了後の移動処理継続
+function afterDefensiveFire(result) {
+  const u = dfMovingUnit;
+  if (result === 'destroyed') {
+    moveMode = 'idle';
+    selectedIdx = -1;
+    pushState();
+    renderCards();
+    updateUI();
+    parent.postMessage({ type:'HIGHLIGHT', unitIdx:null }, '*');
+    return;
+  }
+  if (result === 'immobilized') {
+    u.remainMove = 0;
+    moveMode = 'facing';
+    pushState();
+    renderCards();
+    updateUI();
+    return;
+  }
+  if (result === 'fired') {
+    dfHistory.push(moveHistory.length);
+  }
+  if (u.remainMove <= 0) {
+    moveMode = 'facing';
+    log(`${u.name}: MP切れ → 向きを指定してください`);
+  }
+  updateUI();
+}
+
+// ===== Undo =====
+function undoMove() {
+  if (moveHistory.length === 0 || selectedIdx < 0) return;
+
+  // 防御射撃が発生した位置より前には戻せない
+  if (dfHistory.length > 0 && moveHistory.length <= dfHistory[dfHistory.length - 1]) {
+    log('防御射撃後のため、これ以上戻せません');
+    return;
+  }
+
+  const prev = moveHistory.pop();
+  const u = state.units[selectedIdx];
+  u.col = prev.col;
+  u.row = prev.row;
+  u.dir = prev.dir;
+  u.remainMove = prev.mp;
+  moveMode = 'moving';
+  log(`${u.name}: 移動を取り消し`);
+  pushState();
+  renderCards();
+  updateUI();
+}
+
+// ===== 確定 =====
+function confirmUnit() {
+  if (selectedIdx < 0) return;
+  const u = state.units[selectedIdx];
+  u.moved = true;
+  moveHistory = [];
+  dfHistory = [];
+  log(`${u.name}: 移動確定`);
+  selectedIdx = -1;
+  moveMode = 'idle';
+  pushState();
+  parent.postMessage({ type:'MOVE_PATH', path:null }, '*');
+  renderCards();
+  updateUI();
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:null }, '*');
+}
+
+// ===== ヘクス関数 =====
+const HEX_SIZE = 103.4;
+const HEX_H = HEX_SIZE * Math.sqrt(3);
+const OX = 99.5, OY = 88.5;
+
+function hexCenter(col, row) {
+  const x = OX + (col - 1) * HEX_SIZE * 1.5;
+  const y = OY + (row - 1) * HEX_H + ((col % 2 === 0) ? HEX_H / 2 : 0);
+  return { x, y };
+}
+
+function hexNeighbor(col, row, dir) {
+  const even = (col % 2 === 0);
+  // hub.htmlと同じテーブル（flat-top, even-q offset）
+  const neighbors = even ?
+    [[1,0],[0,-1],[-1,0],[-1,1],[0,1],[1,1]] :   // 偶数列（下にずれ）
+    [[1,-1],[0,-1],[-1,-1],[-1,0],[0,1],[1,0]];  // 奇数列（ずれなし）
+  const d = neighbors[dir];
+  if (!d) return null;
+  const nc = col + d[0];
+  const nr = row + d[1];
+  const mc = (state && state.mapMaxCol) || 48;
+  const mr = (state && state.mapMaxRow) || 30;
+  if (nc < 1 || nr < 1 || nc > mc || nr > mr) return null;
+  return { col: nc, row: nr };
+}
+
+function getNeighbors(col, row) {
+  const result = [];
+  for (let d = 0; d < 6; d++) {
+    result.push(hexNeighbor(col, row, d));
+  }
+  return result;
+}
+
+function hexDist(c1, r1, c2, r2) {
+  function toCube(col, row) {
+    const x = col - 1;
+    const z = row - 1 - Math.floor((col - 1) / 2);
+    const y = -x - z;
+    return { x, y, z };
+  }
+  const a = toCube(c1, r1);
+  const b = toCube(c2, r2);
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - b.z));
+}
+
+// ===== 射界判定（phase_gunと同じ） =====
+function isInArc(unit, other) {
+  const hSrc = hexCenter(unit.col, unit.row);
+  const hTgt = hexCenter(other.col, other.row);
+  const angle = Math.atan2(-(hTgt.y - hSrc.y), hTgt.x - hSrc.x);
+  const dirRad = unit.dir * 60 * Math.PI / 180;
+  let diff = angle - dirRad;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= Math.PI / 3;
+}
+
+function isInFixedArc(firer, target) {
+  const apex = hexNeighbor(firer.col, firer.row, firer.dir);
+  if (!apex) return false;
+  if (target.col === apex.col && target.row === apex.row) return true;
+  const hFirer = hexCenter(firer.col, firer.row);
+  const hApex = hexCenter(apex.col, apex.row);
+  const hTgt = hexCenter(target.col, target.row);
+  const centerAngle = Math.atan2(-(hApex.y - hFirer.y), hApex.x - hFirer.x);
+  const angle = Math.atan2(-(hTgt.y - hApex.y), hTgt.x - hApex.x);
+  let diff = angle - centerAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= Math.PI / 3 + 0.05;
+}
+
+// 地形が遮蔽物かどうか
+function isBlockingTerrain(col, row, skipSlope, virtualSlopes) {
+  if (!state || !state.terrain) return false;
+  const t = state.terrain[`${col},${row}`];
+  const isSlope = t === 'slope' || (virtualSlopes && virtualSlopes.has(`${col},${row}`));
+  if (skipSlope && isSlope) return false;
+  return t === 'forest' || t === 'building' || isSlope;
+}
+
+// ピクセル座標から最も近い3つのヘクスを返す（頂点判定対応）
+function pixelToHexTwo(px, py) {
+  let best1 = null, best2 = null, best3 = null;
+  let d1 = Infinity, d2 = Infinity, d3 = Infinity;
+  const approxCol = Math.round((px - OX) / (HEX_SIZE * 1.5)) + 1;
+  const approxRow = Math.round((py - OY) / HEX_H) + 1;
+  for (let c = approxCol - 2; c <= approxCol + 2; c++) {
+    for (let r = approxRow - 2; r <= approxRow + 2; r++) {
+      if (c < 1 || r < 1) continue;
+      const h = hexCenter(c, r);
+      const d = (px - h.x) ** 2 + (py - h.y) ** 2;
+      if (d < d1) {
+        best3 = best2; d3 = d2;
+        best2 = best1; d2 = d1;
+        best1 = { col: c, row: r }; d1 = d;
+      } else if (d < d2) {
+        best3 = best2; d3 = d2;
+        best2 = { col: c, row: r }; d2 = d;
+      } else if (d < d3) {
+        best3 = { col: c, row: r }; d3 = d;
+      }
+    }
+  }
+  return { hex1: best1, hex2: best2, hex3: best3, dist1: d1, dist2: d2, dist3: d3 };
+}
+
+// ===== LOS判定 =====
+// ヘクスサイド並行: 境界上の点は両側のヘクスを確認、両方遮蔽物の場合のみ遮断
+function hasLOS(c1, r1, c2, r2) {
+  const h1 = hexCenter(c1, r1);
+  const h2 = hexCenter(c2, r2);
+  const dist = hexDist(c1, r1, c2, r2);
+  if (dist <= 1) return true;
+
+  const steps = Math.max(dist * 6, 12);
+
+  // --- 崖プリスキャン: 射線が通過する崖ヘクスサイドを検出し、
+  //     崖の向こう側（射手から遠い方）のヘクスを仮想丘とする ---
+  // 3ヘクスの頂点部分で検出漏れしないよう、最近3ヘクスの全ペアをチェック
+  const virtualSlopes = new Set();
+  if (state && state.hexsideTerrain) {
+    const checkedCliff = {};
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const mx = h1.x + (h2.x - h1.x) * t;
+      const my = h1.y + (h2.y - h1.y) * t;
+      const res = pixelToHexTwo(mx, my);
+      const nearby = [res.hex1, res.hex2, res.hex3].filter(h => h);
+      for (let a = 0; a < nearby.length; a++) {
+        for (let b = a + 1; b < nearby.length; b++) {
+          const ha = nearby[a], hb = nearby[b];
+          if (hexDist(ha.col, ha.row, hb.col, hb.row) !== 1) continue;
+          const ka = `${ha.col},${ha.row}`, kb = `${hb.col},${hb.row}`;
+          const key = ka < kb ? `${ka}-${kb}` : `${kb}-${ka}`;
+          if (!checkedCliff[key] && state.hexsideTerrain[key] === 'slope') {
+            checkedCliff[key] = true;
+            const da = hexDist(ha.col, ha.row, c1, r1);
+            const db = hexDist(hb.col, hb.row, c1, r1);
+            if (da >= db) virtualSlopes.add(ka);
+            else virtualSlopes.add(kb);
+          }
+        }
+      }
+    }
+  }
+
+  // skipSlope: 両方が丘（実際 or 仮想）なら途中の丘はブロックしない
+  const t1 = (state && state.terrain) ? state.terrain[`${c1},${r1}`] : null;
+  const t2 = (state && state.terrain) ? state.terrain[`${c2},${r2}`] : null;
+  const c1Hill = t1 === 'slope' || virtualSlopes.has(`${c1},${r1}`);
+  const c2Hill = t2 === 'slope' || virtualSlopes.has(`${c2},${r2}`);
+  const skipSlope = c1Hill && c2Hill;
+
+  // --- 通常のLOSチェック（仮想丘も丘として扱う） ---
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const mx = h1.x + (h2.x - h1.x) * t;
+    const my = h1.y + (h2.y - h1.y) * t;
+    const result = pixelToHexTwo(mx, my);
+    const m1 = result.hex1;
+    const m2 = result.hex2;
+    const m3 = result.hex3;
+    if (!m1) continue;
+    if (m1.col === c1 && m1.row === r1) continue;
+    if (m1.col === c2 && m1.row === r2) continue;
+
+    const isEnd = (h) => (h.col === c1 && h.row === r1) || (h.col === c2 && h.row === r2);
+    const onVertex = result.dist3 < result.dist1 * 1.15;
+    const onHexside = result.dist2 < result.dist1 * 1.05;
+
+    // 崖ヘクスサイド直接チェック: 隣接2ヘクス間に崖があればブロック
+    if (onHexside || onVertex) {
+      const pairs = onVertex && m3
+        ? [[m1,m2],[m1,m3],[m2,m3]]
+        : [[m1,m2]];
+      for (const [ha, hb] of pairs) {
+        if (!ha || !hb) continue;
+        if (hexDist(ha.col, ha.row, hb.col, hb.row) !== 1) continue;
+        if (isEnd(ha) && isEnd(hb)) continue;
+        const ka = `${ha.col},${ha.row}`, kb = `${hb.col},${hb.row}`;
+        const cliffKey = ka < kb ? `${ka}-${kb}` : `${kb}-${ka}`;
+        if (state && state.hexsideTerrain && state.hexsideTerrain[cliffKey] === 'slope') {
+          if (!skipSlope) return false;
+        }
+      }
+    }
+
+    if (onVertex && m3) {
+      const b1 = isEnd(m1) ? false : isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes);
+      const b2 = isEnd(m2) ? false : isBlockingTerrain(m2.col, m2.row, skipSlope, virtualSlopes);
+      const b3 = isEnd(m3) ? false : isBlockingTerrain(m3.col, m3.row, skipSlope, virtualSlopes);
+      if ((b1 ? 1 : 0) + (b2 ? 1 : 0) + (b3 ? 1 : 0) >= 2) return false;
+    } else if (onHexside) {
+      const skip2 = isEnd(m2);
+      if (isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes) && (skip2 || isBlockingTerrain(m2.col, m2.row, skipSlope, virtualSlopes))) {
+        return false;
+      }
+    } else {
+      if (isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes)) return false;
+    }
+  }
+  return true;
+}
+
+function pixelToHex(px, py) {
+  let bestCol = 1, bestRow = 1, bestDist = Infinity;
+  const approxCol = Math.round((px - OX) / (HEX_SIZE * 1.5)) + 1;
+  const approxRow = Math.round((py - OY) / HEX_H) + 1;
+  for (let c = approxCol - 2; c <= approxCol + 2; c++) {
+    for (let r = approxRow - 2; r <= approxRow + 2; r++) {
+      if (c < 1 || r < 1) continue;
+      const h = hexCenter(c, r);
+      const d = (px - h.x) ** 2 + (py - h.y) ** 2;
+      if (d < bestDist) { bestDist = d; bestCol = c; bestRow = r; }
+    }
+  }
+  return { col: bestCol, row: bestRow };
+}
+
+// ===== AI移動ロジック =====
+function aiMovePhase() {
+  // シナリオ2/3追撃判定リセット
+  delete state._aiChaseComputed;
+  delete state._aiChaseFlag;
+
+  // 移動可能なユニットを収集
+  const moveableUnits = [];
+  state.units.forEach((u, i) => {
+    if (u.side !== activeSide) return;
+    if (u.status === 'destroyed') return;
+    if (u.fired || u.status === 'immobilized' || u.moved) return;
+    moveableUnits.push(i);
+  });
+
+  // 集団行動: 最寄りの敵との距離と移動力を計算
+  const deployed = moveableUnits.filter(i => state.units[i].col >= 1);
+  const undeployed = moveableUnits.filter(i => state.units[i].col < 1);
+
+  // 配置済みユニットの中で最も遅いユニットの移動力
+  let slowestMove = Infinity;
+  deployed.forEach(i => {
+    const db = UNIT_DB[state.units[i].name];
+    if (db && db.move < slowestMove) slowestMove = db.move;
+  });
+  if (slowestMove === Infinity) slowestMove = 3;
+
+  // 配置済みユニットから敵への最短距離（集団の先頭位置）
+  let minDistToEnemy = Infinity;
+  deployed.forEach(i => {
+    const u = state.units[i];
+    const enemy = aiNearestEnemy(u);
+    if (enemy) {
+      const d = hexDist(u.col, u.row, enemy.col, enemy.row);
+      if (d < minDistToEnemy) minDistToEnemy = d;
+    }
+  });
+
+  // 集団移動制限: 速いユニットが先行しすぎないよう、最遅ユニットとの距離差を制限
+  // 最遅ユニットの位置から2ヘクス以上先に行かない
+  let slowestDistToEnemy = 0;
+  deployed.forEach(i => {
+    const u = state.units[i];
+    const db = UNIT_DB[u.name];
+    if (db && db.move <= slowestMove) {
+      const enemy = aiNearestEnemy(u);
+      if (enemy) {
+        const d = hexDist(u.col, u.row, enemy.col, enemy.row);
+        if (d > slowestDistToEnemy) slowestDistToEnemy = d;
+      }
+    }
+  });
+
+  // 集団移動の前進限界: 遅いユニットの移動力分は前進可能
+  const groupAdvanceLimit = Math.max(1, slowestDistToEnemy - slowestMove - 2);
+  // stateに保存してaiDoMovementで参照
+  state._aiGroupAdvanceLimit = groupAdvanceLimit;
+
+  // === 未配置ユニットの配置先を一括計画 ===
+  // 先にすべての侵入先を決めてから実行（味方どんづまり防止）
+  if (undeployed.length > 0) {
+    const reservedHexes = []; // 予約済み配置先
+    for (const idx of undeployed) {
+      const u = state.units[idx];
+      const db2 = UNIT_DB[u.name];
+      if (!db2) continue;
+      const planned = aiPlanPlacement(u, db2, reservedHexes);
+      if (planned) {
+        u._plannedPlace = planned;
+        reservedHexes.push(planned);
+      }
+    }
+  }
+
+  // 弱いユニットから先に動かす（防御射撃を引きつけて強いユニットが安全に接近）
+  // 未配置は最優先で配置
+  const sorted = [...undeployed, ...deployed.sort((a, b) => {
+    const da = UNIT_DB[state.units[a].name], db2 = UNIT_DB[state.units[b].name];
+    const armorA = da ? da.armor : 0, armorB = db2 ? db2.armor : 0;
+    return armorA - armorB;
+  })];
+
+  let step = 0;
+  function processNext() {
+    if (step >= sorted.length) {
+      delete state._aiGroupAdvanceLimit;
+      donePhase();
+      return;
+    }
+    const idx = sorted[step];
+    const u = state.units[idx];
+    if (u.status === 'destroyed' || u.moved) { step++; processNext(); return; }
+    aiMoveUnit(idx, () => { step++; setTimeout(processNext, 300); });
+  }
+  processNext();
+}
+
+function aiMoveUnit(idx, callback) {
+  const u = state.units[idx];
+  const db = UNIT_DB[u.name];
+  if (!db) { callback(); return; }
+
+  selectedIdx = idx;
+  moveHistory = [];
+  dfHistory = [];
+
+  // 未配置 → 配置
+  if (u.col < 1) {
+    aiPlaceUnit(u, db, () => {
+      if (u.status === 'destroyed') { selectedIdx = -1; moveMode = 'idle'; callback(); return; }
+      if (u.remainMove > 0 && db.type !== 'atgun') {
+        aiDoMovement(u, db, () => aiFinishUnit(u, db, callback));
+      } else {
+        aiFinishUnit(u, db, callback);
+      }
+    });
+    return;
+  }
+
+  // 配置済み → 移動
+  moveMode = db.type === 'atgun' ? 'facing' : 'moving';
+  renderCards();
+  updateUI();
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:idx }, '*');
+
+  if (db.type === 'atgun') {
+    aiFinishUnit(u, db, callback);
+    return;
+  }
+
+  aiDoMovement(u, db, () => aiFinishUnit(u, db, callback));
+}
+
+// === 配置先計画（一括計画用）: 予約済みヘクスを避けて最適配置先を返す ===
+function aiPlanPlacement(u, db, reservedHexes) {
+  const maxCol = state.mapMaxCol || 25;
+  const maxRow = state.mapMaxRow || 16;
+  const edge = u.enterEdge;
+  if (!edge) return null; // free配置は個別処理
+
+  // エッジヘクスの候補を収集
+  const candidates = [];
+  if (edge === 'right') {
+    const rStart = (state.scenarioId === 'sc5') ? Math.ceil(maxRow / 2) : 1;
+    for (let r = rStart; r <= maxRow; r++) candidates.push({ col:maxCol, row:r });
+  } else if (edge === 'left') {
+    for (let r = 1; r <= maxRow; r++) candidates.push({ col:1, row:r });
+  } else if (edge === 'top') {
+    for (let c = 1; c <= maxCol; c++) candidates.push({ col:c, row:1 });
+  } else if (edge === 'bottom') {
+    for (let c = 1; c <= maxCol; c++) candidates.push({ col:c, row:maxRow });
+  } else if (edge === 'topRight') {
+    for (let c = Math.floor(maxCol / 2) + 1; c <= maxCol; c++) candidates.push({ col:c, row:1 });
+  }
+
+  // スタック可能かつMP足りるヘクス（予約済みも考慮）
+  const valid = candidates.filter(h => {
+    if (!checkStacking(h.col, h.row, u)) return false;
+    // 予約済みヘクスのスタック上限もチェック
+    const reservedCount = reservedHexes.filter(r => r.col === h.col && r.row === h.row).length;
+    if (db.type === 'tank' || db.type === 'apc') {
+      const existingTanks = state.units.filter(a =>
+        a.side === u.side && a.col === h.col && a.row === h.row && a !== u &&
+        a.status !== 'destroyed' && UNIT_DB[a.name] && (UNIT_DB[a.name].type === 'tank' || UNIT_DB[a.name].type === 'apc')
+      ).length;
+      if (existingTanks + reservedCount >= 2) return false;
+    }
+    if (db.type === 'infantry') {
+      const existingInf = state.units.filter(a =>
+        a.side === u.side && a.col === h.col && a.row === h.row && a !== u &&
+        a.status !== 'destroyed' && UNIT_DB[a.name] && UNIT_DB[a.name].type === 'infantry'
+      ).length;
+      if (existingInf + reservedCount >= 4) return false;
+    }
+    const cost = getTerrainCost(h.col, h.row, undefined, undefined, u.name);
+    return u.remainMove >= cost;
+  });
+
+  if (valid.length === 0) return null;
+
+  const enemies = state.units.filter(e =>
+    e.side !== u.side && e.status !== 'destroyed' && e.col >= 1
+  );
+  if (enemies.length === 0) {
+    return valid[Math.floor(Math.random() * valid.length)];
+  }
+
+  // 安全ゾーン評価
+  const scored = valid.map(h => {
+    let threatCount = 0;
+    let nearestEnemyDist = Infinity;
+    for (const enemy of enemies) {
+      const eDb = UNIT_DB[enemy.name];
+      if (!eDb) continue;
+      const d = hexDist(h.col, h.row, enemy.col, enemy.row);
+      if (d < nearestEnemyDist) nearestEnemyDist = d;
+      const maxRange = aiGetMaxRange(eDb, enemy, db);
+      if (d <= maxRange && hasLOS(enemy.col, enemy.row, h.col, h.row)) {
+        threatCount++;
+      }
+    }
+    // sc5: 町への距離も計算
+    let objectiveDist = nearestEnemyDist;
+    if (state.scenarioId === 'sc5') {
+      let minBldDist = Infinity;
+      for (const key in state.terrain) {
+        if (state.terrain[key] === 'building') {
+          const [bc, br] = key.split(',').map(Number);
+          const bd = hexDist(h.col, h.row, bc, br);
+          if (bd < minBldDist) minBldDist = bd;
+        }
+      }
+      if (minBldDist < Infinity) objectiveDist = minBldDist;
+    }
+    return { h, threatCount, nearestEnemyDist, objectiveDist };
+  });
+
+  let bestGroup;
+  if (state.scenarioId === 'sc5') {
+    bestGroup = scored.slice();
+  } else {
+    const minThreat = Math.min(...scored.map(s => s.threatCount));
+    bestGroup = scored.filter(s => s.threatCount === minThreat);
+  }
+  for (let i = bestGroup.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bestGroup[i], bestGroup[j]] = [bestGroup[j], bestGroup[i]];
+  }
+  const sortKey = state.scenarioId === 'sc5' ? 'objectiveDist' : 'nearestEnemyDist';
+  bestGroup.sort((a, b) => a[sortKey] - b[sortKey]);
+  const bestDist = bestGroup[0][sortKey];
+  const top = bestGroup.filter(s => s[sortKey] === bestDist);
+  return top[Math.floor(Math.random() * top.length)].h;
+}
+
+function aiPlaceUnit(u, db, callback) {
+  // 計画済みの配置先があればそれを使用
+  if (u._plannedPlace) {
+    const pick = u._plannedPlace;
+    delete u._plannedPlace;
+    moveMode = 'placing';
+    renderCards();
+    updateUI();
+    parent.postMessage({ type:'HIGHLIGHT', unitIdx:selectedIdx }, '*');
+    setTimeout(() => {
+      handlePlacement(pick.col, pick.row);
+      setTimeout(callback, 400);
+    }, 400);
+    return;
+  }
+
+  const maxCol = state.mapMaxCol || 25;
+  const maxRow = state.mapMaxRow || 16;
+  const edge = u.enterEdge;
+
+  // エッジヘクスの候補を収集
+  const candidates = [];
+  if (edge === 'right') {
+    const rStart = (state.scenarioId === 'sc5') ? Math.ceil(maxRow / 2) : 1;
+    for (let r = rStart; r <= maxRow; r++) candidates.push({ col:maxCol, row:r });
+  } else if (edge === 'left') {
+    for (let r = 1; r <= maxRow; r++) candidates.push({ col:1, row:r });
+  } else if (edge === 'top') {
+    for (let c = 1; c <= maxCol; c++) candidates.push({ col:c, row:1 });
+  } else if (edge === 'bottom') {
+    for (let c = 1; c <= maxCol; c++) candidates.push({ col:c, row:maxRow });
+  } else if (edge === 'topRight') {
+    for (let c = Math.floor(maxCol / 2) + 1; c <= maxCol; c++) candidates.push({ col:c, row:1 });
+  } else {
+    // free配置: マップ全体（またはenterHexRows範囲）から候補
+    const freeMinR = u.enterHexRows ? u.enterHexRows[0] : 1;
+    const freeMaxR = u.enterHexRows ? u.enterHexRows[1] : maxRow;
+    for (let c = 1; c <= maxCol; c++)
+      for (let r = freeMinR; r <= freeMaxR; r++) candidates.push({ col:c, row:r });
+  }
+
+  // スタック可能かつMP足りるヘクスをフィルタ
+  const valid = candidates.filter(h => {
+    if (!checkStacking(h.col, h.row, u)) return false;
+    const cost = getTerrainCost(h.col, h.row, undefined, undefined, u.name);
+    return u.remainMove >= cost;
+  });
+
+  if (valid.length === 0) { callback(); return; }
+
+  // 戦略的配置
+  let pick;
+  const isSc2or3 = state.scenarioId === 'sc2' || state.scenarioId === 'sc3';
+  if (!edge && isSc2or3) {
+    // シナリオ2/3: 森に配置。右下の森（敵突破ルート上）にも必ず配置
+    const cx = maxCol / 2;
+    const isKV = u.name === 'KV-1C';
+
+    // 森ヘクスだけを候補に
+    const forestHexes = valid.filter(h => {
+      const t = state.terrain ? state.terrain[`${h.col},${h.row}`] : null;
+      return t === 'forest';
+    });
+
+    // 右下の森ヘクス（敵の突破ルートを塞ぐ重要拠点）
+    const bottomForest = forestHexes.filter(h => h.row >= maxRow * 0.7);
+    // 右下の森に既に配置済みの味方数
+    const bottomAllyCount = state.units.filter(a =>
+      a.side === u.side && a.col >= 1 && a !== u && a.row >= maxRow * 0.7 &&
+      state.terrain && state.terrain[`${a.col},${a.row}`] === 'forest'
+    ).length;
+    // 右下の森に最低3ユニット配置を目指す
+    const needBottom = bottomAllyCount < 3 && bottomForest.length > 0;
+
+    if (forestHexes.length > 0) {
+      const candidates = needBottom ? bottomForest : forestHexes;
+      const scored = candidates.map(h => {
+        let s = 0;
+        if (isKV) {
+          // KV-1C: 脱出口側を優先（row小=上側）
+          s -= h.row * 3;
+          s -= Math.abs(h.col - cx) * 0.5;
+        } else {
+          // 敵の進入方向に近い森を優先（row大=下側=敵が来る方）
+          s += h.row * 1.5;
+          // 既に配置済みの味方に寄せる（スタック）
+          for (const ally of state.units) {
+            if (ally.side !== u.side || ally.col < 1 || ally === u) continue;
+            if (ally.name === 'KV-1C') continue;
+            const ad = hexDist(h.col, h.row, ally.col, ally.row);
+            if (ad <= 2) s += 5;
+          }
+        }
+        return { h, s };
+      });
+      scored.sort((a, b) => b.s - a.s);
+      const top = scored.slice(0, Math.min(3, scored.length));
+      pick = top[Math.floor(Math.random() * top.length)].h;
+    } else {
+      pick = valid[Math.floor(Math.random() * valid.length)];
+    }
+  } else if (!edge) {
+    // 通常free配置: 地形を活用し散開
+    const scored = valid.map(h => {
+      let s = 0;
+      const t = state.terrain ? state.terrain[`${h.col},${h.row}`] : null;
+      if (t === 'forest' || t === 'building') s += 10;
+      // 味方から2-4ヘクス離れた位置を優先（散開）
+      for (const ally of state.units) {
+        if (ally.side !== u.side || ally.col < 1 || ally === u) continue;
+        const ad = hexDist(h.col, h.row, ally.col, ally.row);
+        if (ad >= 2 && ad <= 4) s += 2;
+        if (ad <= 1) s -= 5;
+      }
+      const cx = maxCol / 2, cy = maxRow / 2;
+      const cd = Math.abs(h.col - cx) + Math.abs(h.row - cy);
+      s -= cd * 0.3;
+      return { h, s };
+    });
+    scored.sort((a, b) => b.s - a.s);
+    const top = scored.slice(0, Math.min(5, scored.length));
+    pick = top[Math.floor(Math.random() * top.length)].h;
+  } else {
+    // === エッジ侵入: 安全ゾーン＋敵最寄りで配置 ===
+    const enemies = state.units.filter(e =>
+      e.side !== u.side && e.status !== 'destroyed' && e.col >= 1
+    );
+    if (enemies.length === 0) {
+      // 敵なし → ランダム
+      pick = valid[Math.floor(Math.random() * valid.length)];
+    } else {
+      // 各候補ヘクスの脅威数と目標距離を計算
+      // シナリオごとの目標ヘクス: sc5=町(building)、他=最寄り敵
+      const scored = valid.map(h => {
+        let threatCount = 0;
+        let nearestEnemyDist = Infinity;
+        for (const enemy of enemies) {
+          const eDb = UNIT_DB[enemy.name];
+          if (!eDb) continue;
+          const d = hexDist(h.col, h.row, enemy.col, enemy.row);
+          if (d < nearestEnemyDist) nearestEnemyDist = d;
+          const maxRange = aiGetMaxRange(eDb, enemy, db);
+          if (d <= maxRange && hasLOS(enemy.col, enemy.row, h.col, h.row)) {
+            threatCount++;
+          }
+        }
+        // 目標距離: シナリオの最高得点ヘクスへの距離
+        let objectiveDist = nearestEnemyDist;
+        if (state.scenarioId === 'sc5') {
+          let minBldDist = Infinity;
+          for (const key in state.terrain) {
+            if (state.terrain[key] === 'building') {
+              const [bc, br] = key.split(',').map(Number);
+              const bd = hexDist(h.col, h.row, bc, br);
+              if (bd < minBldDist) minBldDist = bd;
+            }
+          }
+          if (minBldDist < Infinity) objectiveDist = minBldDist;
+        }
+        return { h, threatCount, objectiveDist };
+      });
+
+      // sc5: 町への距離だけで選定（安全性無視）
+      // 他シナリオ: 脅威数が最小のものを選び、その中で目標に最も近いものを優先
+      let bestGroup;
+      if (state.scenarioId === 'sc5') {
+        bestGroup = scored.slice();
+      } else {
+        const minThreat = Math.min(...scored.map(s => s.threatCount));
+        bestGroup = scored.filter(s => s.threatCount === minThreat);
+      }
+      // 同スコア内をシャッフル（安定ソートの偏り防止）
+      for (let i = bestGroup.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bestGroup[i], bestGroup[j]] = [bestGroup[j], bestGroup[i]];
+      }
+      bestGroup.sort((a, b) => a.objectiveDist - b.objectiveDist);
+
+      // 最良距離と同じ距離の候補全てからランダム選定
+      const bestDist = bestGroup[0].objectiveDist;
+      const top = bestGroup.filter(s => s.objectiveDist === bestDist);
+      pick = top[Math.floor(Math.random() * top.length)].h;
+    }
+  }
+  moveMode = 'placing';
+  renderCards();
+  updateUI();
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:selectedIdx }, '*');
+
+  setTimeout(() => {
+    handlePlacement(pick.col, pick.row);
+    setTimeout(callback, 400);
+  }, 400);
+}
+
+function aiIsOutgunned(u) {
+  // 自軍と敵軍の中距離(index=3)での平均命中力を比較
+  let myHit = 0, myCnt = 0, enemyHit = 0, enemyCnt = 0;
+  for (const unit of state.units) {
+    if (unit.status === 'destroyed' || unit.col < 1) continue;
+    const ft = FIRE_TABLE[unit.name];
+    if (!ft || !ft[3]) continue;
+    if (unit.side === u.side) { myHit += ft[3][1]; myCnt++; }
+    else { enemyHit += ft[3][1]; enemyCnt++; }
+  }
+  if (myCnt === 0 || enemyCnt === 0) return false;
+  return (myHit / myCnt) < (enemyHit / enemyCnt);
+}
+
+// === 敵の実際の武器射程を取得 ===
+function aiGetMaxRange(enemyDb, enemyUnit, targetDb) {
+  let maxRange = 0;
+  // 戦車のFIRE_TABLE射程（対戦車・対ATガン）
+  const ft = FIRE_TABLE[enemyUnit.name];
+  if (ft && (targetDb.type === 'tank' || targetDb.type === 'atgun')) {
+    for (let i = DIST_RANGES.length - 1; i >= 0; i--) {
+      if (ft[i]) { maxRange = DIST_RANGES[i]; break; }
+    }
+  }
+  // 歩兵の対戦車射程（INF_VS_TANK）
+  if (enemyDb.type === 'infantry' && targetDb.type === 'tank') {
+    const atTable = INF_VS_TANK[enemyDb.nation || ''];
+    if (atTable) {
+      for (const r in atTable) { if (+r > maxRange) maxRange = +r; }
+    }
+  }
+  // 対歩兵射程（ANTI_INF_TABLE）
+  if (targetDb.type === 'infantry' || targetDb.type === 'atgun') {
+    // 戦車MG
+    if (enemyDb.type === 'tank') {
+      const mgTable = ANTI_INF_TABLE['tankMG'];
+      if (mgTable) {
+        for (const r in mgTable) { if (+r > maxRange) maxRange = +r; }
+      }
+    }
+    // 歩兵の対歩兵
+    if (enemyDb.type === 'infantry') {
+      const nation = enemyDb.nation || '';
+      const infTable = ANTI_INF_TABLE[nation + '_inf'];
+      if (infTable) {
+        for (const r in infTable) { if (+r > maxRange) maxRange = +r; }
+      }
+    }
+  }
+  // FIRE_TABLE対歩兵（HE等）
+  if (ft && (targetDb.type === 'infantry' || targetDb.type === 'atgun')) {
+    for (let i = DIST_RANGES.length - 1; i >= 0; i--) {
+      if (ft[i] && DIST_RANGES[i] > maxRange) { maxRange = DIST_RANGES[i]; break; }
+    }
+  }
+  return maxRange;
+}
+
+// === 安全ヘクス判定: 盤面上の全敵の実武器射程+LOS外か ===
+function aiIsSafeHex(col, row, targetDb, enemies) {
+  for (const enemy of enemies) {
+    const eDb = UNIT_DB[enemy.name];
+    if (!eDb) continue;
+    const d = hexDist(col, row, enemy.col, enemy.row);
+    const maxRange = aiGetMaxRange(eDb, enemy, targetDb);
+    if (d > maxRange) continue; // この敵の射程外 → 安全
+    if (!hasLOS(enemy.col, enemy.row, col, row)) continue; // LOS通らない → 安全
+    return false; // 射程内かつLOS通る → 危険
+  }
+  return true; // どの敵からも攻撃されない
+}
+
+function aiCanEngageAny(u) {
+  // 現在位置からいずれかの敵に射撃可能か
+  const ft = FIRE_TABLE[u.name];
+  if (!ft) return false; // 歩兵等は別扱い
+  for (const e of state.units) {
+    if (e.side === u.side || e.status === 'destroyed' || e.col < 1) continue;
+    const d = hexDist(u.col, u.row, e.col, e.row);
+    if (distKey(d) < 0) continue; // 射程外
+    if (!hasLOS(u.col, u.row, e.col, e.row)) continue;
+    // 固定砲塔チェック
+    const db = UNIT_DB[u.name];
+    if (db && db.turret === 'fixed') {
+      if (!isInFixedArc(u, e)) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+// === BFS: 到達可能な全ヘクスを探索 (Dijkstra) ===
+function aiGetReachableHexes(u, db) {
+  const startKey = `${u.col},${u.row}`;
+  // visited[key] = { col, row, cost, prevKey, dir, remainMP }
+  const visited = {};
+  visited[startKey] = { col: u.col, row: u.row, cost: 0, prevKey: null, dir: u.dir, remainMP: u.remainMove };
+
+  // priority queue (simple array sorted by cost)
+  const queue = [{ key: startKey, cost: 0 }];
+
+  while (queue.length > 0) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    const cv = visited[cur.key];
+    if (cur.cost > cv.cost) continue; // stale entry
+
+    const neighbors = getNeighbors(cv.col, cv.row);
+    for (let d = 0; d < 6; d++) {
+      const n = neighbors[d];
+      if (!n) continue;
+
+      // コスト計算
+      const isFirst = (cv.prevKey === null && u.justEntered);
+      const rotateCost = (db.type !== 'infantry' && !isFirst) ? getRotateCost(cv.dir, d) : 0;
+      const terrainCost = getTerrainCost(n.col, n.row, cv.col, cv.row, u.name);
+      let backwardExtra = 0;
+      if (db.type !== 'infantry') {
+        const diff = ((d - cv.dir) % 6 + 6) % 6;
+        if (Math.min(diff, 6 - diff) >= 2) backwardExtra = 1;
+      }
+      const moveCost = rotateCost + terrainCost + backwardExtra;
+      const totalCost = cv.cost + moveCost;
+
+      if (totalCost > u.remainMove) continue;
+      // スタックチェックは最終目的地のみ。経路途中では制限しない
+
+      const nKey = `${n.col},${n.row}`;
+      if (visited[nKey] && visited[nKey].cost <= totalCost) continue;
+
+      visited[nKey] = { col: n.col, row: n.row, cost: totalCost, prevKey: cur.key, dir: d, remainMP: u.remainMove - totalCost };
+      queue.push({ key: nKey, cost: totalCost });
+    }
+  }
+  return visited;
+}
+
+// === BFSパスを復元 ===
+function aiGetPath(visited, targetKey) {
+  const path = [];
+  let key = targetKey;
+  while (key && visited[key] && visited[key].prevKey !== null) {
+    const v = visited[key];
+    path.unshift({ col: v.col, row: v.row });
+    key = v.prevKey;
+  }
+  return path;
+}
+
+// === 自分の撃破率を取得（地形修正・歩兵AT込み） ===
+function aiGetMyKill(u, db, col, row, target, eTerrainMod) {
+  const peDb = UNIT_DB[target.name];
+  const dist = hexDist(col, row, target.col, target.row);
+  // LOS確認
+  if (!hasLOS(col, row, target.col, target.row)) return 0;
+  // 固定砲塔の射界確認
+  if (db.turret === 'fixed' && !isInFixedArcMove(u, target.col, target.row)) return 0;
+  let myKill = calcKillChance(u.name, target.name, dist, true, eTerrainMod).kill;
+  if (db.type === 'infantry' && peDb && peDb.type === 'tank') {
+    const atTable = INF_VS_TANK[db.nation || ''];
+    if (atTable && atTable[dist] !== undefined) {
+      const hitNum = atTable[dist];
+      const atKill = hitNum >= 12 ? 1 : hitNum <= 1 ? 0 : (DICE_2D6_CUM[hitNum] || 0);
+      if (atKill > myKill) myKill = atKill;
+    }
+  }
+  return myKill;
+}
+
+// === 敵の最大撃破率を取得（地形修正・歩兵AT込み） ===
+function aiGetMaxEnKill(u, db, col, row, enemies, myTerrainMod) {
+  let maxEnKill = 0;
+  for (const enemy of enemies) {
+    const eDb = UNIT_DB[enemy.name];
+    const ed = hexDist(col, row, enemy.col, enemy.row);
+    let enKill = 0;
+    if (eDb && ed >= 1 && ed <= 30 && hasLOS(enemy.col, enemy.row, col, row)) {
+      const tMod = myTerrainMod + countBocage(enemy.col, enemy.row, col, row);
+      if (eDb.turret === 'fixed') {
+        if (isInFixedArcMove(enemy, col, row)) {
+          enKill = calcKillChance(enemy.name, u.name, ed, true, tMod).kill;
+        }
+      } else {
+        enKill = calcKillChance(enemy.name, u.name, ed, true, tMod).kill;
+      }
+      if (eDb.type === 'infantry' && db.type === 'tank') {
+        const atTable = INF_VS_TANK[eDb.nation || ''];
+        if (atTable && atTable[ed] !== undefined) {
+          const hitNum = atTable[ed];
+          const atKill = hitNum >= 12 ? 1 : hitNum <= 1 ? 0 : (DICE_2D6_CUM[hitNum] || 0);
+          if (atKill > enKill) enKill = atKill;
+        }
+      }
+    }
+    if (enKill > maxEnKill) maxEnKill = enKill;
+  }
+  return maxEnKill;
+}
+
+// === ヘクス評価: コラム変化による増加率比較 ===
+function aiEvalPosition(u, db, col, row, enemies, bestDist) {
+  // 最寄りの敵を基準
+  let nearestDist = Infinity, primaryEnemy = null;
+  for (const e of enemies) {
+    const d = hexDist(col, row, e.col, e.row);
+    if (d < nearestDist) { nearestDist = d; primaryEnemy = e; }
+  }
+  // sc5: 敵全滅後は町ボーナスだけで評価
+  if (!primaryEnemy) {
+    if (state.scenarioId === 'sc5') {
+      let sc5s = 0;
+      const myTerrain0 = state.terrain ? state.terrain[`${col},${row}`] : null;
+      if (myTerrain0 === 'building') {
+        sc5s = 1500;
+      } else {
+        let minBldDist = Infinity;
+        for (const key in state.terrain) {
+          if (state.terrain[key] === 'building') {
+            const [bc, br] = key.split(',').map(Number);
+            const bd = hexDist(col, row, bc, br);
+            if (bd < minBldDist) minBldDist = bd;
+          }
+        }
+        if (minBldDist < Infinity) sc5s = (20 - minBldDist) * 50;
+      }
+      return { advantage: -99, effHit: 0, sc5Score: sc5s, fixedArcBonus: 0, dist: Infinity };
+    }
+    return null;
+  }
+
+  const d = nearestDist;
+  const peDb = UNIT_DB[primaryEnemy.name];
+
+  // 地形修正
+  const myTerrain = state.terrain ? state.terrain[`${col},${row}`] : null;
+  let myTerrainMod = 0;
+  if (myTerrain === 'forest' || myTerrain === 'building') myTerrainMod += 2;
+  if (db.small) myTerrainMod += 1;
+
+  const eTerrain = state.terrain ? state.terrain[`${primaryEnemy.col},${primaryEnemy.row}`] : null;
+  let eTerrainMod = 0;
+  if (eTerrain === 'forest' || eTerrain === 'building') eTerrainMod += 2;
+  if (peDb && peDb.small) eTerrainMod += 1;
+  eTerrainMod += countBocage(col, row, primaryEnemy.col, primaryEnemy.row);
+
+  // 自分と敵の撃破率
+  const myKill = aiGetMyKill(u, db, col, row, primaryEnemy, eTerrainMod);
+  const maxEnKill = aiGetMaxEnKill(u, db, col, row, enemies, myTerrainMod);
+
+  // 自分のhitNum（FIRE_TABLEから直接取得）
+  const myDk = distKey(d);
+  const myFt = FIRE_TABLE[u.name];
+  const myHitNum = (myFt && myDk >= 0 && myFt[myDk]) ? myFt[myDk][1] - (eTerrainMod || 0) : 0;
+
+  // 敵のhitNum（地形修正込み）
+  let enHitHere = 0;
+  const bocageMod = countBocage(primaryEnemy.col, primaryEnemy.row, col, row);
+  const enTMod = myTerrainMod + bocageMod;
+  if (peDb && peDb.type === 'infantry' && db.type === 'tank') {
+    // 歩兵AT
+    const atTable = INF_VS_TANK[peDb.nation || ''];
+    if (atTable && atTable[d] !== undefined) enHitHere = atTable[d];
+  } else if (peDb && peDb.type !== 'infantry' && peDb.type !== 'atgun') {
+    const eFt = FIRE_TABLE[primaryEnemy.name];
+    const eDkHere = distKey(d);
+    if (eFt && eDkHere >= 0 && eFt[eDkHere]) enHitHere = eFt[eDkHere][1] - enTMod;
+  }
+
+  if (myHitNum >= 7 && enHitHere > 5 && peDb && (peDb.type === 'infantry' || peDb.type === 'atgun')) {
+    return null;
+  }
+
+  // 全敵に対してLOS込みのpenDiff優位を求める
+  let bestAdvantage = -Infinity;
+  let bestEffHit = 0;
+  for (const en of enemies) {
+    if (!hasLOS(col, row, en.col, en.row)) continue;
+    const ed = hexDist(col, row, en.col, en.row);
+    const edk = distKey(ed);
+    const myFt2 = FIRE_TABLE[u.name];
+    if (!myFt2 || edk < 0 || !myFt2[edk]) continue;
+    const enDb2 = UNIT_DB[en.name];
+    if (!enDb2) continue;
+
+    const myPen = myFt2[edk][0];
+    const enArmor = enDb2.armor || 0;
+    const myPenDiff = Math.max(-3, Math.min(3, myPen - enArmor));
+
+    let enPenDiff = -3;
+    if (enDb2.type === 'infantry') {
+      const atTable = INF_VS_TANK[enDb2.nation || ''];
+      if (atTable && atTable[ed] !== undefined) enPenDiff = 0;
+    } else {
+      const enFt = FIRE_TABLE[en.name];
+      if (enFt && edk >= 0 && enFt[edk]) {
+        const enPen = enFt[edk][0];
+        const myArmor = db.armor || 0;
+        enPenDiff = Math.max(-3, Math.min(3, enPen - myArmor));
+      }
+    }
+
+    const advantage = myPenDiff - enPenDiff;
+    if (advantage > bestAdvantage) bestAdvantage = advantage;
+
+    // 自分の有効命中値（地形修正込み）
+    const rawHit = myFt2[edk][1];
+    const enTerrain2 = state.terrain ? state.terrain[`${en.col},${en.row}`] : null;
+    let tMod = 0;
+    if (enTerrain2 === 'forest' || enTerrain2 === 'building') tMod += 2;
+    if (enDb2.small) tMod += 1;
+    tMod += countBocage(col, row, en.col, en.row);
+    const eff = rawHit - tMod;
+    if (eff > bestEffHit) bestEffHit = eff;
+  }
+
+  // sc5: 町の支配ボーナス（スコアとして加算）
+  let sc5Score = 0;
+  if (state.scenarioId === 'sc5') {
+    if (myTerrain === 'building') {
+      sc5Score = 1500;
+      const aliveEnemies = enemies.filter(e => e.status !== 'destroyed');
+      if (aliveEnemies.length === 1 && myKill >= 0.5) sc5Score = 0;
+    } else {
+      let minBldDist = Infinity;
+      for (const key in state.terrain) {
+        if (state.terrain[key] === 'building') {
+          const [bc, br] = key.split(',').map(Number);
+          const bd = hexDist(col, row, bc, br);
+          if (bd < minBldDist) minBldDist = bd;
+        }
+      }
+      if (minBldDist < Infinity) sc5Score = (20 - minBldDist) * 50;
+    }
+  }
+
+  // 固定砲塔の射界外ボーナス
+  let fixedArcBonus = 0;
+  if (peDb && peDb.turret === 'fixed' && !isInFixedArcMove(primaryEnemy, col, row)) {
+    fixedArcBonus = 1;
+  }
+
+  console.log(`[AI]     eval(${col},${row}) d=${d} adv=${bestAdvantage} effHit=${bestEffHit} sc5=${sc5Score} LOS=${hasLOS(col,row,primaryEnemy.col,primaryEnemy.row)}`);
+  return { advantage: bestAdvantage > -Infinity ? bestAdvantage : -99, effHit: bestEffHit, sc5Score, fixedArcBonus, dist: d };
+}
+
+// === パスに沿って1歩ずつ移動（防御射撃対応） ===
+function aiFollowPath(u, db, path, callback) {
+  let stepIdx = 0;
+
+  function nextStep() {
+    if (stepIdx >= path.length || u.remainMove <= 0 ||
+        u.status === 'destroyed' || u.status === 'immobilized') {
+      callback();
+      return;
+    }
+
+    const target = path[stepIdx];
+    stepIdx++;
+
+    moveMode = 'moving';
+    const prevCol = u.col, prevRow = u.row;
+    const origAfterDf = afterDefensiveFire;
+    afterDefensiveFire = function(result) {
+      origAfterDf(result);
+      afterDefensiveFire = origAfterDf;
+      if (result === 'destroyed' || result === 'immobilized') {
+        callback();
+        return;
+      }
+      setTimeout(nextStep, autoPlay ? 50 : 300);
+    };
+    handleMove(target.col, target.row);
+    // handleMoveが拒否した場合（MP不足等）、startDefensiveFireが呼ばれず
+    // afterDefensiveFireが永久に発火しない → callbackチェーン断裂を防ぐ
+    if (u.col === prevCol && u.row === prevRow) {
+      afterDefensiveFire = origAfterDf;
+      callback();
+    }
+  }
+  nextStep();
+}
+
+// === 数的優劣判断 ===
+function aiDoMovement(u, db, callback) {
+  // === BFS方式: 到達可能な全ヘクスを評価し、最良ヘクスへ移動 ===
+  const enemies = state.units.filter(e =>
+    e.side !== u.side && e.status !== 'destroyed' && e.col >= 1
+  );
+  if (enemies.length === 0 && state.scenarioId !== 'sc5') { callback(); return; }
+
+  // 最寄りの敵を基準にbestDistを計算
+  const enemy = aiNearestEnemy(u);
+  if (!enemy && state.scenarioId !== 'sc5') { callback(); return; }
+  const eDb = enemy ? UNIT_DB[enemy.name] : null;
+
+  // bestDist: 距離ごとの撃破率差が最大になる距離
+  let bestDist = 3, bestValue = -Infinity;
+  if (enemy) {
+    for (let d = 1; d <= 12; d++) {
+      const my = calcKillChance(u.name, enemy.name, d, true);
+      const en = eDb ? calcKillChance(enemy.name, u.name, d, true) : { kill: 0 };
+      const value = my.kill - en.kill;
+      if (value > bestValue) { bestValue = value; bestDist = d; }
+    }
+
+    // 戦車→歩兵: AT射程外まで接近
+    const targetIsInfantry = eDb && (eDb.type === 'infantry' || eDb.type === 'atgun');
+    if (db.type === 'tank' && targetIsInfantry) {
+      const eNation = eDb.nation || '';
+      const atTable = INF_VS_TANK[eNation];
+      const maxAtRange = atTable ? Math.max(...Object.keys(atTable).map(Number)) : 0;
+      bestDist = (maxAtRange <= 0) ? (db.noMG ? 1 : 2) : maxAtRange + 1;
+    }
+    // 歩兵→戦車: 距離0が最強（AT射程内に入りたい）
+    const targetIsTank = eDb && eDb.type === 'tank';
+    if (db.type === 'infantry' && targetIsTank) {
+      bestDist = 0;
+    }
+  }
+
+  // BFS: 到達可能な全ヘクスを探索
+  const visited = aiGetReachableHexes(u, db);
+
+  // 現在位置の評価
+  const startKey = `${u.col},${u.row}`;
+  const currentEval = aiEvalPosition(u, db, u.col, u.row, enemies, bestDist);
+  console.log(`[AI] ${u.name}(${u.col},${u.row}) cur adv=${currentEval?.advantage} effHit=${currentEval?.effHit} bestDist=${bestDist}`);
+
+  // === 毎ターン盤面スキャン: 有利なヘクスを探して移動 ===
+  if (enemy) {
+    const myFt = FIRE_TABLE[u.name];
+
+    // calcKillChanceベース有利度: myKill - enKill（固定砲塔の射界を考慮）
+    function calcHexAdv(c, r) {
+      let best = -Infinity;
+      for (let ei = 0; ei < enemies.length; ei++) {
+        const en = enemies[ei];
+        if (!hasLOS(c, r, en.col, en.row)) continue;
+        const ed = hexDist(c, r, en.col, en.row);
+        const enDb2 = UNIT_DB[en.name];
+        if (!enDb2) continue;
+        // 自分が固定砲塔で射界外なら撃てない
+        let myKill = 0;
+        const myInArc = !(db.turret === 'fixed' && typeof isInFixedArcMove === 'function' && !isInFixedArcMove(u, en.col, en.row));
+        if (myInArc) {
+          const enTerrain = state.terrain ? (state.terrain[en.col+','+en.row] || '') : '';
+          const enMod = (enTerrain === 'forest' || enTerrain === 'building') ? 2 : 0;
+          myKill = calcKillChance(u.name, en.name, ed, true, enMod).kill;
+        }
+        // 敵が固定砲塔で射界外ならこちらは撃たれない
+        let enKill = 0;
+        const enInArc = !(enDb2.turret === 'fixed' && typeof isInFixedArcMove === 'function' && !isInFixedArcMove(en, c, r));
+        if (enInArc) {
+          const myTerrain = state.terrain ? (state.terrain[c+','+r] || '') : '';
+          const myMod = (myTerrain === 'forest' || myTerrain === 'building') ? 2 : 0;
+          enKill = calcKillChance(en.name, u.name, ed, true, myMod).kill;
+        }
+        const adv = myKill - enKill;
+        if (adv > best) best = adv;
+      }
+      return best;
+    }
+
+    // 経路リスク算出: ルート上で射撃可能な敵ユニット数 - 数的優位
+    function calcRouteRisk(toCol, toRow) {
+      const dist = hexDist(u.col, u.row, toCol, toRow);
+      if (dist <= 1) return 0;
+      // ルート上のヘクスに射撃可能な敵ユニットを集める
+      const canFire = {};
+      let cc = u.col, cr = u.row;
+      for (let step = 0; step < dist - 1; step++) {
+        let bestNb = null, bestD = Infinity;
+        for (let d = 0; d < 6; d++) {
+          const nb = hexNeighbor(cc, cr, d);
+          if (!nb) continue;
+          const nd = hexDist(nb.col, nb.row, toCol, toRow);
+          if (nd < bestD) { bestD = nd; bestNb = nb; }
+        }
+        if (!bestNb) break;
+        cc = bestNb.col; cr = bestNb.row;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          if (canFire[ei]) continue;
+          const en = enemies[ei];
+          if (hasLOS(cc, cr, en.col, en.row)) canFire[ei] = true;
+        }
+      }
+      const threatCount = Object.keys(canFire).length;
+      const friendlies = state.units.filter(function(f) {
+        return f.side === u.side && f.status !== 'destroyed' && f.col >= 1;
+      }).length;
+      const adjusted = threatCount - (friendlies - enemies.length);
+      return Math.max(0, adjusted);
+    }
+
+    // 盤面全体スキャン: adv - リスクで最善候補を選ぶ
+    const maxCol = state.mapMaxCol || 25;
+    const maxRow = state.mapMaxRow || 16;
+    const RISK_WEIGHT = 0.05; // リスク1ヘクスあたりのペナルティ
+    let mapGoal = null;
+    let mapGoalScore = -Infinity;
+    let mapGoalAdv = -Infinity;
+    for (let c = 1; c <= maxCol; c++) {
+      for (let r = 1; r <= maxRow; r++) {
+        const adv = calcHexAdv(c, r);
+        if (adv <= -Infinity) continue;
+        const risk = calcRouteRisk(c, r);
+        const score = adv - risk * RISK_WEIGHT;
+        if (score > mapGoalScore) {
+          mapGoalScore = score; mapGoalAdv = adv; mapGoal = { col: c, row: r };
+        }
+      }
+    }
+    console.log(`[AI] ${u.name} 盤面最善: ${mapGoal ? mapGoal.col+','+mapGoal.row : 'なし'} adv=${mapGoalAdv === -Infinity ? '-Inf' : mapGoalAdv.toFixed(3)} score=${mapGoalScore === -Infinity ? '-Inf' : mapGoalScore.toFixed(3)}`);
+
+    // 現在位置が既に最有利以上なら停止
+    const curAdv = calcHexAdv(u.col, u.row);
+    if (mapGoal && curAdv >= mapGoalAdv && curAdv > -Infinity) {
+      // sc6: 現在の有効命中数が7以下なら停止せず強制移動
+      let forceMove = false;
+      if (state.scenarioId === 'sc6' && enemy) {
+        const myFtChk = FIRE_TABLE[u.name];
+        if (myFtChk) {
+          const curDist = hexDist(u.col, u.row, enemy.col, enemy.row);
+          const curDk = distKey(curDist);
+          if (curDk >= 0 && myFtChk[curDk]) {
+            let curMod = 0;
+            const eTerr = state.terrain ? (state.terrain[`${enemy.col},${enemy.row}`] || 'plain') : 'plain';
+            if (eTerr === 'forest') curMod += HIT_MODIFIERS.forest;
+            if (eTerr === 'building') curMod += HIT_MODIFIERS.building;
+            curMod += countBocage(u.col, u.row, enemy.col, enemy.row) * (HIT_MODIFIERS.bocage || 1);
+            const eDb2 = UNIT_DB[enemy.name];
+            if (eDb2 && eDb2.small) curMod += HIT_MODIFIERS.smallTarget;
+            const curEffHit = myFtChk[curDk][1] - curMod;
+            if (curEffHit <= 7) {
+              // 7を超えるコラムの距離を探す
+              for (let di = 0; di < DIST_RANGES.length; di++) {
+                if (!myFtChk[di]) continue;
+                const testEffHit = myFtChk[di][1] - curMod;
+                if (testEffHit > 7) {
+                  // その距離コラムの最大距離をmapGoalの距離目標にする
+                  const targetDist = DIST_RANGES[di];
+                  if (curDist > targetDist) {
+                    forceMove = true;
+                    // mapGoalを敵方向のtargetDist付近に再設定
+                    mapGoal = { col: enemy.col, row: enemy.row };
+                    console.log(`[AI] ${u.name} sc6強制移動: effHit=${curEffHit}<=7 → 距離${targetDist}以内へ接近`);
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (!forceMove) {
+        console.log(`[AI] ${u.name} 現在位置が最有利(adv=${curAdv.toFixed(3)}) → 停止`);
+        callback(); return;
+      }
+    }
+
+    // 到達可能ヘクスから目標に近づくベストを選ぶ
+    if (mapGoal) {
+      let bestKey = null;
+      let bestGoalDist = hexDist(u.col, u.row, mapGoal.col, mapGoal.row);
+      for (const key in visited) {
+        if (key === startKey) continue;
+        const v = visited[key];
+        const d = hexDist(v.col, v.row, mapGoal.col, mapGoal.row);
+        if (d < bestGoalDist) { bestGoalDist = d; bestKey = key; }
+      }
+      if (bestKey) {
+        console.log(`[AI] ${u.name} → ${bestKey} 目標(${mapGoal.col},${mapGoal.row})へ接近`);
+        const path = aiGetPath(visited, bestKey);
+        if (path.length > 0) { aiFollowPath(u, db, path, callback); return; }
+      }
+    }
+
+    // 3) LOSヘクスが盤面に無い → 最寄り敵に直接接近
+    let closestKey = null;
+    let closestDist = hexDist(u.col, u.row, enemy.col, enemy.row);
+    for (const key in visited) {
+      if (key === startKey) continue;
+      const v = visited[key];
+      const d = hexDist(v.col, v.row, enemy.col, enemy.row);
+      if (d < closestDist) { closestKey = key; closestDist = d; }
+    }
+    if (closestKey) {
+      console.log(`[AI] ${u.name} LOS無し → 最寄り敵へ直接接近 via ${closestKey}`);
+      const path = aiGetPath(visited, closestKey);
+      if (path.length > 0) { aiFollowPath(u, db, path, callback); return; }
+    }
+  }
+
+  console.log(`[AI] ${u.name} → 停止`);
+  callback();
+}
+
+// 固定砲塔の射界チェック（phase_move用簡易版）
+function isInFixedArcMove(firer, targetCol, targetRow) {
+  const apex = hexNeighbor(firer.col, firer.row, firer.dir);
+  if (!apex) return false;
+  if (targetCol === apex.col && targetRow === apex.row) return true;
+  const hFirer = hexCenter(firer.col, firer.row);
+  const hApex = hexCenter(apex.col, apex.row);
+  const hTgt = hexCenter(targetCol, targetRow);
+  const centerAngle = Math.atan2(-(hApex.y - hFirer.y), hApex.x - hFirer.x);
+  const angle = Math.atan2(-(hTgt.y - hApex.y), hTgt.x - hApex.x);
+  let diff = angle - centerAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= Math.PI / 3 + 0.05;
+}
+
+function aiMoveStep(u, db, targetEnemy, outgunned, callback) {
+  if (u.remainMove <= 0 || u.status === 'destroyed' || u.status === 'immobilized') {
+    callback();
+    return;
+  }
+
+  const distNow = hexDist(u.col, u.row, targetEnemy.col, targetEnemy.row);
+  const isDecoy = db.armor <= 3 && db.type === 'tank';
+  const groupLimit = state._aiGroupAdvanceLimit || 1;
+
+  // 囮は距離1まで突っ込む、それ以外は最適距離 or 集団制限で停止
+  if (!isDecoy) {
+    const eDb = UNIT_DB[targetEnemy.name];
+    const targetIsInf = eDb && (eDb.type === 'infantry' || eDb.type === 'atgun');
+    let bestDist = 3, bestValue = -Infinity;
+    if (db.type === 'tank' && targetIsInf) {
+      // 歩兵のAT射程外まで積極接近
+      const eNation = eDb.nation || '';
+      const atTable = INF_VS_TANK[eNation];
+      const maxAtRange = atTable ? Math.max(...Object.keys(atTable).map(Number)) : 0;
+      bestDist = (maxAtRange <= 0) ? (db.noMG ? 1 : 2) : maxAtRange + 1;
+    } else {
+      for (let d = 1; d <= 12; d++) {
+        const my = calcKillChance(u.name, targetEnemy.name, d, true);
+        const en = eDb ? calcKillChance(targetEnemy.name, u.name, d, true) : { kill: 0 };
+        const value = my.kill - en.kill;
+        if (value > bestValue) { bestValue = value; bestDist = d; }
+      }
+    }
+    const stopDist = Math.max(bestDist, groupLimit);
+    // 接近の損得判定: 近づいて敵の方が得するなら停止
+    // bestDistまでは必ず前進、以降は損得判定
+    if (distNow >= 2) {
+      if (distNow > stopDist) {
+        // 最適距離に未到達 → 前進継続
+      } else {
+        // bestDist以下: さらに踏み込むか損得判定
+        const d1 = distNow - 1;
+        const myNow = calcKillChance(u.name, targetEnemy.name, distNow, true).kill;
+        const myCloser = (d1 >= 1) ? calcKillChance(u.name, targetEnemy.name, d1, true).kill : 0;
+        const enNow = eDb ? calcKillChance(targetEnemy.name, u.name, distNow, true).kill : 0;
+        const enCloser = (d1 >= 1 && eDb) ? calcKillChance(targetEnemy.name, u.name, d1, true).kill : 0;
+        const myGain = myCloser - myNow;
+        const enGain = enCloser - enNow;
+        if (enGain >= myGain) { callback(); return; }
+      }
+    }
+    // 集団制限に達したら停止
+    if (distNow <= groupLimit) {
+      callback();
+      return;
+    }
+  }
+
+  // 隣接ヘクスをスコアリングで評価
+  const neighbors = getNeighbors(u.col, u.row);
+  const curTerrain = state.terrain ? state.terrain[`${u.col},${u.row}`] : null;
+  let bestDir = -1, bestScore = -Infinity;
+
+  for (let d = 0; d < 6; d++) {
+    const n = neighbors[d];
+    if (!n) continue;
+    const nd = hexDist(n.col, n.row, targetEnemy.col, targetEnemy.row);
+
+    const rotateCost = (db.type !== 'infantry' && !u.justEntered) ? getRotateCost(u.dir, d) : 0;
+    const terrainCost = getTerrainCost(n.col, n.row, u.col, u.row, u.name);
+    let backwardExtra = 0;
+    if (db.type !== 'infantry' && !u.justEntered) {
+      const diff = ((d - u.dir) % 6 + 6) % 6;
+      const absDiff = Math.min(diff, 6 - diff);
+      if (absDiff >= 2) backwardExtra = 1;
+    }
+    const totalCost = rotateCost + terrainCost + backwardExtra;
+    if (totalCost > u.remainMove) continue;
+
+    // 囮は常に接近、それ以外は迂回許容
+    if (isDecoy) {
+      if (nd >= distNow) continue; // 囮はとにかく前進のみ
+    } else if (!outgunned && nd >= distNow) {
+      continue;
+    } else if (outgunned && nd > distNow + 2) {
+      continue;
+    }
+
+    let score = 0;
+    // 接近が最重要
+    score += (distNow - nd) * 10;
+    // コストが低いほうがよい
+    score -= totalCost;
+
+    const nTerrain = state.terrain ? state.terrain[`${n.col},${n.row}`] : null;
+    const eDb2 = UNIT_DB[targetEnemy.name];
+    if (isDecoy) {
+      // 囮: 接近最優先、地形はあればラッキー程度
+      if (nTerrain === 'forest' || nTerrain === 'building') score += 2;
+    } else {
+      // 全ユニット: 遮蔽地形は常に有利
+      if (nTerrain === 'forest' || nTerrain === 'building') score += 3;
+      // 固定砲塔の射界外を優先
+      if (eDb2 && eDb2.turret === 'fixed') {
+        if (!isInFixedArcMove(targetEnemy, n.col, n.row)) {
+          score += 6;
+          if (nd < distNow) score += 6; // 射界外で接近=最優先
+        }
+      }
+      if (outgunned) {
+        // 劣勢時: 地形をさらに重視（合計+8）
+        if (nTerrain === 'forest' || nTerrain === 'building') score += 5;
+        if ((curTerrain === 'forest' || curTerrain === 'building') &&
+            nTerrain === curTerrain) score += 3;
+        // ボカージュ越しの位置を好む
+        const bocage = countBocage(n.col, n.row, targetEnemy.col, targetEnemy.row);
+        score += bocage * 4;
+      }
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestDir = d;
+    }
+  }
+
+  if (bestDir < 0) { callback(); return; }
+
+  const target = neighbors[bestDir];
+  moveMode = 'moving';
+
+  const origAfterDf = afterDefensiveFire;
+  afterDefensiveFire = function(result) {
+    origAfterDf(result);
+    afterDefensiveFire = origAfterDf;
+    if (result === 'destroyed' || result === 'immobilized') {
+      callback();
+      return;
+    }
+    setTimeout(() => aiMoveStep(u, db, targetEnemy, outgunned, callback), 300);
+  };
+
+  handleMove(target.col, target.row);
+}
+
+function aiNearestEnemy(u) {
+  let best = null, bestDist = Infinity;
+  for (const e of state.units) {
+    if (e.side === activeSide) continue;
+    if (e.status === 'destroyed') continue;
+    if (e.col < 1) continue;
+    const d = hexDist(u.col, u.row, e.col, e.row);
+    if (d < bestDist) { bestDist = d; best = e; }
+  }
+  return best;
+}
+
+function aiGetEffectiveRange(u) {
+  // FIRE_TABLEから有効射程を推定（命中数5以上のレンジ）
+  const ft = FIRE_TABLE[u.name];
+  if (!ft) return 3; // 歩兵等
+  for (let i = ft.length - 1; i >= 0; i--) {
+    if (ft[i][1] >= 5) return DIST_RANGES[i];
+  }
+  return 3;
+}
+
+function aiFinishUnit(u, db, callback) {
+  // 向きを決定（固定砲塔は射界内の敵数・距離で最適方向を選ぶ）
+  if (db.type !== 'infantry') {
+    const allEnemies = state.units.filter(e =>
+      e.side !== u.side && e.status !== 'destroyed' && e.col >= 1
+    );
+    if (allEnemies.length > 0) {
+      let bestDir = u.dir, bestScore = -Infinity;
+      const origDir = u.dir;
+
+      if (db.turret === 'fixed' && typeof isInFixedArcMove === 'function') {
+        // 固定砲塔: 各方向で射界内の敵数・近さを評価
+        for (let d = 0; d < 6; d++) {
+          const cost = u.justEntered ? 0 : getRotateCost(origDir, d);
+          if (cost > u.remainMove) continue;
+          u.dir = d;
+          let score = 0;
+          for (let ei = 0; ei < allEnemies.length; ei++) {
+            const en = allEnemies[ei];
+            if (!isInFixedArcMove(u, en.col, en.row)) continue;
+            const dist = hexDist(u.col, u.row, en.col, en.row);
+            score += 10 / (dist + 1); // 近い敵ほど高スコア
+          }
+          if (score > bestScore) { bestScore = score; bestDir = d; }
+        }
+        u.dir = origDir;
+      } else {
+        // 回転砲塔: 最寄りの敵に向ける
+        const enemy = aiNearestEnemy(u);
+        if (enemy) {
+          const hSrc = hexCenter(u.col, u.row);
+          const hTgt = hexCenter(enemy.col, enemy.row);
+          const angle = Math.atan2(-(hTgt.y - hSrc.y), hTgt.x - hSrc.x);
+          let bestDiff = Infinity;
+          for (let d = 0; d < 6; d++) {
+            const dirRad = d * 60 * Math.PI / 180;
+            let diff = Math.abs(angle - dirRad);
+            if (diff > Math.PI) diff = 2 * Math.PI - diff;
+            if (diff < bestDiff) { bestDiff = diff; bestDir = d; }
+          }
+        }
+      }
+
+      const cost = u.justEntered ? 0 : getRotateCost(u.dir, bestDir);
+      if (cost <= u.remainMove) {
+        u.dir = bestDir;
+        u.remainMove -= cost;
+        if (u.justEntered) delete u.justEntered;
+      }
+    }
+  }
+
+  // 確定
+  u.moved = true;
+  moveHistory = [];
+  dfHistory = [];
+  selectedIdx = -1;
+  moveMode = 'idle';
+  log(`${u.name}: AI移動確定`);
+  pushState();
+  parent.postMessage({ type:'MOVE_PATH', path:null }, '*');
+  parent.postMessage({ type:'HIGHLIGHT', unitIdx:null }, '*');
+  renderCards();
+  updateUI();
+  callback();
+}
+
+// ===== state送信 =====
+function pushState() {
+  localStorage.setItem('tanksState', JSON.stringify(state));
+  parent.postMessage({ type:'STATE_UPDATE', units:state.units }, '*');
+}
+
+function donePhase() {
+  if (selectedIdx >= 0 && moveMode === 'facing') confirmUnit();
+  log('--- 移動フェーズ終了 ---');
+  pushState();
+  parent.postMessage({ type:'PHASE_DONE' }, '*');
+}
+
+// ===== 親からのメッセージ =====
+window.addEventListener('message', (e) => {
+  if (!e.data || !e.data.type) return;
+  console.log(`[phase_move] MSG受信: ${e.data.type}`, e.data);
+  if (e.data.type === 'INIT_STATE') {
+    console.log('[phase_move] INIT_STATE受信');
+    isAI = e.data.isAI || false;
+    autoPlay = e.data.autoPlay || false;
+    window.skipBySide = e.data.skipBySide || {};
+    init(e.data.state);
+    return;
+  }
+  if (e.data.type === 'SET_AUTOPLAY') {
+    autoPlay = e.data.autoPlay || false;
+    return;
+  }
+  if (e.data.type === 'MAP_SELECT') {
+    console.log(`[phase_move] MAP_SELECT hex(${e.data.col},${e.data.row}) side=${e.data.side} unit=${e.data.unitIdx} moveMode=${moveMode}`);
+    handleMapSelect(e.data.col, e.data.row, e.data.side, e.data.unitIdx);
+  }
+  if (e.data.type === 'MAP_SIZE') {
+    state.mapMaxCol = e.data.mapMaxCol;
+    state.mapMaxRow = e.data.mapMaxRow;
+    return;
+  }
+  if (e.data.type === 'SELECT_UNIT') {
+    selectUnit(e.data.unitIdx);
+  }
+});
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>

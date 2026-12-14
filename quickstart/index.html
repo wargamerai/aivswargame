@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quick Start Patch | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--bad:#a3261b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--bad:#ff8f80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.75 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:44rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+#drop{display:block;margin:1.4rem 0;padding:2rem 1rem;border:2px dashed var(--line);border-radius:12px;background:var(--paper);text-align:center;cursor:pointer}
+#drop.over{border-color:var(--accent)}
+#drop b{display:block;font-size:1.1rem}
+#status{min-height:1.75rem}
+#status.bad{color:var(--bad);font-weight:700}
+#dl{display:inline-block;margin-top:.6rem;padding:.6rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+#dl[hidden]{display:none}
+ol{padding-left:1.3rem}
+small{color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../" id="home"></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+<h1 data-t="title"></h1>
+<p data-t="lead"></p>
+<label id="drop"><input id="file" type="file" accept=".vmod" hidden><b data-t="drop"></b><small data-t="dropNote"></small></label>
+<p id="status" role="status"></p>
+<a id="dl" hidden></a>
+<h2 data-t="howH"></h2>
+<ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+<h2 data-t="noteH"></h2>
+<ul><li data-t="note1"></li><li data-t="note3"></li></ul>
+<p><a id="guide"></a></p>
+</main>
+<script>
+// ズルズル防止パッチ（ブラウザ版）の中身。Mac 版と同じ書き換えをする：
+//   buildFile(.xml) の <VASSAL.build.module.Map> を <vassaladdons.scrollstop.StableDragMap> に替え、
+//   vassaladdons/scrollstop/StableDragMap.class を足す。ほかのファイルは圧縮されたまま写す（大きなモジュールでも軽い）。
+const SS_CLASS_PATH = "vassaladdons/scrollstop/StableDragMap.class";
+const SS_NEW = "vassaladdons.scrollstop.StableDragMap";
+const SS_OLD_NAMES = ["vassaladdons.scrollstop.StableDragMap", "gj73.StableDragMap"];
+
+class PatchError extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail; } }
+
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+async function inflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+async function deflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); }
+
+// zip の目次（セントラルディレクトリ）を読む
+async function readCentral(file) {
+  const tailLen = Math.min(file.size, 65557);
+  const tail = new Uint8Array(await file.slice(file.size - tailLen).arrayBuffer());
+  const dv = new DataView(tail.buffer);
+  let e = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new PatchError("notZip");
+  const count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
+  if (count === 0xffff || cdOff === 0xffffffff) throw new PatchError("zip64");
+  const cd = new Uint8Array(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  const cv = new DataView(cd.buffer);
+  const entries = [];
+  for (let p = 0, k = 0; k < count; k++) {
+    if (cv.getUint32(p, true) !== 0x02014b50) throw new PatchError("badZip");
+    const nlen = cv.getUint16(p + 28, true), xlen = cv.getUint16(p + 30, true), clen = cv.getUint16(p + 32, true);
+    entries.push({
+      vMade: cv.getUint16(p + 4, true), vNeed: cv.getUint16(p + 6, true), flags: cv.getUint16(p + 8, true),
+      method: cv.getUint16(p + 10, true), time: cv.getUint16(p + 12, true), date: cv.getUint16(p + 14, true),
+      crc: cv.getUint32(p + 16, true), csize: cv.getUint32(p + 20, true), usize: cv.getUint32(p + 24, true),
+      intAttr: cv.getUint16(p + 36, true), extAttr: cv.getUint32(p + 38, true), off: cv.getUint32(p + 42, true),
+      nameBytes: cd.slice(p + 46, p + 46 + nlen), extra: cd.slice(p + 46 + nlen, p + 46 + nlen + xlen),
+      comment: cd.slice(p + 46 + nlen + xlen, p + 46 + nlen + xlen + clen),
+    });
+    entries[entries.length - 1].name = new TextDecoder().decode(entries[entries.length - 1].nameBytes);
+    p += 46 + nlen + xlen + clen;
+  }
+  return entries;
+}
+
+async function dataStart(file, ent) {
+  const h = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
+  if (h.getUint32(0, true) !== 0x04034b50) throw new PatchError("badZip");
+  return ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+}
+
+async function readEntry(file, ent) {
+  const s = await dataStart(file, ent);
+  const raw = new Uint8Array(await file.slice(s, s + ent.csize).arrayBuffer());
+  if (ent.method === 0) return raw;
+  if (ent.method === 8) return inflateRaw(raw);
+  throw new PatchError("badZip");
+}
+
+// コメント・CDATA・処理命令の外にある Map のタグだけを替える（Mac 版と同じ）
+function rewriteBuild(xml) {
+  const re = /(?:<!--[\s\S]*?-->)|(?:<!\[CDATA\[[\s\S]*?\]\]>)|(?:<\?[\s\S]*?\?>)|(<\/?)(VASSAL\.build\.module\.Map)(?=[\s\/>])/g;
+  let n = 0;
+  const out = xml.replace(re, (m, open, tag) => { if (!tag) return m; n++; return open + SS_NEW; });
+  return { out, n };
+}
+
+function localHeader(ent, nameBytes, extra) {
+  const b = new Uint8Array(30 + nameBytes.length + extra.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x04034b50, true); v.setUint16(4, ent.vNeed, true); v.setUint16(6, ent.flags & ~0x0008, true);
+  v.setUint16(8, ent.method, true); v.setUint16(10, ent.time, true); v.setUint16(12, ent.date, true);
+  v.setUint32(14, ent.crc, true); v.setUint32(18, ent.csize, true); v.setUint32(22, ent.usize, true);
+  v.setUint16(26, nameBytes.length, true); v.setUint16(28, extra.length, true);
+  b.set(nameBytes, 30); b.set(extra, 30 + nameBytes.length);
+  return b;
+}
+function centralHeader(ent, off) {
+  const b = new Uint8Array(46 + ent.nameBytes.length + ent.extra.length + ent.comment.length), v = new DataView(b.buffer);
+  v.setUint32(0, 0x02014b50, true); v.setUint16(4, ent.vMade, true); v.setUint16(6, ent.vNeed, true);
+  v.setUint16(8, ent.flags & ~0x0008, true); v.setUint16(10, ent.method, true); v.setUint16(12, ent.time, true);
+  v.setUint16(14, ent.date, true); v.setUint32(16, ent.crc, true); v.setUint32(20, ent.csize, true); v.setUint32(24, ent.usize, true);
+  v.setUint16(28, ent.nameBytes.length, true); v.setUint16(30, ent.extra.length, true); v.setUint16(32, ent.comment.length, true);
+  v.setUint16(36, ent.intAttr, true); v.setUint32(38, ent.extAttr, true); v.setUint32(42, off, true);
+  b.set(ent.nameBytes, 46); b.set(ent.extra, 46 + ent.nameBytes.length); b.set(ent.comment, 46 + ent.nameBytes.length + ent.extra.length);
+  return b;
+}
+function dosTime(d) {
+  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
+}
+
+// file（.vmod）→ { blob, maps }
+//   opts.scroll = StableDragMap.class の中身（ズルズル防止を当てるとき）
+//   opts.dice   = { "wargamerai/dicelog/….class": 中身, … }（記録つきダイスを組み込むとき）
+//   opts.quick  = { "wargamerai/quickstart/….class": 中身, … }（すぐ始めるを入れるとき）
+// 互換のため、2つめの引数に Uint8Array を渡したらズルズル防止だけを当てる
+async function patchVmod(file, opts) {
+  if (opts instanceof Uint8Array) opts = { scroll: opts };
+  const entries = await readCentral(file);
+  const build = entries.find((e) => e.name === "buildFile.xml") || entries.find((e) => e.name === "buildFile");
+  if (!build) throw new PatchError("invalidBuildFile");
+  let xml = new TextDecoder("utf-8", { fatal: false }).decode(await readEntry(file, build));
+  // 古いモジュールは一番外側が VASSAL.launch.BasicModule
+  if (!/<VASSAL\.(build\.GameModule|launch\.BasicModule)[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
+  const rootEnd = () => Math.max(xml.lastIndexOf("</VASSAL.build.GameModule>"), xml.lastIndexOf("</VASSAL.launch.BasicModule>"));
+  const add = [];   // [パス, 中身]
+  let maps = 0;
+  if (opts.scroll) {
+    if (SS_OLD_NAMES.some((n) => new RegExp("<" + n.replace(/\./g, "\\.") + "[\\s/>]").test(xml))) throw new PatchError("alreadyPatched");
+    const r = rewriteBuild(xml);
+    if (!r.n) throw new PatchError("noStandardMap");
+    xml = r.out; maps = r.n;
+    add.push([SS_CLASS_PATH, opts.scroll]);
+  }
+  if (opts.dice) {
+    if (/<wargamerai\.dicelog\.DiceLogger[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.dicelog.DiceLogger/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.dice)) add.push([path, bytes]);
+  }
+  if (opts.quick) {
+    if (/<wargamerai\.quickstart\.QuickStart[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
+    const i = rootEnd();
+    if (i < 0) throw new PatchError("invalidBuildFile");
+    xml = xml.slice(0, i) + "<wargamerai.quickstart.QuickStart/>" + xml.slice(i);
+    for (const [path, bytes] of Object.entries(opts.quick)) add.push([path, bytes]);
+  }
+  // どのパッチを当てたか、モジュールの説明（ディスクリプション）の後ろに書き足す。モジュール一覧で元の版と見分けるため
+  const label = [opts.scroll && "[Scroll Stop]", opts.dice && "[Logged Dice]", opts.quick && "[Quick Start]"].filter(Boolean).join(" ");
+  const addLabel = (d) => (d.includes(label) ? d : (d ? d + " " : "") + label);
+  xml = xml.replace(/<VASSAL\.(?:build\.GameModule|launch\.BasicModule)(?=[\s>])[^>]*>/, (tag) =>
+    /\sdescription="/.test(tag) ? tag.replace(/(\sdescription=")([^"]*)"/, (m, a, d) => a + addLabel(d) + '"') : tag.replace(/^(<[^\s>]+)/, '$1 description="' + label + '"'));
+  const mdEnt = entries.find((e) => e.name === "moduledata");
+  let mdText = null;
+  if (mdEnt) {
+    const t = new TextDecoder().decode(await readEntry(file, mdEnt));
+    mdText = /<description\/>/.test(t) ? t.replace(/<description\/>/, "<description>" + label + "</description>")
+      : t.replace(/<description>([^<]*)<\/description>/, (m, d) => "<description>" + addLabel(d) + "</description>");
+  }
+  const replaced = new Set();
+  for (const [path, bytes] of add) {
+    const ex = entries.find((e) => e.name === path);
+    if (!ex) continue;
+    const cur = await readEntry(file, ex);
+    if (cur.length !== bytes.length || cur.some((b, i) => b !== bytes[i])) throw new PatchError("classConflict");
+    replaced.add(ex);
+  }
+
+  const now = dosTime(new Date());
+  const parts = [], central = [];
+  let off = 0;
+  const push = (x) => { parts.push(x); off += x.size ?? x.length; };
+  for (const ent of entries) {
+    const start = off;
+    if (ent === build || (ent === mdEnt && mdText != null)) {
+      const u = new TextEncoder().encode(ent === build ? xml : mdText), c = await deflateRaw(u);
+      const e2 = { ...ent, method: 8, crc: crc32(u), csize: c.length, usize: u.length, flags: (ent.flags & ~0x0008) | 0x0800, ...now };
+      push(localHeader(e2, ent.nameBytes, new Uint8Array(0))); push(c);
+      central.push(centralHeader({ ...e2, extra: new Uint8Array(0) }, start));
+    } else if (replaced.has(ent)) {
+      continue;
+    } else {
+      const s = await dataStart(file, ent);
+      push(localHeader(ent, ent.nameBytes, new Uint8Array(0))); push(file.slice(s, s + ent.csize));
+      central.push(centralHeader({ ...ent, extra: new Uint8Array(0) }, start));
+    }
+  }
+  for (const [path, bytes] of add) {
+    const start = off, nb = new TextEncoder().encode(path), c = await deflateRaw(bytes);
+    const e2 = { vMade: 20, vNeed: 20, flags: 0x0800, method: 8, crc: crc32(bytes), csize: c.length, usize: bytes.length, intAttr: 0, extAttr: 0, nameBytes: nb, extra: new Uint8Array(0), comment: new Uint8Array(0), ...now };
+    push(localHeader(e2, nb, new Uint8Array(0))); push(c);
+    central.push(centralHeader(e2, start));
+  }
+  const cdStart = off;
+  let cdSize = 0;
+  for (const c of central) { parts.push(c); cdSize += c.length; }
+  const end = new Uint8Array(22), ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, cdStart, true);
+  parts.push(end);
+  if (cdStart + cdSize > 0xffffffff) throw new PatchError("zip64");
+  return { blob: new Blob(parts, { type: "application/zip" }), maps };
+}
+
+
+const QUICK = Object.fromEntries(Object.entries({"wargamerai/quickstart/QuickStart$Quick$1.class": "yv66vgAAAD0AKgkAAgADBwAEDAAFAAYBACh3YXJnYW1lcmFpL3F1aWNrc3RhcnQvUXVpY2tTdGFydCRRdWljayQxAQAGdGhpcyQwAQAoTHdhcmdhbWVyYWkvcXVpY2tzdGFydC9RdWlja1N0YXJ0JFF1aWNrOwoACAAJBwAKDAALAAwBABxWQVNTQUwvY29tbWFuZC9Db21tYW5kRmlsdGVyAQAGPGluaXQ+AQADKClWBwAOAQAqVkFTU0FML2J1aWxkL21vZHVsZS9HYW1lU3RhdGUkU2V0dXBDb21tYW5kCgANABAMABEAEgEADmlzR2FtZVN0YXJ0aW5nAQADKClaAQArKEx3YXJnYW1lcmFpL3F1aWNrc3RhcnQvUXVpY2tTdGFydCRRdWljazspVgEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBABBNZXRob2RQYXJhbWV0ZXJzAQAGYWNjZXB0AQAbKExWQVNTQUwvY29tbWFuZC9Db21tYW5kOylaAQANU3RhY2tNYXBUYWJsZQEAClNvdXJjZUZpbGUBAA9RdWlja1N0YXJ0LmphdmEBAA9FbmNsb3NpbmdNZXRob2QHAB4BACZ3YXJnYW1lcmFpL3F1aWNrc3RhcnQvUXVpY2tTdGFydCRRdWljawwAIAAhAQAFc3RhcnQBAEEoTFZBU1NBTC9idWlsZC9HYW1lTW9kdWxlO0xWQVNTQUwvYnVpbGQvbW9kdWxlL1ByZWRlZmluZWRTZXR1cDspVgEACE5lc3RIb3N0BwAkAQAgd2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQBAAxJbm5lckNsYXNzZXMBAAVRdWljawcAKAEAHVZBU1NBTC9idWlsZC9tb2R1bGUvR2FtZVN0YXRlAQAMU2V0dXBDb21tYW5kACAAAgAIAAAAARAQAAUABgAAAAIAAAALABMAAgAUAAAAIgACAAIAAAAKKiu1AAEqtwAHsQAAAAEAFQAAAAYAAQAAAIgAFgAAAAUBAACAEAAEABcAGAABABQAAAA7AAEAAgAAABcrwQANmQANK8AADbYAD5oABwSnAAQDrAAAAAIAFQAAAAYAAQAAAIoAGQAAAAYAAxEDQAEABAAaAAAAAgAbABwAAAAEAB0AHwAiAAAAAgAjACUAAAAaAAMAHQAjACYACAACAAAAAAAAAA0AJwApAAk=", "wargamerai/quickstart/QuickStart$Quick.class": "yv66vgAAAD0BwAcAAgEAIHdhcmdhbWVyYWkvcXVpY2tzdGFydC9RdWlja1N0YXJ0CgAEAAUHAAYMAAcACAEAIVZBU1NBTC9idWlsZC9tb2R1bGUvV2l6YXJkU3VwcG9ydAEABjxpbml0PgEAAygpVgoACgALBwAMDAANAA4BABdWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZQEADWdldEdhbWVNb2R1bGUBABsoKUxWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZTsJABAAEQcAEgwAEwAUAQARamF2YS9sYW5nL0Jvb2xlYW4BAARUUlVFAQATTGphdmEvbGFuZy9Cb29sZWFuOwoACgAWDAAXABgBAAhnZXRQcmVmcwEAHCgpTFZBU1NBTC9wcmVmZXJlbmNlcy9QcmVmczsIABoBABh3YXJnYW1lcmFpLnF1aWNrc3RhcnQub24KABwAHQcAHgwAHwAgAQAYVkFTU0FML3ByZWZlcmVuY2VzL1ByZWZzAQAIZ2V0VmFsdWUBACYoTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvT2JqZWN0OwoAEAAiDAAjACQBAAZlcXVhbHMBABUoTGphdmEvbGFuZy9PYmplY3Q7KVoKACYAJwcAKAwAKQAqAQAmd2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQkUXVpY2sBAAthc2tOYW1lT25jZQEAHChMVkFTU0FML2J1aWxkL0dhbWVNb2R1bGU7KVoKAAQALAwALQAIAQARc2hvd1dlbGNvbWVXaXphcmQJACYALwwAMAAxAQAGc2V0dXBzAQAQTGphdmEvdXRpbC9MaXN0OwsAMwA0BwA1DAA2ADcBAA5qYXZhL3V0aWwvTGlzdAEABHNpemUBAAMoKUkLADMAOQwAOgA7AQADZ2V0AQAVKEkpTGphdmEvbGFuZy9PYmplY3Q7BwA9AQAjVkFTU0FML2J1aWxkL21vZHVsZS9QcmVkZWZpbmVkU2V0dXAKACYAPwwAQABBAQAGY2hvb3NlAQBAKExWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZTspTFZBU1NBTC9idWlsZC9tb2R1bGUvUHJlZGVmaW5lZFNldHVwOwoACgBDDABEAEUBAA9nZXRQbGF5ZXJXaW5kb3cBAB4oKUxWQVNTQUwvbGF1bmNoL1BsYXllcldpbmRvdzsKAEcASAcASQwASgBLAQAaVkFTU0FML2xhdW5jaC9QbGF5ZXJXaW5kb3cBAApzZXRWaXNpYmxlAQAEKFopVggATQEAGndhcmdhbWVyYWkucXVpY2tzdGFydC5sYXN0CgA8AE8MAFAAUQEAEGdldENvbmZpZ3VyZU5hbWUBABQoKUxqYXZhL2xhbmcvU3RyaW5nOwoAHABTDABUAFUBAAhzZXRWYWx1ZQEAJyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL09iamVjdDspVgoAHABXDABYAAgBAARzYXZlBwBaAQATamF2YS9sYW5nL0V4Y2VwdGlvbgoAJgBcDABdAF4BAAVzdGFydAEAQShMVkFTU0FML2J1aWxkL0dhbWVNb2R1bGU7TFZBU1NBTC9idWlsZC9tb2R1bGUvUHJlZGVmaW5lZFNldHVwOylWCgAKAGAMAGEAYgEAD2dldFBsYXllclJvc3RlcgEAJCgpTFZBU1NBTC9idWlsZC9tb2R1bGUvUGxheWVyUm9zdGVyOwoAZABlBwBmDABnAAgBACBWQVNTQUwvYnVpbGQvbW9kdWxlL1BsYXllclJvc3RlcgEABXJlc2V0CgAKAGkMAGoAawEADGdldEdhbWVTdGF0ZQEAISgpTFZBU1NBTC9idWlsZC9tb2R1bGUvR2FtZVN0YXRlOwoAbQBuBwBvDABwAEsBAB1WQVNTQUwvYnVpbGQvbW9kdWxlL0dhbWVTdGF0ZQEABXNldHVwCgBtAHIMAHMAdAEAH2ZyZXNoZW5TdGFydHVwR2xvYmFsS2V5Q29tbWFuZHMBACMoTFZBU1NBTC9idWlsZC9BYnN0cmFjdEJ1aWxkYWJsZTspVgkAdgB3BwB4DAB5AHoBACRWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZSRHYW1lRmlsZU1vZGUBAAhORVdfR0FNRQEAJkxWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZSRHYW1lRmlsZU1vZGU7CgAKAHwMAH0AfgEAD3NldEdhbWVGaWxlTW9kZQEAKShMVkFTU0FML2J1aWxkL0dhbWVNb2R1bGUkR2FtZUZpbGVNb2RlOylWCgA8AIAMAIEAggEACWlzVXNlRmlsZQEAAygpWgoAPACEDACFAFEBAAtnZXRGaWxlTmFtZQoAPACHDACIAIkBABRnZXRTYXZlZEdhbWVDb250ZW50cwEAFygpTGphdmEvaW8vSW5wdXRTdHJlYW07BwCLAQAbamF2YS9pby9CdWZmZXJlZElucHV0U3RyZWFtCgCKAI0MAAcAjgEAGChMamF2YS9pby9JbnB1dFN0cmVhbTspVgoAbQCQDACRAJIBAA9kZWNvZGVTYXZlZEdhbWUBAC8oTGphdmEvaW8vSW5wdXRTdHJlYW07KUxWQVNTQUwvY29tbWFuZC9Db21tYW5kOwoAigCUDACVAAgBAAVjbG9zZQcAlwEAE2phdmEvbGFuZy9UaHJvd2FibGUKAJYAmQwAmgCbAQANYWRkU3VwcHJlc3NlZAEAGChMamF2YS9sYW5nL1Rocm93YWJsZTspVgoAnQCUBwCeAQATamF2YS9pby9JbnB1dFN0cmVhbQcAoAEAH2phdmEvbGFuZy9JbGxlZ2FsU3RhdGVFeGNlcHRpb24IAHAKAJ8AowwABwCkAQAVKExqYXZhL2xhbmcvU3RyaW5nOylWBwCmAQAod2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQkUXVpY2skMQoApQCoDAAHAKkBACsoTHdhcmdhbWVyYWkvcXVpY2tzdGFydC9RdWlja1N0YXJ0JFF1aWNrOylWCgClAKsMAKwArQEABWFwcGx5AQAyKExWQVNTQUwvY29tbWFuZC9Db21tYW5kOylMVkFTU0FML2NvbW1hbmQvQ29tbWFuZDsKAK8AsAcAsQwAsgAIAQAWVkFTU0FML2NvbW1hbmQvQ29tbWFuZAEAB2V4ZWN1dGUJAHYAtAwAtQB6AQALTE9BREVEX0dBTUUKAAoAtwwAuAC5AQALc2V0R2FtZUZpbGUBADsoTGphdmEvbGFuZy9TdHJpbmc7TFZBU1NBTC9idWlsZC9HYW1lTW9kdWxlJEdhbWVGaWxlTW9kZTspVgoAuwC8BwC9DAC+AL8BADFWQVNTQUwvYnVpbGQvbW9kdWxlL1dpemFyZFN1cHBvcnQkR2FtZVNldHVwUGFuZWxzAQALbmV3SW5zdGFuY2UBADUoKUxWQVNTQUwvYnVpbGQvbW9kdWxlL1dpemFyZFN1cHBvcnQkR2FtZVNldHVwUGFuZWxzOwkAJgDBDADCAMMBAAhsb2dvU2l6ZQEAFExqYXZhL2F3dC9EaW1lbnNpb247CgC7AMUMAMYAxwEACW5ld1dpemFyZAEANihMamF2YS9hd3QvRGltZW5zaW9uOylMb3JnL25ldGJlYW5zL3NwaS93aXphcmQvV2l6YXJkOwcAyQEAEWphdmEvdXRpbC9IYXNoTWFwCgDIAAUKAMwAzQcAzgwAzwDQAQAnb3JnL25ldGJlYW5zL2FwaS93aXphcmQvV2l6YXJkRGlzcGxheWVyAQAKc2hvd1dpemFyZAEAayhMb3JnL25ldGJlYW5zL3NwaS93aXphcmQvV2l6YXJkO0xqYXZhL2F3dC9SZWN0YW5nbGU7TGphdmF4L3N3aW5nL0FjdGlvbjtMamF2YS91dGlsL01hcDspTGphdmEvbGFuZy9PYmplY3Q7BwDSAQANamF2YS91dGlsL01hcAgA1AEAN2FiY2RlZmdoamttbnBxcnN0dXZ3eHl6QUJDREVGR0hKS0xNTlBRUlNUVVZXWFlaMjM0NTY3ODkHANYBABpqYXZhL3NlY3VyaXR5L1NlY3VyZVJhbmRvbQoA1QAFBwDZAQAXamF2YS9sYW5nL1N0cmluZ0J1aWxkZXIKANgABQoA3ADdBwDeDADfADcBABBqYXZhL2xhbmcvU3RyaW5nAQAGbGVuZ3RoCgDVAOEMAOIA4wEAB25leHRJbnQBAAQoSSlJCgDcAOUMAOYA5wEABmNoYXJBdAEABChJKUMKANgA6QwA6gDrAQAGYXBwZW5kAQAcKEMpTGphdmEvbGFuZy9TdHJpbmdCdWlsZGVyOwoA2ADtDADuAFEBAAh0b1N0cmluZwoACgDwDADxAIIBABJpc05vbkJsYW5rUGFzc3dvcmQIAPMBAApTZWNyZXROYW1lCgAcAPUMAPYA9wEACWdldE9wdGlvbgEAMShMamF2YS9sYW5nL1N0cmluZzspTFZBU1NBTC9jb25maWd1cmUvQ29uZmlndXJlcjsKACYA+QwA+gBRAQAOcmFuZG9tUGFzc3dvcmQKAPwA/QcA/gwAVACkAQAbVkFTU0FML2NvbmZpZ3VyZS9Db25maWd1cmVyCAEAAQJhPGh0bWw+VkFTU0FMIOOBruODkeOCueODr+ODvOODieOBjOepuuOBoOOBo+OBn+OBruOBp+OAgeiHquWLleOBp+S9nOOBo+OBpuioreWumuOBl+OBvuOBl+OBn+OAgjxicj5WQVNTQUwg44Gv44OR44K544Ov44O844OJ44Gn44CM44Gg44KM44GM44Gp44Gu6Zmj5Za244GL44CN44KS6KaL5YiG44GR44KL44Gf44KB44CB56m644Gu44G+44G+44Gg44Go6Zmj5Za244KS5Y+W44KK6YGV44GI44KE44GZ44GP44Gq44KK44G+44GZ44CCPGJyPjxicj7jg7vjg5Hjgrnjg6/jg7zjg4njga8gVkFTU0FMIOOBruioreWumu+8iFByZWZlcmVuY2Vz77yJ44Gn6KaL44Gf44KK5aSJ44GI44Gf44KK44Gn44GN44G+44GZ44CCPGJyPuODu+WIpeOBruODkeOCveOCs+ODs+OBp+WQjOOBmOOCsuODvOODoOOCkue2muOBkeOCi+OBqOOBjeOBr+OAgeOBneOBoeOCieOBq+OCguWQjOOBmOODkeOCueODr+ODvOODieOCkuWFpeOCjOOBpuOBj+OBoOOBleOBhOOAgjxicj7jg7vnqbrjga7jg5Hjgrnjg6/jg7zjg4njga7jgb7jgb7pmaPllrbjgavlhaXjgaPjgabjgYTjgZ/ntprjgY3jga7jgrLjg7zjg6Djgafjga/jgIHpmaPllrbjgpLpgbjjgbPnm7TjgZfjgabjgY/jgaDjgZXjgYTjgII8L2h0bWw+CAECAQGNPGh0bWw+WW91ciBWQVNTQUwgcGFzc3dvcmQgd2FzIGVtcHR5LCBzbyBvbmUgaGFzIGJlZW4gZ2VuZXJhdGVkIGFuZCBzZXQgZm9yIHlvdS48YnI+VkFTU0FMIHRlbGxzIHBsYXllcnMnIHNpZGVzIGFwYXJ0IGJ5IHBhc3N3b3JkLCBzbyBhbiBlbXB0eSBwYXNzd29yZCBlYXNpbHkgbGVhZHMgdG8gc2lkZSBjb25mdXNpb24uPGJyPjxicj4tIFlvdSBjYW4gc2VlIG9yIGNoYW5nZSBpdCBpbiBWQVNTQUwncyBQcmVmZXJlbmNlcy48YnI+LSBUbyBjb250aW51ZSBhIGdhbWUgb24gYW5vdGhlciBjb21wdXRlciwgc2V0IHRoZSBzYW1lIHBhc3N3b3JkIHRoZXJlLjxicj4tIEluIGEgZ2FtZSB5b3Ugam9pbmVkIHdpdGggYW4gZW1wdHkgcGFzc3dvcmQsIGNob29zZSB5b3VyIHNpZGUgYWdhaW4uPC9odG1sPgoAAQEEDAEFAQYBAAF0AQA4KExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsIAQgBAA/jgZnjgZDlp4vjgoHjgosIAQoBAAtRdWljayBTdGFydAcBDAEAF2phdmF4L3N3aW5nL0pPcHRpb25QYW5lCgELAQ4MAQ8BEAEAEXNob3dNZXNzYWdlRGlhbG9nAQA8KExqYXZhL2F3dC9Db21wb25lbnQ7TGphdmEvbGFuZy9PYmplY3Q7TGphdmEvbGFuZy9TdHJpbmc7SSlWCgAcARIMARMAGAEADmdldEdsb2JhbFByZWZzCgAKARUMARYAggEACmlzUmVhbE5hbWUIARgBABp3YXJnYW1lcmFpLnF1aWNrc3RhcnQubmFtZQoA3AEaDAEbARwBAAd2YWx1ZU9mAQAmKExqYXZhL2xhbmcvT2JqZWN0OylMamF2YS9sYW5nL1N0cmluZzsKANwBHgwBHwCCAQAHaXNFbXB0eQgBIQEACFJlYWxOYW1lCgAmASMMASQBJQEADmVuc3VyZVBhc3N3b3JkAQAdKExWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZTtaKVYKANwBJwwBKABRAQAEdHJpbQgBKgEABG51bGwKANwAIgcBLQEAFmphdmF4L3N3aW5nL0pUZXh0RmllbGQKASwBLwwABwEwAQAEKEkpVgcBMgEAGmphdmF4L3N3aW5nL0pQYXNzd29yZEZpZWxkCgExAS8HATUBABJqYXZheC9zd2luZy9KUGFuZWwHATcBABZqYXZhL2F3dC9HcmlkQmFnTGF5b3V0CgE2AAUKATQBOgwABwE7AQAbKExqYXZhL2F3dC9MYXlvdXRNYW5hZ2VyOylWBwE9AQAbamF2YS9hd3QvR3JpZEJhZ0NvbnN0cmFpbnRzCgE8AAUHAUABAA9qYXZhL2F3dC9JbnNldHMKAT8BQgwABwFDAQAHKElJSUkpVgkBPAFFDAFGAUcBAAZpbnNldHMBABFMamF2YS9hd3QvSW5zZXRzOwkBPAFJDAFKAUsBAAZhbmNob3IBAAFJCQE8AU0MAU4BSwEABWdyaWR4CQE8AVAMAVEBSwEABWdyaWR5BwFTAQASamF2YXgvc3dpbmcvSkxhYmVsCAFVAQAG5ZCN5YmNCAFXAQAETmFtZQoBUgCjCgE0AVoMAVsBXAEAA2FkZAEAKShMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2xhbmcvT2JqZWN0OylWCAFeAQAz44OR44K544Ov44O844OJ77yI56m644Gq44KJ6Ieq5YuV44Gn5L2c44KK44G+44GZ77yJCAFgAQAiUGFzc3dvcmQgKGdlbmVyYXRlZCBpZiBsZWZ0IGVtcHR5KQkBPAFiDAFjAUsBAAlncmlkd2lkdGgIAWUBAUE8aHRtbD7lkI3liY3jgpLogZ7jgY/jga7jga/jgZPjga4x5Zue44Gg44GR44Gn44GZ44CCPGJyPlZBU1NBTCDjga/jg5Hjgrnjg6/jg7zjg4njgafjgIzjgaDjgozjgYzjganjga7pmaPllrbjgYvjgI3jgpLopovliIbjgZHjgb7jgZnjgILnqbrjga7jgb7jgb7jgavjgZnjgovjgajjgIHlj5bjgorpgZXjgYjjgpLpmLLjgZDjgZ/jgoHoh6rli5XjgafkvZzjgorjgb7jgZnjgII8YnI+44Gp44Gh44KJ44KC44CB44GC44Go44GnIFZBU1NBTCDjga7oqK3lrprvvIhQcmVmZXJlbmNlc++8ieOBp+imi+OBn+OCiuWkieOBiOOBn+OCiuOBp+OBjeOBvuOBmeOAgjwvaHRtbD4IAWcBAOo8aHRtbD5Zb3UgYXJlIGFza2VkIGZvciB5b3VyIG5hbWUgb25seSB0aGlzIG9uY2UuPGJyPlZBU1NBTCB0ZWxscyBwbGF5ZXJzJyBzaWRlcyBhcGFydCBieSBwYXNzd29yZC4gSWYgeW91IGxlYXZlIGl0IGVtcHR5LCBvbmUgaXMgZ2VuZXJhdGVkIHRvIHByZXZlbnQgc2lkZSBjb25mdXNpb24uPGJyPllvdSBjYW4gc2VlIG9yIGNoYW5nZSBib3RoIGxhdGVyIGluIFZBU1NBTCdzIFByZWZlcmVuY2VzLjwvaHRtbD4IAWkBAB7lkI3liY3jgpLlhaXjgozjgabjgY/jgaDjgZXjgYQIAWsBAA9FbnRlciB5b3VyIG5hbWUKAQsBbQwBbgFvAQARc2hvd0NvbmZpcm1EaWFsb2cBAD0oTGphdmEvYXd0L0NvbXBvbmVudDtMamF2YS9sYW5nL09iamVjdDtMamF2YS9sYW5nL1N0cmluZztJSSlJCgEsAXEMAXIAUQEAB2dldFRleHQKATEBdAwBdQF2AQALZ2V0UGFzc3dvcmQBAAQoKVtDCgDcAXgMAAcBeQEABShbQylWBwF7AQATamF2YS91dGlsL0FycmF5TGlzdAoBegAFCwAzAX4MAX8BgAEACGl0ZXJhdG9yAQAWKClMamF2YS91dGlsL0l0ZXJhdG9yOwsBggGDBwGEDAGFAIIBABJqYXZhL3V0aWwvSXRlcmF0b3IBAAdoYXNOZXh0CwGCAYcMAYgBiQEABG5leHQBABQoKUxqYXZhL2xhbmcvT2JqZWN0OwoAPAGLDAGMAFEBABlnZXRMb2NhbGl6ZWRDb25maWd1cmVOYW1lCwAzAY4MAVsAJAcBkAEAFWphdmF4L3N3aW5nL0pDb21ib0JveAsAMwGSDAGTAZQBAAd0b0FycmF5AQAoKFtMamF2YS9sYW5nL09iamVjdDspW0xqYXZhL2xhbmcvT2JqZWN0OwcBlgEAE1tMamF2YS9sYW5nL1N0cmluZzsKAY8BmAwABwGZAQAWKFtMamF2YS9sYW5nL09iamVjdDspVgoBjwGbDAGcATABABBzZXRTZWxlY3RlZEluZGV4CAGeAQAn44Gp44Gu5Yid5pyf6YWN572u44Gn5aeL44KB44G+44GZ44GL77yfCAGgAQAhV2hpY2ggc2V0dXAgZG8geW91IHdhbnQgdG8gc3RhcnQ/CAGiAQAJ5aeL44KB44KLCAGkAQAFU3RhcnQIAaYBABLjgYTjgaTjgoLjga7nlLvpnaIIAagBABRVc3VhbCB3ZWxjb21lIHNjcmVlbgoACgGqDAGrAFEBABRnZXRMb2NhbGl6ZWRHYW1lTmFtZQcBrQEAEGphdmEvbGFuZy9PYmplY3QKAQsBrwwBsAGxAQAQc2hvd09wdGlvbkRpYWxvZwEAdChMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2xhbmcvT2JqZWN0O0xqYXZhL2xhbmcvU3RyaW5nO0lJTGphdmF4L3N3aW5nL0ljb247W0xqYXZhL2xhbmcvT2JqZWN0O0xqYXZhL2xhbmcvT2JqZWN0OylJCgGPAbMMAbQANwEAEGdldFNlbGVjdGVkSW5kZXgBAARDb2RlAQAPTGluZU51bWJlclRhYmxlAQANU3RhY2tNYXBUYWJsZQEACkV4Y2VwdGlvbnMBAApTb3VyY2VGaWxlAQAPUXVpY2tTdGFydC5qYXZhAQAITmVzdEhvc3QBAAxJbm5lckNsYXNzZXMBAAVRdWljawEADEdhbWVGaWxlTW9kZQEAD0dhbWVTZXR1cFBhbmVscwAgACYABAAAAAAABwAAAAcACAABAbUAAAAdAAEAAQAAAAUqtwADsQAAAAEBtgAAAAYAAQAAAFsAAQAtAAgAAQG1AAABRgADAAQAAACSuAAJTLIADyu2ABUSGbYAG7YAIZkACyortgAlmgAIKrcAK7EBTSq0AC65ADIBAASgABQqtAAuA7kAOAIAwAA8TacAHyq0AC65ADIBAASkABIqK7YAPk0sxwAIKrcAK7ErtgBCBLYARizGABsrtgAVEkwstgBOtgBSK7YAFbYAVqcABE4qKyy2AFunAAhNKrcAK7EABAB4AH8AggBZAAQAIgCMAFkAIwBeAIwAWQBfAIkAjABZAAIBtgAAAFYAFQAAAF4ABABgAB4AYQAiAGIAIwBkACUAZQAyAGYAQwBnAFAAaABWAGkAWgBqAF4AawBfAG4AZwBvAGsAcAB4AHEAgwBzAIkAdgCMAHQAjQB1AJEAdwG3AAAAJgAI/AAeBwAKBPwAHwcAPBtiBwBZAP8ACAACBwAmBwAKAAEHAFkEAAAAXQBeAAIBtQAAAigABQAIAAAA8yu2AF+2AGMrtgBoA7YAbCu2AGgrtgBxK7IAdbYAeyzGAKQstgB/mQCdLLYAg8YAliy2AIY6BLsAilkZBLcAjDoFK7YAaBkFtgCPThkFtgCTpwAZOgYZBbYAk6cADDoHGQYZB7YAmBkGvxkExgAmGQS2AJynAB46BRkExgAUGQS2AJynAAw6BhkFGQa2AJgZBb8txwANuwCfWRKhtwCiv7sApVkqtwCnLbYAqk4ttgCuK7YAaCu2AHErLLYAg7IAs7YAtrgAuk4txgAiLSq0AMC2AMQBAbsAyFm3AMq4AMs6BBkEwQDRmgAEsSu2AGgEtgBssQAEAEEASwBTAJYAVQBaAF0AlgA2AGkAdgCWAH0AggCFAJYAAgG2AAAAXgAXAAAAfgAHAH8ADwCAABcAgQAeAIIAMACEAEEAhQBLAIYAUwCEAGkAhgB2AIQAkQCHAJ8AiACoAIwArACNALAAjgC4AI8AwwCRAMcAkgDLAJMA4QCUAOoAlgDyAJcBtwAAAJ8AC/8AUwAGBwAmBwAKBwA8AAcAnQcAigABBwCW/wAJAAcHACYHAAoHADwABwCdBwCKBwCWAAEHAJYI/wACAAUHACYHAAoHADwHAK8HAJ0AAP8ADAAFBwAmBwAKBwA8AAcAnQABBwCW/wAOAAYHACYHAAoHADwABwCdBwCWAAEHAJYI/wACAAQHACYHAAoHADwHAK8AAA36ACP8ACYHALsBuAAAAAQAAQBZAAgA+gBRAAEBtQAAAHsABAAEAAAANxLTS7sA1Vm3ANdMuwDYWbcA2k0DPh0QEKIAGiwqKyq2ANu2AOC2AOS2AOhXhAMBp//mLLYA7LAAAAACAbYAAAAWAAUAAACbAAMAnAALAJ0AEwCeADIAnwG3AAAAFgAC/wAVAAQHANwHANUHANgBAAD6ABwACAEkASUAAQG1AAAAlwAEAAQAAAA/KrYAFU0qtgDvmQAEsSwS8rYA9LgA+LYA+yy2AFanAAROG5kAHCq2AEIS/xMBAbgBAxMBBxMBCbgBAwS4AQ2xAAEAGQAdACAAWQACAbYAAAAqAAoAAACoAAUAqQANAKoAGQCrACEArAAlAK0ALgCuADcAuAA7AK0APgC6AbcAAAAOAAT8AA0HABxSBwBZABwAAAApACoAAQG1AAADZAAHAA0AAAHZuAERTSu2ARSZADMsEwEXtgAbuAEZtgEdmQAcLBMBFyu2ABUTASC2ABu2AFIstgBWpwAETisEuAEiBKwsEwEXtgAbuAEZtgEmTi22AR2aAC4TASkttgErmgAkK7YAFRMBILYA9C22APsrtgAVtgBWpwAFOgQrA7gBIgSsuwEsWRAStwEuOgS7ATFZEBK3ATM6BbsBNFm7ATZZtwE4twE5Oga7ATxZtwE+OgcZB7sBP1kHBwcHtwFBtQFEGQcQEbUBSBkHA7UBTBkHA7UBTxkGuwFSWRMBVBMBVrgBA7cBWBkHtgFZGQcEtQFMGQYZBBkHtgFZGQcDtQFMGQcEtQFPGQa7AVJZEwFdEwFfuAEDtwFYGQe2AVkZBwS1AUwZBhkFGQe2AVkZBwO1AUwZBwW1AU8ZBwW1AWEZBrsBUlkTAWQTAWa4AQO3AVgZB7YBWSu2AEIZBhMBaBMBargBAwUCuAFsNggVCJkABQOsGQS2AXC2ASY6CRkJtgEdmQAGp//RK7YAFToKGQoTASC2APQZCbYA+7sA3FkZBbYBc7cBdzoLGQoS8rYA9BkLtgEdmQAJuAD4pwAFGQu2APsZCrYAVqcABToMLBMBFxkJtgBSLLYAVqcABToMBKwABAAsADAAMwBZAGgAbwByAFkBuwHAAcMAWQHOAdIB1QBZAAIBtgAAAJYAJQAAAL4ABAC/AAsAwAAbAMEALADCADQAxAA5AMUAOwDHAEkAyABaAMkAaADKAHQAywB5AMwAewDOAIYAzwCRANAAoQDRAKoA0gC6ANMAwQDUAOQA1QDzANYBFgDXASUA2AE3ANkBTgDcAWQA3gFrAN8BdQDgAYAA4QGGAOIBkwDjAaEA5AG7AOUBxQDmAc4A5wHXAOgBtwAAAL0AD/8AMwADBwAmBwAKBwAcAAEHAFkABv8ANgAEBwAmBwAKBwAcBwDcAAEHAFkBBv8A0gAIBwAmBwAKBwAcBwDcBwEsBwExBwE0BwE8AAD8ABwB/AAUBwDc/wA1AAwHACYHAAoHABwHANwHASwHATEHATQHATwBBwDcBwAcBwDcAAEHAPz/AAEADAcAJgcACgcAHAcA3AcBLAcBMQcBNAcBPAEHANwHABwHANwAAgcA/AcA3EoHAFkBTwcAWQEAAABAAEEAAQG1AAAB0gAKAAoAAAFBuwF6WbcBfE0qtAAuuQF9AQBOLbkBgQEAmQAdLbkBhgEAwAA8OgQsGQS2AYq5AY0CAFen/+C7AY9ZLAO9ANy5AZECAMABlbcBl04rtgAVEky2ABu4ARk6BAM2BRUFKrQALrkAMgEAogAoGQQqtAAuFQW5ADgCAMAAPLYATrYBK5kACS0VBbYBmoQFAaf/0LsBNFm7ATZZtwE4twE5OgW7ATxZtwE+OgYZBrsBP1kHBwcHtwFBtQFEGQYQEbUBSBkGA7UBTBkGA7UBTxkFuwFSWRMBnRMBn7gBA7cBWBkGtgFZGQYEtQFPGQUtGQa2AVkTAaETAaO4AQM6BxMBpRMBp7gBAzoIK7YAQhkFK7YBqQICAQW9AaxZAxkHU1kEGQhTGQe4Aa42CRUJmgAWKrQALi22AbK5ADgCAMAAPKcABAGwAAAAAgG2AAAANgANAAAA7gAIAO8ANQDwAEoA8QBYAPIAjgDzAJ4A9ACnAPUAygD2AOEA9wDvAPgBBQD5AScA+wG3AAAAQwAH/QASBwAzBwGC+gAi/gAlBwGPBwDcASz6AAX/ALAACgcAJgcACgcAMwcBjwcA3AcBNAcBPAcA3AcA3AEAAEAHADwAAwG5AAAAAgG6AbsAAAACAAEBvAAAACIABAAmAAEBvQAIAHYACgG+QBkApQAAAAAAAAC7AAQBvwAJ", "wargamerai/quickstart/QuickStart.class": "yv66vgAAAD0ApQoAAgADBwAEDAAFAAYBAB5WQVNTQUwvYnVpbGQvQWJzdHJhY3RCdWlsZGFibGUBAAY8aW5pdD4BAAMoKVYIAAgBAAJqYQoACgALBwAMDAANAA4BABVWQVNTQUwvaTE4bi9SZXNvdXJjZXMBAAlnZXRMb2NhbGUBABQoKUxqYXZhL3V0aWwvTG9jYWxlOwoAEAARBwASDAATABQBABBqYXZhL3V0aWwvTG9jYWxlAQALZ2V0TGFuZ3VhZ2UBABQoKUxqYXZhL2xhbmcvU3RyaW5nOwoAFgAXBwAYDAAZABoBABBqYXZhL2xhbmcvU3RyaW5nAQAGZXF1YWxzAQAVKExqYXZhL2xhbmcvT2JqZWN0OylaBwAcAQATamF2YS9sYW5nL1Rocm93YWJsZQoAHgAfBwAgDAAhACIBABdWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZQEADWdldEdhbWVNb2R1bGUBABsoKUxWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZTsKAB4AJAwAJQAmAQAIZ2V0UHJlZnMBABwoKUxWQVNTQUwvcHJlZmVyZW5jZXMvUHJlZnM7BwAoAQAgd2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQIACoBABh3YXJnYW1lcmFpLnF1aWNrc3RhcnQub24KACwALQcALgwALwAwAQAYVkFTU0FML3ByZWZlcmVuY2VzL1ByZWZzAQAJZ2V0T3B0aW9uAQAxKExqYXZhL2xhbmcvU3RyaW5nOylMVkFTU0FML2NvbmZpZ3VyZS9Db25maWd1cmVyOwgAMgEAEVByZWZzLmdlbmVyYWxfdGFiCgAKADQMADUANgEACWdldFN0cmluZwEAJihMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9TdHJpbmc7BwA4AQAiVkFTU0FML2NvbmZpZ3VyZS9Cb29sZWFuQ29uZmlndXJlcggAOgEAXeODouOCuOODpeODvOODq+OCkumWi+OBhOOBn+OCieOBmeOBkOWni+OCgeOCi++8iOWQjeWJjeOBqOWIneacn+mFjee9ruOCkuavjuWbnuiBnuOBi+OBquOBhO+8iQgAPAEAUFN0YXJ0IHJpZ2h0IGF3YXkgd2hlbiB0aGUgbW9kdWxlIG9wZW5zIChkb24ndCBhc2sgZm9yIG5hbWUgYW5kIHNldHVwIGV2ZXJ5IHRpbWUpCgAnAD4MAD8AQAEAAXQBADgoTGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nOwkAQgBDBwBEDABFAEYBABFqYXZhL2xhbmcvQm9vbGVhbgEABFRSVUUBABNMamF2YS9sYW5nL0Jvb2xlYW47CgA3AEgMAAUASQEAOihMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL0Jvb2xlYW47KVYKACwASwwATABNAQAJYWRkT3B0aW9uAQAyKExqYXZhL2xhbmcvU3RyaW5nO0xWQVNTQUwvY29uZmlndXJlL0NvbmZpZ3VyZXI7KVYIAE8BABp3YXJnYW1lcmFpLnF1aWNrc3RhcnQubGFzdAcAUQEAIVZBU1NBTC9jb25maWd1cmUvU3RyaW5nQ29uZmlndXJlcggAUwEAAAoAUABVDAAFAFYBADkoTGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9TdHJpbmc7KVYKACwAWAwAWQAmAQAOZ2V0R2xvYmFsUHJlZnMIAFsBABp3YXJnYW1lcmFpLnF1aWNrc3RhcnQubmFtZQgAXQEADXdpemFyZFN1cHBvcnQKAF8AYAcAYQwAYgBjAQAPamF2YS9sYW5nL0NsYXNzAQAQZ2V0RGVjbGFyZWRGaWVsZAEALShMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9yZWZsZWN0L0ZpZWxkOwoAZQBmBwBnDABoAGkBABdqYXZhL2xhbmcvcmVmbGVjdC9GaWVsZAEADXNldEFjY2Vzc2libGUBAAQoWilWCgAeAGsMAGwAbQEAEGdldFdpemFyZFN1cHBvcnQBACUoKUxWQVNTQUwvYnVpbGQvbW9kdWxlL1dpemFyZFN1cHBvcnQ7BwBvAQAmd2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQkUXVpY2sKAG4AAwcAcgEAIVZBU1NBTC9idWlsZC9tb2R1bGUvV2l6YXJkU3VwcG9ydAoAXwB0DAB1AHYBABFnZXREZWNsYXJlZEZpZWxkcwEAHCgpW0xqYXZhL2xhbmcvcmVmbGVjdC9GaWVsZDsKAGUAeAwAeQB6AQAMZ2V0TW9kaWZpZXJzAQADKClJCgB8AH0HAH4MAH8AgAEAGmphdmEvbGFuZy9yZWZsZWN0L01vZGlmaWVyAQAIaXNTdGF0aWMBAAQoSSlaCgBlAIIMAIMAhAEAA2dldAEAJihMamF2YS9sYW5nL09iamVjdDspTGphdmEvbGFuZy9PYmplY3Q7CgBlAIYMAIcAiAEAA3NldAEAJyhMamF2YS9sYW5nL09iamVjdDtMamF2YS9sYW5nL09iamVjdDspVgcAigEAE2phdmEvbGFuZy9FeGNlcHRpb24BAAJPTgEAEkxqYXZhL2xhbmcvU3RyaW5nOwEADUNvbnN0YW50VmFsdWUBAARMQVNUAQAETkFNRQEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBAA1TdGFja01hcFRhYmxlAQARZ2V0QXR0cmlidXRlTmFtZXMBABUoKVtMamF2YS9sYW5nL1N0cmluZzsBAAxzZXRBdHRyaWJ1dGUBACcoTGphdmEvbGFuZy9TdHJpbmc7TGphdmEvbGFuZy9PYmplY3Q7KVYBABdnZXRBdHRyaWJ1dGVWYWx1ZVN0cmluZwEABWFkZFRvAQAbKExWQVNTQUwvYnVpbGQvQnVpbGRhYmxlOylWBwCbAQAWVkFTU0FML2J1aWxkL0J1aWxkYWJsZQcAnQEAGltMamF2YS9sYW5nL3JlZmxlY3QvRmllbGQ7AQAKU291cmNlRmlsZQEAD1F1aWNrU3RhcnQuamF2YQEAC05lc3RNZW1iZXJzBwCiAQAod2FyZ2FtZXJhaS9xdWlja3N0YXJ0L1F1aWNrU3RhcnQkUXVpY2skMQEADElubmVyQ2xhc3NlcwEABVF1aWNrACEAJwACAAAAAwAYAIsAjAABAI0AAAACACkAGACOAIwAAQCNAAAAAgBOABgAjwCMAAEAjQAAAAIAWgAGAAEABQAGAAEAkAAAAB0AAQABAAAABSq3AAGxAAAAAQCRAAAABgABAAAALAAIAD8AQAABAJAAAABQAAIAAwAAABcSB7gACbYAD7YAFZkAByqnAAQrsE0rsAABAAAAEwAUABsAAgCRAAAADgADAAAANAAUADUAFQA2AJIAAAALAAMSQAcAFkAHABsAAQCTAJQAAQCQAAAAHQABAAEAAAAFA70AFrAAAAABAJEAAAAGAAEAAAA6AAEAlQCWAAEAkAAAABkAAAADAAAAAbEAAAABAJEAAAAGAAEAAAA7AAEAlwA2AAEAkAAAABoAAQACAAAAAgGwAAAAAQCRAAAABgABAAAAPAABAJgAmQABAJAAAAHOAAcADAAAAOO4AB1NLLYAI04tEim2ACvHAB8tEjG4ADO7ADdZEikSORI7uAA9sgBBtwBHtgBKLRJOtgArxwAULQG7AFBZEk4BElK3AFS2AEq4AFc6BBkEElq2ACvHABUZBAG7AFBZEloBElK3AFS2AEoSHhJctgBeOgUZBQS2AGQstgBqOgYZBsEAbpkABLG7AG5ZtwBwOgcScbYAczoIGQi+NgkDNgoVChUJogAyGQgVCjI6CxkLtgB3uAB7mQAGpwAXGQsEtgBkGQsZBxkLGQa2AIG2AIWECgGn/80ZBSwZB7YAhacABToFsQACAGkAhgDgAIkAhwDdAOAAiQACAJEAAABeABcAAABAAAQAQQAJAEIAEgBDACIARAArAEMALgBHAEgASABNAEkAaQBLAHIATAB4AE0AfgBOAIcATwCQAFAArQBRALsAUgDBAFMAzwBQANUAVQDdAFgA4ABWAOIAWQCSAAAAZQAK/QAuBwAeBwAsGfwAIAcALP0AHQcAZQcAcf8AFwALBwAnBwCaBwAeBwAsBwAsBwBlBwBxBwBuBwCcAQEAAPwAGwcAZfoAE/gABf8ACgAFBwAnBwCaBwAeBwAsBwAsAAEHAIkBAAMAngAAAAIAnwCgAAAABgACAG4AoQCjAAAAEgACAG4AJwCkAAgAoQAAAAAAAA=="}).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]));
+const qs = new URLSearchParams(location.search).get("lang");
+const LANG = qs === "ja" || qs === "en" ? qs : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const T = {
+  ja: {
+    home: "Operations HQ へ", title: "VASSAL すぐ始めるパッチ",
+    lead: "モジュールを開くたびに名前や初期配置を聞かれるのを省きます。VASSALのモジュール（.vmod）を選ぶと、パッチ済みのコピーをダウンロードできます。",
+    drop: "モジュール（.vmod）をここに落とすか、押して選んでください", dropNote: "モジュールはこのブラウザの中だけで書き換えます。どこにも送りません。",
+    working: "パッチを当てています…", done: (name) => `できました。「${name}」をダウンロードしてください。`,
+    dl: (name) => `${name} をダウンロード`, suffix: "_すぐ始める",
+    err: { notZip: "VASSALのモジュール（.vmod）ではありません。", badZip: "モジュールのファイルが壊れているか、読めない形式です。", zip64: "モジュールが大きすぎて（4GB以上）書き換えられません。",
+      invalidBuildFile: "モジュールの設定ファイル（buildFile）が見つからないか、読めません。", noStandardMap: "",
+      alreadyPatched: "このモジュールには、もうこのパッチが当たっています。", classConflict: "このモジュールには、同じ名前の別のファイルが入っていて、当てられません。", other: "当てられませんでした：" },
+    howH: "使い方", how1: "上の枠に、モジュール（.vmod）を落とします。",
+    how2: "「…_すぐ始める.vmod」をダウンロードします。元のモジュールはそのまま残ります。",
+    how3: "VASSALで開きます。名前は最初の1回だけ聞きます。VASSAL はパスワードで「だれがどの陣営か」を見分けるので、パスワードが空なら自動で作って設定します（取り違えを防ぐため）。初期配置が1つだけのモジュールは、そのまま盤面が開きます。2つ以上あるときは、前回のものを選んだ小さな画面が出るので「始める」を押すだけです。",
+    noteH: "気をつけること", note1: "陣営を選ぶ画面は、ふだんどおり出ます。オンライン対戦やセーブの読み込みは、開いたあとファイルのメニューからできます。ふだんのようこそ画面に戻したいときは、VASSAL の設定（Preferences）の「一般」で「モジュールを開いたらすぐ始める」を切ってください。",
+    note3: "不正防止ダイスやズルズル防止パッチと一緒に使えます。できたモジュールを、もう一方のページにもう一度落としてください。モジュールが新しい版になったら、もう一度当ててください。",
+  },
+  en: {
+    home: "Back to Operations HQ", title: "VASSAL Quick Start Patch",
+    lead: "Stops VASSAL from asking for your name and setup every time you open a module. Choose a VASSAL module (.vmod) and download a patched copy.",
+    drop: "Drop a module (.vmod) here, or click to choose one", dropNote: "The module is changed inside this browser. Nothing is uploaded.",
+    working: "Patching…", done: (name) => `Done. Download "${name}".`,
+    dl: (name) => `Download ${name}`, suffix: "_quickstart",
+    err: { notZip: "This is not a VASSAL module (.vmod).", badZip: "The module file is damaged or in a format that cannot be read.", zip64: "The module is too large (4 GB or more) to change.",
+      invalidBuildFile: "The module's build file is missing or cannot be read.", noStandardMap: "",
+      alreadyPatched: "This module is already patched.", classConflict: "This module already contains a different file with the same name, so it cannot be patched.", other: "Could not patch it: " },
+    howH: "How to use", how1: "Drop the module (.vmod) into the box above.",
+    how2: "Download \"…_quickstart.vmod\". The original module is left unchanged.",
+    how3: "Open it in VASSAL. You are asked for your name only once. VASSAL tells sides apart by password, so if yours is empty one is generated and set for you, to prevent side confusion. A module with only one setup opens straight to the board. With two or more, a small window shows the one you chose last time; just press Start.",
+    noteH: "Notes", note1: "The side selection still appears as usual. Online play and loading a saved game are in the File menu once the module is open. To get the usual welcome screen back, turn off \"Start right away when the module opens\" under General in VASSAL's Preferences.",
+    note3: "Works together with the anti-cheat dice and the Scroll Stop Patch: drop the patched module onto the other page as well. When the module is updated, patch the new version again.",
+  },
+}[LANG];
+document.documentElement.lang = LANG;
+document.title = T.title + " | Operations HQ";
+document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === LANG)));
+const guide = document.getElementById("guide"); guide.textContent = LANG === "ja" ? "くわしい説明（VASSAL の道具の説明）" : "Full guide (VASSAL tools guide)"; guide.href = "../vassal-tools/guide.html?lang=" + LANG + "#" + LANG + "-quick";
+const home = document.getElementById("home"); home.textContent = T.home; home.href = "../en/home-6f3c9a82.html";
+
+const status = document.getElementById("status"), dl = document.getElementById("dl");
+let lastUrl = null;
+async function run(file) {
+  status.className = ""; status.textContent = T.working; dl.hidden = true;
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  try {
+    const { blob } = await patchVmod(file, { quick: QUICK });
+    const name = file.name.replace(/\.vmod$/i, "") + T.suffix + ".vmod";
+    lastUrl = URL.createObjectURL(blob);
+    dl.href = lastUrl; dl.download = name; dl.textContent = T.dl(name); dl.hidden = false;
+    status.textContent = T.done(name);
+    dl.click();
+    try { window.umami?.track("quickstart-patched"); } catch (e) {}
+  } catch (e) {
+    status.className = "bad";
+    status.textContent = e instanceof PatchError ? T.err[e.code] || T.err.other + e.code : T.err.other + (e.message || e);
+  }
+}
+document.getElementById("file").addEventListener("change", (e) => e.target.files[0] && run(e.target.files[0]));
+const drop = document.getElementById("drop");
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) run(f); });
+</script>
+</body>
+</html>

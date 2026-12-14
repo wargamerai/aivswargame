@@ -1,0 +1,33 @@
+{
+ "A": {
+  "vp": 14,
+  "mat": 0.8,
+  "flipA": -0.9,
+  "flipG": 0.9,
+  "cityThreat": -8,
+  "exitThreat": -6,
+  "advG": -0.6,
+  "dangerA": -4,
+  "dangerG": 3,
+  "readyA": 0,
+  "readyG": 0,
+  "pass": 0,
+  "british": 5
+ },
+ "G": {
+  "vp": 14,
+  "mat": 0.8,
+  "flipA": -0.6,
+  "flipG": 0.54,
+  "cityThreat": -8,
+  "exitThreat": -6,
+  "advG": -0.6,
+  "dangerA": -4,
+  "dangerG": 1.8,
+  "readyA": 0,
+  "readyG": 0.3,
+  "pass": 0,
+  "british": 5
+ },
+ "round": 28
+}

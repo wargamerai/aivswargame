@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations HQ has moved</title>
+  <link rel="canonical" href="https://wargamerai.github.io/aivswargame/en/home-6f3c9a82.html">
+  <noscript><meta http-equiv="refresh" content="4; url=home-6f3c9a82.html"></noscript>
+  <style>
+    body {
+      margin: 0;
+      background: #f6f3e9;
+      color: #233027;
+      font: 1rem/1.6 system-ui, sans-serif;
+    }
+    main {
+      max-width: 36rem;
+      margin: 12vh auto 0;
+      padding: 0 1.5rem 3rem;
+    }
+    h1 { font-size: clamp(1.7rem, 5vw, 2.5rem); line-height: 1.2; }
+    a { display: inline-block; padding: .65rem 1rem; background: #344c3d; color: white; border-radius: .35rem; }
+    a:focus-visible { outline: 3px solid #233027; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>The English home page has moved</h1>
+    <p>You’ll be redirected to the new Operations HQ in a few seconds. If you bookmarked this page, please update your bookmark.</p>
+    <p><a id="new-home" href="home-6f3c9a82.html">Go to the new English home page now</a></p>
+  </main>
+  <script>
+    const link = document.getElementById('new-home');
+    const destination = new URL(link.href);
+    destination.search = window.location.search;
+    destination.hash = window.location.hash;
+    link.href = destination.href;
+    window.setTimeout(() => window.location.replace(destination.href), 4000);
+  </script>
+</body>
+</html>

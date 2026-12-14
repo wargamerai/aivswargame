@@ -1,0 +1,103 @@
+.uf-dyo {
+  color: #e9e5dc;
+  background: #242521;
+  border: 1px solid #767262;
+  border-radius: .7rem;
+  padding: 0;
+  width: min(56rem, calc(100vw - 1.25rem));
+  max-width: none;
+  max-height: min(88vh, 56rem);
+}
+.uf-dyo::backdrop { background: #10110ed1; }
+.uf-dyo > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid #555347;
+  background: #242521;
+  padding: .75rem 1rem;
+}
+.uf-dyo h2, .uf-dyo h3 { margin: 0; }
+.uf-dyo main { padding: 1rem; }
+.uf-dyo h3 { margin-top: 1rem; }
+.uf-dyo p { margin: .4rem 0; }
+.uf-dyo button, .uf-dyo select {
+  color: inherit;
+  background: #383a31;
+  border: 1px solid #827e6e;
+  border-radius: .3rem;
+  font: inherit;
+  padding: .37rem .6rem;
+}
+.uf-dyo button:enabled { cursor: pointer; }
+.uf-dyo button:disabled { opacity: .52; }
+.uf-dyo button:focus-visible, .uf-dyo select:focus-visible,
+.uf-dyo summary:focus-visible, .uf-dyo input:focus-visible { outline: 2px solid #e5bc6b; outline-offset: 2px; }
+.uf-dyo button.uf-dyo-primary {
+  color: #1b1a16;
+  background: #e5bc6b;
+  border-color: #e5bc6b;
+  font-weight: bold;
+}
+.uf-dyo-summary { border-left: 3px solid #d5ab5c; padding: .1rem .75rem; }
+.uf-dyo-summary p:first-child { font-weight: bold; }
+.uf-dyo-actions, .uf-dyo-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  margin: .75rem 0 .25rem;
+}
+.uf-dyo select { margin-left: .45rem; max-width: min(100%, 38rem); }
+.uf-dyo-actions label { display: flex; align-items: center; min-width: 0; }
+.uf-dyo-actions label select { min-width: 0; }
+.uf-dyo-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .4rem;
+  max-height: 38vh;
+  overflow: auto;
+  padding: .25rem;
+  margin-top: .65rem;
+  border: 1px solid #555347;
+}
+.uf-dyo-card { display: flex; gap: .55rem; align-items: center; padding: .25rem .4rem; background: #2d3028; }
+.uf-dyo button.uf-dyo-card-zoom {
+  display: grid;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.uf-dyo-card-zoom img { display: block; width: 37px; height: 49px; object-fit: contain; }
+.uf-dyo-card-info { min-width: 0; }
+.uf-dyo-card-name { font-size: .92rem; line-height: 1.25; overflow-wrap: anywhere; }
+.uf-dyo-slots { display: flex; flex-wrap: wrap; gap: .15rem .45rem; margin-top: .25rem; }
+.uf-dyo-slots label {
+  display: inline-flex;
+  align-items: center;
+  gap: .18rem;
+  min-height: 1.65rem;
+  padding: .05rem .15rem;
+  border-radius: .2rem;
+  font-size: .82rem;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.uf-dyo-slots label:has(input:checked) { background: #4c4230; color: #ffe3a6; }
+.uf-dyo-slots input { margin: 0; width: 1rem; height: 1rem; accent-color: #e5bc6b; cursor: pointer; }
+.uf-dyo-points { display: block; margin-top: .8rem; font-weight: bold; }
+.uf-dyo-error { color: #ffbd9e; }
+.uf-dyo-error:empty { display: none; }
+.uf-dyo-bids { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.uf-dyo-bid { margin-top: .6rem; padding: .65rem; border: 1px solid #555347; }
+.uf-dyo-bid h3 { margin-top: 0; }
+.uf-dyo-bid strong { font-size: 1.3rem; color: #e5bc6b; }
+.uf-dyo-bid-roster { margin-bottom: 0; padding-left: 1.3rem; }
+.uf-dyo details { margin-top: .7rem; }

@@ -1,0 +1,2370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script src="../nobrowserback.js"></script>
+<meta charset="UTF-8">
+<title>TANKS+ タンクス・プラス</title>
+<script src="scenarios.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#2a2a2a; color:#ddd; font-family:'Segoe UI',sans-serif; overflow:hidden; height:100vh; display:flex; flex-direction:column; }
+
+/* --- トップバー --- */
+#topbar {
+  background:#1a1a24; padding:6px 12px; display:flex; align-items:center; gap:12px;
+  border-bottom:1px solid #555; flex:0 0 auto; font-size:0.9em;
+}
+#topbar .title { font-weight:bold; font-size:1.1em; color:#e8c840; }
+#topbar .info { color:#aaa; }
+#phaseBarLeft { display:flex; flex-direction:column; gap:3px; }
+#phaseBarLeft .ph {
+  padding:5px 6px; background:#333; border-radius:3px; font-size:1.0em; color:#888; text-align:center;
+}
+#phaseBarLeft .ph.active { background:#c8a020; color:#000; font-weight:bold; }
+#phaseBarLeft .ph.done { background:#555; color:#aaa; }
+button.top-btn {
+  background:#445; color:#ccc; border:1px solid #667; padding:4px 12px;
+  border-radius:3px; cursor:pointer; font-size:0.85em;
+}
+button.top-btn:hover { background:#556; }
+
+/* --- メインエリア --- */
+#main { display:flex; flex:1; overflow:hidden; }
+
+/* --- 左パネル（ユニット一覧） --- */
+#leftPanel {
+  width:90px; background:#1e1e28; border-right:1px solid #444;
+  overflow-y:auto; padding:6px; font-size:0.78em; flex:0 0 90px;
+}
+
+/* --- マップエリア --- */
+#mapArea { flex:1; position:relative; overflow:hidden; background:#3a3a2a; }
+#mapCanvas { position:absolute; top:0; left:0; cursor:grab; }
+
+/* --- 右パネル（iframe） --- */
+#rightPanel {
+  width:200px; background:#1a1a24; border-left:1px solid #444;
+  display:flex; flex-direction:column; flex:0 0 200px;
+}
+#rightPanel iframe {
+  width:100%; flex:1; border:none; background:#f5f5fa;
+}
+#rightPanel .phase-title {
+  padding:6px 10px; background:#222; color:#c8a020; font-weight:bold;
+  font-size:0.9em; border-bottom:1px solid #444;
+}
+
+/* --- シナリオ選択画面 --- */
+#scenarioScreen {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.85); display:flex; justify-content:center; align-items:center;
+  z-index:200;
+}
+#scenarioBox {
+  background:#2a2a34; border:2px solid #c8a020; border-radius:8px;
+  padding:24px; max-width:500px; width:90%;
+}
+#scenarioBox h2 { color:#c8a020; margin-bottom:16px; text-align:center; }
+#scenarioBox select, #scenarioBox button {
+  display:block; width:100%; margin:8px 0; padding:10px;
+  font-size:1em; border-radius:4px; border:1px solid #666;
+}
+#scenarioBox select { background:#333; color:#ddd; }
+#scenarioBox button { background:#c8a020; color:#000; font-weight:bold; cursor:pointer; border:none; }
+#scenarioBox button:hover { background:#dab030; }
+#scenarioBox label { display:block; margin:8px 0 4px; color:#aaa; font-size:0.9em; }
+
+/* --- ゲーム終了画面 --- */
+#gameOverScreen {
+  position:absolute; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.85); display:none; justify-content:center; align-items:center;
+  z-index:200;
+}
+#gameOverBox {
+  background:#2a2a34; border:3px solid #c8a020; border-radius:10px;
+  padding:32px; max-width:480px; width:90%; text-align:center;
+}
+#gameOverBox h2 { color:#c8a020; font-size:1.8em; margin-bottom:16px; }
+#gameOverBox .go-result { color:#fff; font-size:1.3em; margin:12px 0; }
+#gameOverBox .go-stats { color:#aaa; font-size:0.95em; margin:16px 0; line-height:1.8; text-align:left; }
+#gameOverBox .go-stats b { color:#ddd; }
+#gameOverBox button {
+  display:block; width:100%; margin:16px 0 0; padding:12px;
+  font-size:1.1em; border-radius:4px; background:#c8a020; color:#000;
+  font-weight:bold; cursor:pointer; border:none;
+}
+#gameOverBox button:hover { background:#dab030; }
+
+/* --- 方向メニュー（右クリック） --- */
+#dirMenu {
+  display:none; position:fixed; z-index:300;
+  background:#2a2a34; border:2px solid #c8a020; border-radius:6px;
+  padding:4px 0; min-width:80px; box-shadow:0 4px 12px rgba(0,0,0,0.6);
+}
+#dirMenu div {
+  padding:5px 14px; cursor:pointer; font-size:0.9em; color:#ddd; white-space:nowrap;
+}
+#dirMenu div:hover { background:#445; color:#fff; }
+
+/* --- ログパネル --- */
+#gameLog {
+  flex:0 0 auto; max-height:160px; overflow-y:auto;
+  background:#1a1a24; color:#ccc; font-size:0.82em; font-family:monospace;
+  padding:4px 8px; border-top:1px solid #555; line-height:1.5; display:none;
+}
+
+/* --- デバッグパネル --- */
+#debugPanel {
+  position:fixed; bottom:0; right:0; width:400px; max-height:300px;
+  background:rgba(0,0,0,0.9); color:#0f0; font-family:monospace; font-size:11px;
+  padding:6px; overflow-y:auto; z-index:999; border:1px solid #0f0;
+  display:none;
+}
+#debugPanel.visible { display:block; }
+#debugPanel .dbg-err { color:#f44; }
+#debugPanel .dbg-warn { color:#ff0; }
+#debugPanel .dbg-info { color:#0af; }
+#debugPanel .dbg-head { color:#0f0; font-weight:bold; border-bottom:1px solid #0f0; margin:4px 0 2px; }
+
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<script defer src="../peasant/banner.js" data-peasant-before="#scenarioBox &gt; h2"></script>
+</head>
+<body>
+
+<!-- トップバー -->
+<div id="topbar">
+  <span class="title">TANKS+</span>
+  <span class="info" id="turnInfo">ターン 1</span>
+  <span class="info" id="playerInfo"></span>
+  <button class="top-btn" id="arcBtn" onclick="toggleArc()">射界表示</button>
+  <button class="top-btn" id="fogBtn" onclick="toggleFog()">視認外非表示</button>
+  <button class="top-btn" onclick="zoomFit()">全体</button>
+  <button class="top-btn" id="hideUnitsBtn" onclick="toggleHideUnits()">ユニット非表示</button>
+  <button class="top-btn" onclick="toggleDebug()" style="background:#030;color:#0f0">DBG</button>
+  <button class="top-btn" id="autoPlayBtn" onclick="toggleAutoPlay()" style="background:#333;color:#888">自動:OFF</button>
+  <span style="margin-left:20px;color:#888">|</span>
+  <span style="display:inline-flex; align-items:center; gap:2px;">
+    <button class="top-btn" onclick="zoomStep(-1)" style="padding:2px 8px;font-size:16px;font-weight:bold">−</button>
+    <input type="range" id="zoomSlider" min="15" max="200" value="40" style="width:100px;vertical-align:middle;cursor:pointer">
+    <button class="top-btn" onclick="zoomStep(1)" style="padding:2px 8px;font-size:16px;font-weight:bold">+</button>
+  </span>
+</div>
+
+<!-- 方向メニュー（右クリック） -->
+<div id="dirMenu"></div>
+<!-- デバッグパネル -->
+<div id="debugPanel">
+  <button onclick="copyDebug()" style="background:#030;color:#0f0;border:1px solid #0f0;padding:2px 8px;cursor:pointer;margin-right:4px;font-size:11px">コピー</button>
+  <button onclick="clearDebug()" style="background:#300;color:#f00;border:1px solid #f00;padding:2px 8px;cursor:pointer;font-size:11px">クリア</button>
+</div>
+
+<!-- メインエリア -->
+<div id="main">
+  <div id="leftPanel">
+    <div id="scoreBoard" style="margin-bottom:8px;font-size:1.5em;line-height:1.8;border-bottom:1px solid #444;padding-bottom:6px;"></div>
+    <div id="turnInfoLeft" style="color:#e8c840;font-weight:bold;margin-bottom:8px;font-size:0.95em">ターン 1</div>
+    <div id="playerInfoLeft" style="color:#aaa;margin-bottom:8px;font-size:0.85em"></div>
+    <div id="phaseBarLeft"></div>
+    <div style="margin-top:12px;border-top:1px solid #444;padding-top:8px;font-size:0.75em;">
+      <div id="side1SkipLabel" style="margin-bottom:2px;font-weight:bold;">先攻</div>
+      <div style="color:#aaa;">命中省略</div>
+      <select id="side1HitSkip" style="width:100%;background:#222;color:#0f0;border:1px solid #555;padding:2px;font-size:11px;">
+        <option value="0">なし</option>
+        <option value="12">12以下</option>
+        <option value="11">11以下</option>
+        <option value="10">10以下</option>
+        <option value="9">9以下</option>
+        <option value="8">8以下</option>
+        <option value="7" selected>7以下</option>
+        <option value="6">6以下</option>
+        <option value="5">5以下</option>
+        <option value="4">4以下</option>
+        <option value="3">3以下</option>
+        <option value="2">2以下</option>
+      </select>
+      <div style="color:#aaa;margin-top:4px;">撃破省略</div>
+      <select id="side1DestroySkip" style="width:100%;background:#222;color:#f80;border:1px solid #555;padding:2px;font-size:11px;">
+        <option value="99">なし</option>
+        <option value="3">+3以下</option>
+        <option value="2">+2以下</option>
+        <option value="1">+1以下</option>
+        <option value="0" selected>0以下</option>
+        <option value="-1">-1以下</option>
+        <option value="-2">-2以下</option>
+        <option value="-3">-3以下</option>
+      </select>
+      <div id="side2SkipLabel" style="color:#fa0;margin-top:8px;margin-bottom:2px;font-weight:bold;">後攻</div>
+      <div style="color:#aaa;">命中省略</div>
+      <select id="side2HitSkip" style="width:100%;background:#222;color:#0f0;border:1px solid #555;padding:2px;font-size:11px;">
+        <option value="0">なし</option>
+        <option value="12">12以下</option>
+        <option value="11">11以下</option>
+        <option value="10">10以下</option>
+        <option value="9">9以下</option>
+        <option value="8">8以下</option>
+        <option value="7" selected>7以下</option>
+        <option value="6">6以下</option>
+        <option value="5">5以下</option>
+        <option value="4">4以下</option>
+        <option value="3">3以下</option>
+        <option value="2">2以下</option>
+      </select>
+      <div style="color:#aaa;margin-top:4px;">撃破省略</div>
+      <select id="side2DestroySkip" style="width:100%;background:#222;color:#f80;border:1px solid #555;padding:2px;font-size:11px;">
+        <option value="99">なし</option>
+        <option value="3">+3以下</option>
+        <option value="2">+2以下</option>
+        <option value="1">+1以下</option>
+        <option value="0" selected>0以下</option>
+        <option value="-1">-1以下</option>
+        <option value="-2">-2以下</option>
+        <option value="-3">-3以下</option>
+      </select>
+      <div style="color:#aaa;margin-top:8px;">弾切れを目標に</div>
+      <select id="ammoOutTargets" style="width:100%;background:#222;color:#ccc;border:1px solid #555;padding:2px;font-size:11px;">
+        <option value="exclude">含めない</option>
+        <option value="include" selected>含める</option>
+      </select>
+    </div>
+  </div>
+  <div id="mapArea">
+    <canvas id="mapCanvas"></canvas>
+  </div>
+  <div id="rightPanel">
+    <div class="phase-title" id="phaseTitleBar">―</div>
+    <iframe id="phaseFrame" src="about:blank"></iframe>
+  </div>
+  <div id="gameLog"></div>
+</div>
+
+<!-- シナリオ選択 -->
+<div id="scenarioScreen">
+  <div id="scenarioBox">
+    <h2>TANKS+ タンクス・プラス</h2>
+    <label>シナリオ</label>
+    <select id="selScenario"></select>
+    <label>操作する軍</label>
+    <select id="selSide">
+      <option value="side1">先攻側</option>
+      <option value="side2">後攻側</option>
+      <option value="hotseat">ホットシート（両方手動）</option>
+    </select>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;font-size:0.95em">
+      <input type="checkbox" id="chkAutoPlay" style="width:18px;height:18px;cursor:pointer">
+      AI自動再生（射撃結果を自動で閉じる）
+    </label>
+    <div style="margin:12px 0 4px;padding:8px;background:#1a1a24;border-radius:4px;font-size:0.85em;">
+      <div style="color:#e8c840;font-weight:bold;margin-bottom:6px;">射撃省略設定</div>
+      <div style="color:#999;font-size:0.85em;line-height:1.5;margin-bottom:8px;">
+        防御射撃・準備射撃・前進射撃の処理を高速化します。<br>
+        <b style="color:#0f0">命中省略</b>: 修正後の命中数がこの値以下ならスキップ。<br>
+        <b style="color:#f80">撃破省略</b>: 貫通差がこの値以下ならスキップ（対戦車榴弾）。
+      </div>
+      <label style="display:block;margin:8px 0 4px;color:#aaa;font-size:0.9em">弾切れを射撃目標に</label>
+      <select id="initAmmoOutTargets" style="width:100%;background:#222;color:#ccc;border:1px solid #555;padding:6px;font-size:12px;margin-bottom:8px;">
+        <option value="exclude">含めない</option>
+        <option value="include" selected>含める</option>
+      </select>
+      <div style="display:flex;gap:16px;margin-bottom:6px;">
+        <div>
+          <div id="initSide1HitLabel" style="font-size:0.85em;color:#8af;margin-bottom:4px;font-weight:bold;">先攻 命中省略</div>
+          <select id="initSide1HitSkip" style="background:#222;color:#0f0;border:1px solid #555;padding:2px 4px;font-size:12px;">
+            <option value="0">なし</option>
+            <option value="12">12以下</option>
+            <option value="11">11以下</option>
+            <option value="10">10以下</option>
+            <option value="9">9以下</option>
+            <option value="8">8以下</option>
+            <option value="7" selected>7以下</option>
+            <option value="6">6以下</option>
+            <option value="5">5以下</option>
+            <option value="4">4以下</option>
+            <option value="3">3以下</option>
+            <option value="2">2以下</option>
+          </select>
+        </div>
+        <div>
+          <div id="initSide1DestroyLabel" style="font-size:0.85em;color:#8af;margin-bottom:4px;font-weight:bold;">先攻 撃破省略</div>
+          <select id="initSide1DestroySkip" style="background:#222;color:#f80;border:1px solid #555;padding:2px 4px;font-size:12px;">
+            <option value="99">なし</option>
+            <option value="3">+3以下</option>
+            <option value="2">+2以下</option>
+            <option value="1">+1以下</option>
+            <option value="0" selected>0以下</option>
+            <option value="-1">-1以下</option>
+            <option value="-2">-2以下</option>
+            <option value="-3">-3以下</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;">
+        <div>
+          <div id="initSide2HitLabel" style="font-size:0.85em;color:#fa0;margin-bottom:4px;font-weight:bold;">後攻 命中省略</div>
+          <select id="initSide2HitSkip" style="background:#222;color:#0f0;border:1px solid #555;padding:2px 4px;font-size:12px;">
+            <option value="0">なし</option>
+            <option value="12">12以下</option>
+            <option value="11">11以下</option>
+            <option value="10">10以下</option>
+            <option value="9">9以下</option>
+            <option value="8">8以下</option>
+            <option value="7" selected>7以下</option>
+            <option value="6">6以下</option>
+            <option value="5">5以下</option>
+            <option value="4">4以下</option>
+            <option value="3">3以下</option>
+            <option value="2">2以下</option>
+          </select>
+        </div>
+        <div>
+          <div id="initSide2DestroyLabel" style="font-size:0.85em;color:#fa0;margin-bottom:4px;font-weight:bold;">後攻 撃破省略</div>
+          <select id="initSide2DestroySkip" style="background:#222;color:#f80;border:1px solid #555;padding:2px 4px;font-size:12px;">
+            <option value="99">なし</option>
+            <option value="3">+3以下</option>
+            <option value="2">+2以下</option>
+            <option value="1">+1以下</option>
+            <option value="0" selected>0以下</option>
+            <option value="-1">-1以下</option>
+            <option value="-2">-2以下</option>
+            <option value="-3">-3以下</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <button onclick="startGame()">ゲーム開始</button>
+  </div>
+</div>
+
+<!-- ゲーム終了画面 -->
+<div id="gameOverScreen">
+  <div id="gameOverBox">
+    <h2 id="goTitle">ゲーム終了</h2>
+    <div class="go-result" id="goResult"></div>
+    <div class="go-stats" id="goStats"></div>
+    <button onclick="backToTitle()">タイトルに戻る</button>
+  </div>
+</div>
+
+<script>
+// ===== デバッグ =====
+let debugVisible = false;
+function toggleDebug() {
+  debugVisible = !debugVisible;
+  document.getElementById('debugPanel').classList.toggle('visible', debugVisible);
+  if (debugVisible) dbgRefresh();
+}
+function copyDebug() {
+  const p = document.getElementById('debugPanel');
+  const text = Array.from(p.children).filter(c => c.tagName !== 'BUTTON').map(c => c.textContent).join('\n');
+  navigator.clipboard.writeText(text).then(() => { dbg('コピーしました'); });
+}
+function clearDebug() {
+  const p = document.getElementById('debugPanel');
+  const btns = Array.from(p.querySelectorAll('button'));
+  p.innerHTML = '';
+  btns.forEach(b => p.appendChild(b));
+}
+function dbg(msg, cls='') {
+  const p = document.getElementById('debugPanel');
+  if (!p) return;
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  p.appendChild(d);
+  p.scrollTop = p.scrollHeight;
+  // 最大200行
+  while (p.children.length > 200) p.removeChild(p.firstChild);
+  console.log(`[DBG${cls?':'+cls:''}] ${msg}`);
+}
+function dbgRefresh() {
+  const p = document.getElementById('debugPanel');
+  if (!p || !debugVisible) return;
+  // 状態サマリーを表示
+  const head = document.createElement('div');
+  head.className = 'dbg-head';
+  const units = state ? state.units : [];
+  const alive = units.filter(u => u.status !== 'destroyed');
+  head.textContent = `STATE: phase=${state?.phase} turn=${state?.turn} sel=${state?.selectedUnit} units=${alive.length}/${units.length}`;
+  p.appendChild(head);
+  if (state) {
+    alive.forEach((u, i) => {
+      const realIdx = units.indexOf(u);
+      const d = document.createElement('div');
+      d.className = 'dbg-info';
+      d.textContent = `  [${realIdx}] ${u.name} ${u.side} (${u.col},${u.row}) dir=${u.dir} st=${u.status||'ok'} mv=${u.moved?'Y':'N'} fi=${u.fired?'Y':'N'}`;
+      p.appendChild(d);
+    });
+  }
+  p.scrollTop = p.scrollHeight;
+}
+
+// ===== グローバル状態 =====
+let state = null;
+let mapImg1 = null, mapImg2 = null;
+let mapLoaded = 0;
+let movePath = null; // 移動経路表示用 [{col,row,mp}, ...]
+let completedPaths = []; // 確定済み移動経路 [{path:[{col,row}], side:'...'}]
+let unitOffsets = {}; // ユニットインデックス→描画オフセット {dx,dy}
+let dfArrow = null; // 射撃プレビュー矢印 {fromCol,fromRow,toCol,toRow,shooterSide?} or null
+
+// ユニット画像キャッシュ
+const unitImages = {};
+function preloadUnitImages() {
+  const loaded = {};
+  for (const name in UNIT_DB) {
+    const imgFile = UNIT_DB[name].img;
+    if (imgFile && !loaded[imgFile]) {
+      loaded[imgFile] = true;
+      const img = new Image();
+      img.src = 'images/' + imgFile;
+      unitImages[imgFile] = img;
+    }
+  }
+}
+
+// Canvas
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+let camX = 0, camY = 0, zoom = 0.4;
+let dragging = false, dragStartX = 0, dragStartY = 0;
+let showArc = false; // 射界表示モード
+let showFog = false; // 視認外の敵を非表示
+let autoPlay = false; // AI射撃自動再生
+let hideUnits = false; // ユニット非表示モード
+
+function toggleHideUnits() {
+  hideUnits = !hideUnits;
+  const btn = document.getElementById('hideUnitsBtn');
+  btn.style.background = hideUnits ? '#a00' : '';
+  btn.style.color = hideUnits ? '#fff' : '';
+  draw();
+}
+
+function toggleAutoPlay() {
+  autoPlay = !autoPlay;
+  updateAutoPlayBtn();
+  // 現在のiframeにもリアルタイム通知
+  const frame = document.getElementById('phaseFrame');
+  if (frame && frame.contentWindow) {
+    frame.contentWindow.postMessage({ type:'SET_AUTOPLAY', autoPlay: autoPlay }, '*');
+  }
+}
+function updateAutoPlayBtn() {
+  const btn = document.getElementById('autoPlayBtn');
+  if (autoPlay) {
+    btn.textContent = '自動:ON';
+    btn.style.background = '#c8a020';
+    btn.style.color = '#000';
+  } else {
+    btn.textContent = '自動:OFF';
+    btn.style.background = '#333';
+    btn.style.color = '#888';
+  }
+}
+
+// ===== ヘクス定数（JPG画像に合わせてキャリブレーション） =====
+// MapA-Vertical: 3972x2860, 約24列×25行
+// flat-topヘクス: 幅=size*2, 高さ=size*sqrt(3)
+const HEX_SIZE = 103.4;  // ヘクス半径（ピクセル）
+const HEX_W = HEX_SIZE * 2;
+const HEX_H = HEX_SIZE * Math.sqrt(3);
+const OX = 99.5;   // 左上ヘクス(01,01)の中心X
+const OY = 88.5;   // 左上ヘクス(01,01)の中心Y
+
+// ===== ヘクス関数 =====
+// flat-topヘクス: 奇数列は半ヘクス下にずれる
+function hexCenter(col, row) {
+  const x = OX + (col - 1) * HEX_SIZE * 1.5;
+  const y = OY + (row - 1) * HEX_H + ((col % 2 === 0) ? HEX_H / 2 : 0);
+  return { x, y };
+}
+
+function hexCorners(cx, cy) {
+  const corners = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = Math.PI / 180 * (60 * i);
+    corners.push({
+      x: cx + HEX_SIZE * Math.cos(angle),
+      y: cy + HEX_SIZE * Math.sin(angle)
+    });
+  }
+  return corners;
+}
+
+function pixelToHex(px, py) {
+  // 逆変換: ピクセル座標からヘクス座標を求める
+  let bestCol = 1, bestRow = 1, bestDist = Infinity;
+  for (let c = 1; c <= 48; c++) {
+    for (let r = 1; r <= 30; r++) {
+      const h = hexCenter(c, r);
+      const d = (px - h.x) ** 2 + (py - h.y) ** 2;
+      if (d < bestDist) { bestDist = d; bestCol = c; bestRow = r; }
+    }
+  }
+  return { col: bestCol, row: bestRow };
+}
+
+function hexDist(c1, r1, c2, r2) {
+  // axial座標に変換して距離計算
+  function toAxial(col, row) {
+    const q = col - 1;
+    const r = row - 1 - Math.floor((col - 1) / 2);
+    return { q, r };
+  }
+  const a = toAxial(c1, r1);
+  const b = toAxial(c2, r2);
+  return Math.max(Math.abs(a.q - b.q), Math.abs(a.r - b.r), Math.abs((a.q + a.r) - (b.q + b.r)));
+}
+
+// flat-top hex、even-q offset（偶数列が下にずれる）
+// 6方向: 0=NE(30°), 1=N(90°), 2=NW(150°), 3=SW(210°), 4=S(270°), 5=SE(330°)
+function hexNeighbor(col, row, dir) {
+  const even = (col % 2 === 0);
+  const neighbors = even ?
+    [[1,0],[0,-1],[-1,0],[-1,1],[0,1],[1,1]] :   // 偶数列（下にずれ）
+    [[1,-1],[0,-1],[-1,-1],[-1,0],[0,1],[1,0]];  // 奇数列（ずれなし）
+  const d = neighbors[dir];
+  if (!d) return null;
+  return { col: col + d[0], row: row + d[1] };
+}
+
+// ヘクスサイド: クリック位置から最も近い辺を特定
+// 戻り値: 正規化キー "col1,row1-col2,row2"（小さい方が先）と辺の両端頂点
+function nearestHexSide(px, py) {
+  const hex = pixelToHex(px, py);
+  const hc = hexCenter(hex.col, hex.row);
+  const corners = hexCorners(hc.x, hc.y);
+  // 6辺それぞれの中点との距離
+  let bestDir = 0, bestDist = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    const mx = (corners[i].x + corners[j].x) / 2;
+    const my = (corners[i].y + corners[j].y) / 2;
+    const d = (px - mx) ** 2 + (py - my) ** 2;
+    if (d < bestDist) { bestDist = d; bestDir = i; }
+  }
+  // その辺に隣接するヘクス
+  const nb = hexNeighbor(hex.col, hex.row, bestDir);
+  if (!nb) return null;
+  // 正規化: 小さい座標が先
+  const a = `${hex.col},${hex.row}`;
+  const b = `${nb.col},${nb.row}`;
+  const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+  // 辺の頂点座標
+  const j = (bestDir + 1) % 6;
+  return { key, v1: corners[bestDir], v2: corners[j] };
+}
+
+// 向き角度（flat-top）: dir 0=E(0°), 1=NE(60°), 2=NW(120°), 3=W(180°), 4=SW(240°), 5=SE(300°)
+function dirAngle(dir) {
+  return dir * 60 * Math.PI / 180;
+}
+// 矢印描画用: ヘクスサイド方向（+30°オフセット）
+function dirArrowAngle(dir) {
+  return (dir * 60 + 30) * Math.PI / 180;
+}
+function hexToRgba(hex, alpha) {
+  if (!hex || hex[0] !== '#') return `rgba(170,170,170,${alpha})`;
+  const n = hex.slice(1);
+  const r = parseInt(n.slice(0, 2), 16);
+  const g = parseInt(n.slice(2, 4), 16);
+  const b = parseInt(n.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// ===== 描画 =====
+function draw() {
+  const W = canvas.width;
+  const H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(camX, camY);
+  ctx.scale(zoom, zoom);
+
+  // 地図画像
+  const mapOrient = (state && state.mapOrient) || 'vertical'; // vertical=そのまま, horizontal=90度回転
+  if (mapImg1 && mapImg1.complete && mapImg1.naturalWidth) {
+    if (mapOrient === 'horizontal') {
+      ctx.save();
+      ctx.translate(0, mapImg1.width);
+      ctx.rotate(-Math.PI / 2);
+      ctx.drawImage(mapImg1, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.drawImage(mapImg1, 0, 0);
+    }
+  }
+  // map1の描画後サイズ（回転後）
+  const m1W = (mapImg1 && mapImg1.naturalWidth) ? (mapOrient === 'horizontal' ? mapImg1.height : mapImg1.width) : 0;
+  const m1H = (mapImg1 && mapImg1.naturalWidth) ? (mapOrient === 'horizontal' ? mapImg1.width : mapImg1.height) : 0;
+  if (mapImg2 && mapImg2.complete && mapImg2.naturalWidth) {
+    const mo = (state && state.mapOffset) || { x:0, y:0 };
+    const rot = (state && state.mapRotate) || 0;
+    let baseX, baseY;
+    if (state && state.mapJoin === 'horizontal') {
+      baseX = m1W; baseY = 0;  // 左右連結
+    } else {
+      baseX = 0; baseY = m1H;  // 上下連結（デフォルト）
+    }
+    const dx = baseX + (mo.x || 0);
+    const dy = baseY + (mo.y || 0);
+    if (mapOrient === 'horizontal') {
+      ctx.save();
+      ctx.translate(dx, dy + mapImg2.width);
+      ctx.rotate(-Math.PI / 2);
+      ctx.drawImage(mapImg2, 0, 0);
+      ctx.restore();
+    } else if (rot) {
+      ctx.save();
+      const cx = dx + mapImg2.width / 2;
+      const cy = dy + mapImg2.height / 2;
+      ctx.translate(cx, cy);
+      ctx.rotate(rot * Math.PI / 180);
+      ctx.drawImage(mapImg2, -mapImg2.width / 2, -mapImg2.height / 2);
+      ctx.restore();
+    } else {
+      ctx.drawImage(mapImg2, dx, dy);
+    }
+  }
+
+  // ヘクスグリッド（薄い線）
+  ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+  ctx.lineWidth = 1;
+  const maxCol = 48, maxRow = 30;
+  for (let c = 1; c <= maxCol; c++) {
+    for (let r = 1; r <= maxRow; r++) {
+      const h = hexCenter(c, r);
+      const corners = hexCorners(h.x, h.y);
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // 地形描画
+  if (state && state.terrain) {
+    for (const key in state.terrain) {
+      const [c, r] = key.split(',').map(Number);
+      const t = state.terrain[key];
+      const h = hexCenter(c, r);
+      const corners = hexCorners(h.x, h.y);
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      if (t === 'forest') { ctx.fillStyle = 'rgba(34,80,34,0.45)'; }
+      else if (t === 'building') { ctx.fillStyle = 'rgba(140,100,60,0.5)'; }
+      else if (t === 'slope') { ctx.fillStyle = 'rgba(160,140,80,0.3)'; }
+      else { ctx.fillStyle = 'rgba(100,100,100,0.2)'; }
+      ctx.fill();
+      // 地形ラベル
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${HEX_SIZE * 0.22}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const labels = { forest:'森', building:'建', slope:'丘', bocage:'ボ' };
+      ctx.fillText(labels[t] || t, h.x, h.y);
+    }
+  }
+
+  // ヘクスサイド地形描画（ボカージュ等）
+  if (state && state.hexsideTerrain) {
+    for (const key in state.hexsideTerrain) {
+      const [partA, partB] = key.split('-');
+      const [c1, r1] = partA.split(',').map(Number);
+      const [c2, r2] = partB.split(',').map(Number);
+      const h1 = hexCenter(c1, r1);
+      const h2 = hexCenter(c2, r2);
+      // 2つのヘクス中心の中点と、辺の頂点を計算
+      const corners1 = hexCorners(h1.x, h1.y);
+      const corners2 = hexCorners(h2.x, h2.y);
+      // 共有する2頂点を見つける（距離が近い頂点ペア）
+      const shared = [];
+      for (const p1 of corners1) {
+        for (const p2 of corners2) {
+          if (Math.abs(p1.x - p2.x) < 2 && Math.abs(p1.y - p2.y) < 2) {
+            shared.push({ x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 });
+          }
+        }
+      }
+      if (shared.length >= 2) {
+        const hsType = state.hexsideTerrain[key];
+        ctx.beginPath();
+        ctx.moveTo(shared[0].x, shared[0].y);
+        ctx.lineTo(shared[1].x, shared[1].y);
+        ctx.strokeStyle = hsType === 'slope' ? '#8B7355' : '#8B4513';
+        ctx.lineWidth = hsType === 'slope' ? 8 : 6;
+        ctx.stroke();
+        // ラベル
+        const mx = (shared[0].x + shared[1].x) / 2;
+        const my = (shared[0].y + shared[1].y) / 2;
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${HEX_SIZE * 0.18}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hsType === 'slope' ? '崖' : 'ボ', mx, my);
+      }
+    }
+  }
+
+  // 進入可能ヘクスのハイライト（未配置ユニット選択時）
+  if (state && state.selectedUnit !== null && state.selectedUnit !== undefined) {
+    const selU = state.units[state.selectedUnit];
+    if (selU && selU.col < 1 && (selU.enterEdge || selU.enterHexRows)) {
+      const mc = state.mapMaxCol || maxCol;
+      const mr = state.mapMaxRow || maxRow;
+      ctx.fillStyle = 'rgba(0,200,0,0.25)';
+      ctx.strokeStyle = 'rgba(0,200,0,0.5)';
+      ctx.lineWidth = 3;
+      for (let c = 1; c <= mc; c++) {
+        for (let r = 1; r <= mr; r++) {
+          let valid = false;
+          if (selU.enterEdge === 'right' && c === mc) valid = true;
+          if (selU.enterEdge === 'left' && c === 1) valid = true;
+          if (selU.enterEdge === 'top' && r === 1) valid = true;
+          if (selU.enterEdge === 'bottom' && r === mr) valid = true;
+          if (selU.enterEdge === 'topRight' && r === 1 && c > Math.floor(mc / 2)) valid = true;
+          if (!selU.enterEdge && selU.enterHexRows && r >= selU.enterHexRows[0] && r <= selU.enterHexRows[1]) valid = true;
+          if (valid && selU.enterHexRows && (r < selU.enterHexRows[0] || r > selU.enterHexRows[1])) valid = false;
+          if (!valid) continue;
+          const h = hexCenter(c, r);
+          const corners = hexCorners(h.x, h.y);
+          ctx.beginPath();
+          ctx.moveTo(corners[0].x, corners[0].y);
+          for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // 行動済みユニットのヘクスハイライト
+  if (state && state.units) {
+    for (const u of state.units) {
+      if (u.status === 'destroyed') continue;
+      if (u.col < 1 || u.row < 1) continue;
+      if (!u.moved && !u.fired && !u.dfFired) continue;
+      const h = hexCenter(u.col, u.row);
+      const corners = hexCorners(h.x, h.y);
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(100,100,100,0.55)';
+      ctx.fill();
+      ctx.strokeStyle = '#aaa';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+  }
+
+  // 確定済み移動経路表示
+  for (const cp of completedPaths) {
+    if (cp.path.length < 2) continue;
+    ctx.strokeStyle = 'rgba(255,165,0,0.9)';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([12, 6]);
+    ctx.beginPath();
+    const p0 = hexCenter(cp.path[0].col, cp.path[0].row);
+    ctx.moveTo(p0.x, p0.y);
+    for (let i = 1; i < cp.path.length; i++) {
+      const p = hexCenter(cp.path[i].col, cp.path[i].row);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 射界オーバーレイ
+  if (showArc && state && state.selectedUnit !== null && state.selectedUnit !== undefined) {
+    drawFireArc(state.units[state.selectedUnit], maxCol, maxRow);
+  }
+
+  // ユニット描画（スタッキングオフセット付き）
+  if (state && state.units && !hideUnits) {
+    // 同一ヘクスのユニットをグループ化してオフセット計算
+    const hexGroups = {};
+    const hexHasWreck = {}; // 同ヘクスの残骸は1つだけ
+    state.units.forEach((u, i) => {
+      if (u.col < 1 || u.row < 1) return;
+      if (showFog && !isEnemyVisible(u)) return; // 視認外は非表示
+      const key = `${u.col},${u.row}`;
+      if (u.status === 'destroyed') {
+        if (hexHasWreck[key]) return; // 同ヘクス2つ目以降の残骸はスキップ
+        hexHasWreck[key] = true;
+      }
+      if (!hexGroups[key]) hexGroups[key] = [];
+      hexGroups[key].push(i);
+    });
+    // オフセットテーブル（斜め上方向にずらす）
+    const STACK_OFFSETS = [
+      [{ dx:0, dy:0 }],                                              // 1体
+      [{ dx:-0.2, dy:0.15 }, { dx:0.2, dy:-0.15 }],                 // 2体
+      [{ dx:-0.25, dy:0.15 }, { dx:0.25, dy:0.15 }, { dx:0, dy:-0.2 }], // 3体
+      [{ dx:-0.2, dy:0.2 }, { dx:0.2, dy:0.2 }, { dx:-0.2, dy:-0.15 }, { dx:0.2, dy:-0.15 }], // 4体
+    ];
+    unitOffsets = {};
+    for (const key in hexGroups) {
+      const group = hexGroups[key];
+      const offsets = STACK_OFFSETS[Math.min(group.length, 4) - 1];
+      const scale = group.length > 1 ? 0.7 : 1.0;
+      for (let gi = 0; gi < group.length; gi++) {
+        const idx = group[gi];
+        const u = state.units[idx];
+        const off = offsets[Math.min(gi, offsets.length - 1)];
+        const dx = off.dx * HEX_SIZE, dy = off.dy * HEX_SIZE;
+        unitOffsets[idx] = { dx, dy };
+        drawUnit(u, dx, dy, scale);
+      }
+    }
+  }
+
+  // 射撃プレビュー矢印（NATION_COLORS＝陣営色、矢じりはズームアウト時も先端が判別しやすいサイズ）
+  if (dfArrow) {
+    const from = hexCenter(dfArrow.fromCol, dfArrow.fromRow);
+    const to = hexCenter(dfArrow.toCol, dfArrow.toRow);
+    const ss = dfArrow.shooterSide;
+    const nc = (ss && NATION_COLORS[ss]) ? NATION_COLORS[ss] : { fill: '#aab', stroke: '#666', label: '' };
+    const arrowColor = nc.fill;
+    // 射撃ユニットのヘクスをハイライト（射撃側の色で表示）
+    const fCorners = hexCorners(from.x, from.y);
+    ctx.beginPath();
+    ctx.moveTo(fCorners[0].x, fCorners[0].y);
+    for (let i = 1; i < 6; i++) ctx.lineTo(fCorners[i].x, fCorners[i].y);
+    ctx.closePath();
+    ctx.fillStyle = hexToRgba(arrowColor, 0.38);
+    ctx.fill();
+    ctx.strokeStyle = arrowColor;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const headSpread = 0.62;
+    const headLen = Math.max(HEX_SIZE * 0.92, 34 / zoom);
+    ctx.strokeStyle = arrowColor;
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.fillStyle = arrowColor;
+    ctx.beginPath();
+    ctx.moveTo(to.x, to.y);
+    ctx.lineTo(to.x - headLen * Math.cos(angle - headSpread), to.y - headLen * Math.sin(angle - headSpread));
+    ctx.lineTo(to.x - headLen * Math.cos(angle + headSpread), to.y - headLen * Math.sin(angle + headSpread));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 選択ユニットのハイライト
+  if (state && state.selectedUnit !== null && state.selectedUnit !== undefined) {
+    const su = state.units[state.selectedUnit];
+    if (su && su.col >= 1) {
+      const h = hexCenter(su.col, su.row);
+      const corners = hexCorners(h.x, h.y);
+      // 外側に黒い縁取り（視認性向上）
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 24;
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.stroke();
+      // 内側に赤
+      ctx.strokeStyle = '#ff0000';
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // 移動経路表示
+  if (movePath && movePath.length >= 2) {
+    // 赤い太線で経路を描画
+    ctx.strokeStyle = '#ff0000';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    const p0 = hexCenter(movePath[0].col, movePath[0].row);
+    ctx.moveTo(p0.x, p0.y);
+    for (let i = 1; i < movePath.length; i++) {
+      const p = hexCenter(movePath[i].col, movePath[i].row);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+
+    // 各ウェイポイントに残りMPを表示
+    for (let i = 0; i < movePath.length; i++) {
+      const p = hexCenter(movePath[i].col, movePath[i].row);
+      const mp = movePath[i].mp;
+      // 背景付きラベル
+      const label = `MP${mp}`;
+      ctx.font = `bold ${HEX_SIZE * 0.3}px sans-serif`;
+      const tw = ctx.measureText(label).width;
+      const lx = p.x, ly = p.y - HEX_SIZE * 0.6;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(lx - tw/2 - 3, ly - HEX_SIZE*0.15, tw + 6, HEX_SIZE*0.35);
+      ctx.fillStyle = '#ff4444';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, lx, ly);
+    }
+  }
+
+  ctx.restore();
+}
+
+function toggleArc() {
+  showArc = !showArc;
+  document.getElementById('arcBtn').style.background = showArc ? '#c8a020' : '';
+  document.getElementById('arcBtn').style.color = showArc ? '#000' : '';
+  draw();
+}
+
+function toggleFog() {
+  showFog = !showFog;
+  document.getElementById('fogBtn').style.background = showFog ? '#c8a020' : '';
+  document.getElementById('fogBtn').style.color = showFog ? '#000' : '';
+  draw();
+}
+
+// 敵ユニットが味方から視認可能か
+function isEnemyVisible(enemyUnit) {
+  if (!state || !state.playerSide) return true;
+  if (enemyUnit.side === state.playerSide) return true; // 味方は常に見える
+  // いずれかの味方ユニットが視認可能か
+  return state.units.some(f =>
+    f.side === state.playerSide && f.status !== 'destroyed' && f.col >= 1 &&
+    canSpot(f, enemyUnit, state.terrain || {})
+  );
+}
+
+// ===== 地形エディタ =====
+let terrainEditMode = false;
+let teBrush = 'forest'; // forest|building|slope|eraser
+let bocageFirstHex = null; // ボカージュ配置の1クリック目
+
+function toggleTerrainEdit() {
+  terrainEditMode = !terrainEditMode;
+  document.getElementById('teBtn').style.background = terrainEditMode ? '#c8a020' : '';
+  document.getElementById('teBtn').style.color = terrainEditMode ? '#000' : '';
+  document.getElementById('teBrush').style.display = terrainEditMode ? 'flex' : 'none';
+  if (terrainEditMode) setTeBrush('forest');
+}
+
+function adjustMap(axis, delta) {
+  if (!state) return;
+  if (axis === 'r') {
+    state.mapRotate = (state.mapRotate || 0) + delta;
+  } else {
+    if (!state.mapOffset) state.mapOffset = { x:0, y:0 };
+    state.mapOffset[axis] += delta;
+  }
+  const info = document.getElementById('mapAdjustInfo');
+  if (info) {
+    const mo = state.mapOffset || {x:0,y:0};
+    info.textContent = `x:${mo.x} y:${mo.y} r:${(state.mapRotate||0).toFixed(2)}°`;
+  }
+  saveState();
+  draw();
+}
+
+function exportMapOffset() {
+  const mo = state.mapOffset || {x:0,y:0};
+  const r = state.mapRotate || 0;
+  let text = `mapOffset: { x:${mo.x}, y:${mo.y} }`;
+  if (r) text += `,\nmapRotate: ${r.toFixed(1)}`;
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:9999';
+  div.innerHTML = `<div style="background:#333;padding:20px;border-radius:8px;max-width:400px;width:90%">
+    <p style="color:#fff;margin-bottom:8px">マップオフセット（コピー用）</p>
+    <textarea style="width:100%;height:60px;font-family:monospace;font-size:0.9em" readonly>${text}</textarea>
+    <button onclick="this.parentElement.parentElement.remove()" style="margin-top:8px;padding:6px 16px">閉じる</button>
+  </div>`;
+  document.body.appendChild(div);
+  div.querySelector('textarea').select();
+}
+
+function showMapAdjust() {
+  const el = document.getElementById('mapAdjust');
+  if (el && state && state.map2) el.style.display = 'flex';
+}
+
+function zoomFit() {
+  const cv = document.querySelector('canvas');
+  if (!state || !state.units) return;
+  // 生存ユニットの座標範囲を取得
+  let minCol = Infinity, maxCol = -Infinity, minRow = Infinity, maxRow = -Infinity;
+  for (const u of state.units) {
+    if (u.status === 'destroyed' || u.col < 1) continue;
+    if (u.col < minCol) minCol = u.col;
+    if (u.col > maxCol) maxCol = u.col;
+    if (u.row < minRow) minRow = u.row;
+    if (u.row > maxRow) maxRow = u.row;
+  }
+  if (minCol === Infinity) {
+    // ユニットなし → マップ全体
+    const mc = (state.mapMaxCol) || 24;
+    const mr = (state.mapMaxRow) || 15;
+    minCol = 1; maxCol = mc; minRow = 1; maxRow = mr;
+  }
+  // 余白として1ヘクス追加
+  minCol = Math.max(1, minCol - 1);
+  maxCol = maxCol + 1;
+  minRow = Math.max(1, minRow - 1);
+  maxRow = maxRow + 1;
+  // ピクセル座標に変換
+  const x1 = OX + (minCol - 1) * HEX_SIZE * 1.5 - HEX_SIZE;
+  const y1 = OY + (minRow - 1) * HEX_H - HEX_H;
+  const x2 = OX + (maxCol - 1) * HEX_SIZE * 1.5 + HEX_SIZE;
+  const y2 = OY + (maxRow - 1) * HEX_H + HEX_H * 1.5;
+  const bboxW = x2 - x1;
+  const bboxH = y2 - y1;
+  const zx = cv.width / bboxW;
+  const zy = cv.height / bboxH;
+  zoom = Math.min(zx, zy) * 0.9;
+  camX = (cv.width - bboxW * zoom) / 2 - x1 * zoom;
+  camY = (cv.height - bboxH * zoom) / 2 - y1 * zoom;
+  draw();
+}
+
+function setTeBrush(t) {
+  teBrush = t;
+  bocageFirstHex = null;
+  document.querySelectorAll('.te-b').forEach(b => {
+    const active = b.dataset.t === t;
+    b.style.background = active ? '#c8a020' : '';
+    b.style.color = active ? '#000' : '';
+  });
+}
+
+function exportTerrain() {
+  if (!state) return;
+  let lines = [];
+  const sorted = Object.entries(state.terrain).sort((a, b) => {
+    const [ac, ar] = a[0].split(',').map(Number);
+    const [bc, br] = b[0].split(',').map(Number);
+    return ac - bc || ar - br;
+  });
+  for (const [key, val] of sorted) {
+    lines.push(`'${key}': '${val}'`);
+  }
+  let text = 'terrain: {\n  ' + lines.join(',\n  ') + '\n}';
+  // ヘクスサイド地形
+  if (state.hexsideTerrain && Object.keys(state.hexsideTerrain).length > 0) {
+    const hsLines = [];
+    const hsSorted = Object.entries(state.hexsideTerrain).sort();
+    for (const [key, val] of hsSorted) {
+      hsLines.push(`'${key}': '${val}'`);
+    }
+    text += ',\nhexsideTerrain: {\n  ' + hsLines.join(',\n  ') + '\n}';
+  }
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:9999';
+  div.innerHTML = `<div style="background:#333;padding:20px;border-radius:8px;max-width:600px;width:90%">
+    <p style="color:#fff;margin-bottom:8px">地形データ（全選択してコピー）</p>
+    <textarea style="width:100%;height:300px;font-size:12px;font-family:monospace;background:#1a1a1a;color:#0f0;border:1px solid #555;padding:8px">${text.replace(/</g,'&lt;')}</textarea>
+    <br><button onclick="this.closest('div[style]').remove()" style="margin-top:8px;padding:6px 20px;cursor:pointer">閉じる</button>
+  </div>`;
+  document.body.appendChild(div);
+  div.querySelector('textarea').select();
+}
+
+// 射界判定: 頂点は正面の隣接ヘクス、そこから120°に広がる
+// 中心線はユニット→隣接ヘクスの実際の幾何学的角度
+function isInFixedArc(unit, tc, tr) {
+  const apex = hexNeighbor(unit.col, unit.row, unit.dir);
+  if (!apex) return false;
+  if (tc === apex.col && tr === apex.row) return true;
+  const hUnit = hexCenter(unit.col, unit.row);
+  const hApex = hexCenter(apex.col, apex.row);
+  const hTgt = hexCenter(tc, tr);
+  // 中心線: ユニット→隣接ヘクスの実角度
+  const centerAngle = Math.atan2(-(hApex.y - hUnit.y), hApex.x - hUnit.x);
+  // 頂点→ターゲットの角度
+  const angle = Math.atan2(-(hTgt.y - hApex.y), hTgt.x - hApex.x);
+  let diff = angle - centerAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return Math.abs(diff) <= Math.PI / 3 + 0.05; // 境界ヘクスを含める余裕
+}
+
+// 地形が遮蔽物かどうか（virtualSlopes: 崖による仮想丘）
+function isBlockingTerrain(col, row, skipSlope, virtualSlopes) {
+  if (!state || !state.terrain) return false;
+  const t = state.terrain[`${col},${row}`];
+  const isSlope = t === 'slope' || (virtualSlopes && virtualSlopes.has(`${col},${row}`));
+  if (skipSlope && isSlope) return false;
+  return t === 'forest' || t === 'building' || isSlope;
+}
+
+// ピクセル座標から最も近い3つのヘクスを返す（頂点判定対応）
+function pixelToHexTwo(px, py) {
+  let best1 = null, best2 = null, best3 = null;
+  let d1 = Infinity, d2 = Infinity, d3 = Infinity;
+  const ac = Math.round((px - OX) / (HEX_SIZE * 1.5)) + 1;
+  const ar = Math.round((py - OY) / HEX_H) + 1;
+  for (let c = Math.max(1, ac - 2); c <= ac + 2; c++) {
+    for (let r = Math.max(1, ar - 2); r <= ar + 2; r++) {
+      const h = hexCenter(c, r);
+      const d = (px - h.x) ** 2 + (py - h.y) ** 2;
+      if (d < d1) {
+        best3 = best2; d3 = d2;
+        best2 = best1; d2 = d1;
+        best1 = { col: c, row: r }; d1 = d;
+      } else if (d < d2) {
+        best3 = best2; d3 = d2;
+        best2 = { col: c, row: r }; d2 = d;
+      } else if (d < d3) {
+        best3 = { col: c, row: r }; d3 = d;
+      }
+    }
+  }
+  return { hex1: best1, hex2: best2, hex3: best3, dist1: d1, dist2: d2, dist3: d3 };
+}
+
+// 視線判定（LOS）: ユニットからターゲットまでの間に遮蔽物があるか
+// 遮蔽物: forest, building, slope（丘）
+// ヘクスサイド並行: 境界上の点は両側のヘクスを確認、両方遮蔽物の場合のみ遮断
+function hasLOS(fromCol, fromRow, toCol, toRow) {
+  if (!state || !state.terrain) return true;
+  const h1 = hexCenter(fromCol, fromRow);
+  const h2 = hexCenter(toCol, toRow);
+  const dist = hexDist(fromCol, fromRow, toCol, toRow);
+  if (dist <= 1) return true; // 隣接ヘクスは常に見える
+
+  const steps = Math.max(dist * 6, 12);
+
+  // --- 崖プリスキャン: 射線が通過する崖ヘクスサイドを検出し、
+  //     崖の向こう側（射手から遠い方）のヘクスを仮想丘とする ---
+  // 3ヘクスの頂点部分で検出漏れしないよう、最近3ヘクスの全ペアをチェック
+  const virtualSlopes = new Set();
+  if (state.hexsideTerrain) {
+    const checkedCliff = {};
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const mx = h1.x + (h2.x - h1.x) * t;
+      const my = h1.y + (h2.y - h1.y) * t;
+      const res = pixelToHexTwo(mx, my);
+      const nearby = [res.hex1, res.hex2, res.hex3].filter(h => h);
+      for (let a = 0; a < nearby.length; a++) {
+        for (let b = a + 1; b < nearby.length; b++) {
+          const ha = nearby[a], hb = nearby[b];
+          if (hexDist(ha.col, ha.row, hb.col, hb.row) !== 1) continue;
+          const ka = `${ha.col},${ha.row}`, kb = `${hb.col},${hb.row}`;
+          const key = ka < kb ? `${ka}-${kb}` : `${kb}-${ka}`;
+          if (!checkedCliff[key] && state.hexsideTerrain[key] === 'slope') {
+            checkedCliff[key] = true;
+            const da = hexDist(ha.col, ha.row, fromCol, fromRow);
+            const db = hexDist(hb.col, hb.row, fromCol, fromRow);
+            if (da >= db) virtualSlopes.add(ka);
+            else virtualSlopes.add(kb);
+          }
+        }
+      }
+    }
+  }
+
+  // skipSlope: 両方が丘（実際 or 仮想）なら途中の丘はブロックしない
+  const t1 = state.terrain[`${fromCol},${fromRow}`] || null;
+  const t2 = state.terrain[`${toCol},${toRow}`] || null;
+  const c1Hill = t1 === 'slope' || virtualSlopes.has(`${fromCol},${fromRow}`);
+  const c2Hill = t2 === 'slope' || virtualSlopes.has(`${toCol},${toRow}`);
+  const skipSlope = c1Hill && c2Hill;
+
+  // --- 通常のLOSチェック（仮想丘も丘として扱う） ---
+  for (let step = 1; step < steps; step++) {
+    const t = step / steps;
+    const px = h1.x + (h2.x - h1.x) * t;
+    const py = h1.y + (h2.y - h1.y) * t;
+    const result = pixelToHexTwo(px, py);
+    const m1 = result.hex1;
+    const m2 = result.hex2;
+    const m3 = result.hex3;
+    if (m1.col === fromCol && m1.row === fromRow) continue;
+    if (m1.col === toCol && m1.row === toRow) continue;
+
+    const isEnd = (h) => (h.col === fromCol && h.row === fromRow) || (h.col === toCol && h.row === toRow);
+    const onVertex = result.dist3 < result.dist1 * 1.15;
+    const onHexside = result.dist2 < result.dist1 * 1.05;
+
+    // 崖ヘクスサイド直接チェック: 隣接2ヘクス間に崖があればブロック
+    if (onHexside || onVertex) {
+      const pairs = onVertex && m3
+        ? [[m1,m2],[m1,m3],[m2,m3]]
+        : [[m1,m2]];
+      for (const [ha, hb] of pairs) {
+        if (!ha || !hb) continue;
+        if (hexDist(ha.col, ha.row, hb.col, hb.row) !== 1) continue;
+        if (isEnd(ha) && isEnd(hb)) continue;
+        const ka = `${ha.col},${ha.row}`, kb = `${hb.col},${hb.row}`;
+        const cliffKey = ka < kb ? `${ka}-${kb}` : `${kb}-${ka}`;
+        if (state.hexsideTerrain && state.hexsideTerrain[cliffKey] === 'slope') {
+          if (!skipSlope) return false;
+        }
+      }
+    }
+
+    if (onVertex && m3) {
+      // 頂点付近: 3ヘクスのうち2つ以上が遮蔽物ならブロック
+      const b1 = isEnd(m1) ? false : isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes);
+      const b2 = isEnd(m2) ? false : isBlockingTerrain(m2.col, m2.row, skipSlope, virtualSlopes);
+      const b3 = isEnd(m3) ? false : isBlockingTerrain(m3.col, m3.row, skipSlope, virtualSlopes);
+      const blockCount = (b1 ? 1 : 0) + (b2 ? 1 : 0) + (b3 ? 1 : 0);
+      if (blockCount >= 2) return false;
+    } else if (onHexside) {
+      const skip2 = isEnd(m2);
+      if (isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes) && (skip2 || isBlockingTerrain(m2.col, m2.row, skipSlope, virtualSlopes))) {
+        return false;
+      }
+    } else {
+      if (isBlockingTerrain(m1.col, m1.row, skipSlope, virtualSlopes)) return false;
+    }
+  }
+  return true;
+}
+
+// 射界描画: 選択ユニットの射界ヘクスを距離5hex刻みで色分け
+function drawFireArc(unit, maxCol, maxRow) {
+  if (!unit || unit.col < 1) return;
+  const db = UNIT_DB[unit.name];
+  if (!db) return;
+  const isRotating = (db.turret === 'rotating');
+
+  // 距離帯ごとの色（5hex刻み）
+  const bandColors = [
+    'rgba(255,50,50,0.35)',   // 1-5
+    'rgba(255,160,0,0.30)',   // 6-10
+    'rgba(255,255,0,0.25)',   // 11-15
+    'rgba(0,200,0,0.25)',     // 16-20
+    'rgba(0,150,255,0.20)',   // 21-25
+    'rgba(150,80,255,0.20)',  // 26-30
+  ];
+
+  for (let c = 1; c <= maxCol; c++) {
+    for (let r = 1; r <= maxRow; r++) {
+      if (c === unit.col && r === unit.row) continue;
+      const dist = hexDist(unit.col, unit.row, c, r);
+      if (dist < 1 || dist > 30) continue;
+
+      // 射界チェック（旋回砲塔は全方向、固定は頂点が隣接ヘクス）
+      if (!isRotating && !isInFixedArc(unit, c, r)) continue;
+
+      // LOS判定
+      const los = hasLOS(unit.col, unit.row, c, r);
+
+      const bandIdx = Math.min(Math.floor((dist - 1) / 5), bandColors.length - 1);
+      const h = hexCenter(c, r);
+      const corners = hexCorners(h.x, h.y);
+
+      ctx.fillStyle = los ? bandColors[bandIdx] : 'rgba(80,80,80,0.4)';
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 距離数字
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.font = `${HEX_SIZE * 0.25}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(dist, h.x, h.y);
+    }
+  }
+}
+
+function drawUnit(u, offsetX, offsetY, scale) {
+  offsetX = offsetX || 0;
+  offsetY = offsetY || 0;
+  scale = scale || 1.0;
+  const db = UNIT_DB[u.name];
+  if (!db) return;
+  const nc = NATION_COLORS[db.nation] || { fill:'#888', stroke:'#444' };
+  const h = hexCenter(u.col, u.row);
+  const sz = HEX_SIZE * 0.65 * scale;
+
+  ctx.save();
+  ctx.translate(h.x + offsetX, h.y + offsetY);
+
+  // 撃破ユニット → 残骸シルエット
+  if (u.status === 'destroyed') {
+    const wSz = sz * 0.9;
+    // 黒煙の影
+    ctx.fillStyle = 'rgba(30,30,30,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, wSz*0.1, wSz*1.1, wSz*0.5, 0, 0, Math.PI*2);
+    ctx.fill();
+    // 残骸本体（暗い色）
+    ctx.fillStyle = '#2a2a2a';
+    ctx.beginPath();
+    // 車体
+    ctx.moveTo(-wSz*0.8, wSz*0.3);
+    ctx.lineTo(-wSz*0.6, -wSz*0.1);
+    ctx.lineTo(-wSz*0.2, -wSz*0.3);
+    ctx.lineTo(wSz*0.3, -wSz*0.35);
+    ctx.lineTo(wSz*0.7, -wSz*0.1);
+    ctx.lineTo(wSz*0.8, wSz*0.3);
+    ctx.closePath();
+    ctx.fill();
+    // 砲塔残骸（ずれた角度）
+    ctx.fillStyle = '#222';
+    ctx.save();
+    ctx.rotate(0.3);
+    ctx.fillRect(-wSz*0.15, -wSz*0.5, wSz*0.3, wSz*0.35);
+    // 砲身（折れた感じ）
+    ctx.fillRect(wSz*0.1, -wSz*0.55, wSz*0.5, wSz*0.1);
+    ctx.restore();
+    // 煙
+    ctx.fillStyle = 'rgba(80,80,80,0.4)';
+    ctx.beginPath();
+    ctx.arc(-wSz*0.1, -wSz*0.5, wSz*0.3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(wSz*0.15, -wSz*0.7, wSz*0.2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+
+  // 背景形状 or 画像
+  if (u.hidden) {
+    // 秘匿: グレー四角
+    ctx.fillStyle = '#666';
+    ctx.fillRect(-sz, -sz, sz*2, sz*2);
+    ctx.strokeStyle = '#444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-sz, -sz, sz*2, sz*2);
+    ctx.fillStyle = '#aaa';
+    ctx.font = `${sz*0.6}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('?', 0, sz*0.2);
+  } else {
+    // 戦車・対戦車砲は向きに合わせて画像を回転描画
+    const shouldRotate = (db.type === 'tank' || db.type === 'atgun') && u.dir !== undefined;
+    if (shouldRotate) {
+      // hexNeighbor準拠: dir 0=右上,1=上,2=左上,3=左下,4=下,5=右下
+      const rotAngle = (1 - u.dir) * Math.PI / 3;
+      ctx.rotate(rotAngle);
+    }
+
+    const img = db.img ? unitImages[db.img] : null;
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.drawImage(img, -sz, -sz, sz*2, sz*2);
+    } else {
+      // フォールバック: 色付き四角
+      ctx.fillStyle = nc.fill;
+      ctx.fillRect(-sz, -sz*0.7, sz*2, sz*1.4);
+      ctx.strokeStyle = nc.stroke;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-sz, -sz*0.7, sz*2, sz*1.4);
+      ctx.fillStyle = '#fff';
+      ctx.font = `bold ${sz*0.4}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(u.name.substring(0, 8), 0, sz*0.15);
+    }
+
+    if (shouldRotate) {
+      ctx.rotate(-(1 - u.dir) * Math.PI / 3); // 回転を戻す
+    }
+  }
+
+  // 状態マーカー（ラベルをずらして重ならないように）
+  {
+    const labels = [];
+    if (u.status === 'destroyed') labels.push({ text:'撃破', color:'#f44' });
+    if (u.status === 'immobilized') labels.push({ text:'移動不能', color:'#cc0' });
+    if (u.gunDisabled) labels.push({ text:'射撃不能', color:'#88f' });
+
+    if (labels.length > 0) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const fontSize = sz * 0.45;
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      for (let li = 0; li < labels.length; li++) {
+        const ly = -sz * 0.3 + li * fontSize * 1.3;
+        // 背景
+        const tw = ctx.measureText(labels[li].text).width;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(-tw/2 - 4, ly - fontSize*0.5, tw + 8, fontSize * 1.1);
+        // テキスト
+        ctx.fillStyle = labels[li].color;
+        ctx.fillText(labels[li].text, 0, ly);
+      }
+    }
+  }
+  if (u.fired) {
+    ctx.fillStyle = 'rgba(255,100,0,0.5)';
+    ctx.beginPath();
+    ctx.arc(sz*0.7, -sz*0.5, sz*0.25, 0, Math.PI*2);
+    ctx.fill();
+  }
+  if (u.ammoOut) {
+    ctx.fillStyle = '#f00';
+    ctx.font = `bold ${sz*0.5}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('弾切', 0, sz*0.8);
+  }
+
+  ctx.restore();
+}
+
+// ===== キャンバスイベント =====
+function resizeCanvas() {
+  const area = document.getElementById('mapArea');
+  canvas.width = area.clientWidth;
+  canvas.height = area.clientHeight;
+  draw();
+}
+
+let dragMoved = false;
+let dragOriginX = 0, dragOriginY = 0;
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0) {
+    dragging = true;
+    dragMoved = false;
+    dragOriginX = e.clientX;
+    dragOriginY = e.clientY;
+    dragStartX = e.clientX - camX;
+    dragStartY = e.clientY - camY;
+    canvas.style.cursor = 'grabbing';
+  }
+});
+canvas.addEventListener('mousemove', (e) => {
+  if (dragging) {
+    const dx = e.clientX - dragOriginX, dy = e.clientY - dragOriginY;
+    if (dx*dx + dy*dy > 25) dragMoved = true; // 5px以上動いたらドラッグ
+    camX = e.clientX - dragStartX;
+    camY = e.clientY - dragStartY;
+    draw();
+  }
+});
+canvas.addEventListener('mouseup', () => { dragging = false; canvas.style.cursor = 'grab'; });
+canvas.addEventListener('wheel', (e) => {
+  if (!e.altKey) return; // Option(Alt)キー押下時のみズーム
+  e.preventDefault();
+  const oldZoom = zoom;
+  zoom *= e.deltaY < 0 ? 1.1 : 0.9;
+  zoom = Math.max(0.15, Math.min(2, zoom));
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  camX = mx - (mx - camX) * (zoom / oldZoom);
+  camY = my - (my - camY) * (zoom / oldZoom);
+  document.getElementById('zoomSlider').value = Math.round(zoom * 100);
+  draw();
+}, { passive: false });
+
+// ズームスライダー
+document.getElementById('zoomSlider').addEventListener('input', (e) => {
+  const oldZoom = zoom;
+  zoom = parseInt(e.target.value) / 100;
+  zoom = Math.max(0.15, Math.min(2, zoom));
+  const cv = canvas;
+  const cx = cv.width / 2, cy = cv.height / 2;
+  camX = cx - (cx - camX) * (zoom / oldZoom);
+  camY = cy - (cy - camY) * (zoom / oldZoom);
+  draw();
+});
+
+function zoomStep(dir) {
+  const oldZoom = zoom;
+  zoom *= dir > 0 ? 1.15 : (1 / 1.15);
+  zoom = Math.max(0.15, Math.min(2, zoom));
+  const cv = canvas;
+  const cx = cv.width / 2, cy = cv.height / 2;
+  camX = cx - (cx - camX) * (zoom / oldZoom);
+  camY = cy - (cy - camY) * (zoom / oldZoom);
+  document.getElementById('zoomSlider').value = Math.round(zoom * 100);
+  draw();
+}
+
+// ヘクスクリック
+canvas.addEventListener('click', (e) => {
+  if (dragMoved) { dbg('click無視(drag)', 'dbg-warn'); return; }
+  if (!state) { dbg('click無視(state=null)', 'dbg-err'); return; }
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left - camX) / zoom;
+  const my = (e.clientY - rect.top - camY) / zoom;
+  const hex = pixelToHex(mx, my);
+
+  // 地形エディタモード
+  if (terrainEditMode) {
+    if (teBrush === 'bocage' || teBrush === 'hexslope') {
+      // 2クリック方式: 1つ目のヘクス→2つ目の隣接ヘクスでサイド指定
+      const hsType = teBrush === 'bocage' ? 'bocage' : 'slope';
+      if (!bocageFirstHex) {
+        bocageFirstHex = { col: hex.col, row: hex.row };
+        draw();
+        // 選択中のヘクスをハイライト表示
+        const hc = hexCenter(hex.col, hex.row);
+        const corners = hexCorners(hc.x, hc.y);
+        const ctx2 = document.querySelector('canvas').getContext('2d');
+        ctx2.save(); ctx2.translate(camX, camY); ctx2.scale(zoom, zoom);
+        ctx2.beginPath(); ctx2.moveTo(corners[0].x, corners[0].y);
+        for (let i = 1; i < 6; i++) ctx2.lineTo(corners[i].x, corners[i].y);
+        ctx2.closePath(); ctx2.fillStyle = 'rgba(255,200,0,0.4)'; ctx2.fill();
+        ctx2.strokeStyle = '#ff0'; ctx2.lineWidth = 4; ctx2.stroke();
+        ctx2.restore();
+        return;
+      }
+      // 2クリック目: 隣接チェック
+      const dist = hexDist(bocageFirstHex.col, bocageFirstHex.row, hex.col, hex.row);
+      if (dist !== 1) {
+        bocageFirstHex = null;
+        draw();
+        return;
+      }
+      const a = `${bocageFirstHex.col},${bocageFirstHex.row}`;
+      const b = `${hex.col},${hex.row}`;
+      const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+      if (!state.hexsideTerrain) state.hexsideTerrain = {};
+      // 同じ辺に同じ地形が既にある → 削除（トグル）
+      if (state.hexsideTerrain[key] === hsType) {
+        delete state.hexsideTerrain[key];
+      } else {
+        state.hexsideTerrain[key] = hsType;
+      }
+      bocageFirstHex = null;
+    } else if (teBrush === 'eraser') {
+      // ヘクス地形とヘクスサイド地形の両方を消す
+      const key = `${hex.col},${hex.row}`;
+      delete state.terrain[key];
+      // 近くのヘクスサイドも消す
+      const side = nearestHexSide(mx, my);
+      if (side && state.hexsideTerrain) {
+        delete state.hexsideTerrain[side.key];
+      }
+    } else {
+      state.terrain[`${hex.col},${hex.row}`] = teBrush;
+    }
+    draw();
+    return;
+  }
+
+  // そのヘクスにいるユニットを探す（複数いる場合クリック位置に最も近いものを選択）
+  const hexUnits = [];
+  state.units.forEach((u, i) => {
+    if (u.col === hex.col && u.row === hex.row && u.status !== 'destroyed') hexUnits.push(i);
+  });
+  let idx = -1;
+  if (hexUnits.length === 1) {
+    idx = hexUnits[0];
+  } else if (hexUnits.length > 1) {
+    const hc2 = hexCenter(hex.col, hex.row);
+    let bestDist = Infinity;
+    for (const ui of hexUnits) {
+      const off = unitOffsets[ui] || { dx:0, dy:0 };
+      const ux = hc2.x + off.dx, uy = hc2.y + off.dy;
+      const d = (mx - ux) * (mx - ux) + (my - uy) * (my - uy);
+      if (d < bestDist) { bestDist = d; idx = ui; }
+    }
+  }
+  dbg(`click hex(${hex.col},${hex.row}) unitIdx=${idx} dragMoved=${dragMoved}`);
+  if (idx >= 0) {
+    state.selectedUnit = idx;
+    dbg(`選択: ${state.units[idx].name} st=${state.units[idx].status||'ok'}`);
+  } else {
+    state.selectedUnit = null;
+  }
+  renderUnitList();
+  draw();
+  // クリック位置からヘクスサイド（0-5）を計算
+  const hc = hexCenter(hex.col, hex.row);
+  const clickAngle = Math.atan2(-(my - hc.y), mx - hc.x); // Y上向き
+  let sideDir = Math.round(clickAngle / (Math.PI / 3));
+  if (sideDir < 0) sideDir += 6;
+  sideDir = sideDir % 6;
+
+  // iframeに選択を通知
+  const frame = document.getElementById('phaseFrame');
+  if (frame.contentWindow) {
+    dbg(`→iframe MAP_SELECT hex(${hex.col},${hex.row}) side=${sideDir} unit=${idx}`);
+    frame.contentWindow.postMessage({
+      type: 'MAP_SELECT',
+      col: hex.col, row: hex.row,
+      side: sideDir,
+      unitIdx: idx
+    }, '*');
+  } else {
+    dbg('iframe.contentWindow=null!', 'dbg-err');
+  }
+});
+
+// 右クリックで方向メニュー表示
+// hexNeighbor準拠: 0=右上, 1=上, 2=左上, 3=左下, 4=下, 5=右下
+const DIR_LABELS = ['右上','上','左上','左下','下','右下'];
+const dirMenu = document.getElementById('dirMenu');
+let dirMenuUnitIdx = -1;
+
+function closeDirMenu() { dirMenu.style.display = 'none'; dirMenuUnitIdx = -1; }
+document.addEventListener('click', closeDirMenu);
+
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  closeDirMenu();
+  if (!state) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left - camX) / zoom;
+  const my = (e.clientY - rect.top - camY) / zoom;
+  const hex = pixelToHex(mx, my);
+  const idx = state.units.findIndex(u =>
+    u.col === hex.col && u.row === hex.row && u.status !== 'destroyed'
+  );
+  if (idx < 0) return;
+  const u = state.units[idx];
+  const db = UNIT_DB[u.name];
+  if (db && (db.type === 'infantry' || db.type === 'apc')) return;
+  dirMenuUnitIdx = idx;
+  state.selectedUnit = idx;
+  // メニュー構築
+  dirMenu.innerHTML = '';
+  DIR_LABELS.forEach((label, d) => {
+    const item = document.createElement('div');
+    item.textContent = label;
+    if (u.dir === d) item.style.cssText = 'color:#c8a020;font-weight:bold';
+    item.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      state.units[dirMenuUnitIdx].dir = d;
+      closeDirMenu();
+      draw();
+      renderUnitList();
+    });
+    dirMenu.appendChild(item);
+  });
+  // 表示位置（画面端からはみ出さない調整）
+  let menuX = e.clientX, menuY = e.clientY;
+  dirMenu.style.display = 'block';
+  const mw = dirMenu.offsetWidth, mh = dirMenu.offsetHeight;
+  if (menuX + mw > window.innerWidth) menuX = window.innerWidth - mw - 4;
+  if (menuY + mh > window.innerHeight) menuY = window.innerHeight - mh - 4;
+  dirMenu.style.left = menuX + 'px';
+  dirMenu.style.top = menuY + 'px';
+});
+
+// ===== シナリオ選択 =====
+function initScenarioScreen() {
+  const sel = document.getElementById('selScenario');
+  sel.innerHTML = '';
+  for (const sc of SCENARIOS) {
+    const opt = document.createElement('option');
+    opt.value = sc.id;
+    opt.textContent = sc.name;
+    sel.appendChild(opt);
+  }
+  sel.addEventListener('change', updateSideSelect);
+  updateSideSelect();
+}
+
+function updateSideSelect() {
+  const scId = document.getElementById('selScenario').value;
+  const sc = SCENARIOS.find(s => s.id === scId);
+  if (!sc) return;
+  const sides = Object.keys(sc.sides);
+  const s1 = sides[0];
+  const s2 = sides[1];
+  const n1 = NATION_COLORS[s1] ? NATION_COLORS[s1].label : s1;
+  const n2 = NATION_COLORS[s2] ? NATION_COLORS[s2].label : s2;
+  const sel = document.getElementById('selSide');
+  sel.innerHTML = '';
+  sel.innerHTML = `<option value="side1">先攻 ${n1}</option>` +
+    `<option value="side2">後攻 ${n2}</option>` +
+    `<option value="hotseat">ホットシート（両方手動）</option>` +
+    `<option value="watch">AI観戦（両方AI）</option>`;
+  // 省略設定ラベルを陣営名に更新
+  const c1 = NATION_COLORS[s1] ? NATION_COLORS[s1].fill : '#8af';
+  const c2 = NATION_COLORS[s2] ? NATION_COLORS[s2].fill : '#fa0';
+  const setLabel = (id, text, color) => { const el = document.getElementById(id); if (el) { el.textContent = text; el.style.color = color; } };
+  setLabel('initSide1HitLabel', `${n1} 命中省略`, c1);
+  setLabel('initSide1DestroyLabel', `${n1} 撃破省略`, c1);
+  setLabel('initSide2HitLabel', `${n2} 命中省略`, c2);
+  setLabel('initSide2DestroyLabel', `${n2} 撃破省略`, c2);
+}
+
+function startGame() {
+  const scId = document.getElementById('selScenario').value;
+  const sideChoice = document.getElementById('selSide').value;
+  autoPlay = document.getElementById('chkAutoPlay').checked;
+  updateAutoPlayBtn();
+  // シナリオ選択画面の省略設定を左パネルに反映
+  document.getElementById('side1HitSkip').value = document.getElementById('initSide1HitSkip').value;
+  document.getElementById('side1DestroySkip').value = document.getElementById('initSide1DestroySkip').value;
+  document.getElementById('side2HitSkip').value = document.getElementById('initSide2HitSkip').value;
+  document.getElementById('side2DestroySkip').value = document.getElementById('initSide2DestroySkip').value;
+  if (document.getElementById('ammoOutTargets') && document.getElementById('initAmmoOutTargets')) {
+    document.getElementById('ammoOutTargets').value = document.getElementById('initAmmoOutTargets').value;
+  }
+  const sc = SCENARIOS.find(s => s.id === scId);
+  if (!sc) return;
+
+  // 国を決定
+  const sides = Object.keys(sc.sides);
+  const side1 = sides[0]; // 先攻側
+  const side2 = sides[1]; // 後攻側
+
+  // 左パネルの省略設定ラベルを陣営名に更新
+  const nc1 = NATION_COLORS[side1], nc2 = NATION_COLORS[side2];
+  const s1Label = document.getElementById('side1SkipLabel');
+  const s2Label = document.getElementById('side2SkipLabel');
+  if (s1Label) { s1Label.textContent = nc1 ? nc1.label : side1; s1Label.style.color = nc1 ? nc1.fill : '#8af'; }
+  if (s2Label) { s2Label.textContent = nc2 ? nc2.label : side2; s2Label.style.color = nc2 ? nc2.fill : '#fa0'; }
+
+  let playerSide = null;
+  if (sideChoice === 'side1') playerSide = side1;
+  else if (sideChoice === 'side2') playerSide = side2;
+  else if (sideChoice === 'watch') playerSide = 'watch';
+  else playerSide = 'hotseat';
+
+  // ユニット生成
+  const units = [];
+  let uid = 0;
+  for (const side of sides) {
+    const sd = sc.sides[side];
+    for (const u of sd.units) {
+      units.push({
+        id: uid++,
+        name: u.name,
+        side: side,
+        col: u.col || -1,
+        row: u.row || -1,
+        dir: u.dir !== undefined ? u.dir : 0,
+        status: 'ok',      // ok, immobilized, destroyed
+        fired: false,
+        moved: false,
+        ammoOut: false,
+        gunDisabled: false,
+        hidden: (sd.setup === 'deploy' || sd.setup === 'free'),
+        isDummy: false,
+        carrying: null,     // 輸送中の歩兵ID
+        showWreck: true,
+        enterEdge: (u.deployed || (u.col && u.col > 0)) ? null : (sd.enterEdge || null),
+        enterHexRows: (u.deployed || (u.col && u.col > 0)) ? null : (sd.enterHexRows || null),
+      });
+    }
+  }
+
+  state = {
+    scenarioId: sc.id,
+    turn: 1,
+    maxTurns: sc.maxTurns || 99,
+    phase: (sc.id === 'sc2' || sc.id === 'sc3') ? 'pf2' : 'pf1',
+    phaseIdx: (sc.id === 'sc2' || sc.id === 'sc3') ? 3 : 0,
+    firstPlayer: sc.firstPlayer || side1,
+    playerSide: playerSide,
+    side1: side1,
+    side2: side2,
+    units: units,
+    map1: sc.map1,
+    map1orient: sc.map1orient,
+    map2: sc.map2,
+    map2orient: sc.map2orient,
+    mapJoin: sc.mapJoin || 'vertical',
+    mapOrient: sc.mapOrient || 'vertical',
+    mapOffset: sc.mapOffset || { x:0, y:0 },
+    mapRotate: sc.mapRotate || 0,
+    selectedUnit: null,
+    terrain: Object.assign({}, sc.terrain || {}),
+    hexsideTerrain: Object.assign({}, sc.hexsideTerrain || {}),
+    specialRules: sc.specialRules || {},
+    reinforcement: sc.reinforcement || null,
+    buildingControl: null,  // sc5: 建物を最後に支配した側
+  };
+
+  // sc5: 初期配置で建物にいる側を記録
+  if (sc.id === 'sc5') updateBuildingControl();
+
+  // 地図画像ロード
+  loadMaps();
+  preloadUnitImages();
+  showMapAdjust();
+
+  // UI更新
+  document.getElementById('scenarioScreen').style.display = 'none';
+  saveState();
+  updateTopbar();
+  renderUnitList();
+  loadPhase();
+  setTimeout(zoomFit, 300);
+}
+
+function calcMapSize() {
+  // マップ画像サイズからヘクスグリッドの列数・行数を算出
+  if (!mapImg1) return;
+  let w = mapImg1.naturalWidth;
+  let h = mapImg1.naturalHeight;
+  if (mapImg2 && mapImg2.naturalWidth) {
+    if (state.mapJoin === 'horizontal') {
+      w += mapImg2.naturalWidth;
+    } else {
+      h += mapImg2.naturalHeight;
+    }
+  }
+  state.mapMaxCol = Math.floor((w - OX) / (HEX_SIZE * 1.5)) + 1;
+  state.mapMaxRow = Math.floor((h - OY) / HEX_H) + 1;
+  // iframe にもマップサイズを通知
+  const frame = document.getElementById('phaseFrame');
+  if (frame && frame.contentWindow) {
+    frame.contentWindow.postMessage({ type:'MAP_SIZE', mapMaxCol: state.mapMaxCol, mapMaxRow: state.mapMaxRow }, '*');
+  }
+}
+
+function loadMaps() {
+  mapImg1 = new Image();
+  mapImg2 = null;
+  const needTwo = !!state.map2;
+  const total = needTwo ? 2 : 1;
+  mapLoaded = 0;
+  mapImg1.onload = () => { mapLoaded++; calcMapSize(); if (mapLoaded >= total) draw(); };
+  mapImg1.src = `Map${state.map1}-Vertical.jpg`;
+  if (needTwo) {
+    mapImg2 = new Image();
+    mapImg2.onload = () => { mapLoaded++; calcMapSize(); if (mapLoaded >= total) draw(); };
+    mapImg2.src = `Map${state.map2}-Vertical.jpg`;
+  }
+}
+
+// ===== フェーズ管理 =====
+const PHASE_SEQ = ['pf1','mv1','af1','pf2','mv2','af2'];
+const PHASE_LABELS_BASE = {
+  pf1:'準備射撃', mv1:'移動', af1:'前進射撃',
+  pf2:'準備射撃', mv2:'移動', af2:'前進射撃'
+};
+// 互換用
+const PHASE_LABELS = PHASE_LABELS_BASE;
+
+function getActiveSide(phase) {
+  if (phase.endsWith('1')) return state.firstPlayer;
+  return state.firstPlayer === state.side1 ? state.side2 : state.side1;
+}
+
+function updateTopbar() {
+  document.getElementById('turnInfo').textContent = `ターン ${state.turn}/${state.maxTurns}`;
+
+  const bar = document.getElementById('phaseBarLeft');
+  if (bar) {
+    bar.innerHTML = '';
+    const side1 = state.firstPlayer;
+    const side2 = side1 === state.side1 ? state.side2 : state.side1;
+    const nc1 = NATION_COLORS[side1];
+    const nc2 = NATION_COLORS[side2];
+    // 先攻ヘッダー
+    const h1 = document.createElement('div');
+    h1.style.cssText = `color:${nc1?nc1.fill:'#aaa'};font-weight:bold;font-size:1.1em;margin:4px 0 2px;text-align:center`;
+    h1.textContent = nc1 ? nc1.label : side1;
+    bar.appendChild(h1);
+    for (let i = 0; i < 3; i++) {
+      const div = document.createElement('div');
+      div.className = 'ph' + (i === state.phaseIdx ? ' active' : i < state.phaseIdx ? ' done' : '');
+      div.textContent = PHASE_LABELS_BASE[PHASE_SEQ[i]];
+      bar.appendChild(div);
+    }
+    // 後攻ヘッダー
+    const h2 = document.createElement('div');
+    h2.style.cssText = `color:${nc2?nc2.fill:'#aaa'};font-weight:bold;font-size:1.1em;margin:8px 0 2px;text-align:center`;
+    h2.textContent = nc2 ? nc2.label : side2;
+    bar.appendChild(h2);
+    for (let i = 3; i < 6; i++) {
+      const div = document.createElement('div');
+      div.className = 'ph' + (i === state.phaseIdx ? ' active' : i < state.phaseIdx ? ' done' : '');
+      div.textContent = PHASE_LABELS_BASE[PHASE_SEQ[i]];
+      bar.appendChild(div);
+    }
+  }
+
+  const activeSide = getActiveSide(state.phase);
+  const nc = NATION_COLORS[activeSide];
+  document.getElementById('playerInfo').textContent = '';
+  const piLeft = document.getElementById('playerInfoLeft');
+  if (piLeft) piLeft.textContent = '';
+  const tiLeft = document.getElementById('turnInfoLeft');
+  if (tiLeft) tiLeft.textContent = `ターン ${state.turn}`;
+
+  // 得点表示
+  const sb = document.getElementById('scoreBoard');
+  if (sb && state.units) {
+    if (state.scenarioId === 'sc6') {
+      const s1 = state.side1, s2 = state.side2;
+      const geDead = state.units.filter(u => u.side === 'ge' && (u.status === 'destroyed' || u.ammoOut)).length;
+      const suDead = state.units.filter(u => u.side === 'su' && (u.status === 'destroyed' || u.ammoOut)).length;
+      const geCap = state.turn >= 4 ? 10 : 7;
+      const suTot = state.units.filter(u => u.side === 'su').length;
+      const sideColor = (side) => (side === 'ge' ? '#aabbcc' : side === 'su' ? '#e8a060' : side === 'us' ? '#80c080' : side === 'uk' ? '#e8c840' : '#ccc');
+      let html = '';
+      for (const side of [s1, s2]) {
+        const opp = side === s1 ? s2 : s1;
+        const d = opp === 'ge' ? geDead : suDead;
+        const t = opp === 'ge' ? geCap : suTot;
+        const nc2 = NATION_COLORS[side];
+        const label = nc2 ? nc2.label : side;
+        html += `<div style="color:${sideColor(side)}"><b>${label}</b><br><b>${d}</b> / ${t}</div>`;
+      }
+      sb.innerHTML = html;
+    } else {
+      const scores = {};
+      const totals = {};
+      state.units.forEach(u => {
+        const db = UNIT_DB[u.name];
+        const s = db ? db.score : 0;
+        if (!totals[u.side]) totals[u.side] = 0;
+        if (!scores[u.side]) scores[u.side] = 0;
+        totals[u.side] += s;
+        if (u.status === 'destroyed' || u.status === 'immobilized' || u.ammoOut) scores[u.side] += s;
+      });
+      let html = '';
+      for (const side in totals) {
+        const nc2 = NATION_COLORS[side];
+        const label = nc2 ? nc2.label : side;
+        const lost = scores[side] || 0;
+        const total = totals[side] || 0;
+        const color = side === 'ge' ? '#aabbcc' : side === 'su' ? '#e8a060' : side === 'us' ? '#80c080' : side === 'uk' ? '#e8c840' : '#ccc';
+        html += `<div style="color:${color}"><b>${label}</b><br>${lost}/${total}</div>`;
+      }
+      sb.innerHTML = html;
+    }
+  }
+}
+
+function isPlayerPhase() {
+  if (state.playerSide === 'hotseat') return true;
+  if (state.playerSide === 'watch') return false;
+  return getActiveSide(state.phase) === state.playerSide;
+}
+
+function loadPhase() {
+  const phase = state.phase;
+  const file = phase.startsWith('mv') ? 'phase_move.html' : 'phase_gun.html';
+  document.getElementById('phaseTitleBar').textContent = PHASE_LABELS[phase];
+  saveState();
+
+  const frame = document.getElementById('phaseFrame');
+  frame.onload = () => {
+    // file://ではlocalStorageが共有されないため、postMessageでstateを直接渡す
+    if (frame.contentWindow) {
+      const aiFlag = !isPlayerPhase() || autoPlay;
+      dbg(`→iframe INIT_STATE (${state.units.length}units) isAI=${aiFlag} autoPlay=${autoPlay}`);
+      const s1Hit = parseInt(document.getElementById('side1HitSkip').value) || 0;
+      const s1Destroy = parseInt(document.getElementById('side1DestroySkip').value);
+      const s2Hit = parseInt(document.getElementById('side2HitSkip').value) || 0;
+      const s2Destroy = parseInt(document.getElementById('side2DestroySkip').value);
+      const ammoMode = document.getElementById('ammoOutTargets') ? document.getElementById('ammoOutTargets').value : 'include';
+      const skipBySide = {};
+      skipBySide[state.side1] = { hitSkip: s1Hit, destroySkip: isNaN(s1Destroy) ? 99 : s1Destroy };
+      skipBySide[state.side2] = { hitSkip: s2Hit, destroySkip: isNaN(s2Destroy) ? 99 : s2Destroy };
+      frame.contentWindow.postMessage({ type:'INIT_STATE', state: JSON.parse(JSON.stringify(state)), isAI: aiFlag, autoPlay: autoPlay, skipBySide: skipBySide, ammoOutTargetMode: ammoMode }, '*');
+    }
+  };
+  frame.src = `${file}?phase=${phase}&_t=${Date.now()}`;
+}
+
+// sc5: 建物ヘクスに最後にいた側を記録
+function updateBuildingControl() {
+  if (!state || state.scenarioId !== 'sc5') return;
+  if (!state.terrain) return;
+  for (const [key, val] of Object.entries(state.terrain)) {
+    if (val !== 'building') continue;
+    const [c, r] = key.split(',').map(Number);
+    for (const u of state.units) {
+      if (u.status === 'destroyed') continue;
+      if (u.col === c && u.row === r) {
+        state.buildingControl = u.side;
+      }
+    }
+  }
+}
+
+function checkVictory() {
+  if (!state) return null;
+  const s1 = state.side1;
+  const s2 = state.side2;
+  const isOut = u => u.status === 'destroyed' || u.ammoOut || u.status === 'escaped';
+  const alive1 = state.units.filter(u => u.side === s1 && !isOut(u));
+  const alive2 = state.units.filter(u => u.side === s2 && !isOut(u));
+  const total1 = state.units.filter(u => u.side === s1).length;
+  const total2 = state.units.filter(u => u.side === s2).length;
+  const destroyed1 = state.units.filter(u => u.side === s1 && (u.status === 'destroyed' || u.ammoOut)).length;
+  const destroyed2 = state.units.filter(u => u.side === s2 && (u.status === 'destroyed' || u.ammoOut)).length;
+  const escaped1 = state.units.filter(u => u.side === s1 && u.status === 'escaped').length;
+  const escaped2 = state.units.filter(u => u.side === s2 && u.status === 'escaped').length;
+
+  // 全滅サドンデス（全シナリオ共通）
+  if (alive1.length === 0) return { winner:s2, reason:'annihilation', destroyed1, destroyed2, total1, total2 };
+  if (alive2.length === 0) return { winner:s1, reason:'annihilation', destroyed1, destroyed2, total1, total2 };
+
+  // 突破シナリオの脱出勝利判定
+  const scId = state.scenarioId;
+  if (scId === 'sc2') {
+    // ドイツ: 1ユニット以上脱出で勝利
+    if (escaped1 >= 1 && state.firstPlayer === 'ge') {
+      return { winner:'ge', reason:'breakthrough', destroyed1, destroyed2, total1, total2, escaped: escaped1 };
+    }
+    if (escaped2 >= 1 && state.firstPlayer !== 'ge') {
+      return { winner:'ge', reason:'breakthrough', destroyed1, destroyed2, total1, total2, escaped: escaped2 };
+    }
+    // ドイツ半数以上撃破（射撃不能含む）→ ソ連勝利
+    const geTotal = state.units.filter(u => u.side === 'ge').length;
+    const geOut = state.units.filter(u => u.side === 'ge' && (u.status === 'destroyed' || u.ammoOut)).length;
+    if (geOut > geTotal / 2) {
+      const suSide = s1 === 'ge' ? s2 : s1;
+      return { winner:suSide, reason:'majority', destroyed1, destroyed2, total1, total2 };
+    }
+    // ソ連半数以上撃破 → ドイツ勝利
+    const suSide2 = s1 === 'ge' ? s2 : s1;
+    const suTotal = state.units.filter(u => u.side === suSide2).length;
+    const suOut = state.units.filter(u => u.side === suSide2 && (u.status === 'destroyed' || u.ammoOut)).length;
+    if (suOut > suTotal / 2) {
+      return { winner:'ge', reason:'majority', destroyed1, destroyed2, total1, total2 };
+    }
+  }
+  if (scId === 'sc3') {
+    // ドイツ: 2ユニット以上脱出で勝利
+    const geEscaped = state.units.filter(u => u.side === 'ge' && u.status === 'escaped').length;
+    if (geEscaped >= 2) {
+      return { winner:'ge', reason:'breakthrough', destroyed1, destroyed2, total1, total2, escaped: geEscaped };
+    }
+  }
+  if (scId === 'sc4') {
+    // アメリカ: M4が1ユニット以上脱出で勝利
+    const usEscaped = state.units.filter(u => u.side === 'us' && u.status === 'escaped').length;
+    if (usEscaped >= 1) {
+      return { winner:'us', reason:'breakthrough', destroyed1, destroyed2, total1, total2, escaped: usEscaped };
+    }
+  }
+
+  // sc5: 最終ターンの建物支配で判定
+  if (scId === 'sc5') {
+    if (state.turn > state.maxTurns) {
+      const winner = state.buildingControl || 'ge';
+      return { winner, reason:'building_control', destroyed1, destroyed2, total1, total2 };
+    }
+    return null;
+  }
+
+  // 半数以上破壊判定（突破シナリオ以外）
+  if (scId !== 'sc2' && scId !== 'sc3' && scId !== 'sc4') {
+    if (destroyed1 > total1 / 2) return { winner:s2, reason:'majority', destroyed1, destroyed2, total1, total2 };
+    if (destroyed2 > total2 / 2) return { winner:s1, reason:'majority', destroyed1, destroyed2, total1, total2 };
+  }
+
+  return null;
+}
+
+function showGameOver(result) {
+  const nc1 = NATION_COLORS[state.side1];
+  const nc2 = NATION_COLORS[state.side2];
+  const winnerNc = NATION_COLORS[result.winner];
+  const loser = result.winner === state.side1 ? state.side2 : state.side1;
+  const loserNc = NATION_COLORS[loser];
+
+  document.getElementById('goTitle').textContent = 'ゲーム終了';
+  const reasonText = result.reason === 'annihilation' ? '全滅' :
+                     result.reason === 'majority' ? '過半数撃破' :
+                     result.reason === 'breakthrough' ? `突破（${result.escaped || 0}ユニット脱出）` :
+                     result.reason === 'building_control' ? '建物支配' : 'ターン終了';
+  document.getElementById('goResult').innerHTML =
+    `<span style="color:${winnerNc?winnerNc.fill:'#fff'};font-size:1.4em">${winnerNc?winnerNc.label:result.winner}</span> の勝利！<br><span style="font-size:0.8em;color:#aaa">(${reasonText})</span>`;
+
+  const n1 = nc1 ? nc1.label : state.side1;
+  const n2 = nc2 ? nc2.label : state.side2;
+  let statsHtml = `<b>ターン:</b> ${state.turn}<br>`;
+  statsHtml += `<b>${n1}:</b> 撃破 ${result.destroyed1}/${result.total1}<br>`;
+  statsHtml += `<b>${n2}:</b> 撃破 ${result.destroyed2}/${result.total2}`;
+  document.getElementById('goStats').innerHTML = statsHtml;
+
+  document.getElementById('gameOverScreen').style.display = 'flex';
+  gameLog(`<b style="color:#c8a020">══ ゲーム終了 ══ ${winnerNc?winnerNc.label:result.winner}の勝利（${reasonText}）</b>`);
+}
+
+function backToTitle() {
+  document.getElementById('gameOverScreen').style.display = 'none';
+  document.getElementById('scenarioScreen').style.display = 'flex';
+  state = null;
+}
+
+function checkReinforcement() {
+  if (!state.reinforcement) return;
+  const rf = state.reinforcement;
+  if (rf.done) return; // 既に処理済み
+  if (state.turn !== rf.turn) return;
+
+  const side = rf.side;
+  const sc = SCENARIOS.find(s => s.id === state.scenarioId);
+  const sd = sc ? sc.sides[side] : null;
+
+  // 固定ユニット配列方式
+  if (rf.units && rf.units.length > 0) {
+    for (const entry of rf.units) {
+      state.units.push({
+        name: entry.name,
+        side: side,
+        col: -1,
+        row: -1,
+        dir: entry.dir || 0,
+        status: 'ok',
+        fired: false,
+        moved: false,
+        ammoOut: false,
+        gunDisabled: false,
+        hidden: false,
+        isDummy: false,
+        carrying: null,
+        showWreck: true,
+        enterEdge: rf.enterEdge || (sd ? sd.enterEdge : null),
+        enterHexRows: rf.enterHexRows || null,
+      });
+    }
+    const names = rf.units.map(u => u.name).join(', ');
+    gameLog(`<b style="color:#2a2">増援到着: ${names}</b>`);
+    rf.done = true;
+    saveState();
+    renderUnitList();
+    draw();
+    return;
+  }
+
+  // ダイステーブル方式
+  const rawRoll = Math.floor(Math.random() * 6) + 1;
+  const geLoss = state.units.some(u => u.side === rf.side && u.status === 'destroyed') ? -1 : 0;
+  const dieRoll = Math.max(1, rawRoll + geLoss);
+  const modText = geLoss ? ` (出目${rawRoll}、損害修正${geLoss})` : '';
+  const entry = rf.diceTable[dieRoll];
+
+  if (!entry) {
+    gameLog(`🎲 増援ダイス: ${dieRoll}${modText} → <b>増援なし</b>`);
+    rf.done = true;
+    saveState();
+    return;
+  }
+
+  state.units.push({
+    name: entry.name,
+    side: side,
+    col: -1,
+    row: -1,
+    dir: entry.dir || 0,
+    status: 'ok',
+    fired: false,
+    moved: false,
+    ammoOut: false,
+    gunDisabled: false,
+    hidden: false,
+    isDummy: false,
+    carrying: null,
+    showWreck: true,
+    enterEdge: rf.enterEdge || (sd ? sd.enterEdge : null),
+    enterHexRows: rf.enterHexRows || null,
+  });
+
+  gameLog(`🎲 増援ダイス: ${dieRoll}${modText} → <b style="color:#2a2">${entry.name} が増援で到着！</b>`);
+  rf.done = true;
+  saveState();
+  renderUnitList();
+  draw();
+}
+
+function endPhase() {
+  // sc5: 建物支配の追跡更新
+  updateBuildingControl();
+
+  // 勝利判定
+  const victory = checkVictory();
+  if (victory) {
+    showGameOver(victory);
+    return;
+  }
+
+  // フェーズ終了 → 次フェーズ
+  // 先攻手番終了（af1終了時）→ 全フラグ・経路クリア
+  if (state.phase === 'af1') {
+    const side1 = getActiveSide('pf1');
+    state.units.forEach(u => {
+      if (u.side === side1) { u.fired = false; u.moved = false; }
+      u.dfFired = false;
+    });
+    completedPaths = [];
+    movePath = null;
+  }
+  // 後攻手番終了（af2終了時）→ 全フラグ・経路クリア
+  if (state.phase === 'af2') {
+    const side2 = getActiveSide('pf2');
+    state.units.forEach(u => {
+      if (u.side === side2) { u.fired = false; u.moved = false; }
+      u.dfFired = false;
+    });
+    completedPaths = [];
+    movePath = null;
+  }
+
+  state.phaseIdx++;
+  if (state.phaseIdx >= PHASE_SEQ.length) {
+    // ターン終了
+    state.phaseIdx = 0;
+    state.turn++;
+    if (state.turn > state.maxTurns) {
+      // ターン超過 → 引き分け or 残存数判定
+      const v = checkVictory();
+      if (v) { showGameOver(v); return; }
+      showGameOver({ winner: state.side1, reason: 'timeout',
+        destroyed1: state.units.filter(u=>u.side===state.side1&&u.status==='destroyed').length,
+        destroyed2: state.units.filter(u=>u.side===state.side2&&u.status==='destroyed').length,
+        total1: state.units.filter(u=>u.side===state.side1).length,
+        total2: state.units.filter(u=>u.side===state.side2).length });
+      return;
+    }
+    gameLog(`<b style="color:#c8a020">══ 第${state.turn}ターン ══</b>`);
+    // 増援チェック
+    checkReinforcement();
+  }
+  state.phase = PHASE_SEQ[state.phaseIdx];
+  saveState();
+  updateTopbar();
+  renderUnitList();
+  loadPhase();
+  draw();
+}
+
+// ===== ユニット一覧 =====
+function renderUnitList() {
+  if (!state) return;
+
+  const s1 = state.side1;
+  const s2 = state.side2;
+  const nc1 = NATION_COLORS[s1];
+  const nc2 = NATION_COLORS[s2];
+
+  const s1Label = document.getElementById('side1Label');
+  if (s1Label) {
+    s1Label.textContent = nc1 ? nc1.label : s1;
+    s1Label.style.color = nc1 ? nc1.fill : '#ccc';
+  }
+  const s2Label = document.getElementById('side2Label');
+  if (s2Label) {
+    s2Label.textContent = nc2 ? nc2.label : s2;
+    s2Label.style.color = nc2 ? nc2.fill : '#ccc';
+  }
+  if (document.getElementById('side1List')) renderSideList('side1List', s1);
+  if (document.getElementById('side2List')) renderSideList('side2List', s2);
+}
+
+function renderSideList(containerId, side) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  state.units.forEach((u, i) => {
+    if (u.side !== side) return;
+    const div = document.createElement('div');
+    div.className = 'unit-item' +
+      (u.status === 'destroyed' ? ' destroyed' : '') +
+      (u.status === 'escaped' ? ' destroyed' : '') +
+      (u.status === 'immobilized' ? ' immobilized' : '') +
+      (state.selectedUnit === i ? ' selected' : '');
+    const statusText = u.status === 'destroyed' ? '撃破' :
+                       u.status === 'escaped' ? '★脱出' :
+                       u.status === 'immobilized' ? '移動不能' :
+                       u.ammoOut ? '弾切' :
+                       u.col < 1 ? '未配置' : '';
+    div.innerHTML = `<span class="u-name">${u.name}</span><span class="u-status">${statusText}</span>`;
+    div.onclick = () => {
+      state.selectedUnit = i;
+      renderUnitList();
+      draw();
+      // iframeに通知
+      const frame = document.getElementById('phaseFrame');
+      if (frame.contentWindow) {
+        frame.contentWindow.postMessage({ type:'SELECT_UNIT', unitIdx:i }, '*');
+      }
+    };
+    el.appendChild(div);
+  });
+}
+
+// ===== State管理 =====
+function saveState() {
+  localStorage.setItem('tanksState', JSON.stringify(state));
+}
+
+function gameLog(text) {
+  const gl = document.getElementById('gameLog');
+  if (gl) {
+    gl.style.display = '';
+    gl.innerHTML += `<div>${text}</div>`;
+    gl.scrollTop = gl.scrollHeight;
+  }
+}
+
+// ===== iframe通信 =====
+window.addEventListener('message', (e) => {
+  if (!e.data || !e.data.type) return;
+  dbg(`MSG受信: ${e.data.type} origin=${e.origin}`, 'dbg-info');
+
+  switch (e.data.type) {
+    case 'PHASE_DONE':
+      dbg('PHASE_DONE → endPhase()');
+      endPhase();
+      break;
+    case 'STATE_UPDATE': {
+      if (e.data.units) {
+        const destroyed = e.data.units.filter(u => u.status === 'destroyed').map(u => u.name);
+        dbg(`STATE_UPDATE: ${e.data.units.length}units, destroyed=[${destroyed.join(',')}]`, 'dbg-warn');
+        // iframeからのユニット更新時にdirを保持
+        const oldDirs = {};
+        state.units.forEach((u, i) => { if (u.dir !== undefined) oldDirs[i] = u.dir; });
+        state.units = e.data.units;
+        state.units.forEach((u, i) => { if (u.dir === undefined && oldDirs[i] !== undefined) u.dir = oldDirs[i]; });
+      }
+      saveState();
+      renderUnitList();
+      draw();
+      if (debugVisible) dbgRefresh();
+      break;
+    }
+    case 'BUILDING_CONTROL':
+      if (e.data.side) {
+        state.buildingControl = e.data.side;
+        dbg(`建物支配: ${e.data.side}`);
+      }
+      break;
+    case 'HIGHLIGHT':
+      dbg(`HIGHLIGHT: unitIdx=${e.data.unitIdx}`);
+      state.selectedUnit = e.data.unitIdx || null;
+      draw();
+      break;
+    case 'MOVE_PATH':
+      if (e.data.path === null && movePath && movePath.length >= 2) {
+        // ユニット確定時 → 経路を保存
+        completedPaths.push({ path: movePath.map(p => ({ col:p.col, row:p.row })) });
+      }
+      movePath = e.data.path;
+      draw();
+      break;
+    case 'SHOOT_ANIM':
+      // 弾丸アニメーション（将来実装）
+      break;
+    case 'DF_ARROW':
+      dfArrow = e.data.arrow; // {fromCol,fromRow,toCol,toRow,shooterSide?} or null
+      draw();
+      break;
+    case 'GAME_LOG':
+      gameLog(e.data.text);
+      break;
+  }
+});
+
+// ===== 初期化 =====
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('load', () => {
+  resizeCanvas();
+  initScenarioScreen();
+});
+</script>
+<script defer src="../game-analytics.js"></script>
+</body>
+</html>
