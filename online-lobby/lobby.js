@@ -16,6 +16,9 @@ const games = {
     path: '../アップフロントVer2/play-6f3c9a82.html',
     endpoint: '/api/rooms',
     sides: { allies: copy('Attacker', '攻撃側'), axis: copy('Defender', '守備側') },
+    // 陣営とシナリオは部屋に入ってから二人で決める（部屋の中で入れ替えられる）。作る時は仮に攻撃側
+    hostSide: 'allies',
+    sidesInRoom: true,
   },
   sail: {
     title: copy('Wooden Ships & Iron Men', '帆船の戦い'),
@@ -61,8 +64,11 @@ for (const [id, game] of Object.entries(games)) {
 const preferredGame = new URLSearchParams(location.search).get('game');
 if (Object.hasOwn(games, preferredGame)) gameSelect.value = preferredGame;
 
+const sideNote = document.getElementById('side-note');
 function updateSideChoices() {
   const game = games[gameSelect.value];
+  form.querySelector('fieldset').hidden = Boolean(game.sidesInRoom);
+  if (sideNote) sideNote.hidden = !game.sidesInRoom;
   for (const radio of form.querySelectorAll('input[name="side"]')) {
     const label = radio.closest('label');
     label.querySelector('span').textContent = game.sides[radio.value];
@@ -357,7 +363,7 @@ function renderRoom(room) {
   if (room.game === 'up-front' && room.status === 'waiting' && !preset) {
     const undecided = document.createElement('p');
     undecided.className = 'room-comment';
-    undecided.textContent = copy('Scenario: decided after an opponent joins', 'シナリオ：相手が来てから決めます');
+    undecided.textContent = copy('Scenario and sides: decided together in the room', 'シナリオと陣営：部屋に入ってから二人で決めます');
     info.append(undecided);
   }
   if (shownComment.trim()) {
@@ -383,7 +389,8 @@ function renderRoom(room) {
       }, { description, game: room.game, action: 'leave', className: 'danger', requiresServer: true }));
     }
     if (vacancy) {
-      actions.append(actionButton(copy(`Join as ${sideNames[vacancy]}`, `${sideNames[vacancy]}で参加`), () => {
+      const joinLabel = game.sidesInRoom ? copy('Join', '参加する') : copy(`Join as ${sideNames[vacancy]}`, `${sideNames[vacancy]}で参加`);
+      actions.append(actionButton(joinLabel, () => {
         const name = readName();
         if (!name || !canStoreSeat()) return;
         runAction(copy('Joining the room…', '部屋に参加しています…'), async () => {
@@ -467,7 +474,7 @@ form.addEventListener('submit', event => {
   const name = readName();
   if (!name || !canStoreSeat()) return;
   const game = gameSelect.value;
-  const side = new FormData(form).get('side');
+  const side = games[game].sidesInRoom ? games[game].hostSide : new FormData(form).get('side');
   const comment = roomComment.value.trim();
   runAction(copy('Creating the room…', '部屋を作っています…'), async () => {
     const credentials = await api('', {

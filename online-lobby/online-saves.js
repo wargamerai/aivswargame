@@ -54,6 +54,18 @@
     return candidates.length === 1 ? candidates[0] : null;
   }
 
+  // 部屋の中で陣営を入れ替えた時に、前の陣営の欄に残った自分の参加情報を消す
+  function forget(id, seat, token) {
+    if (window.WAS_DIRECT_PLAY || !sides.includes(seat)) return;
+    const key = credentialPrefix + 'wasOnlineSeat:' + id + ':' + seat;
+    try {
+      const value = JSON.parse(window.localStorage.getItem(key) || 'null');
+      if (value?.id === id && value.token === token) window.localStorage.removeItem(key);
+    } catch {
+      // Storage can be unavailable; the stale record is cleaned up with the room list.
+    }
+  }
+
   function download(save) {
     const file = new Blob([JSON.stringify(save)], { type: 'application/json' });
     const url = URL.createObjectURL(file);
@@ -101,5 +113,5 @@
     return data;
   }
 
-  window.WAS_ONLINE_SAVES = { remember, readSeat, download, restore, credentialPrefix };
+  window.WAS_ONLINE_SAVES = { remember, readSeat, forget, download, restore, credentialPrefix };
 })();

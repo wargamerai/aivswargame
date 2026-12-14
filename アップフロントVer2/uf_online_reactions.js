@@ -36,14 +36,72 @@
     return Number.isInteger(response) && options.some(option => option.value === response) ? response : null;
   }
 
-  async function concealment(group, { forOrdnance = false, title, kind = 'fire-conceal' } = {}) {
+  // 撃たれる側が隠蔽を決める前に見る、攻撃の強さ（数字と短い名前だけを送り、文は受け取った側の言語で作る）
+  function attackSummary(attack) {
+    if (!attack || typeof attack !== 'object') return undefined;
+    const num = value => Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0;
+    const name = value => typeof value === 'string' ? value.slice(0, 80) : '';
+    if (attack.kind === 'hit') {
+      return { kind: 'hit', from: name(attack.from), to: name(attack.to), weapon: name(attack.weapon),
+        low: num(attack.low), high: num(attack.high), blackOnly: attack.blackOnly === true };
+    }
+    const mods = {};
+    for (const key of ['halved', 'moving', 'night', 'pillbox', 'atk', 'def', 'jungle', 'armor', 'commander']) {
+      if (num(attack[key])) mods[key] = num(attack[key]);
+    }
+    return { kind: 'fire', from: name(attack.from), to: name(attack.to), weapon: name(attack.weapon),
+      raw: num(attack.raw), total: num(attack.total), flank: attack.flank === true, ...mods };
+  }
+
+  function format(ja, en, ...values) {
+    return localize(ja, en).replace(/\{(\d)\}/g, (_, i) => values[i]);
+  }
+  const signed = n => (n > 0 ? '+' + n : n < 0 ? '−' + Math.abs(n) : '0');
+
+  /** 隠蔽の確認に出す攻撃の内容（受け取った側の言語） */
+  function attackLines(attack) {
+    if (!attack || typeof attack !== 'object') return null;
+    const text = value => typeof value === 'string' ? value.slice(0, 80) : '';
+    const num = value => Number.isFinite(Number(value)) ? Math.round(Number(value)) : 0;
+    const lines = [];
+    const from = text(attack.from), to = text(attack.to);
+    if (from && to) lines.push(format('敵の GROUP {0} が あなたの GROUP {1} を攻撃します', 'Enemy GROUP {0} is attacking your GROUP {1}', from, to));
+    if (text(attack.weapon)) lines.push(text(attack.weapon));
+    let total, note;
+    if (attack.kind === 'hit') {
+      const low = num(attack.low), high = Math.min(6, num(attack.high));
+      const range = low > high ? '—' : low === high ? String(low) : `${low}–${high}`;
+      total = format('命中 {0}（隠蔽前）', 'To Hit {0} (before Concealment)', range) +
+        (attack.blackOnly === true ? ' ' + localize('黒のみ', 'black only') : '');
+      note = localize('隠蔽カードを使うと、その数字だけ命中しにくくなります', 'A Concealment card narrows the To Hit number by its value');
+    } else {
+      lines.push(format('射撃カードの射撃力 {0}', 'Fire card strength {0}', num(attack.raw)));
+      const labels = {
+        halved: ['移動・夜間・トーチカによる半減', 'Halved (moving, night or pillbox)'],
+        moving: ['移動射撃の半減', 'Moving fire halved'], night: ['夜間の半減', 'Night halved'],
+        pillbox: ['トーチカとの射撃の半減', 'Pillbox fire halved'], atk: ['攻撃側の地形', 'Attacker terrain'],
+        def: ['あなたの地形', 'Your terrain'], jungle: ['ジャングル', 'Jungle'],
+        armor: ['隣の戦車の援護', 'Adjacent armor support'], commander: ['車長の損失', 'Commander lost'],
+      };
+      for (const key of Object.keys(labels)) {
+        const value = num(attack[key]);
+        if (value) lines.push(localize(...labels[key]) + ' ' + signed(value));
+      }
+      if (attack.flank === true) lines.push(localize('側面射撃（火力は兵士側で2倍済み）', 'Flank fire (soldier firepower already doubled)'));
+      total = format('隠蔽前の火力 {0}', 'Strength before Concealment {0}', num(attack.total));
+      note = localize('隠蔽カードを使うと、その数字だけ火力が下がります', 'A Concealment card lowers the attack strength by its number');
+    }
+    return { lines, total, note };
+  }
+
+  async function concealment(group, { forOrdnance = false, title, kind = 'fire-conceal', attack } = {}) {
     if (!canUseConcealment(group, forOrdnance)) return [];
     const choices = findConcealedIndices(state.aiHand, 'ai').map(index => {
       const card = state.aiHand[index];
       const face = handActionFace(card, 'CONCEALED', 'ai');
       return { value: index, terrainIndex: card.terrainIndex, label: face?.modifier || card.id };
     });
-    const selected = await choose(kind, group, choices, { title });
+    const selected = await choose(kind, group, choices, { title, attack: attackSummary(attack) });
     if (selected === null) return [];
     const card = state.aiHand[selected];
     if (!useHandActionFace(card, handActionFace(card, 'CONCEALED', 'ai'))) return [];
@@ -169,6 +227,27 @@
         note.textContent = publicDescription;
         dialog.append(note);
       }
+      const attack = (kind === 'fire-conceal' || kind === 'cc-conceal') ? attackLines(data.attack) : null;
+      if (attack) {
+        const box = document.createElement('div');
+        box.className = 'uf-online-reaction-attack';
+        box.style.cssText = 'margin:0 0 10px;padding:8px 12px;background:#211e18;color:#fff5db;border:1px solid #80664a;border-radius:5px;';
+        for (const line of attack.lines) {
+          const row = document.createElement('div');
+          row.textContent = line;
+          box.append(row);
+        }
+        const total = document.createElement('strong');
+        total.style.cssText = 'display:block;color:#ffe08e;font-size:20px;margin-top:5px;padding-top:4px;border-top:1px solid #80664a;';
+        total.textContent = attack.total;
+        box.append(total);
+        if (attack.note) {
+          const small = document.createElement('small');
+          small.textContent = attack.note;
+          box.append(small);
+        }
+        dialog.append(box);
+      }
 
       const optionsRow = document.createElement('div');
       optionsRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;max-height:50vh;overflow:auto;padding:4px;';
@@ -222,7 +301,7 @@
   }
 
   window.UF_ONLINE_REACTIONS = {
-    concealment, heroRally, defendInfantry, defendVehicle, refuseTerrain, overrunHero, overrunAtmm, takePrisoner, captureWeapon,
+    concealment, attackLines, heroRally, defendInfantry, defendVehicle, refuseTerrain, overrunHero, overrunAtmm, takePrisoner, captureWeapon,
     respond, cancelPending,
   };
 })();

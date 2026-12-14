@@ -57,7 +57,8 @@
       #was-room-chat .was-room-chat-hint {font-size:12px;color:#bdd2e6;}
       #was-room-chat .was-room-chat-status {font-size:12px;color:#ffd394;}
       #was-room-chat .was-room-chat-status:empty {display:none;}
-      #was-room-chat .was-room-chat-original {display:block;font-size:11px;color:#8fa9c0;}
+      #was-room-chat .was-room-chat-original {display:block;font-size:12px;color:#c9dbea;}
+      #was-room-chat .was-room-chat-pivot {display:block;font-size:11px;color:#9fb8cc;}
     `;
     document.head.append(css);
     const popCss = `
@@ -137,7 +138,8 @@
     function detectorReady() {
       if (!('LanguageDetector' in self)) return Promise.resolve(null);
       if (!detectorPromise) {
-        detectorPromise = self.LanguageDetector.create()
+        detectorPromise = self.LanguageDetector.create({ expectedInputLanguages: SUPPORTED })
+          .catch(() => self.LanguageDetector.create())
           .catch(() => { detectorPromise = null; return null; });
       }
       return detectorPromise;
@@ -146,18 +148,30 @@
       if (/[\u3040-\u30ff\u3400-\u9fff]/.test(text)) return 'ja';
       return null;
     }
-    async function langOf(text) {
+    // 自分が書いた文の言語の手がかり：ブラウザーの言語と画面の言語（ローマ字の文なら日本語は除く）
+    function writerHint() {
+      const codes = [...(navigator.languages || [navigator.language || '']), myLang]
+        .map(code => String(code || '').slice(0, 2).toLowerCase());
+      return codes.find(code => SUPPORTED.includes(code) && code !== 'ja') || null;
+    }
+    // 短い文や打ち間違いは言語の判定が当てにならない（イタリア語の「apri」を英語として訳し「開館」になった）。
+    // 判定に自信がない時は、書いた人の言語の手がかりを使う。
+    async function langOf(text, hint = null) {
       const g = langGuess(text);
       if (g) return g;
+      const short = text.trim().split(/\s+/).length <= 3 || text.trim().length < 20;
       const d = await detectorReady();
-      if (!d) return 'en';
-      try {
-        const results = await d.detect(text);
-        for (const r of results || []) {
-          if (SUPPORTED.includes(r.detectedLanguage)) return r.detectedLanguage;
-        }
-      } catch (e) {}
-      return 'en';
+      let best = null;
+      if (d) {
+        try {
+          const results = await d.detect(text);
+          for (const r of results || []) {
+            if (SUPPORTED.includes(r.detectedLanguage)) { best = r; break; }
+          }
+        } catch (e) {}
+      }
+      if (hint && (!best || short || !(best.confidence >= 0.6))) return hint;
+      return best ? best.detectedLanguage : 'en';
     }
     function translatorFor(from, to) {
       if (!('Translator' in self)) return Promise.resolve(null);
@@ -173,24 +187,42 @@
       try {
         const t = await translatorFor(from, to);
         if (!t) return null;
-        const out = (await t.translate(text)).trim();
+        const out = String(await t.translate(text)).replace(/\s+/g, ' ').trim();
         return out && out !== text ? out : null;
       } catch (e) {
         return null;
       }
     }
-    async function translateText(text, to) {
-      const from = await langOf(text);
+    // 英語以外どうし（イタリア語→日本語など）は、いったん英語に訳してから訳す。
+    // 端末内の翻訳は英語との組み合わせがいちばん確かなので。英語に訳せない時は直接訳す。
+    async function translateVia(text, from, to, english) {
+      if (from === to) return null;
+      if (from !== 'en' && to !== 'en') {
+        const mid = english !== undefined ? english : await translateFromTo(text, from, 'en');
+        if (mid) {
+          const out = await translateFromTo(mid, 'en', to);
+          if (out) return out;
+        }
+      }
       return translateFromTo(text, from, to);
     }
-    function showPair(row, main, sub, label) {
+    async function translateText(text, to) {
+      const from = await langOf(text);
+      return translateVia(text, from, to);
+    }
+    function showPair(row, main, sub, label, english) {
       row.querySelector('.was-room-chat-text').textContent = main;
       row.querySelector('.was-room-chat-original')?.remove();
+      row.querySelector('.was-room-chat-pivot')?.remove();
       if (sub) row.append(element('span', 'was-room-chat-original', label + sub));
+      // 自動翻訳は外れることがあるので、英語の訳もあれば添える（日本語とイタリア語の間で確かめやすい）
+      if (english && english !== main && english !== sub) row.append(element('span', 'was-room-chat-pivot', englishLabel() + english));
     }
     const ORIGINAL_LABEL = { ja: '原文: ', en: 'Original: ', it: 'Originale: ' };
     const TRANSLATION_LABEL = { ja: '訳: ', en: 'Translation: ', it: 'Traduzione: ' };
+    const ENGLISH_LABEL = { ja: '英語: ', en: 'English: ', it: 'Inglese: ' };
     const originalLabel = () => ORIGINAL_LABEL[myLang] || ORIGINAL_LABEL.en;
+    const englishLabel = () => ENGLISH_LABEL[myLang] || ENGLISH_LABEL.en;
     const translationLabel = () => TRANSLATION_LABEL[myLang] || TRANSLATION_LABEL.en;
     async function translateRow(row, text) {
       const out = await translateText(text, myLang);
@@ -235,7 +267,10 @@
       const { original, translations, legacy } = parsed;
       if (mine) { showPair(row, original, null); return; }
       const mineTranslation = translations[myLang];
-      if (mineTranslation) { showPair(row, mineTranslation, original, originalLabel()); return; }
+      if (mineTranslation) {
+        showPair(row, mineTranslation, original, originalLabel(), myLang !== 'en' ? translations.en : null);
+        return;
+      }
       // 言語コード無しの訳が付いていた場合（旧形式の送信）：相手の言語なら訳扱い
       if (legacy) {
         const srcGuess = langGuess(original);
@@ -288,16 +323,25 @@
       }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
 
+    // 通信が返ってこないまま止まると、チャットの読み込みも送信もずっと止まってしまう。
+    // 一定時間で見切りを付けて、次の読み込み・送り直しができるようにする。
+    function withinTime(promise, ms) {
+      return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
+    }
     async function poll() {
       if (!room || polling) return;
       polling = true;
       try {
-        const data = await request('/chat?after=' + cursor);
+        const data = await withinTime(request('/chat?after=' + cursor), 15000);
+        if (!Array.isArray(data?.messages)) throw new Error('Invalid chat reply');
         const fresh = loaded ? data.messages.filter(m => Number.isSafeInteger(m.seq) && !published.has(m.seq)) : [];
-        ingest(data.messages);
-        if (fresh.length && onIncoming) onIncoming(fresh); // 開いた時の既読分では鳴らさない
-        cursor = Math.max(cursor, data.cursor);
+        // 表示や通知で問題が起きても、読取位置は先に進める（同じ所で止まり続けないように）
+        if (Number.isSafeInteger(data.cursor)) cursor = Math.max(cursor, data.cursor);
         loaded = true;
+        ingest(data.messages);
+        if (fresh.length && onIncoming) {
+          try { onIncoming(fresh); } catch (e) { /* 音や通知の失敗でチャットは止めない */ }
+        }
       } catch {
         // Resume the read from the last cursor after a connection interruption.
       } finally {
@@ -327,27 +371,48 @@
             byte.toString(16).padStart(2, '0')).join('');
           // 対応言語（ja・en・it）のうち、自分以外の言語へ訳し、原文と一緒に送る。
           // 長くなり過ぎたら、まず自分の言語でない訳から順に落とす。
-          const from = await langOf(text);
-          const targets = SUPPORTED.filter(code => code !== from);
+          const from = await langOf(text, writerHint());
+          // 英語を先に作り、ほかの言語は英語を経由して訳す
+          const targets = SUPPORTED.filter(code => code !== from).sort((a, b) => (b === 'en') - (a === 'en'));
           const parts = [];
+          let english;
           for (const to of targets) {
-            const out = await translateFromTo(text, from, to);
+            const out = await withinTime(translateVia(text, from, to, english), 8000).catch(() => null);
+            if (to === 'en') english = out;
             if (out) parts.push(to + ':' + out);
           }
-          let body = parts.length ? text + SEP + parts.join(SEP) : text;
-          while (body.length > 600 && parts.length) {
-            parts.pop();
-            body = parts.length ? text + SEP + parts.join(SEP) : text;
-          }
-          pending = { raw: text, text: body, clientId };
+          // 長くなり過ぎたら、まず自分の言語でない訳から順に落とす。
+          // 古いサーバー（帆船の戦いなど）は1件300文字までなので、それに収まる形も用意しておく。
+          const fit = limit => {
+            const kept = parts.slice();
+            let body = kept.length ? text + SEP + kept.join(SEP) : text;
+            while (body.length > limit && kept.length) {
+              kept.pop();
+              body = kept.length ? text + SEP + kept.join(SEP) : text;
+            }
+            return body;
+          };
+          pending = { raw: text, text: fit(1000), short: fit(300), clientId };
         }
-        const data = await request('/chat', 'POST', { text: pending.text, clientId: pending.clientId });
+        let data;
+        try {
+          data = await withinTime(request('/chat', 'POST', { text: pending.text, clientId: pending.clientId }), 20000);
+        } catch (error) {
+          // 長すぎて断られた時は、短い形（訳を減らしたもの）で送り直す
+          if (error.status !== 400 || pending.text === pending.short) throw error;
+          pending.text = pending.short;
+          pending.clientId = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+            byte.toString(16).padStart(2, '0')).join('');
+          data = await withinTime(request('/chat', 'POST', { text: pending.text, clientId: pending.clientId }), 20000);
+        }
         ingest([data.message]);
         if (input.value.trim() === text) input.value = '';
         pending = null;
         void poll();
       } catch (error) {
-        status.textContent = error.message || tr('送信できませんでした。', 'Could not send the message.');
+        status.textContent = error.message && error.message !== 'timeout'
+          ? error.message : tr('送信できませんでした。もう一度「送信」を押してください。', 'Could not send the message. Press Send again.');
+        if (error.status === 400) pending = null;
       } finally {
         sending = false;
         send.disabled = false;
@@ -355,6 +420,9 @@
     });
 
     setInterval(poll, 1400);
+    // 画面に戻った時はすぐ読み直す
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void poll(); });
+    window.addEventListener('online', () => void poll());
     return { updateRoom };
   }
 

@@ -8,6 +8,8 @@ const upFrontSaveFormat = 'up-front-online-save';
 const upFrontCheckpointLimit = 2 * 1024 * 1024;
 const recentDiceLimit = 100;
 const recentChatLimit = 100;
+// チャット1件の上限。原文300文字に、送る側が付ける訳（最大2言語）を足しても収まる長さ
+const chatTextLimit = 1000;
 const combatTags = new Set(['div', 'span', 'img', 'b', 'strong', 'small', 'br']);
 const combatClasses = new Set([
   'dice', 'hit', 'dis', 'miss', 'dmg', 'rolling', 'flash', 'firing', 'target', 'sunk',
@@ -239,6 +241,14 @@ function roomDetail(room, seat) {
     snapshot: room.snapshot,
   };
   if (seat === room.hostSeat && room.upFront?.restored) detail.restored = true;
+  if (room.upFront && seat) {
+    // アップフロント：部屋の中で陣営とシナリオを決めるための情報（参加者だけに見せる）
+    detail.prepared = Boolean(room.upFront.signal.offer);
+    detail.started = Boolean(room.upFront.spectator.view);
+    detail.phase = room.upFront.spectator.view?.phase || null;
+    detail.preset = room.preset || null;
+    detail.proposal = room.upFront.proposal || null;
+  }
   if (room.prompt && (seat === room.activeSeat || (seat === room.prompt.seat && !room.prompt.answered))) {
     const { id, question, options, answer } = room.prompt;
     detail.prompt = { id, seat: room.prompt.seat, question, options };
@@ -527,7 +537,7 @@ function visibleCombatFrame(value) {
   return frame;
 }
 
-const upFrontActions = new Set(['signal', 'up-front-view', 'up-front-checkpoint']);
+const upFrontActions = new Set(['signal', 'up-front-view', 'up-front-checkpoint', 'swap', 'proposal']);
 const warAtSeaActions = new Set(['state', 'save', 'prompt', 'answer', 'plans', 'plan-answer', 'dice', 'combat-view']);
 const upFrontFactions = new Set(['ger', 'rus', 'us', 'jpn', 'uk', 'ita', 'fra', 'fin']);
 const upFrontOutcomes = new Set([
@@ -818,12 +828,12 @@ export function createLobbyHandler({
     try {
       verifyOrigin(req);
       const method = req.method;
-      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|preset|up-front-view|up-front-checkpoint))?$/.exec(pathname);
+      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|preset|swap|proposal|up-front-view|up-front-checkpoint))?$/.exec(pathname);
       const list = pathname === '/api/rooms';
       const restore = pathname === '/api/rooms/restore';
       if (!list && !match && !restore) throw new RequestError(404, 'notFound', '該当するページがありません。');
       const apiAction = match?.[2];
-      const size = restore ? 2740 : ({ state: 768, 'combat-view': 384, chat: 4, signal: 66, 'up-front-checkpoint': 2050 }[apiAction] || 64);
+      const size = restore ? 2740 : ({ state: 768, 'combat-view': 384, chat: 8, signal: 66, 'up-front-checkpoint': 2050 }[apiAction] || 64);
       const body = ['POST', 'DELETE'].includes(method) ? await readBody(req, size * 1024) : {};
       // Join and state writes have no await between reading and mutating room state.
       for (const [id, room] of rooms) {
@@ -913,9 +923,12 @@ export function createLobbyHandler({
             throw new RequestError(409, 'signalOfferMismatch', '現在の招待に対応する応答ではありません。');
           }
           if (signal[type]?.code === description.code) return showJson(res, 200, { ok: true });
-          if (signal[type] && room.status !== 'waiting') {
+          // 募集者は対戦が始まる前なら招待を作り直せる（シナリオの変更や、募集者の画面の再読み込み）。
+          // 古い招待への応答は捨てるので、参加者は新しい招待に応答し直す。
+          if (signal[type] && room.status !== 'waiting' && !(host && !room.upFront.spectator.view)) {
             throw new RequestError(409, 'signalAlreadySet', 'この部屋の接続情報は設定済みです。');
           }
+          if (host && signal.offer && signal.offer.code !== description.code) delete signal.answer;
           signal[type] = description;
           activity(room);
           return showJson(res, 201, { ok: true });
@@ -953,7 +966,9 @@ export function createLobbyHandler({
         if (room.game !== 'up-front' || !seat || seat !== room.hostSeat) {
           throw new RequestError(403, 'hostRequired', '募集した人だけが設定できます。');
         }
-        if (room.status !== 'waiting') throw new RequestError(409, 'roomStarted', '対戦はもう始まっています。');
+        if (room.status === 'finished' || room.upFront.spectator.view) {
+          throw new RequestError(409, 'roomStarted', '対戦はもう始まっています。');
+        }
         const preset = body.preset;
         if (preset !== null && (typeof preset !== 'string' || !presetPattern.test(preset))) {
           throw new RequestError(400, 'invalidPreset', '対戦設定が正しくありません。');
@@ -961,6 +976,40 @@ export function createLobbyHandler({
         room.preset = preset;
         activity(room);
         return showJson(res, 200, { ok: true });
+      }
+      if (method === 'POST' && action === 'proposal') {
+        // 参加者が「このシナリオでやりたい」と募集者に提案する（決めるのは募集者のボタン一つ）
+        if (!seat || seat === room.hostSeat) throw new RequestError(403, 'guestRequired', '参加した人だけが提案できます。');
+        if (room.status !== 'playing' || room.upFront.signal.offer || room.upFront.spectator.view) {
+          throw new RequestError(409, 'roomPrepared', '対戦の設定はもう決まっています。');
+        }
+        const preset = body.preset;
+        if (preset !== null && (typeof preset !== 'string' || !presetPattern.test(preset))) {
+          throw new RequestError(400, 'invalidPreset', '対戦設定が正しくありません。');
+        }
+        if (preset !== null && !['attacker', 'defender'].includes(body.side)) {
+          throw new RequestError(400, 'invalidPreset', '対戦設定が正しくありません。');
+        }
+        room.upFront.proposal = preset === null ? null : { preset, side: body.side };
+        activity(room);
+        return showJson(res, 200, roomDetail(room, seat));
+      }
+      if (method === 'POST' && action === 'swap') {
+        // 対戦が始まる前なら、部屋の中で攻撃側と守備側を入れ替えられる。
+        // 参加情報（トークン）は人に付いたまま、陣営の欄だけを入れ替える。
+        if (!seat) throw new RequestError(401, 'playerRequired', '参加者だけが操作できます。');
+        const upFront = room.upFront;
+        if (room.status === 'finished' || upFront.restored || upFront.spectator.view ||
+            (room.status !== 'waiting' && upFront.signal.offer)) {
+          throw new RequestError(409, 'roomPrepared', '対戦の設定はもう決まっています。');
+        }
+        room.seats = { allies: room.seats.axis, axis: room.seats.allies };
+        room.hostSeat = room.hostSeat === 'allies' ? 'axis' : 'allies';
+        room.activeSeat = room.hostSeat;
+        upFront.signal = {};
+        room.preset = null;
+        activity(room);
+        return showJson(res, 200, roomDetail(room, seat === 'allies' ? 'axis' : 'allies'));
       }
       if (method === 'GET' && action === 'chat') {
         const after = readCursor(searchParams, 'invalidChatCursor', 'チャットの読取位置が正しくありません。');
@@ -975,7 +1024,7 @@ export function createLobbyHandler({
         if (typeof clientId !== 'string' || !/^[a-z0-9_-]{1,80}$/i.test(clientId)) {
           throw new RequestError(400, 'invalidChatId', 'メッセージの送信 ID が正しくありません。');
         }
-        const text = validateText(body.text, 300, 'invalidChatText', 'メッセージは1〜300文字で入力してください。');
+        const text = validateText(body.text, chatTextLimit, 'invalidChatText', 'メッセージは1〜300文字で入力してください。');
         if (/[\u2028\u2029]/.test(text)) throw new RequestError(400, 'invalidChatText', 'メッセージは1行で入力してください。');
         const chat = room.chat;
         const previous = chat.entries.find(entry => entry.clientId === clientId && entry.message.seat === seat)?.message;

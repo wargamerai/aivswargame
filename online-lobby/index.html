@@ -44,6 +44,7 @@
           <label class="side-option"><input type="radio" name="side" value="allies" checked> <span data-ja="連合軍">Allies</span></label>
           <label class="side-option"><input type="radio" name="side" value="axis"> <span data-ja="枢軸軍">Axis</span></label>
         </fieldset>
+        <p id="side-note" class="hint side-note" hidden data-ja="Up Front は、部屋に入ってから二人でシナリオと陣営を決めます。陣営は部屋の中で入れ替えられます。">Up Front: you and your opponent choose the scenario and sides inside the room. You can swap sides there.</p>
 
         <button class="primary" type="submit" data-ja="部屋を作る">Create room</button>
       </form>
@@ -125,7 +126,7 @@
       }
       lobbyIntro.textContent = lobbyCopy('Find an opponent, host a match, or watch a game in progress.', '対戦相手を募集したり、進行中の対戦を観戦したりできます。');
       lobbyTemplate.replaceWith(lobbyTemplate.content);
-      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=name-first-1']) {
+      for (const src of ['online-saves.js?v=sides-in-room-1', 'lobby.js?v=sides-in-room-1']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;

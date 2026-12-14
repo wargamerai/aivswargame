@@ -93,3 +93,35 @@ body[data-uf-common="observer"] > .uf-common-chat { margin: 1rem 0.7rem 0 0; }
   body[data-uf-common="observer"] > .uf-common-chat { margin: 0 1.2rem 1rem; }
   .uf-observer-board { grid-template-columns: 1fr; }
 }
+/* 対戦の前に：陣営・シナリオ・だれが決めるかを二人に大きく見せる */
+.uf-common-setup {
+  flex: 0 0 auto;
+  margin: 0.7rem;
+  padding: 0.8rem 1rem;
+  background: #213f57;
+  color: #f0f7fb;
+  border: 2px solid #f0c060;
+  border-radius: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.uf-common-setup[hidden] { display: none; }
+.uf-common-setup h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.uf-common-setup p { margin: 0.3rem 0; }
+.uf-common-setup p[hidden], .uf-common-setup button[hidden] { display: none; }
+.uf-common-setup-who { font-size: 1.15rem; font-weight: bold; color: #ffe2a0; line-height: 1.45; }
+.uf-common-setup-sides, .uf-common-setup-scenario { font-size: 1.02rem; }
+.uf-common-setup-proposal { padding: 0.4rem 0.6rem; background: #2d5372; border-radius: 0.3rem; }
+.uf-common-setup-message { color: #ffd394; font-size: 0.9rem; }
+.uf-common-setup-message:empty { display: none; }
+.uf-common-setup-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.uf-common-setup-buttons button {
+  background: #326081;
+  color: #fff;
+  border: 1px solid #82a2ba;
+  border-radius: 0.3rem;
+  padding: 0.45rem 0.8rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.uf-common-setup-buttons button.primary { background: #b9791d; border-color: #f0c060; font-weight: bold; }
+.uf-common-setup-buttons button:disabled { opacity: 0.6; cursor: default; }

@@ -438,7 +438,11 @@ async function resolveOrdnance(plans, fireCards) {
   try {
     return await withDeckAttack(async () => {
       radioActionUsed(side, source);
-      if (side === 'player') ufReportLog('player', '行動: ' + plans.map(playerOrdnanceName).join(' / '), side);
+      if (side === 'player') {
+        ufLogPlayerAction(plans.map(playerOrdnanceName).join(' / '));
+        const own = state.groups.player[source];
+        ufAmendActionLog((own ? `GROUP ${own.name} → ` : '') + `敵の GROUP ${state.groups.ai[targetIndex]?.name ?? ''}`);
+      }
       for (const card of fireCards) {
         hand.splice(hand.indexOf(card), 1);
         pushTerrainToDiscard(card);
@@ -458,6 +462,26 @@ async function resolveOrdnance(plans, fireCards) {
   }
 }
 
+/** 相手（AI）の砲兵器・火炎の攻撃: 隠蔽を選ぶ前に、攻撃の強さ（または命中の数字）を画面の上に出す */
+async function askPlayerConcealmentWithAttack(plan, fireCard, attack) {
+  const shown = attack && typeof setIncomingAttack === 'function' && window.UF_ONLINE_REACTIONS?.attackLines &&
+    findConcealedIndices(state.playerHand).length > 0;
+  if (shown) {
+    const info = window.UF_ONLINE_REACTIONS.attackLines(attack);
+    setIncomingAttack({
+      si: plan.source, ti: plan.targetIndex,
+      title: info.lines[0] || ordnanceName(plan),
+      cards: [fireCard].filter(Boolean),
+      lines: [...info.lines.slice(1), info.total, info.note].filter(Boolean),
+    });
+  }
+  try {
+    return await askPlayerConcealment();
+  } finally {
+    if (shown) clearIncomingAttack();
+  }
+}
+
 async function fireOrdnanceShot(plan, fireCard) {
   const { side, source, targetIndex, target, enemySide, weapon } = plan;
   const title = ordnanceName(plan) + ' → GROUP ' + target.name;
@@ -470,14 +494,19 @@ async function fireOrdnanceShot(plan, fireCard) {
   if (weapon.kind === 'afvFlame' || weapon.kind === 'flame') {
     markFiredAt(plan.own, target);
     const R = window.INFANTRY_RULES;
-    const conceal = canUseConcealment(target) ?
-      (side === 'ai' ? await askPlayerConcealment() : (window.UF_ONLINE?.active
-        ? await window.UF_ONLINE_REACTIONS.concealment(target, { title }) : aiUseConcealment())) : [];
     const raw = Number(fireCard.terrain.type.match(/\d+$/)?.[0]) || 0;
     const cardsStrength = halvedFireStrength(raw, false, state.isNight && !isGroupFlared(target));
     const pillboxStrength = pillboxRelation(side, source, targetIndex) === 'half' ?
       Math.floor(cardsStrength / 2) : cardsStrength;
     const attackerMod = R.calcTerrainMod(plan.own.terrain, true, { otherStack: target.terrain });
+    // 隠蔽を決める前に、撃たれる側へ攻撃の強さを見せる
+    const attack = { kind: 'fire', from: plan.own.name, to: target.name, weapon: ordnanceName(plan), raw,
+      night: cardsStrength - raw, pillbox: pillboxStrength - cardsStrength, atk: attackerMod,
+      jungle: infantryTerrainFireMod(true), commander: -(weapon.commanderLost || 0),
+      total: pillboxStrength + attackerMod + infantryTerrainFireMod(true) - (weapon.commanderLost || 0) };
+    const conceal = canUseConcealment(target) ?
+      (side === 'ai' ? await askPlayerConcealmentWithAttack(plan, fireCard, attack) : (window.UF_ONLINE?.active
+        ? await window.UF_ONLINE_REACTIONS.concealment(target, { title, attack }) : aiUseConcealment())) : [];
     const concealMod = getConcealMod(conceal, enemySide);
     const strength = pillboxStrength + attackerMod + concealMod + infantryTerrainFireMod(true) - (weapon.commanderLost || 0);
     const results = [];
@@ -506,9 +535,14 @@ async function fireOrdnanceShot(plan, fireCard) {
     cleanupEliminatedGroups(); renderField('player'); renderField('ai'); renderHands(); updateDeckCounts();
     return true;
   }
+  let attack = null;
+  if (plan.range) {
+    const { range: [low, high], blackOnly } = ordnanceHitProfile(plan, 0);
+    attack = { kind: 'hit', from: plan.own.name, to: target.name, weapon: ordnanceName(plan), low, high, blackOnly };
+  }
   const conceal = canUseConcealment(target, true) ?
-    (side === 'ai' ? await askPlayerConcealment() : (window.UF_ONLINE?.active
-      ? await window.UF_ONLINE_REACTIONS.concealment(target, { title, forOrdnance: true }) : aiUseConcealment())) : [];
+    (side === 'ai' ? await askPlayerConcealmentWithAttack(plan, fireCard, attack) : (window.UF_ONLINE?.active
+      ? await window.UF_ONLINE_REACTIONS.concealment(target, { title, forOrdnance: true, attack }) : aiUseConcealment())) : [];
   const concealment = Math.abs(getConcealMod(conceal, enemySide));
   const hero = ['rocket','atr','piat','faust'].includes(weapon.kind) &&
     _useHeroFromHand(side, radioText('ヒーローカードでこの対戦車兵器の命中頻度を1上げますか？',

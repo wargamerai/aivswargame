@@ -994,7 +994,7 @@ async function _resolveFireActionInner() {
   const incoming = radioText('射撃 → GROUP ', 'Fire → GROUP ') + tgtGroup.name;
   if (online) await window.UF_ONLINE_REACTIONS.heroRally(tgtGroup, attackTargetsOf(tgtGroup), incoming);
   const aiConcealCards = canUseConcealment(tgtGroup) ? (online
-    ? await window.UF_ONLINE_REACTIONS.concealment(tgtGroup, { title: incoming }) : aiUseConcealment()) : [];
+    ? await window.UF_ONLINE_REACTIONS.concealment(tgtGroup, { title: incoming, attack: { from: srcGroup.name, to: tgtGroup.name, raw: _rawStrength + ambushStrength, halved: movingFP - _rawStrength - ambushStrength, atk: atkMod, def: defMod, jungle: japanRuleMod, armor: -Number(window.AFV?.adjacentArmorSupport(tgtGroup) || 0), flank: isFlankFireNow, total: movingFP + atkMod + defMod + japanRuleMod - Number(window.AFV?.adjacentArmorSupport(tgtGroup) || 0) } }) : aiUseConcealment()) : [];
   const concealMod = getConcealMod(aiConcealCards, 'ai');
   const armorSupport = Number(window.AFV?.adjacentArmorSupport(tgtGroup) || 0);
   const baseFP = movingFP + atkMod + defMod + concealMod + gullyMod + marshDefMod + infShift + japanRuleMod - armorSupport;

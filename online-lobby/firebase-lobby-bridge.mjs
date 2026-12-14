@@ -7,6 +7,7 @@ const mainRoomsPath = '/api/rooms';
 const sailRoomsPath = '/online/lobby-rooms';
 const mainRoomPath = /^\/api\/rooms\/([a-f0-9]{16})(?:\/[^/]+)?$/;
 const sailRoomPath = /^\/online\/(?:lobby-rooms|rooms)\/([a-f0-9]{10})(?:\/[^/]+)?$/;
+const listingWait = 4000;
 const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 
 function roomId(path) {
@@ -143,7 +144,12 @@ export function createFirebaseLobbyBridge({
           const result = await runHandler(handler, { ...input, url: url.pathname + url.search }, host);
           if (input.method !== 'GET' && successful(result)) {
             // The game operation has succeeded even if an auxiliary listing write fails.
-            const closed = await updateRoom(id, local).catch(() => false);
+            // A listing write can wait for a long time while the network is down; it must
+            // not hold back the reply and every later request (the chat stopped this way).
+            const removed = !(isSailRoom(id) ? sailingRooms : regularRooms).has(id);
+            const update = updateRoom(id, local).catch(() => false);
+            const closed = removed ? await update
+              : await Promise.race([update, new Promise(resolve => setTimeout(resolve, listingWait, false))]);
             if (closed) return { ...result, closed: true };
           }
           return result;

@@ -178,6 +178,30 @@ function abandonUnsupportedHeavyWeapons(group, usingMovementCard = true) {
   }
 }
 
+// 行動ログ: 「行動: 〜」の行を書き、あとで分かったグループや地形をその行に書き足す。
+// 文は日本語で記録する（相手の画面では lang.js がその人の言語に直して表示する）。
+let _ufPendingActionEntry = null;
+function ufLogPlayerAction(label) {
+  _ufPendingActionEntry = null;
+  if (typeof ufReportLog !== 'function' || typeof UF_REPORT === 'undefined') return null;
+  const before = UF_REPORT.events.length;
+  ufReportLog('player', '行動: ' + label, 'player');
+  if (UF_REPORT.events.length > before) _ufPendingActionEntry = UF_REPORT.events[UF_REPORT.events.length - 1];
+  return _ufPendingActionEntry;
+}
+/** いま書いた「行動:」の行に「 → 詳細」を足す（1回だけ）。足せたら true */
+function ufAmendActionLog(detail) {
+  const entry = _ufPendingActionEntry;
+  _ufPendingActionEntry = null;
+  if (!entry || !detail || typeof UF_REPORT === 'undefined' || UF_REPORT.events.indexOf(entry) < 0 ||
+      entry.turn !== (state.turnCount || 0) || !/^行動: /.test(entry.text)) return false;
+  entry.text += ' → ' + String(detail).replace(/\s+/g, ' ').trim();
+  if (typeof renderUFActionLog === 'function') renderUFActionLog();
+  return true;
+}
+window.ufLogPlayerAction = ufLogPlayerAction;
+window.ufAmendActionLog = ufAmendActionLog;
+
 function pushTerrainWithFaction(grp, card) {
   const type = card.terrain?.type;
   if (type === 'TRENCH') {
@@ -210,13 +234,18 @@ function pushTerrainWithFaction(grp, card) {
       const direction = { advance: '前進', lateral: '横移動', retreat: '後退' }[card._moveMode || 'advance'] || '移動';
       const message = `GROUP ${grp.name} が${direction}（距離 ${grp.distance}）`;
       ufEvent(_w.side, message);
-      if (_w.side === 'player') window.UF_ONLINE?.publishAction(message, card);
+      if (_w.side === 'player') {
+        if (state.phase === 'play' && state.currentTurn === 'player') ufAmendActionLog(`GROUP ${grp.name}（${direction}）`);
+        window.UF_ONLINE?.publishAction(message, card);
+      }
     } else if (_w && _ty && UF_TERR_NAME[_ty]) {
       const actor = state.phase === 'terrainPlacement' ? state.terrainTurn : state.currentTurn;
       const sameSide = _w.side === actor;
       const terrain = card._faceDown ? '平地' : UF_TERR_NAME[_ty];
       ufEvent(actor, sameSide ? `GROUP ${grp.name} に「${terrain}」` : `敵の GROUP ${grp.name} に「${terrain}」を置いた`);
       if (actor === 'player') {
+        // 相手のグループへの地形は、出したときに記録済み（uf_actions.js）
+        if (state.phase === 'play' && sameSide) ufAmendActionLog(`「${terrain}」→ GROUP ${grp.name}`);
         const target = sameSide ? `GROUP ${grp.name}` : `あなたの GROUP ${grp.name}`;
         window.UF_ONLINE?.publishAction(`地形配置 → ${target} に「${terrain}」`, card);
       }
@@ -791,6 +820,7 @@ function placePlainOnGroup(grp, card) {
   breakFlanksOn(grp); // §17.42 平地も地形カード
   onTerrainAccepted(grp); // §17.7/§17.92 平地も地形カード
   if (_ufSideOfGroup(grp)?.side === 'player') {
+    if (state.phase === 'play') ufAmendActionLog(`「平地」→ GROUP ${grp.name}`);
     window.UF_ONLINE?.publishAction(`平地として配置 → GROUP ${grp.name}`, plain);
   }
 }

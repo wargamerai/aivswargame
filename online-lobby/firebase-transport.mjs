@@ -311,7 +311,29 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
       signal?.addEventListener('abort', stop, { once: true });
       await invalidateRoom(id);
 
+      // Renew the lease on a timer, and also while serving requests: a background tab may run
+      // its timers only once a minute, which let the lease lapse and the room (and chat) stop.
+      let renewedAt = now();
+      let renewing = false;
+      async function renew() {
+        if (stopped || closing || renewing) return;
+        renewing = true;
+        try {
+          const renewal = await sdk.runTransaction(ref, row => {
+            if (row?.host?.epoch !== epoch) return undefined;
+            return { ...row, activeUntil: now() + leaseDuration };
+          }, transactionOptions);
+          if (!renewal.committed) void stop();
+          else renewedAt = now();
+        } catch {
+          // A disconnected browser may recover before its previous lease expires.
+        } finally {
+          renewing = false;
+        }
+      }
+
       async function serve(snapshot) {
+        if (now() - renewedAt >= renewEvery) void renew();
         const sender = snapshot.key;
         const message = snapshot.val();
         if (stopped || closing || !message || message.expiresAt <= now() || handled.get(sender) === message.id) return;
@@ -361,18 +383,7 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
 
       cancelAdded = sdk.onChildAdded(at('inbox', id), queue, () => { void stop(); });
       cancelChanged = sdk.onChildChanged(at('inbox', id), queue, () => { void stop(); });
-      timer = setInterval(async () => {
-        if (stopped) return;
-        try {
-          const renewal = await sdk.runTransaction(ref, row => {
-            if (row?.host?.epoch !== epoch) return undefined;
-            return { ...row, activeUntil: now() + leaseDuration };
-          }, transactionOptions);
-          if (!renewal.committed) void stop();
-        } catch {
-          // A disconnected browser may recover before its previous lease expires.
-        }
-      }, renewEvery);
+      timer = setInterval(renew, renewEvery);
       return stop;
     } catch (error) {
       void stop();

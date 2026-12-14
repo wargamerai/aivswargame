@@ -1124,7 +1124,26 @@ const LANG_PATTERNS_SRC = [
   ["照明弾発射: GROUP {0} と周辺（索敵不要・夜間半減なし）", "Starshell lights GROUP {0} and nearby groups (no scouting needed or night fire penalty)"],
   ["GROUP {0} が GROUP {1} を発見。夜間半減あり。", "GROUP {0} spotted GROUP {1}. Fire strength is still halved at night."],
   ["射撃カード {0#} → {1#}（{2}）", "Fire cards {0} → {1} ({2})"],
+  // 行動ログ（どのグループに何をしたか。2026-12-15）
+  ["行動: {0} → GROUP {1}（{2}）", "Action: {0} → GROUP {1} ({2})"],
+  ["行動: {0} → 「{1}」→ 敵の GROUP {2}", "Action: {0}: {1} → enemy GROUP {2}"],
+  ["行動: {0} → 「{1}」→ GROUP {2}", "Action: {0}: {1} → GROUP {2}"],
+  ["行動: {0} → GROUP {1} → 敵の GROUP {2}", "Action: {0} → GROUP {1} → enemy GROUP {2}"],
+  ["行動: {0} → GROUP {1} → GROUP {2}", "Action: {0} → GROUP {1} → GROUP {2}"],
+  ["行動: {0} → 敵の GROUP {1}", "Action: {0} → enemy GROUP {1}"],
+  ["行動: {0} → GROUP {1}", "Action: {0} → GROUP {1}"],
+  ["行動: {0}", "Action: {0}"],
+  // オンライン対戦で相手に見せる行動の知らせ（uf_data.js・uf_actions.js・uf_phases_ui.js の publishAction）
+  ["GROUP {0} が{1}（距離 {2}）", "GROUP {0}: {1} (range {2})"],
+  ["地形配置 → あなたの GROUP {0} に「{1}」", "Terrain → your GROUP {0}: {1}"],
+  ["地形配置 → GROUP {0} に「{1}」", "Terrain → GROUP {0}: {1}"],
+  ["平地として配置 → GROUP {0}", "Placed as Open Ground → GROUP {0}"],
+  ["GROUP {0} の負傷兵にヒーローカードを使用", "GROUP {0}: Hero card used on a wounded soldier"],
+  ["GROUP {0} — {1} のピンを解除", "GROUP {0} — {1} rallied"],
+  ["{0} — 全回復", "{0} — Rally All"],
 ];
+// 行動ログの向き・地形の名前
+Object.assign(LANG_EXACT, { '前進': 'Advance', '横移動': 'Sideways', '後退': 'Retreat', '森林': 'Woods', '繁み': 'Brush' });
 const scenarioTitles = window.UF_I18N?.scenarioTitles || {};
 for (const [ja, en, it] of Object.values(scenarioTitles)) {
   LANG_EXACT[ja] = en;
@@ -1280,6 +1299,17 @@ function langApplyText(node){
   const r = { ja: v, en: langTranslate(v), lang: LANG };
   langText.set(node, r);
   if(LANG !== 'ja' && r.en !== v) node.nodeValue = r.en;
+}
+// 画面の文字を、訳す前の日本語で返す（記録を日本語で残すため）
+function langSourceText(el){
+  let out = '';
+  for(const n of el.childNodes){
+    if(n.nodeType === 3){
+      const r = langText.get(n);
+      out += r && LANG !== 'ja' && n.nodeValue === r.en ? r.ja : n.nodeValue;
+    } else if(n.nodeType === 1) out += langSourceText(n);
+  }
+  return out;
 }
 function langApplyAttribute(el, name){
   const value = el.getAttribute(name);

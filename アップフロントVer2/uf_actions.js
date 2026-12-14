@@ -581,6 +581,18 @@ document.getElementById('btn-place-open-ground').addEventListener('click', event
   return window.UF_ONLINE?.active ? UF_ONLINE.runAction(() => confirmPlayerAction(true)) : confirmPlayerAction(true);
 });
 
+/** 行動ログ用: 選んでいる自軍グループと目標グループ（例: "GROUP A → 敵の GROUP B"） */
+function playerActionGroupsText() {
+  const name = ref => ref && state.groups[ref.side]?.[ref.idx]?.name;
+  const parts = [];
+  const src = state.fireSource, tgt = state.fireTarget;
+  if (src && src.side === 'player' && name(src)) parts.push('GROUP ' + name(src));
+  if (tgt && name(tgt) && !(src && tgt.side === src.side && tgt.idx === src.idx)) {
+    parts.push((tgt.side === 'ai' ? '敵の ' : '') + 'GROUP ' + name(tgt));
+  }
+  return parts.join(' → ');
+}
+
 async function confirmPlayerAction(asOpenGround = false) {
   const btn = document.getElementById('btn-confirm');
   const act = state.selectedAction;
@@ -599,7 +611,14 @@ async function confirmPlayerAction(asOpenGround = false) {
   let playerDidRuleAction = false;
   let terrainNotice;
   if (act !== 'ordnance') {
-    try { const _b = document.querySelector('.action-btn[data-act="' + act + '"]'); ufReportLog('player', '行動: ' + (_b ? _b.textContent : act), 'player'); } catch (e) {}
+    try {
+      const _b = document.querySelector('.action-btn[data-act="' + act + '"]');
+      // 日本語の名前で記録する（相手の画面ではその人の言語で表示される）
+      const label = _b ? (typeof langSourceText === 'function' ? langSourceText(_b) : _b.textContent).trim() : act;
+      ufLogPlayerAction(label);
+      // 移動・地形配置はカードを置いたときに、グループ・向き・地形を書き足す（uf_data.js）
+      if (act !== 'move' && act !== 'terrain') ufAmendActionLog(playerActionGroupsText());
+    } catch (e) {}
   }
   // §4.3/§14.1 捨て札（狙撃・相手への地形配置を含む）をしたターンは、国籍によってはアクションできない
   {
@@ -992,6 +1011,9 @@ async function confirmPlayerAction(asOpenGround = false) {
     }
     state.playerHand.splice(cardIdx, 1);
     if (target.side === 'ai') {
+      // 相手のグループへの地形は手番の終わりに置かれるので、ここで地形と相手のグループを行動ログに書く
+      const _ty = card.terrain?.type;
+      ufAmendActionLog(`「${(typeof UF_TERR_NAME !== 'undefined' && UF_TERR_NAME[_ty]) || _ty}」→ 敵の GROUP ${grp?.name ?? ''}`);
       queuePlayerDiscardAttack('terrain', card, target.idx);
     } else {
       // §7.34 新しい地形に入る: 下のカードを全て捨て札（煙幕/鉄条網は重ねるだけ）

@@ -26,6 +26,100 @@ const UF_ONLINE = (() => {
     return radioText(ja, en);
   }
 
+  // 相手の行動を画面の真ん中に短く出す（自動で消える・押すと閉じる・順番に出す。操作は止めない）
+  const noticeQueue = [];
+  let noticeShowing = false;
+
+  function opponentNotice(lines, cards = []) {
+    const text = (Array.isArray(lines) ? lines : [lines]).map(line => String(line ?? '').trim()).filter(Boolean);
+    if (!text.length && !cards.length) return;
+    noticeQueue.push({ lines: text.slice(0, 8), cards: cards.filter(card => card?.img).slice(0, 4) });
+    if (noticeQueue.length > 12) noticeQueue.splice(0, noticeQueue.length - 12);
+    if (!noticeShowing) showNextNotice();
+  }
+
+  function showNextNotice() {
+    const next = noticeQueue.shift();
+    if (!next) {
+      noticeShowing = false;
+      return;
+    }
+    noticeShowing = true;
+    let box = document.getElementById('uf-online-notice');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'uf-online-notice';
+      box.setAttribute('role', 'status');
+      // 画面の真ん中より少し上（手番の表示と重ならないように）
+      box.style.cssText = 'position:fixed;top:32%;left:50%;transform:translate(-50%,-50%);z-index:3400;' +
+        'background:rgba(180,30,30,0.92);border:2px solid #f66;border-radius:8px;padding:12px 26px;color:#fff;' +
+        'max-width:min(90vw,640px);box-sizing:border-box;text-align:center;cursor:pointer;transition:opacity 0.4s;' +
+        'box-shadow:0 4px 16px rgba(0,0,0,0.5);';
+      document.body.appendChild(box);
+    }
+    box.replaceChildren();
+    const opponent = state?.ai?.name ? translate(state.ai.name, langTranslate(state.ai.name)) : translate('相手', 'Opponent');
+    const head = document.createElement('div');
+    head.style.cssText = 'font-size:14px;opacity:0.85;margin-bottom:4px;';
+    head.textContent = '▶ ' + opponent;
+    box.appendChild(head);
+    for (const line of next.lines) {
+      const row = document.createElement('div');
+      row.style.cssText = 'font-size:20px;font-weight:bold;line-height:1.35;text-shadow:0 2px 4px rgba(0,0,0,0.7);';
+      row.textContent = line;
+      box.appendChild(row);
+    }
+    if (next.cards.length) {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:6px;justify-content:center;margin-top:8px;';
+      for (const card of next.cards) {
+        const image = document.createElement('img');
+        image.src = card.img;
+        image.alt = '';
+        image.style.cssText = 'height:min(130px,18vh);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,0.5);';
+        row.appendChild(image);
+      }
+      box.appendChild(row);
+    }
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:11px;opacity:0.7;margin-top:6px;';
+    hint.textContent = translate('押すと閉じます', 'Tap to close');
+    box.appendChild(hint);
+    box.style.display = 'block';
+    box.style.opacity = '1';
+    box.style.pointerEvents = 'auto';
+    let done = false;
+    const close = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      box.onclick = null;
+      box.style.opacity = '0';
+      box.style.pointerEvents = 'none';
+      setTimeout(() => {
+        box.style.display = 'none';
+        showNextNotice();
+      }, 400);
+    };
+    const timer = setTimeout(close, 3000 + 700 * next.lines.length);
+    box.onclick = close;
+  }
+
+  /** 新しく届いた相手の記録（行動・結果のメッセージ）を、真ん中の知らせにする */
+  function noticeNewEvents(previous, previousLength) {
+    const events = UF_REPORT.events || [];
+    if (!Array.isArray(previous) || events.length <= previousLength) return;
+    // 同じ記録の続きか（同じ位置の行が同じ手番・同じ種類）を確かめる
+    const last = previousLength - 1;
+    if (last >= 0 && (!events[last] || events[last].turn !== previous[last]?.turn || events[last].kind !== previous[last]?.kind)) return;
+    const shownByResult = room.noticedSinceSnapshot;
+    const lines = events.slice(previousLength)
+      .filter(entry => entry && entry.side === 'ai' && (entry.kind === 'ai' || entry.kind === 'msg'))
+      .map(entry => String(entry.text || ''))
+      .filter(text => text && !(shownByResult && /^行動: /.test(text)));
+    if (lines.length) opponentNotice(lines.slice(-6));
+  }
+
   function sideKey(key) {
     if (key === 'player' || key === 'ai' || /^(player|ai)[A-Z]/.test(key)) {
       return key.startsWith('player') ? 'ai' + key.slice(6) : 'player' + key.slice(2);
@@ -220,6 +314,7 @@ const UF_ONLINE = (() => {
     if (!result) return;
     const match = room;
     match.lastCombatId = message.id;
+    match.noticedSinceSnapshot = true;
     match.combatPending++;
     status();
     match.combatPresentation = match.combatPresentation.then(async () => {
@@ -234,7 +329,8 @@ const UF_ONLINE = (() => {
         const cards = result.cards.map(({ num }) => num === 0
           ? { img: encPath('upfrontimages/地形カード/AD Back.gif') }
           : TERRAIN_CARDS.find(card => card.num === num));
-        await presentAIAction(`${opponent}: ${result.title}`, cards);
+        // 相手の行動は真ん中に短く出す（自動で消え、操作を止めない）
+        opponentNotice(result.title.split('\n'), cards);
         return;
       }
       if (result.type === 'close-combat') {
@@ -448,7 +544,14 @@ const UF_ONLINE = (() => {
     room.revision = revision;
     room.owner = owner;
     room.lastResponse = null;
+    const previousEvents = UF_REPORT.events;
+    const previousLength = Array.isArray(previousEvents) ? previousEvents.length : 0;
+    const watching = previousOwner === otherSeat(room.seat) && ['play', 'gameover'].includes(state.phase);
     applyDecoded(all);
+    if (watching) {
+      try { noticeNewEvents(previousEvents, previousLength); } catch (error) { console.error('Up Front online notice:', error); }
+    }
+    room.noticedSinceSnapshot = false;
     status();
     if (state.phase === 'gameover') {
       const match = room;
@@ -457,7 +560,7 @@ const UF_ONLINE = (() => {
         if (room === match && state.phase === 'gameover') ufShowGameOver();
       });
     }
-    if (newTurn && state.phase === 'play') void beginLocalTurn();
+    if (newTurn && state.phase === 'play') { window.UF_COMMON_ROOM?.turnStarted?.(); void beginLocalTurn(); }
     else if (enteredPlay) updateTurnBanner();
   }
 
@@ -753,7 +856,7 @@ const UF_ONLINE = (() => {
 
   return {
     mount, submitFormation, canAct, renderCanMutate, syncSoon, phaseAdvanced, requestReaction, cancelSetup,
-    publishCombatResult, publishAction,
+    publishCombatResult, publishAction, opponentNotice,
     get active() { return Boolean(room?.started); },
     get pendingSetup() { return Boolean(room?.config && !room.started); },
     get isApplying() { return isApplying; },

@@ -3,6 +3,8 @@ const UF_ONLINE_LOBBY = (() => {
   'use strict';
 
   const tr = (ja, en) => radioText(ja, en);
+  // 共通ロビーの部屋で使う新しい案内は、イタリア語の画面ではイタリア語で出す
+  const tri = (ja, en, it) => (typeof LANG !== 'undefined' && LANG === 'it' ? it : tr(ja, en));
   const element = (tag, text) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -443,11 +445,28 @@ const UF_ONLINE_LOBBY = (() => {
       setupLabel(tr('時間帯', 'Time of day'), timeOfDay),
     );
     if (sharedRoom) {
+      // 共通ロビーの部屋：募集者は決める、参加者は提案する。どちらも「自軍」を選べる
+      const suggest = sharedRoom.mode === 'suggest';
+      heading.textContent = suggest
+        ? tri('シナリオを提案', 'Suggest a scenario', 'Suggerisci uno scenario')
+        : tri('シナリオと陣営を決める', 'Choose the scenario and sides', 'Scegli lo scenario e i lati');
+      host.querySelector('h3').textContent = suggest
+        ? tri('募集者に提案する内容', 'Your suggestion to the host', 'Il tuo suggerimento a chi ha creato la stanza')
+        : tri('対戦の設定', 'Match settings', 'Impostazioni della partita');
       hostSide.value = sharedRoom.hostSide;
-      hostSide.disabled = true;
-      const start = button(tr('この設定で対戦を準備', 'Prepare match with these settings'), () => {
+      hostSide.disabled = sharedRoom.canChangeSide === false;
+      const initial = sharedRoom.initial;
+      if (initial && Array.from(scenario.options).some(option => option.value === initial.scenarioId)) {
+        scenario.value = initial.scenarioId;
+      }
+      const start = button(suggest
+        ? tri('この内容を提案する', 'Send this suggestion', 'Invia questo suggerimento')
+        : tri('この設定で対戦を準備', 'Prepare match with these settings', 'Prepara la partita con queste impostazioni'), () => {
         const [attacker, defender] = matchup.value.split('-');
-        const config = { scenarioId: scenario.value, attacker, defender, hostSide: hostSide.value, timeOfDay: timeOfDay.value };
+        // config.hostSide はいつも募集者から見た陣営。参加者の画面の「自軍」はその反対
+        const mine = hostSide.value;
+        const config = { scenarioId: scenario.value, attacker, defender, timeOfDay: timeOfDay.value,
+          hostSide: suggest ? (mine === 'attacker' ? 'defender' : 'attacker') : mine };
         submit(() => {
           resolve(config, 'host');
           return sharedRoom.start(config);
@@ -455,17 +474,34 @@ const UF_ONLINE_LOBBY = (() => {
           if (modal.open) modal.close();
         });
       });
-      // 先に決めずに募集し、相手が来てから決めることもできる（上の「シナリオを選ぶ」でいつでも開き直せる）
-      const later = button(tr('相手が来てから決める', 'Decide after an opponent joins'), () => {
+      // 先に決めずに募集し、相手が来てから決めることもできる（部屋の「シナリオを選ぶ」でいつでも開き直せる）
+      const later = button(sharedRoom.waiting && !suggest
+        ? tri('相手が来てから決める', 'Decide after an opponent joins', 'Decidi quando arriva un avversario')
+        : tri('やめる', 'Cancel', 'Annulla'), () => {
         if (modal.open) modal.close();
       });
-      const note = element('p', tr('ここで決めると、ロビーの募集一覧にシナリオと陣営が出ます。',
-        'If you decide now, the lobby list shows the scenario and sides.'));
+      const note = element('p', suggest
+        ? tri('決めるのは募集者です。提案は募集者の画面に出て、募集者がボタン一つで採用できます。',
+          'The host decides. Your suggestion appears on the host’s screen, and the host can accept it with one button.',
+          'Decide chi ha creato la stanza. Il tuo suggerimento appare sul suo schermo e può accettarlo con un pulsante.')
+        : sharedRoom.waiting
+          ? tri('ここで決めると、ロビーの募集一覧にシナリオと陣営が出ます。', 'If you decide now, the lobby list shows the scenario and sides.',
+            'Se decidi ora, l’elenco della lobby mostra lo scenario e i lati.')
+          : tri('「自軍」を変えると、相手と陣営が入れ替わります。', 'Changing “Your side” swaps sides with your opponent.',
+            'Se cambi il tuo lato, scambi i lati con l’avversario.'));
       note.className = 'uf-online-status';
       host.append(hostOptions, note, start, later);
       modal.replaceChildren(header, help, host, status);
       controls = { status };
       updateMatchups();
+      if (initial) {
+        const wanted = initial.attacker + '-' + initial.defender;
+        if (Array.from(matchup.options).some(option => option.value === wanted)) {
+          matchup.value = wanted;
+          updateMatchups();
+        }
+        if (!timeOfDay.disabled && times.includes(initial.timeOfDay)) timeOfDay.value = initial.timeOfDay;
+      }
       return;
     }
     const inviteResult = element('div');

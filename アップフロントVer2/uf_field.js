@@ -243,44 +243,61 @@ function makeMainGroup(side, group, idx) {
     img.alt = card.id;
     img.onerror = () => { c.style.background = '#666'; img.style.display = 'none'; c.textContent = card.id; };
     c.appendChild(img);
+    // カードの目印。日本語画面は従来どおりの位置、ほかの言語は右上に並べて重ならないようにする。
+    const badgeBase = 'font-weight:bold;border-radius:3px;border:1px solid #fff;z-index:5;';
+    const ja = LANG === 'ja';
+    let badgeRow = null;
+    const badge = (jaText, enText, bg, fg, jaPos, tipJa, tipEn, left) => {
+      const m = document.createElement('div');
+      m.textContent = radioText(jaText, enText);
+      m.title = radioText(tipJa, tipEn);
+      if (ja) {
+        m.style.cssText = 'position:absolute;' + jaPos + 'background:' + bg + ';color:' + fg + ';font-size:10px;padding:1px 4px;' + badgeBase;
+        c.appendChild(m);
+        return;
+      }
+      m.style.cssText = 'background:' + bg + ';color:' + fg + ';font-size:8px;line-height:10px;padding:1px 2px;white-space:nowrap;' + badgeBase;
+      if (left) { m.style.position = 'absolute'; m.style.top = '2px'; m.style.left = '2px'; c.appendChild(m); return; }
+      if (!badgeRow) {
+        badgeRow = document.createElement('div');
+        badgeRow.style.cssText = 'position:absolute;top:2px;right:2px;max-width:72px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1px;z-index:5;pointer-events:none;';
+        c.appendChild(badgeRow);
+      }
+      m.style.pointerEvents = 'auto';
+      badgeRow.appendChild(m);
+    };
     // クルー主マーカー
     if (card.num != null && ownerNums.has(card.num)) {
-      const m = document.createElement('div');
-      m.textContent = '主';
-      m.style.cssText = 'position:absolute;top:2px;left:2px;background:#fa6;color:#000;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = 'クルー主';
-      c.appendChild(m);
+      badge('主', 'CREW', '#fa6', '#000', 'top:2px;left:2px;', 'クルー主', 'Crew (weapon owner)', true);
     }
     if (card.num != null && assistantNums.has(card.num)) {
-      const m = document.createElement('div');
-      m.textContent = '副';
-      m.style.cssText = 'position:absolute;top:2px;left:2px;background:#6af;color:#000;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = 'アシスタントクルー (火力使用不可)';
-      c.appendChild(m);
+      badge('副', 'ASST', '#6af', '#000', 'top:2px;left:2px;', 'アシスタントクルー (火力使用不可)', 'Assistant crew (cannot use firepower)', true);
+    }
+    // 故障マーカー (§19) / 破壊マーカー
+    if (card.malfunctioned) {
+      badge('故', 'MALF', '#888', '#fff', 'top:2px;right:2px;', '武器故障', 'Weapon malfunctioned');
+    }
+    if (card.destroyed) {
+      badge('破', 'DEST', '#c33', '#fff', 'top:2px;right:2px;', '武器破壊', 'Weapon destroyed');
     }
     // 侵入マーカー (§20)
     if (card.infiltrating) {
-      const m = document.createElement('div');
-      m.textContent = '侵';
-      m.style.cssText = 'position:absolute;top:2px;right:30px;background:#f44;color:#fff;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = '侵入中';
-      c.appendChild(m);
+      badge('侵', 'INFIL', '#f44', '#fff', 'top:2px;right:30px;', '侵入中', 'Infiltrating');
     }
     // 監視役マーカー (§32.2)
     if (card.prisoners && card.prisoners.length) {
-      const m = document.createElement('div');
-      m.textContent = '捕' + card.prisoners.length;
-      m.style.cssText = 'position:absolute;top:2px;right:52px;background:#795548;color:#fff;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = `監視役（捕虜 ${card.prisoners.length} 人）火力・CCV 半分`;
-      c.appendChild(m);
+      const n = card.prisoners.length;
+      badge('捕' + n, langX('POW') + ' ' + n, '#795548', '#fff', 'top:2px;right:52px;',
+        `監視役（捕虜 ${n} 人）火力・CCV 半分`, langX('Guarding {0} prisoner(s): firepower and CCV halved').replace('{0}', n));
     }
     // 負傷マーカー (§33)
     if (card.wounded && !card.killed && !card.routed) {
       const sus = window.INFANTRY_RULES && !window.INFANTRY_RULES.isWoundActive(card);
       const m = document.createElement('div');
-      m.textContent = sus ? '負(止)' : '負';
+      m.textContent = sus ? radioText('負(止)', 'WND (off)') : radioText('負', 'WND');
       m.style.cssText = 'position:absolute;bottom:2px;left:2px;background:#e65100;color:#fff;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = sus ? '負傷（ヒーローでこのターンは効果なし）' : '負傷: 火力½・移動射撃不可・CCV低下・潜入不可';
+      m.title = sus ? radioText('負傷（ヒーローでこのターンは効果なし）', 'Wounded (no effect this turn thanks to a Hero)')
+        : radioText('負傷: 火力½・移動射撃不可・CCV低下・潜入不可', 'Wounded: firepower ½, no moving fire, lower CCV, cannot infiltrate');
       c.appendChild(m);
     }
     // 狂暴兵マーカー (§20.9) — 大きく強調表示
@@ -288,25 +305,10 @@ function makeMainGroup(side, group, idx) {
       // カード本体に紫の発光枠
       c.style.boxShadow = '0 0 0 3px #f0f, 0 0 12px 4px rgba(255,0,255,0.6)';
       const m = document.createElement('div');
-      m.textContent = '狂暴';
-      m.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#f0f;color:#fff;font-size:18px;font-weight:bold;padding:4px 10px;border-radius:5px;border:2px solid #fff;z-index:10;letter-spacing:2px;text-shadow:0 1px 2px #000;';
-      m.title = '狂暴兵';
-      c.appendChild(m);
-    }
-    // 故障マーカー (§19)
-    if (card.malfunctioned) {
-      const m = document.createElement('div');
-      m.textContent = '故';
-      m.style.cssText = 'position:absolute;top:2px;right:2px;background:#888;color:#fff;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = '武器故障';
-      c.appendChild(m);
-    }
-    // 破壊マーカー
-    if (card.destroyed) {
-      const m = document.createElement('div');
-      m.textContent = '破';
-      m.style.cssText = 'position:absolute;top:2px;right:2px;background:#c33;color:#fff;font-size:10px;font-weight:bold;padding:1px 4px;border-radius:3px;border:1px solid #fff;z-index:5;';
-      m.title = '武器破壊';
+      m.textContent = radioText('狂暴', 'BERSERK');
+      m.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#f0f;color:#fff;font-weight:bold;border-radius:5px;border:2px solid #fff;z-index:10;text-shadow:0 1px 2px #000;white-space:nowrap;'
+        + (ja ? 'font-size:18px;padding:4px 10px;letter-spacing:2px;' : 'font-size:14px;padding:3px 6px;letter-spacing:1px;');
+      m.title = radioText('狂暴兵', 'Berserk');
       c.appendChild(m);
     }
     const secondary = secondaryWeaponOn(card, facKey);
@@ -328,7 +330,7 @@ function makeMainGroup(side, group, idx) {
       const facKey = side === 'player' ? getFactionKey(state.player) : getFactionKey(state.ai);
       demo.src = encPath(getDemoImagePath(facKey));
       demo.style.cssText = 'position:absolute;top:50%;left:2px;transform:translateY(-50%);width:22px;height:22px;border:1px solid #f66;border-radius:2px;background:#000;z-index:6;';
-      demo.title = '爆薬保持';
+      demo.title = radioText('爆薬保持', 'Demolition charge');
       demo.onerror = () => { demo.style.display = 'none'; };
       c.appendChild(demo);
     }
@@ -387,14 +389,14 @@ function makeMainGroup(side, group, idx) {
     if (items.length) {
       const box = document.createElement('div');
       box.className = 'prison-in-group';
-      box.innerHTML = `<div class="pg-title">捕虜 ${items.length}</div>`;
+      box.innerHTML = `<div class="pg-title">${radioText('捕虜', 'Prisoners')} ${items.length}</div>`;
       const row = document.createElement('div'); row.className = 'pg-cards';
       items.forEach(({ p, guard }) => {
         const pd = Rp && Rp.lookupSoldier ? Rp.lookupSoldier(p, enFac) : null;
         const gd = Rp && Rp.lookupSoldier ? Rp.lookupSoldier(guard, myFac) : null;
         const im = document.createElement('img');
         im.src = p.img; im.alt = pd ? pd.name : p.id;
-        im.title = `捕虜: ${pd ? pd.name : p.id}（監視役: ${gd ? gd.name : guard.id}）`;
+        im.title = radioText(`捕虜: ${pd ? pd.name : p.id}（監視役: ${gd ? gd.name : guard.id}）`, `Prisoner: ${pd ? pd.name : p.id} (guard: ${gd ? gd.name : guard.id})`);
         row.appendChild(im);
       });
       box.appendChild(row);
@@ -437,7 +439,7 @@ function buildTerrainStack(group) {
       img.src = encPath('upfrontimages/地形カード/AD Back.gif');
       img.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);width:80px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,0.5);top:' + (i * offset) + 'px;z-index:' + i + ';';
       img.onerror = () => { img.style.display = 'none'; };
-      img.title = '裏向き地形カード（平地扱い）';
+      img.title = radioText('裏向き地形カード（平地扱い）', 'Face-down terrain card (Open Ground)');
       box.appendChild(img);
       return;
     }
@@ -445,8 +447,8 @@ function buildTerrainStack(group) {
     if (card._isTrench) {
       const ph = document.createElement('div');
       ph.style.cssText = 'position:absolute;left:50%;transform:translateX(-50%);width:80px;height:50px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,0.5);top:' + (i * offset) + 'px;z-index:' + i + ';background:#6b4a2b;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;font-size:14px;border:1px solid #4a3018;';
-      ph.textContent = '塹壕 -1';
-      ph.title = '塹壕（防御 -1）';
+      ph.textContent = radioText('塹壕 -1', 'Trench -1');
+      ph.title = radioText('塹壕（防御 -1）', 'Trench (defense -1)');
       box.appendChild(ph);
       return;
     }
