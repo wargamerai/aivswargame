@@ -6,7 +6,10 @@
 <title>聖戦士ダンバイン - オーラバトラー</title>
 <script>
   const isPracticeEntry = new URLSearchParams(window.location.search).get('scenarioId') === 'duel_sho_drumlo';
-  if (!isPracticeEntry) {
+  // 隠し入口（full-6f3c9a82.html）から入ったときは、全部のシナリオを開ける
+  let isFullEntry = false;
+  try { isFullEntry = localStorage.getItem('dunbainFullAccess') === '1'; } catch (e) {}
+  if (!isPracticeEntry && !isFullEntry) {
     document.documentElement.hidden = true;
     window.location.replace('sho-vs-drumlo.html');
   }

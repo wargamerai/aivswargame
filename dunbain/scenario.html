@@ -4,7 +4,12 @@
 <script defer src="../board-zoom.js"></script>
 <script src="../nobrowserback.js"></script>
 <meta charset="UTF-8">
-<meta http-equiv="refresh" content="0; url=sho-vs-drumlo.html">
+<script>
+  // 隠し入口（full-6f3c9a82.html）から入ったときだけ、シナリオ選択を開ける
+  let dunbainFull = false;
+  try { dunbainFull = localStorage.getItem('dunbainFullAccess') === '1'; } catch (e) {}
+  if (!dunbainFull) { document.documentElement.hidden = true; location.replace('sho-vs-drumlo.html'); }
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>聖戦士ダンバイン - シナリオ選択</title>
 <style>
