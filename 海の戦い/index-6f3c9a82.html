@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <title>海の戦い - War at Sea</title>
 <script src="lang_i18n.js"></script>
-<script src="lang.js"></script>
+<script src="lang.js?v=2026.12.15"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="report.js?v=jp-jpeg"></script>
 <script>
@@ -2231,7 +2231,7 @@ async function resolveSurfaceCombat(seaKey, modalAlreadyOpen, oneRound = false){
     const pending = { damage: {}, disabled: new Set(), firedAtBy: { allies: new Set(), axis: new Set() } };
 
     // === 空母の攻撃の宣言（戦闘の始まりに1回。以後この戦闘のあいだ続き、取り消せない）===
-    // 攻撃力のある空母は、攻撃すると宣言すれば、通常の艦と同じ扱い（撃てる・保護なし・即時反撃なし）
+    // 攻撃力のある空母は、攻撃すると宣言すれば、通常の艦と同じ扱い（撃てる・保護なし）。宣言しなければこの戦闘では撃たない
     if(!cvAsked){ await declareCarrierAttacks(seaKey); cvAsked = true; }
     updateConvoyOpen(seaKey);
     startProtectedView(seaKey);
@@ -2445,19 +2445,12 @@ async function declareSurfaceTargets(shooters, enemySide, seaKey, decl, pendDecl
     if(!target) break;
     const before = decl.length;
     addDeclared(decl, ship, target, pendDecl[ship.side]);
-    // CV 即時反撃（攻撃を宣言した空母は通常の艦の扱いなので反撃しない）
-    if(target.type === 'CV' && !target._cvDeclared && target.atk >= 1 && !target.sunk && !target.disabled){
-      highlightShip(target.id, 'firing');
-      setPhaseLabel(`${target.name}(${target.atk}発) 即時反撃: 目標をクリック`);
-      const counterTarget = await waitForSurfaceTarget(ship.side, seaKey, target, pendDecl[target.side]);
-      unhighlightShip(target.id, 'firing');
-      if(counterTarget) addDeclared(decl, target, counterTarget, pendDecl[target.side]);
-    }
+    // 攻撃しないと宣言した空母は、狙われても撃ち返さない（11.6・11.2。Darren Kilfara さんの報告 2026-12-15）
     steps.push({ i, count: decl.length - before });
     i++;
   }
 }
-// 空母の攻撃の宣言。人間側は選ぶ、AI側は保護と即時反撃を残すため自分からは攻撃しない
+// 空母の攻撃の宣言。人間側は選ぶ、AI側は保護を残すため自分からは攻撃しない
 async function declareCarrierAttacks(seaKey){
   const cvs = SHIPS.filter(s => s.location === seaKey && !s.sunk && !s.returnPending && s.type === 'CV' && s.atk >= 1 && !s.disabled);
   for(const cv of cvs){
@@ -4017,9 +4010,13 @@ async function playOneEvent(e, dicePhase = '水上戦闘'){
             const accum = (e.accumDamage !== undefined) ? e.accumDamage : ((tgtShip.damage || 0) + e.dmgTotal);
             tgtSt.innerHTML = `<span style="color:#fa8;font-weight:bold;">損害${accum}/${tgtShip.def}</span>`;
           }
+        } else if(e.hasDisabled){
+          // 損傷なしのドイツ艦の「4」(+1で5)など、即時帰還だけの結果は「外れ」と出さない（2026-12-15）
+          diceEl.insertAdjacentHTML('beforeend', '<span class="result-label disabled">即時帰還</span>');
         } else {
           diceEl.insertAdjacentHTML('beforeend', '<span class="result-label miss">外れ</span>');
         }
+        if(e.dice.some(x => x.undamagedDe)) diceEl.insertAdjacentHTML('beforeend', `<span style="color:#aac;margin-left:6px;font-size:11px;">${wasL('ドイツ艦 出目+1')}</span>`);
         // 5(即時帰還)が出ていれば、損害有無に関わらず目標艦に即時帰還ラベルを表示
         if(e.hasDisabled){
           const tgtSt = document.getElementById(`cs-st-${e.target}`);
@@ -7510,16 +7507,8 @@ async function declareOnlineSurfaceFire(seaKey, alliedShooters, axisShooters, de
     order('allies', alliedShooters, 'axis'), order('axis', axisShooters, 'allies')
   ]);
   async function addAttack({ ship, target:carrier }){
+    // 攻撃しないと宣言した空母は、狙われても撃ち返さない（2026-12-15）
     addDeclared(decl, ship, carrier, pending[ship.side]);
-    if(carrier.type !== 'CV' || carrier._cvDeclared || carrier.atk < 1 || carrier.sunk || carrier.disabled) return;
-    const { normal, convoy, cv } = surfaceTargetPools(ship.side, seaKey);
-    const targets = [...normal, ...convoy];
-    const fired = pending[carrier.side].firedAtBy[carrier.side];
-    if(targets.every(target => fired.has(target.id))) targets.push(...cv);
-    const [response] = await askOnlineTargetPlans('空母の即時反撃の目標を決める', [{
-      side: carrier.side, shooters: [carrier], targets
-    }]);
-    if(response) addDeclared(decl, response.ship, response.target, pending[carrier.side]);
   }
   // 通常射撃は両軍が確定してから、連合軍→枢軸軍の宣言順と空母の即時反撃を再現する。
   for(const attack of assignments.filter(({ ship }) => ship.side === 'allies')) await addAttack(attack);
