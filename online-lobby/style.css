@@ -144,3 +144,13 @@ button:disabled, .resume-link[aria-disabled="true"] { opacity: 0.56; cursor: wai
 @media (max-width: 42rem) {
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+.name-first {
+  margin: 0 0 0.9rem;
+  padding: 0.55rem 0.7rem;
+  border: 2px solid #c0392b;
+  border-radius: 0.35rem;
+  background: #fff4e5;
+  color: #8a2a1d;
+  font-weight: 700;
+}

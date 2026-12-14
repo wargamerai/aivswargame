@@ -140,7 +140,9 @@ function forgetRemovedRooms(saved, roomIds) {
 
 function readName() {
   if (!playerName.value.trim()) {
-    notice(actionMessage, copy('Enter your name first.', '名前を入力してください。'), true);
+    const msg = copy('Enter your name first. Type it in the Name box on the left, then try again.', '先に名前を入れてください。左の「名前」欄に入れてから、もう一度押してください。');
+    notice(actionMessage, msg, true);
+    alert(msg);
     playerName.focus();
     return '';
   }

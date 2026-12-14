@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Online Wargame Lobby</title>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
-  <link rel="stylesheet" href="style.css?v=lobby-languages">
+  <link rel="stylesheet" href="style.css?v=name-first-1">
   <script src="firebase-lobby-mode.js?v=spark-public-v1" data-public-lobby></script>
 </head>
 <body>
@@ -27,6 +27,7 @@
   <main class="wrap layout">
     <section class="registration panel" aria-labelledby="registration-title">
       <h2 id="registration-title" data-ja="対戦を募集">Host a match</h2>
+      <p class="name-first" data-ja="★ まず、ここに名前を入れてください。名前がないと、部屋を作ることも、部屋に参加することもできません。">★ First, enter your name here. Without a name you cannot create a room or join one.</p>
       <form id="create-room">
         <label for="player-name" data-ja="名前">Name</label>
         <input id="player-name" name="playerName" maxlength="24" autocomplete="nickname" required aria-describedby="player-name-help">
@@ -65,6 +66,7 @@
 
       <section class="panel" aria-labelledby="waiting-title">
         <h2 id="waiting-title" data-ja="対戦相手を募集中">Looking for an opponent</h2>
+        <p class="name-first" data-ja="★ 参加するときも、先に左の「名前」欄に名前を入れてください。">★ To join a room, first enter your name in the Name box on the left.</p>
         <ul id="waiting-rooms" class="room-list"></ul>
         <p id="waiting-empty" class="empty" data-ja="確認中…">Checking…</p>
       </section>
@@ -123,7 +125,7 @@
       }
       lobbyIntro.textContent = lobbyCopy('Find an opponent, host a match, or watch a game in progress.', '対戦相手を募集したり、進行中の対戦を観戦したりできます。');
       lobbyTemplate.replaceWith(lobbyTemplate.content);
-      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=lobby-preset-2']) {
+      for (const src of ['online-saves.js?v=firebase-spark', 'lobby.js?v=name-first-1']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;
