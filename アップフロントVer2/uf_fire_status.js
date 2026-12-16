@@ -884,8 +884,10 @@ function cleanupEliminatedGroups() {
     state.groups[side].forEach((grp, index) => {
       if (!grp) return;
       const alive = grp.cards.some(c => R.isAlive(c));
-      if (!alive && grp.cards.length > 0 && !grp.eliminated) {
-        captureEliminatedTerrain(grp, side, index);
+      // §17.82 個人移送で兵が全員いなくなったグループも、地形を捨て札にする（ユーザーの指示 2026-12-17）
+      const emptied = grp.cards.length === 0 && !grp.forming && (grp.terrain || []).length > 0;
+      if (((!alive && grp.cards.length > 0) || emptied) && !grp.eliminated) {
+        if (!emptied) captureEliminatedTerrain(grp, side, index);
         (grp.terrain || []).forEach(tc => { if (tc) pushTerrainToDiscard(tc); });
         grp.terrain = [];
         grp.eliminated = true;

@@ -81,6 +81,12 @@
   cursor: default;
 }
 .uf-online-formation-locked #setup-start { pointer-events: none; }
+#uf-online-attacker-formation { margin: .4rem 0; padding: .4rem .6rem; border: 2px solid #c0392b; border-radius: 6px; background: rgba(0,0,0,.25); }
+.uf-online-attacker-title { font-weight: bold; color: #ffb3a7; margin-bottom: .3rem; }
+.uf-online-attacker-groups { display: flex; flex-wrap: wrap; gap: .6rem; }
+.uf-online-attacker-group { color: #eee; font-size: .85rem; }
+.uf-online-attacker-cards { display: flex; gap: 3px; }
+.uf-online-attacker-card img { height: 90px; display: block; }
 
 .uf-online-guide-link {
   display: inline-block;

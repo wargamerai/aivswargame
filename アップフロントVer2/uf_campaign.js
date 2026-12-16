@@ -1111,7 +1111,10 @@ async function _resolveFireActionInner() {
   if (concealMod) mods.push(`隠蔽${concealMod>=0?'+':''}${concealMod}`);
   if (malfuncMod) mods.push(`故障${malfuncMod>=0?'+':''}${malfuncMod}`);
   if (japanRuleMod) mods.push(`ジャングル ${japanRuleMod>=0?'+':''}${japanRuleMod}`);
-  const title = `射撃 ${srcGroup.name}→${tgtGroup.name} 距離${distance} 基礎射撃力${strength}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}`;
+  // 行動ログに、グループの火力・必要な火力・ヒーローを使った兵を残す（ユーザーの指示 2026-12-17）
+  const heroName = _heroPicked ? (R.lookupSoldier(_heroPicked, srcFacKey)?.name || _heroPicked.id) : '';
+  const title = `射撃 ${srcGroup.name}→${tgtGroup.name} 距離${distance} 基礎射撃力${strength}<br/>グループ火力${fp}（必要${needed}）` +
+    `${_heroPicked ? `<br/>ヒーロー: ${heroName}（火力 +${heroBonus}）` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}`;
   const presented = showFireResultOverlay(title, results, usedFireCards).then(() => {
     cleanupEliminatedGroups();
     renderField('player'); renderField('ai');

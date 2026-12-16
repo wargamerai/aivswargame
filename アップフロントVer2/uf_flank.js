@@ -600,6 +600,7 @@ function receiveTransfers(side, toIdx, choosePosition) {
     }
     destination.cards = formation;
     delete destination.italianSurrender;
+    if (typeof cleanupEliminatedGroups === 'function') cleanupEliminatedGroups();
     return transfers.length;
   };
   if (!choosePosition) {
@@ -631,6 +632,7 @@ function completeFormingGroup(side, idx) {
     destination.cards.push(...arrivals);
   });
   destination.forming = null;
+  if (typeof cleanupEliminatedGroups === 'function') cleanupEliminatedGroups();
 }
 /** §17.84 ピンで移送を打ち切る。設立中にピンが出た場合は全員が戻る。 */
 function updateTransfers() {

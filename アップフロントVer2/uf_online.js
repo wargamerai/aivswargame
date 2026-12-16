@@ -627,9 +627,76 @@ const UF_ONLINE = (() => {
     syncSoon();
   }
 
+  // シナリオ表に「Attacker sets up and moves 1st」とあるシナリオ（ユーザーの指示 2026-12-17）
+  const attackerSetsUpFirst = new Set(['F']);
+  function attackerSeat() { return room.config.hostSide === 'attacker' ? 'host' : 'guest'; }
+  function waitingForAttacker() {
+    return Boolean(room?.config && attackerSetsUpFirst.has(room.config.scenarioId) &&
+      room.seat !== attackerSeat() && !room.formations[attackerSeat()]);
+  }
+
+  function showAttackerFormation(formation) {
+    document.getElementById('uf-online-attacker-formation')?.remove();
+    if (!formation) return;
+    const box = document.createElement('div');
+    box.id = 'uf-online-attacker-formation';
+    const title = document.createElement('div');
+    title.className = 'uf-online-attacker-title';
+    title.textContent = translate('攻撃側の編成', 'Attacker’s setup');
+    box.append(title);
+    const groups = document.createElement('div');
+    groups.className = 'uf-online-attacker-groups';
+    formation.groups.forEach((group, i) => {
+      if (!group.length) return;
+      const grp = document.createElement('div');
+      grp.className = 'uf-online-attacker-group';
+      const head = document.createElement('div');
+      head.textContent = 'GROUP ' + 'ABCD'[i];
+      grp.append(head);
+      const cards = document.createElement('div');
+      cards.className = 'uf-online-attacker-cards';
+      for (const num of group) {
+        const def = getSoldierDef(formation.faction, num);
+        const card = document.createElement('div');
+        card.className = 'uf-online-attacker-card';
+        const img = document.createElement('img');
+        img.src = soldierFrontImage(formation.faction, num, def);
+        img.alt = def?.name || '#' + num;
+        img.title = def?.name || '#' + num;
+        card.append(img);
+        cards.append(card);
+      }
+      grp.append(cards);
+      groups.append(grp);
+    });
+    box.append(groups);
+    (document.getElementById('uf-online-setup-status') || document.getElementById('setup-title')).after(box);
+  }
+
+  function lockFormation(locked) {
+    document.getElementById('setup-screen').classList.toggle('uf-online-formation-locked', locked);
+    if (locked) document.getElementById('setup-start').disabled = true;
+    else renderSetup();
+  }
+
   function showFormation() {
     UF_ONLINE_LOBBY.openFormation(room.config, room.seat);
+    showAttackerFormation(null);
+    if (waitingForAttacker()) {
+      lockFormation(true);
+      updateStatus(translate('攻撃側が先に編成します。攻撃側の編成を待っています。',
+        'The attacker sets up first. Waiting for the attacker’s setup.'));
+      return;
+    }
     updateStatus(translate('自軍を編成してください。', 'Set up your force.'));
+  }
+
+  function attackerFormationArrived(formation) {
+    room.formations[attackerSeat()] = formation;
+    showAttackerFormation(formation);
+    lockFormation(false);
+    updateStatus(translate('攻撃側の編成を見て、自軍を編成してください。',
+      'Look at the attacker’s setup and set up your force.'));
   }
 
   function startAsHost() {
@@ -663,8 +730,12 @@ const UF_ONLINE = (() => {
         case 'formation':
           if (room.seat === 'host' && room.config && !room.started && !room.formations.guest) {
             UF_ONLINE_LOBBY.validateFormation(room.config, 'guest', message.formation);
-            room.formations.guest = message.formation;
+            if (waitingForAttacker()) attackerFormationArrived(message.formation);
+            else room.formations.guest = message.formation;
             startAsHost();
+          } else if (room.seat === 'guest' && room.config && !room.started && waitingForAttacker()) {
+            UF_ONLINE_LOBBY.validateFormation(room.config, 'host', message.formation);
+            attackerFormationArrived(message.formation);
           }
           break;
         case 'snapshot': receiveSnapshot(message); break;
@@ -784,10 +855,12 @@ const UF_ONLINE = (() => {
 
   function submitFormation() {
     if (!room || !room.config || room.started) return false;
-    if (!room.connected || room.formations[room.seat]) return true;
+    if (!room.connected || room.formations[room.seat] || waitingForAttacker()) return true;
     try {
       const formation = UF_ONLINE_LOBBY.collectFormation(room.config, room.seat);
       room.formations[room.seat] = formation;
+      if (room.seat === 'host' && attackerSetsUpFirst.has(room.config.scenarioId) && attackerSeat() === 'host' &&
+          !send('formation', { formation })) throw new Error('Could not submit formation.');
       if (room.seat === 'host') startAsHost();
       else if (!send('formation', { formation })) throw new Error('Could not submit formation.');
       if (!room.started) {
@@ -813,6 +886,7 @@ const UF_ONLINE = (() => {
     leaveRoom();
     const setup = document.getElementById('setup-screen');
     setup.classList.remove('uf-online-formation-locked');
+    showAttackerFormation(null);
     document.getElementById('setup-start').textContent = translate('対局開始', 'Start game');
   }
 

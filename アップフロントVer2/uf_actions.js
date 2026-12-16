@@ -593,7 +593,35 @@ function playerActionGroupsText() {
   return parts.join(' → ');
 }
 
+// 行動ログ: 行動のあいだに選んだものもログに残す（知らせは uf_report_save.js が残す）（ユーザーの指示 2026-12-17）
 async function confirmPlayerAction(asOpenGround = false) {
+  const choices = window.UF_CHOICES;
+  const plainOne = choices?.one, plainMany = choices?.many;
+  const label = (items, index) => String(items?.[index] ?? '').replace(/<[^>]*>/g, '');
+  if (choices) {
+    choices.one = async (title, items, ...rest) => {
+      const answer = await plainOne(title, items, ...rest);
+      if (answer !== null && answer !== undefined) {
+        try { ufReportLog('msg', `${String(title).replace(/<[^>]*>/g, '')} → ${label(items, answer)}`, 'player'); } catch (e) {}
+      }
+      return answer;
+    };
+    choices.many = async (title, items, ...rest) => {
+      const answer = await plainMany(title, items, ...rest);
+      if (Array.isArray(answer)) {
+        try { ufReportLog('msg', `${String(title).replace(/<[^>]*>/g, '')} → ${answer.map(i => label(items, i)).join('、')}`, 'player'); } catch (e) {}
+      }
+      return answer;
+    };
+  }
+  try {
+    return await confirmPlayerActionInner(asOpenGround);
+  } finally {
+    if (choices) { choices.one = plainOne; choices.many = plainMany; }
+  }
+}
+
+async function confirmPlayerActionInner(asOpenGround = false) {
   const btn = document.getElementById('btn-confirm');
   const act = state.selectedAction;
   if (state.radioResolving || (asOpenGround ? act !== 'terrain' : btn.disabled)) return;
@@ -615,7 +643,9 @@ async function confirmPlayerAction(asOpenGround = false) {
       const _b = document.querySelector('.action-btn[data-act="' + act + '"]');
       // 日本語の名前で記録する（相手の画面ではその人の言語で表示される）
       const label = _b ? (typeof langSourceText === 'function' ? langSourceText(_b) : _b.textContent).trim() : act;
-      ufLogPlayerAction(label);
+      // 使ったカードも書く（ユーザーの指示 12/17）
+      const usedCards = [...state.selectedHand].map(i => state.playerHand[i]?.terrain?.type).filter(Boolean);
+      ufLogPlayerAction(label + (usedCards.length ? `（カード: ${usedCards.join('、')}）` : ''));
       // 移動・地形配置はカードを置いたときに、グループ・向き・地形を書き足す（uf_data.js）
       if (act !== 'move' && act !== 'terrain') ufAmendActionLog(playerActionGroupsText());
     } catch (e) {}

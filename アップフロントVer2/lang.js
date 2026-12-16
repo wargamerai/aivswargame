@@ -998,6 +998,8 @@ const LANG_PATTERNS_SRC = [
   ["ヒーローカードで火力が上がる兵士がいません", "No soldier's firepower can be raised by a Hero card"],
   ["ヒーローカードで火力を上げる兵士を番号で選んでください", "Choose the soldier whose firepower the Hero card raises by number"],
   ["射撃 {0}→{1} 距離{2} 基礎射撃力{3}", "Fire {0}→{1} range {2} base Fire Strength {3}"],
+  ["グループ火力{0}（必要{1}）", "Group firepower {0} (needed {1})"],
+  ["ヒーロー: {0}（火力 +{1}）", "Hero: {0} (firepower +{1})"],
   ["移動中のグループは迫撃砲を撃てません（§12.12）", "A moving group cannot fire a Mortar (§12.12)"],
   ["目標が壁: 火力 -1", "Target behind Wall: FP -1"],
   ["目標が煙幕: -1", "Target in Smoke: -1"],

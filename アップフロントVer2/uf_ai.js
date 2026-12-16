@@ -1413,6 +1413,7 @@ async function aiPerformFireInProgress(plan) {
   const isFlankFireNow = !tgt.eliminated && isFlankFire('ai', plan.si, plan.ti);
   // HERO 使用時のボーナス
   let heroBonus = 0;
+  let aiHeroLog = null;
   if (plan.useHero && plan.heroIdx != null && plan.heroIdx >= 0) {
     if (heroCard && heroCard.terrain && heroCard.terrain.type === 'HERO') {
       heroBonus = aiCalcGroupMaxFP(firingGroup, getFactionKey(state.ai), plan.dist, heroCard);
@@ -1422,6 +1423,7 @@ async function aiPerformFireInProgress(plan) {
         { moving: isMovingIgnoringOverlays(src), crewMap: _crewMapAi }, heroCard);
       if (_heroCandsAi.length > 0) {
         const _pickedAi = _heroCandsAi[0].card;
+        aiHeroLog = { name: R.lookupSoldier(_pickedAi, getFactionKey(state.ai))?.name || _pickedAi.id, gain: _heroCandsAi[0].gain };
         _pickedAi._heroEnhanced = _pickedAi._heroEnhanced ? 2 : 1;
       }
       // HERO カードを手札から除去して捨て札へ
@@ -1540,7 +1542,8 @@ async function aiPerformFireInProgress(plan) {
   if (window.CC_ACTION) window.CC_ACTION.clearInfiltration(src, 'fire'); // §20.531 射撃に参加した侵入兵は侵入状態を失う
 
   const varies = results.some(result => result.finalFP !== baseFP);
-  const title = `AI射撃 ${src.name}→${tgt.name} 距離${plan.dist} 基礎射撃力${rawBaseStrength}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
+  const title = `AI射撃 ${src.name}→${tgt.name} 距離${plan.dist} 基礎射撃力${rawBaseStrength}<br/>グループ火力${plan.fp}（必要${_planNeed}）` +
+    `${aiHeroLog ? `<br/>ヒーロー: ${aiHeroLog.name}（火力 +${aiHeroLog.gain}）` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
   await showFireResultOverlay(title, results, fireCards);
   cleanupEliminatedGroups();
   renderField('player'); renderField('ai');
