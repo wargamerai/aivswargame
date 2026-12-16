@@ -627,12 +627,30 @@ const UF_ONLINE = (() => {
     syncSoon();
   }
 
-  // シナリオ表に「Attacker sets up and moves 1st」とあるシナリオ（ユーザーの指示 2026-12-17）
-  const attackerSetsUpFirst = new Set(['F']);
-  function attackerSeat() { return room.config.hostSide === 'attacker' ? 'host' : 'guest'; }
+  // シナリオ表の「〜 sets up and moves 1st」のとおり、先に編成する側（ユーザーの指示 2026-12-17）
+  //   A・B・M は RNC で決め、R は特別ルールなので、ここでは同時に編成する
+  const setsUpFirst = {
+    C: 'attacker', D: 'attacker', E: 'attacker', F: 'attacker', H: 'attacker', K: 'attacker', L: 'attacker',
+    O: 'attacker', Q: 'attacker', S: 'attacker', T: 'attacker', U: 'attacker', V: 'attacker', W: 'attacker',
+    G: 'defender', P: 'defender', X: 'defender', I: 'ger', N: 'axis',
+  };
+  const axisFactions = ['ger', 'ita', 'jpn', 'fin'];
+  function firstSeat() {
+    const who = room?.config && setsUpFirst[room.config.scenarioId];
+    if (!who) return null;
+    const attackerSeatName = room.config.hostSide === 'attacker' ? 'host' : 'guest';
+    const defenderSeatName = attackerSeatName === 'host' ? 'guest' : 'host';
+    if (who === 'attacker') return attackerSeatName;
+    if (who === 'defender') return defenderSeatName;
+    const isFirst = faction => who === 'ger' ? faction === 'ger' : axisFactions.includes(faction);
+    if (isFirst(room.config.attacker) && !isFirst(room.config.defender)) return attackerSeatName;
+    if (isFirst(room.config.defender) && !isFirst(room.config.attacker)) return defenderSeatName;
+    return null;
+  }
+  function attackerSeat() { return firstSeat(); }
   function waitingForAttacker() {
-    return Boolean(room?.config && attackerSetsUpFirst.has(room.config.scenarioId) &&
-      room.seat !== attackerSeat() && !room.formations[attackerSeat()]);
+    const first = firstSeat();
+    return Boolean(first && room.seat !== first && !room.formations[first]);
   }
 
   function showAttackerFormation(formation) {
@@ -642,7 +660,7 @@ const UF_ONLINE = (() => {
     box.id = 'uf-online-attacker-formation';
     const title = document.createElement('div');
     title.className = 'uf-online-attacker-title';
-    title.textContent = translate('攻撃側の編成', 'Attacker’s setup');
+    title.textContent = translate('相手の編成', 'Opponent’s setup');
     box.append(title);
     const groups = document.createElement('div');
     groups.className = 'uf-online-attacker-groups';
@@ -684,8 +702,8 @@ const UF_ONLINE = (() => {
     showAttackerFormation(null);
     if (waitingForAttacker()) {
       lockFormation(true);
-      updateStatus(translate('攻撃側が先に編成します。攻撃側の編成を待っています。',
-        'The attacker sets up first. Waiting for the attacker’s setup.'));
+      updateStatus(translate('相手が先に編成します。相手の編成を待っています。',
+        'Your opponent sets up first. Waiting for their setup.'));
       return;
     }
     updateStatus(translate('自軍を編成してください。', 'Set up your force.'));
@@ -695,8 +713,8 @@ const UF_ONLINE = (() => {
     room.formations[attackerSeat()] = formation;
     showAttackerFormation(formation);
     lockFormation(false);
-    updateStatus(translate('攻撃側の編成を見て、自軍を編成してください。',
-      'Look at the attacker’s setup and set up your force.'));
+    updateStatus(translate('相手の編成を見て、自軍を編成してください。',
+      'Look at your opponent’s setup and set up your force.'));
   }
 
   function startAsHost() {
@@ -859,7 +877,7 @@ const UF_ONLINE = (() => {
     try {
       const formation = UF_ONLINE_LOBBY.collectFormation(room.config, room.seat);
       room.formations[room.seat] = formation;
-      if (room.seat === 'host' && attackerSetsUpFirst.has(room.config.scenarioId) && attackerSeat() === 'host' &&
+      if (room.seat === 'host' && attackerSeat() === 'host' &&
           !send('formation', { formation })) throw new Error('Could not submit formation.');
       if (room.seat === 'host') startAsHost();
       else if (!send('formation', { formation })) throw new Error('Could not submit formation.');
