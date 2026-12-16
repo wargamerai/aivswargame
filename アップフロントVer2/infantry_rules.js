@@ -1112,7 +1112,7 @@
     relativeRange, relativeRangeBetweenGroups, canRetreat, isBlocked,
 
     // firepower
-    calcGroupFirepower, calcTerrainMod, getTerrainModBreakdown,
+    calcGroupFirepower, calcTerrainMod, getTerrainModBreakdown, rangeIndex,
 
     // gully
     isInGully, canFireAtGully, gullyFireAllowed, gullyMoveCount, canPlaceTerrainOnGully,

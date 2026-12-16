@@ -325,6 +325,7 @@ function openSetupScreen(factionKey, customScenario = null, secondSegment = fals
   document.getElementById('setup-scenario-note').hidden =
     !(scenario.defenderInitialBuildings && playerRole === 'defender');
   renderSetup();
+  window.ufPrebuildAiFirst?.();
 }
 
 function setupIsNight(scenario) {

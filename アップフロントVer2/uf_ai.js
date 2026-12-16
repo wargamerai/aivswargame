@@ -1081,6 +1081,24 @@ function heroGainForSoldier(group, card, factionKey, distance, opts) {
   return Math.max(0, after - before);
 }
 
+/** §10.45 ヒーローを使う兵の、素の火力・倍にした後の火力・機関銃の（）の火力（ユーザーの指示 2026-12-17） */
+function heroDetail(group, card, factionKey, distance, opts, gain) {
+  const R = window.INFANTRY_RULES;
+  const all = R.calcGroupFirepower(group, factionKey, distance, opts || {});
+  const prevNo = card._noFire; card._noFire = true;
+  const without = R.calcGroupFirepower(group, factionKey, distance, opts || {});
+  card._noFire = prevNo;
+  const base = all - without;
+  const def = R.lookupSoldier(card, factionKey);
+  const rd = def?.rangeData?.[R.rangeIndex ? R.rangeIndex(distance) : -1];
+  const bracket = def && def.weaponCat.indexOf('機関銃') >= 0 && rd && !rd.na && rd.noCrew != null ? rd.noCrew : null;
+  return { name: def?.name || card.id, base, after: base + gain, bracket };
+}
+function heroDetailText(d) {
+  return radioText(`${d.name} 火力 ${d.base} → ${d.after}`, `${d.name} firepower ${d.base} → ${d.after}`) +
+    (d.bracket != null ? radioText(`（機関銃は（）の ${d.bracket} を倍）`, ` (MG: bracketed ${d.bracket} doubled)`) : '');
+}
+
 /** §10.45 ヒーローで火力が上がる兵士の候補 [{card, gain}]（増加の大きい順） */
 function heroCandidates(group, factionKey, distance, opts, heroCard) {
   const R = window.INFANTRY_RULES;
@@ -1423,7 +1441,8 @@ async function aiPerformFireInProgress(plan) {
         { moving: isMovingIgnoringOverlays(src), crewMap: _crewMapAi }, heroCard);
       if (_heroCandsAi.length > 0) {
         const _pickedAi = _heroCandsAi[0].card;
-        aiHeroLog = { name: R.lookupSoldier(_pickedAi, getFactionKey(state.ai))?.name || _pickedAi.id, gain: _heroCandsAi[0].gain };
+        aiHeroLog = heroDetail(firingGroup, _pickedAi, getFactionKey(state.ai), plan.dist,
+          { moving: isMovingIgnoringOverlays(src), crewMap: _crewMapAi }, _heroCandsAi[0].gain);
         _pickedAi._heroEnhanced = _pickedAi._heroEnhanced ? 2 : 1;
       }
       // HERO カードを手札から除去して捨て札へ
@@ -1543,7 +1562,7 @@ async function aiPerformFireInProgress(plan) {
 
   const varies = results.some(result => result.finalFP !== baseFP);
   const title = `AI射撃 ${src.name}→${tgt.name} 距離${plan.dist} 基礎射撃力${rawBaseStrength}<br/>グループ火力${plan.fp}（必要${_planNeed}）` +
-    `${aiHeroLog ? `<br/>ヒーロー: ${aiHeroLog.name}（火力 +${aiHeroLog.gain}）` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
+    `${aiHeroLog ? `<br/>${radioText('ヒーロー', 'Hero')}: ${heroDetailText(aiHeroLog)}` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}<br/>→ 最終火力${baseFP}${varies ? '<br/>兵士ごとの修正は判定結果に表示' : ''}`;
   await showFireResultOverlay(title, results, fireCards);
   cleanupEliminatedGroups();
   renderField('player'); renderField('ai');

@@ -882,12 +882,16 @@ async function _resolveFireActionInner() {
     if (cands.length === 1) {
       _heroPicked = cands[0].card;
     } else {
-      const list = cands.map(x => {
-        const d = R.lookupSoldier(x.card, srcFacKey);
-        return `${d ? d.name : x.card.id} ${radioText(`（火力 +${x.gain}）`, `(firepower +${x.gain})`)}`;
-      });
-      const ans = await UF_CHOICES.one(radioText('ヒーローで火力を上げる兵士を選んでください。',
-        'Choose a soldier for the Hero firepower bonus.'), list);
+      // 一覧に素の火力、下に合計火力。選ぶと合計が変わる（ユーザーの指示 2026-12-17）
+      const details = cands.map(x => heroDetail(firingGroup, x.card, srcFacKey, distance, fireOpts, x.gain));
+      const list = details.map(d => radioText(`${d.name}　火力 ${d.base}`, `${d.name}  firepower ${d.base}`) +
+        (d.bracket != null ? radioText(`（機関銃：ヒーローは（）の ${d.bracket} を倍）`, ` (MG: Hero doubles bracketed ${d.bracket})`) : ''));
+      const totalText = i => i == null
+        ? radioText(`合計火力 ${fp}（必要 ${needed}）`, `Group firepower ${fp} (needed ${needed})`)
+        : radioText(`合計火力 ${fp} → ${fp + cands[i].gain}（必要 ${needed}）　${details[i].name} 火力 ${details[i].base} → ${details[i].after}`,
+          `Group firepower ${fp} → ${fp + cands[i].gain} (needed ${needed})  ${details[i].name} ${details[i].base} → ${details[i].after}`);
+      const ans = await UF_CHOICES.oneWithTotal(radioText('ヒーローで火力を上げる兵士を選んでください。',
+        'Choose a soldier for the Hero firepower bonus.'), list, totalText);
       if (ans === null) return;
       _heroPicked = cands[ans].card;
     }
@@ -1112,9 +1116,9 @@ async function _resolveFireActionInner() {
   if (malfuncMod) mods.push(`故障${malfuncMod>=0?'+':''}${malfuncMod}`);
   if (japanRuleMod) mods.push(`ジャングル ${japanRuleMod>=0?'+':''}${japanRuleMod}`);
   // 行動ログに、グループの火力・必要な火力・ヒーローを使った兵を残す（ユーザーの指示 2026-12-17）
-  const heroName = _heroPicked ? (R.lookupSoldier(_heroPicked, srcFacKey)?.name || _heroPicked.id) : '';
+  const heroText = _heroPicked ? heroDetailText(heroDetail(firingGroup, _heroPicked, srcFacKey, distance, fireOpts, 0)) : '';
   const title = `射撃 ${srcGroup.name}→${tgtGroup.name} 距離${distance} 基礎射撃力${strength}<br/>グループ火力${fp}（必要${needed}）` +
-    `${_heroPicked ? `<br/>ヒーロー: ${heroName}（火力 +${heroBonus}）` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}`;
+    `${_heroPicked ? `<br/>${radioText('ヒーロー', 'Hero')}: ${heroText}` : ''}<br/>修正項目:<br/>${mods.length ? mods.join('<br/>') : 'なし'}`;
   const presented = showFireResultOverlay(title, results, usedFireCards).then(() => {
     cleanupEliminatedGroups();
     renderField('player'); renderField('ai');

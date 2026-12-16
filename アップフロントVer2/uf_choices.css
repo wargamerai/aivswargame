@@ -31,3 +31,7 @@
 .uf-choice-footer { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
 .uf-choice-dialog button:disabled { opacity: .5; cursor: default; }
 .uf-choice-order { margin-left: auto; color: #f2cf8a; }
+
+.uf-choice-footer:has(.uf-choice-total) { flex-wrap: wrap; }
+.uf-choice-total { flex-basis: 100%; margin: 0 0 .5rem; font-weight: bold; text-align: left; color: #f1c40f; }
+.uf-choice-dialog .uf-choice-picked { outline: 3px solid #f1c40f; background: #5a4a10; }

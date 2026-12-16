@@ -611,15 +611,18 @@ function startGameWithSetup(onlineOpponent = null) {
       alert('この設定で対戦できる組み合わせがありません。');
       return false;
     }
+  } else if (setupState.aiPrebuilt && others.includes(setupState.aiPrebuilt.aiKey)) {
+    aiKey = setupState.aiPrebuilt.aiKey; // AI が先に編成した（ufPrebuildAiFirst）
   } else {
     aiKey = others.includes(setupState.aiFactionOverride)
       ? setupState.aiFactionOverride : others[Math.floor(Math.random() * others.length)];
   }
+  const aiPre = !onlineOpponent && setupState.aiPrebuilt?.aiKey === aiKey ? setupState.aiPrebuilt : null;
   const aiRole = setupState.role === 'attacker' ? 'defender' : (setupState.role === 'defender' ? 'attacker' : undefined);
   const aiRoster = window.SCENARIO_HELPERS?.getSoldierNumbers(scenario, aiKey, aiRole) || [];
   const aiEquipmentRoster = aiRole === 'defender' && scenario?.dyoPillboxRoster
     ? aiRoster.filter(num => !scenario.dyoPillboxRoster.includes(num)) : aiRoster;
-  const aiEquipment = onlineOpponent ? new Map(onlineOpponent.equipment)
+  const aiEquipment = onlineOpponent ? new Map(onlineOpponent.equipment) : aiPre ? aiPre.equipment
     : planSetupEquipment(aiEquipmentRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
   const formationError = partisanStartingForcesError(scenario, playerFaction, setupState.groups.flat()) ||
     partisanStartingForcesError(scenario, aiKey, aiRoster);
@@ -717,7 +720,7 @@ function startGameWithSetup(onlineOpponent = null) {
   state.aiStyle = null; // 性格はなくした（2026-11-08 ユーザーの指示。チャートの AI に入れ替えたため）
 
   // AI は賢い編成 (リーダー分散 + クルー指定)
-  state.groups.ai = onlineOpponent ? UF_ONLINE_LOBBY.buildGroups(onlineOpponent)
+  state.groups.ai = onlineOpponent ? UF_ONLINE_LOBBY.buildGroups(onlineOpponent) : aiPre ? aiPre.groups
     : (window.SCENARIO_HELPERS && scenario)
       ? window.SCENARIO_HELPERS.buildAIGroupsSmart(scenario, aiKey, aiRole, state.aiStyle, new Set(aiEquipment.values()))
       : [];
@@ -1232,3 +1235,69 @@ function makeCard(faction, num) {
   };
 }
 
+
+// AI戦: シナリオ表の「〜 sets up and moves 1st」で AI の側が先なら、AI が先に編成し、その編成を見せてから人が編成する
+//   （ユーザーの指示 2026-12-17）。A・B・M は RNC、R は特別ルールなので、今までどおり。
+const UF_SETS_UP_FIRST = {
+  C: 'attacker', D: 'attacker', E: 'attacker', F: 'attacker', H: 'attacker', K: 'attacker', L: 'attacker',
+  O: 'attacker', Q: 'attacker', S: 'attacker', T: 'attacker', U: 'attacker', V: 'attacker', W: 'attacker',
+  G: 'defender', P: 'defender', X: 'defender', I: 'ger', N: 'axis',
+};
+function ufPrebuildAiFirst() {
+  setupState.aiPrebuilt = null;
+  document.getElementById('uf-ai-first-formation')?.remove();
+  const scenario = setupState.scenario;
+  if (!scenario || window.UF_ONLINE?.pendingSetup || setupState.secondSegment || setupState.fromCampaign ||
+      scenario.challenge || scenario.dyo || state.isCampaign) return;
+  const who = UF_SETS_UP_FIRST[scenario.id];
+  if (!who) return;
+  const playerFaction = setupState.faction;
+  const others = Object.keys(FACTIONS).filter(k => k !== playerFaction &&
+    (!FACTIONS[k].editorOnly || scenario?.factions?.[k]) &&
+    (!scenario?.onlyFactions || scenario.onlyFactions.includes(k)));
+  if (!others.length) return;
+  const aiKey = others.includes(setupState.aiFactionOverride)
+    ? setupState.aiFactionOverride : others[Math.floor(Math.random() * others.length)];
+  const aiRole = setupState.role === 'attacker' ? 'defender' : (setupState.role === 'defender' ? 'attacker' : undefined);
+  const axis = ['ger', 'ita', 'jpn', 'fin'];
+  const aiFirst = who === 'attacker' ? aiRole === 'attacker' : who === 'defender' ? aiRole === 'defender'
+    : who === 'ger' ? aiKey === 'ger' && playerFaction !== 'ger'
+    : axis.includes(aiKey) && !axis.includes(playerFaction);
+  if (!aiFirst || !window.SCENARIO_HELPERS?.buildAIGroupsSmart) return;
+  const roster = window.SCENARIO_HELPERS.getSoldierNumbers(scenario, aiKey, aiRole) || [];
+  const equipmentRoster = aiRole === 'defender' && scenario?.dyoPillboxRoster
+    ? roster.filter(num => !scenario.dyoPillboxRoster.includes(num)) : roster;
+  const equipment = planSetupEquipment(equipmentRoster, aiKey, scenario?.secondaryEquipment?.[aiKey]);
+  const groups = window.SCENARIO_HELPERS.buildAIGroupsSmart(scenario, aiKey, aiRole, null, new Set(equipment.values()));
+  setupState.aiPrebuilt = { aiKey, equipment, groups };
+  const box = document.createElement('div');
+  box.id = 'uf-ai-first-formation';
+  box.style.cssText = 'margin:.4rem 0;padding:.4rem .6rem;border:2px solid #c0392b;border-radius:6px;background:rgba(0,0,0,.25)';
+  const title = document.createElement('div');
+  title.style.cssText = 'font-weight:bold;color:#ffb3a7;margin-bottom:.3rem';
+  title.textContent = radioText('相手の編成（相手が先に編成しました）', 'Opponent’s setup (they set up first)');
+  box.append(title);
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;flex-wrap:wrap;gap:.6rem';
+  groups.forEach((group, i) => {
+    if (!group?.cards?.length) return;
+    const g = document.createElement('div');
+    g.style.cssText = 'color:#eee;font-size:.85rem';
+    g.append('GROUP ' + (group.name || 'ABCD'[i]));
+    const cards = document.createElement('div');
+    cards.style.cssText = 'display:flex;gap:3px';
+    for (const card of group.cards) {
+      const def = getSoldierDef(aiKey, card.num);
+      const img = document.createElement('img');
+      img.src = soldierFrontImage(aiKey, card.num, def);
+      img.style.cssText = 'height:90px;display:block';
+      img.alt = img.title = def?.name || '#' + card.num;
+      cards.append(img);
+    }
+    g.append(cards);
+    row.append(g);
+  });
+  box.append(row);
+  document.getElementById('setup-title').after(box);
+}
+window.ufPrebuildAiFirst = ufPrebuildAiFirst;

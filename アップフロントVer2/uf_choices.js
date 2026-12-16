@@ -107,5 +107,31 @@ window.UF_CHOICES = (() => {
     }, cancelLabel);
   }
 
-  return { one, many, get active() { return pending !== null; }, cancel: () => pending?.(null) };
+  /** 1つ選ぶ。下に、選んだものに応じて変わる文（合計など）を出し、決定で確定する */
+  function oneWithTotal(title, items, totalText, cancelLabel = radioText('キャンセル', 'Cancel')) {
+    return show(title, (options, footer, finish) => {
+      let picked = null;
+      const total = document.createElement('div');
+      total.className = 'uf-choice-total';
+      const confirm = button(radioText('決定', 'Confirm'));
+      const buttons = items.map((item, index) => {
+        const choice = button('');
+        content(choice, item);
+        choice.addEventListener('click', () => { picked = index; refresh(); });
+        options.append(choice);
+        return choice;
+      });
+      const refresh = () => {
+        buttons.forEach((b, i) => b.classList.toggle('uf-choice-picked', i === picked));
+        total.textContent = totalText(picked);
+        confirm.disabled = picked == null;
+      };
+      confirm.addEventListener('click', () => finish(picked));
+      footer.prepend(confirm);
+      footer.prepend(total);
+      refresh();
+    }, cancelLabel);
+  }
+
+  return { one, many, oneWithTotal, get active() { return pending !== null; }, cancel: () => pending?.(null) };
 })();
