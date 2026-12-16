@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>サン・ナゼール強襲 Raid on St Nazaire</title>
+<link rel="stylesheet" href="style.css">
+<style>
+/* 言語の切り替え（日本語 / English） */
+#top .langsw { display: inline-flex; gap: 0; }
+#top .langsw button { padding: 2px 8px; }
+#top .langsw button[aria-pressed="true"] { background: #ffd400; color: #000; font-weight: bold; }
+body.lang-en { font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", sans-serif; }
+</style>
+<script src="lang.js"></script>
+</head>
+<body>
+<div id="top">
+  <b>サン・ナゼール強襲</b>
+  <span id="turn"></span><span id="phase"></span><span id="vp"></span><span id="flot"></span>
+  <button type="button" id="togglepieces" aria-controls="map" aria-pressed="false">駒を隠す</button>
+  <button type="button" id="toggledest" aria-controls="map" aria-pressed="false">移動先を隠す</button>
+  <button type="button" id="exportstate">状況を書き出す</button>
+  <button type="button" id="resultmode" aria-pressed="false" title="結果の画面の「詳しく」（さいころの目や計算）を、いつも開いておくか、閉じておくかを切り替えます">詳しく：閉じる</button>
+  <span class="langsw no-lang"><button type="button" data-lang="ja" aria-pressed="true">日本語</button><button type="button" data-lang="en" aria-pressed="false">English</button></span>
+  <span class="zoom"><button id="zout">－</button><button id="zin">＋</button></span>
+</div>
+<div id="main">
+  <div id="mapwrap"><div id="map"><img id="mapimg" src="img/map.jpg" alt="地図"></div></div>
+  <div id="side">
+    <div id="boatinfo" hidden></div>
+    <div id="actionresult" hidden></div>
+    <div id="illumination" hidden></div>
+    <div id="prompt"></div>
+    <div id="log"></div>
+    <h3 class="listhead">コマンド部隊</h3>
+    <table id="cmdlist"></table>
+    <details id="boatlist"><summary>艇の一覧</summary><table id="gamelog"></table></details>
+  </div>
+</div>
+<div id="magnify" hidden></div>
+<div id="title">
+  <div class="box">
+    <h1>サン・ナゼール強襲</h1>
+    <p>1942年3月28日、イギリス軍コマンド部隊がフランスのサン・ナゼール港を襲撃した作戦を再現する一人用ゲームです。70勝利点以上で勝利です（史実は53勝利点）。</p>
+    <label>爆撃なし：<select id="opt-bomblevel">
+      <option value="0">なし（ふつう）</option>
+      <option value="1">1：シナリオ16.1「爆撃なし」（ルールどおり）</option>
+      <option value="2">2：さらに有利 2【独自・ルールにはない】</option>
+      <option value="3">3：さらに有利 3【独自・ルールにはない】</option>
+      <option value="4">4：さらに有利 4【独自・ルールにはない】</option>
+      <option value="5">5：さらに有利 5【独自・ルールにはない】</option>
+    </select></label><br>
+    <label><input type="checkbox" id="opt-autoland" checked> 上陸まで自動で進める（コマンド部隊を乗せた艇の移動と上陸）</label><br>
+    <label><input type="checkbox" id="opt-quickger"> 簡易判定（ドイツ軍の艇への攻撃・砲と探照灯の復旧と照射・ドイツ軍の出現と移動は、フェイズごとにまとめて1回で表示）</label>
+    <div id="plan"></div>
+    <p><button id="startbtn">ゲームを始める</button></p>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="land.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

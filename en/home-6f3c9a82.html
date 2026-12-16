@@ -273,17 +273,11 @@
     <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
     <div class="news" style="margin:0 0 16px;">
         <h2>Today's Updates</h2>
-        <h3 id="updates-20261215">December 15 — War at Sea and Up Front online</h3>
+        <h3 id="updates-20261216">December 16 — Raid on St Nazaire</h3>
         <ul>
-            <li><strong>War at Sea: carriers that decline to attack</strong>. A carrier that chose not to attack could still fire back when it was targeted. Under rule 11.6 its protection comes from not firing, so it now stays silent for the whole combat (online too). Thanks to the player who reported it.</li>
-            <li><strong>War at Sea: no more false "Miss"</strong>. An undamaged German ship rolling a 4 (+1 = 5) disables its target, but the result said "Miss". It now says "Disabled (returns to port)", with a note "German ship +1 to roll".</li>
-            <li><strong>Up Front lobby: decide sides and scenario in the room</strong>. You no longer pick a side when you create an Up Front room. Inside the room both players can swap sides; the host chooses the scenario and the guest can suggest one. The room says clearly who decides.</li>
-            <li><strong>Lobby: enter your name first</strong>. A clear note now says you need a name to create or join a room.</li>
-            <li><strong>Up Front online: easier to follow</strong>. The opponent's actions (rally, entrench, terrain, movement and more) appear briefly in the middle of the screen; the log names the group each card was played on; a soft chime plays when your turn starts.</li>
-            <li><strong>Up Front online: see the attack before you conceal</strong>. When you are fired on, the Concealment prompt shows the attack strength and modifiers, or the To Hit number for gun shots.</li>
-            <li><strong>Up Front in English</strong>. Card markers now read MALF, DEST, CREW, ASST, INFIL, POW and BERSERK instead of kanji.</li>
-            <li><strong>Room chat</strong>. Long messages no longer get stuck, the chat recovers by itself after a network hiccup, and translations are better (Italian ↔ Japanese goes through English; the original is always shown).</li>
-            <li><strong>Up Front AI</strong>. An outgunned defending group may now shift sideways to an empty neighbouring position, away from the strongest enemy fire.</li>
+            <li><strong>Raid on St Nazaire — now playable</strong>. The solitaire game of the British Commando raid on St Nazaire (28 March 1942) is open. The gameplay video has been replaced by the game itself.</li>
+            <li><strong>No Bombing levels</strong>. The Scenario 16.1 "No Bombing" checkbox is now a level selector. Level 1 is Scenario 16.1 as written in the rules. Levels 2–5 are my own house rules, not in the rules: each level makes the harbour defences weaker and German reinforcements fewer, for players who find the game too hard. The log shows which level you are playing.</li>
+            <li><strong>English screens</strong>. Some results (withdrawals, rescues, forced landings, demolition attacks) still showed Japanese words. They are now fully in English.</li>
         </ul>
     </div>
 
@@ -394,9 +388,10 @@
                 setInterval(() => refresh().catch(() => {}), 60000);
             } catch (e) { box.hidden = true; }
         </script>
-        <!-- サン・ナゼール強襲の動画と予告（2026-12-10） -->
-        <video class="teaser-video" src="../ライドオンナゼール/マイムービー%206.mp4" controls muted playsinline preload="metadata" aria-label="Raid on St Nazaire gameplay video"></video>
-        <div class="theater-btn soon" aria-disabled="true">Raid on St Nazaire<span>Coming soon</span></div>
+        <a href="../ライドオンナゼール/RaidOnStNazaire/index.html?lang=en" class="theater-btn" target="_blank" rel="noopener">
+            Raid on St Nazaire
+            <span>Solitaire · Lead the British Commando raid on St Nazaire, 28 March 1942</span>
+        </a>
         <a href="../postcard-games/gulf-war-en-6f3c9a82.html" class="theater-btn has-language-flags" target="_blank" rel="noopener">
             Gulf Wars
             <span>An easy-to-learn card game · You against four AI opponents</span>
@@ -554,6 +549,18 @@
 
     <div class="news" style="margin-top:20px;">
         <h2>News &amp; Updates</h2>
+        <h3 id="updates-20261215">December 15 — War at Sea and Up Front online</h3>
+        <ul>
+            <li><strong>War at Sea: carriers that decline to attack</strong>. A carrier that chose not to attack could still fire back when it was targeted. Under rule 11.6 its protection comes from not firing, so it now stays silent for the whole combat (online too). Thanks to the player who reported it.</li>
+            <li><strong>War at Sea: no more false "Miss"</strong>. An undamaged German ship rolling a 4 (+1 = 5) disables its target, but the result said "Miss". It now says "Disabled (returns to port)", with a note "German ship +1 to roll".</li>
+            <li><strong>Up Front lobby: decide sides and scenario in the room</strong>. You no longer pick a side when you create an Up Front room. Inside the room both players can swap sides; the host chooses the scenario and the guest can suggest one. The room says clearly who decides.</li>
+            <li><strong>Lobby: enter your name first</strong>. A clear note now says you need a name to create or join a room.</li>
+            <li><strong>Up Front online: easier to follow</strong>. The opponent's actions (rally, entrench, terrain, movement and more) appear briefly in the middle of the screen; the log names the group each card was played on; a soft chime plays when your turn starts.</li>
+            <li><strong>Up Front online: see the attack before you conceal</strong>. When you are fired on, the Concealment prompt shows the attack strength and modifiers, or the To Hit number for gun shots.</li>
+            <li><strong>Up Front in English</strong>. Card markers now read MALF, DEST, CREW, ASST, INFIL, POW and BERSERK instead of kanji.</li>
+            <li><strong>Room chat</strong>. Long messages no longer get stuck, the chat recovers by itself after a network hiccup, and translations are better (Italian ↔ Japanese goes through English; the original is always shown).</li>
+            <li><strong>Up Front AI</strong>. An outgunned defending group may now shift sideways to an empty neighbouring position, away from the strongest enemy fire.</li>
+        </ul>
         <h3 id="war-at-sea-20261214">December 14 — War at Sea</h3>
         <ul>
             <li><strong>Clearer ship selection</strong>. A player asked how to select ships to move them. Ships can only be selected in your own movement phase (Allies: phase 2, Axis: phase 3) and, online, only on your turn — but the game never said so. Now a note above the ship list tells you what to do, or why the ships can't be selected right now (not your movement phase, your opponent's turn, an opponent's ship, a ship that failed to sortie or has already moved). Clicking a ship you can't select shows the reason.</li>
