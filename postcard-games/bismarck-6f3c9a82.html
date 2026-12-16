@@ -48,122 +48,122 @@ const assets={"map": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAM
 
 <script>const localeStorageKey="bismarck-lang";
 'use strict';
-const languages={ja:'日本語',en:'English',fr:'Français',de:'Deutsch',it:'Italiano',es:'Español',zh:'简体中文',ko:'한국어',ru:'Русский'};
+const languages={ja:'日本語',en:'English',fr:'Français',de:'Deutsch',it:'Italiano',es:'Español',zh:'简体中文',ru:'Русский'};
 const localeRows={}
 for(const row of `
-germanStyle|ドイツAI|German AI|IA allemande|Deutsche KI|IA tedesca|IA alemana|德国 AI|독일 AI|Немецкий ИИ
-aggressive|攻勢|Aggressive|Offensive|Offensiv|Offensiva|Ofensiva|进攻型|공격형|Наступательная
-cautious|慎重|Cautious|Prudente|Vorsichtig|Prudente|Prudente|谨慎型|신중형|Осторожная
-title|シュペー号追撃戦|Pursuit of the Graf Spee|La poursuite du Graf Spee|Jagd auf die Graf Spee|La caccia alla Graf Spee|La persecución del Graf Spee|追击施佩伯爵号|그라프 슈페 추격전|Погоня за «Графом Шпее»
-language|言語|Language|Langue|Sprache|Lingua|Idioma|语言|언어|Язык
-roles|イギリス：人間 ／ ドイツ：AI|Britain: player / Germany: AI|Royaume-Uni : joueur / Allemagne : IA|Briten: Spieler / Deutschland: KI|Regno Unito: giocatore / Germania: IA|Reino Unido: jugador / Alemania: IA|英国：玩家 ／ 德国：AI|영국: 플레이어 / 독일: AI|Британия: игрок / Германия: ИИ
-rules|ルール|Rules|Règles|Regeln|Regole|Reglas|规则|규칙|Правила
-restart|やり直す|Restart|Recommencer|Neu starten|Ricomincia|Reiniciar|重新开始|다시 시작|Начать заново
-restartAsk|今の対局を終了して、新しく始めますか？|End this game and start a new one?|Abandonner cette partie et en lancer une nouvelle ?|Laufende Partie beenden und eine neue beginnen?|Terminare la partita e iniziarne una nuova?|¿Terminar esta partida y empezar otra?|结束当前对局并开始新对局？|현재 대국을 종료하고 새로 시작할까요?|Завершить текущую игру и начать новую?
-points|ドイツ得点|German score|Score allemand|Deutsche Punkte|Punti tedeschi|Puntos alemanes|德国得分|독일 점수|Очки Германии
-fleet|イギリス艦隊|British fleet|Flotte britannique|Britische Flotte|Flotta britannica|Flota británica|英国舰队|영국 함대|Британский флот
-log|行動記録|Action log|Journal de bord|Spielprotokoll|Registro di bordo|Registro de acciones|行动记录|행동 기록|Журнал действий
-credit|原作：中黒 靖 ／ 盤面・駒：提供された国際通信社のハガキ版|Designed by Yasushi Nakaguro. Map and counters from the supplied Kokusai-Tsushin postcard edition.|Jeu de Yasushi Nakaguro. Carte et pions de l’édition carte postale Kokusai-Tsushin fournie.|Spiel von Yasushi Nakaguro. Karte und Spielsteine aus der bereitgestellten Postkartenausgabe von Kokusai-Tsushin.|Gioco di Yasushi Nakaguro. Mappa e pedine dall’edizione in cartolina Kokusai-Tsushin fornita.|Diseño de Yasushi Nakaguro. Mapa y fichas de la edición postal de Kokusai-Tsushin facilitada.|原作：中黑靖。地图与棋子取自提供的国际通信社明信片版。|원작: 나카구로 야스시. 지도와 말은 제공된 국제통신사 엽서판을 사용했습니다.|Автор — Ясуси Накагуро. Карта и фишки из предоставленного открыточного издания Kokusai-Tsushin.
-close|閉じる|Close|Fermer|Schließen|Chiudi|Cerrar|关闭|닫기|Закрыть
-turn|第 {0} ターン|Turn {0}|Tour {0}|Runde {0}|Turno {0}|Turno {0}|第 {0} 回合|제 {0} 턴|Ход {0}
-britain|イギリス海軍の移動|British movement|Mouvement britannique|Britische Bewegung|Movimento britannico|Movimiento británico|英国海军移动|영국 해군 이동|Движение британского флота
-search|空母で索敵|Carrier search|Recherche aérienne|Trägersuche|Ricognizione aerea|Búsqueda aérea|航母搜索|항공모함 수색|Поиск с авианосцев
-combat|戦闘|Combat|Combat|Gefecht|Combattimento|Combate|战斗|전투|Бой
-result|ターン結果|Turn results|Bilan du tour|Rundenergebnis|Esito del turno|Resultado del turno|回合结果|턴 결과|Итоги хода
-end|対局終了|Game over|Partie terminée|Spielende|Partita conclusa|Fin de la partida|对局结束|대국 종료|Конец игры
-gWin|ドイツ海軍の勝利|German victory|Victoire allemande|Deutscher Sieg|Vittoria tedesca|Victoria alemana|德国海军获胜|독일 해군 승리|Победа Германии
-bWin|イギリス海軍の勝利|British victory|Victoire britannique|Britischer Sieg|Vittoria britannica|Victoria británica|英国海军获胜|영국 해군 승리|Победа Британии
-gReason|ドイツ軍は勝利に必要な15点に到達しました。|Germany reached the 15 points needed to win.|L’Allemagne atteint les 15 points nécessaires pour gagner.|Deutschland erreicht die nötigen 15 Punkte.|La Germania raggiunge i 15 punti necessari per vincere.|Alemania alcanza los 15 puntos necesarios para ganar.|德国达到获胜所需的15分。|독일이 승리에 필요한 15점을 얻었습니다.|Германия набрала необходимые для победы 15 очков.
-bReason|ドイツ軍は勝利に必要な15点に届きませんでした。|Germany fell short of the 15 points needed to win.|L’Allemagne n’atteint pas les 15 points nécessaires pour gagner.|Deutschland verfehlt die nötigen 15 Punkte.|La Germania non raggiunge i 15 punti necessari per vincere.|Alemania no alcanza los 15 puntos necesarios para ganar.|德国未达到获胜所需的15分。|독일이 승리에 필요한 15점을 얻지 못했습니다.|Германия не набрала необходимых для победы 15 очков.
-showReport|航路レポートを見る|View voyage report|Voir le rapport de navigation|Routenbericht ansehen|Mostra il rapporto di navigazione|Ver informe de navegación|查看航线报告|항로 보고서 보기|Открыть отчёт о маршруте
-saveReport|レポートをHTMLで保存|Save report as HTML|Enregistrer le rapport en HTML|Bericht als HTML speichern|Salva il rapporto in HTML|Guardar informe en HTML|将报告保存为 HTML|보고서를 HTML로 저장|Сохранить отчёт в HTML
-map|地図を確認|View map|Voir la carte|Karte ansehen|Mostra la mappa|Ver el mapa|查看地图|지도 보기|Посмотреть карту
-backMap|地図に戻る|Return to map|Revenir à la carte|Zurück zur Karte|Torna alla mappa|Volver al mapa|返回地图|지도로 돌아가기|На карту
-new|新しい対局|New game|Nouvelle partie|Neue Partie|Nuova partita|Nueva partida|新对局|새 대국|Новая игра
-finishMove|移動を終える|End movement|Terminer les déplacements|Bewegung beenden|Termina il movimento|Terminar el movimiento|结束移动|이동 종료|Завершить движение
-cancel|選択を解除|Clear selection|Annuler la sélection|Auswahl aufheben|Deseleziona|Cancelar selección|取消选择|선택 해제|Снять выделение
-undo|移動を1手戻す|Undo last move|Annuler le dernier déplacement|Letzte Bewegung rückgängig|Annulla l’ultimo movimento|Deshacer el último movimiento|撤销上一步移动|직전 이동 취소|Отменить последнее перемещение
-extra|1点を渡し追加移動（D6）|Give Germany 1 VP for extra moves (D6)|Céder 1 PV pour des déplacements en plus (D6)|1 SP für zusätzliche Bewegungen abgeben (W6)|Cedi 1 PV per movimenti extra (D6)|Ceder 1 PV por movimientos extra (D6)|给德国1分以额外移动（D6）|독일에 1점 주고 추가 이동(D6)|Отдать Германии 1 очко за доп. перемещения (D6)
-extraUsed|追加移動を取得済み|Extra moves granted|Déplacements supplémentaires accordés|Zusatzbewegungen erhalten|Movimenti extra ottenuti|Movimientos extra concedidos|已获得额外移动|추가 이동 획득 완료|Дополнительные перемещения получены
-extraLog|英国がドイツに1点を与え、移動可能数 +{0}|Britain gives Germany 1 VP and gains {0} moves|Le Royaume-Uni cède 1 PV et gagne {0} déplacements|Briten geben Deutschland 1 SP und erhalten {0} Bewegungen|Il Regno Unito cede 1 PV e ottiene {0} movimenti|Reino Unido cede 1 PV y gana {0} movimientos|英国给德国1分，可额外移动 {0} 艘|영국이 독일에 1점을 주고 {0}척을 더 이동할 수 있습니다|Британия отдаёт Германии 1 очко и получает {0} доп. перемещений
-finishSearch|索敵を終える|End search|Terminer la recherche|Suche beenden|Termina la ricognizione|Terminar la búsqueda|结束搜索|수색 종료|Завершить поиск
-finishSortie|出撃指定を終える|Finish assigning air strikes|Valider les attaques aériennes|Luftangriffe bestätigen|Conferma gli attacchi aerei|Confirmar los ataques aéreos|完成出击指定|출격 지정 완료|Завершить назначение авиаударов
-airNext|航空攻撃へ|Proceed to air attack|Passer à l’attaque aérienne|Zum Luftangriff|Passa all’attacco aereo|Pasar al ataque aéreo|进入空袭|항공 공격으로|К авиаудару
-battleNext|戦闘へ|Proceed to combat|Passer au combat|Zum Gefecht|Passa al combattimento|Pasar al combate|进入战斗|전투로|К бою
-next|次のターン|Next turn|Tour suivant|Nächste Runde|Turno successivo|Turno siguiente|下一回合|다음 턴|Следующий ход
-DUMMY|ダミー|Decoy|Leurre|Attrappe|Diversivo|Señuelo|诱饵|더미|Ложная цель
-CA|巡洋艦|Cruiser|Croiseur|Kreuzer|Incrociatore|Crucero|巡洋舰|순양함|Крейсер
-CV|空母|Carrier|Porte-avions|Flugzeugträger|Portaerei|Portaaviones|航母|항공모함|Авианосец
-BB|戦艦|Battleship|Cuirassé|Schlachtschiff|Corazzata|Acorazado|战列舰|전함|Линкор
-SPEE|シュペー号|Graf Spee|Graf Spee|Graf Spee|Graf Spee|Graf Spee|施佩伯爵号|그라프 슈페|«Граф Шпее»
-supply|補給艦|Supply ship|Ravitailleur|Versorgungsschiff|Nave rifornitrice|Buque de suministro|补给舰|보급함|Судно снабжения
-ATL|大西洋|Atlantic|Atlantique|Atlantik|Atlantico|Atlántico|大西洋|대서양|Атлантика
-IND|インド洋|Indian Ocean|Océan Indien|Indischer Ozean|Oceano Indiano|Océano Índico|印度洋|인도양|Индийский океан
-supplyUsed|補給艦を使用|Used a supply ship|Ravitailleur utilisé|Versorgungsschiff eingesetzt|Usata una nave rifornitrice|Buque de suministro utilizado|使用了补给舰|보급함 사용|Использовано судно снабжения
-prevContact|前ターンの発見地点|Last turn’s contact|Contact du tour précédent|Kontakt der letzten Runde|Contatto del turno precedente|Contacto del turno anterior|上一回合发现位置|이전 턴 발견 지점|Контакт прошлого хода
-surface|水上艦で発見|Surface contact|Contact de surface|Überwasserkontakt|Contatto di superficie|Contacto de superficie|水面舰发现|수상함 발견|Контакт с кораблями
-airContact|空母で発見|Air contact|Contact aérien|Luftkontakt|Contatto aereo|Contacto aéreo|航母发现|항모 발견|Контакт с авиацией
-track|追尾|Shadowing|Filature|Verfolgung|Pedinamento|Seguimiento|跟踪|추적|Слежение
-raid|通商破壊|Commerce raid|Attaque du commerce|Handelskrieg|Incursione al traffico mercantile|Ataque al tráfico mercante|破交袭击|통상 파괴|Атака торговых судов
-damage|損傷|Damaged|Endommagé|Beschädigt|Danneggiato|Dañado|受损|손상|Повреждён
-unscratched|無傷|Undamaged|Intact|Unbeschädigt|Intatto|Intacto|未受损|무손상|Без повреждений
-sunk|撃沈|Sunk|Coulé|Versenkt|Affondato|Hundido|击沉|격침|Потоплен
-sunkSpee|シュペー号撃沈|Graf Spee sunk|Le Graf Spee est coulé|Graf Spee versenkt|Graf Spee affondato|Graf Spee hundido|施佩伯爵号被击沉|그라프 슈페 격침|«Граф Шпее» потоплен
-exit|シュペー号が{0}へ脱出|Graf Spee escaped to the {0}|Le Graf Spee s’échappe vers : {0}|Graf Spee entkommt in den {0}|La Graf Spee fugge verso: {0}|El Graf Spee escapa al {0}|施佩伯爵号逃往{0}|그라프 슈페가 {0}(으)로 탈출|«Граф Шпее» ушёл в район: {0}
-scuttle|モンテビデオで自沈|Scuttled at Montevideo|Sabordé à Montevideo|Vor Montevideo selbstversenkt|Autoaffondamento a Montevideo|Autohundido en Montevideo|在蒙得维的亚自沉|몬테비데오에서 자침|Затоплен в Монтевидео
-gFleet|ドイツ海軍|German Navy|Marine allemande|Deutsche Marine|Marina tedesca|Armada alemana|德国海军|독일 해군|Германский флот
-extraLeft|残り {0} 隻|{0} moves left|Déplacements restants : {0}|Verbleibende Bewegungen: {0}|Movimenti rimasti: {0}|Movimientos restantes: {0}|还可移动 {0} 艘|이동 가능 {0}척|Перемещений осталось: {0}
-searchLeft|索敵可能 {0} 隻|{0} carriers can search|Porte-avions disponibles : {0}|Träger für Suche verfügbar: {0}|Portaerei per ricognizione: {0}|Portaaviones para buscar: {0}|可搜索 {0} 艘|수색 가능 {0}척|Авианосцев для поиска: {0}
-sortieLeft|出撃可能 {0} 隻|{0} carriers can join|Porte-avions pouvant attaquer : {0}|Verfügbare Träger: {0}|Portaerei disponibili: {0}|Portaaviones que pueden atacar: {0}|可出击 {0} 艘|출격 가능 {0}척|Авианосцев для удара: {0}
-searchTip|空母1隻につき、隣接する1マスを索敵できます。|Each carrier can search one adjacent hex.|Chaque porte-avions peut fouiller un hexagone adjacent.|Jeder Träger kann ein benachbartes Hexfeld absuchen.|Ogni portaerei può perlustrare un esagono adiacente.|Cada portaaviones puede buscar en un hexágono adyacente.|每艘航母可搜索一个相邻六角格。|항모마다 인접한 한 칸을 수색할 수 있습니다.|Каждый авианосец может проверить одну соседнюю клетку.
-moveTip|駒を選び、地図上の移動先を選んでください。増援は順番に、どちらかの海域から進入できます。|Select a ship, then a highlighted destination. Reinforcements enter in order from either ocean.|Choisissez un navire puis une destination. Les renforts entrent dans l’ordre, depuis l’un ou l’autre océan.|Wähle ein Schiff und ein markiertes Ziel. Verstärkungen kommen der Reihe nach über einen der beiden Ozeane.|Scegli una nave e una destinazione evidenziata. I rinforzi entrano in ordine da uno dei due oceani.|Elige un buque y un destino resaltado. Los refuerzos entran por orden desde cualquiera de los dos océanos.|选择舰船，再点高亮目标格。增援按顺序从任一大洋进入。|함선을 선택한 뒤 강조된 목적지를 누르세요. 증원은 두 해역 중 한 곳에서 순서대로 들어옵니다.|Выберите корабль, затем подсвеченную клетку. Подкрепления входят по очереди из любого океана.
-trackedTip|巡洋艦がシュペー号を追尾中。|A cruiser is shadowing the Graf Spee.|Un croiseur suit le Graf Spee.|Ein Kreuzer verfolgt die Graf Spee.|Un incrociatore segue la Graf Spee.|Un crucero sigue al Graf Spee.|巡洋舰正在跟踪施佩伯爵号。|순양함이 그라프 슈페를 추적 중입니다.|Крейсер следит за «Графом Шпее».
-clickHex|水色の海域をクリック|Click a highlighted sea hex|Cliquez sur un hexagone en surbrillance|Klicke auf ein hellblaues Hexfeld|Clicca su un esagono evidenziato|Haz clic en un hexágono resaltado|点击浅蓝色海域|하늘색 해역을 클릭하세요|Щёлкните по подсвеченной морской клетке
-pickCarrier|空母を選択|Select a carrier|Sélectionnez un porte-avions|Wähle einen Flugzeugträger|Seleziona una portaerei|Selecciona un portaaviones|选择航母|항공모함 선택|Выберите авианосец
-joinAt|未出撃の空母で {0} をクリックすると、航空攻撃に加わります。|Select an unused carrier and click {0} to join the air attack.|Choisissez un porte-avions disponible et cliquez sur {0} pour attaquer.|Wähle einen freien Träger und klicke auf {0}, um am Luftangriff teilzunehmen.|Scegli una portaerei disponibile e clicca su {0} per attaccare.|Elige un portaaviones disponible y pulsa {0} para atacar.|选择尚未出击的航母并点击 {0} 以参加空袭。|미출격 항모를 선택한 뒤 {0}을 누르면 공격에 참여합니다.|Выберите свободный авианосец и щёлкните {0}, чтобы присоединиться к авиаудару.
-located|{0} で発見|Located at {0}|Repéré en {0}|In {0} entdeckt|Individuato in {0}|Localizado en {0}|在 {0} 发现|{0}에서 발견|Обнаружен в {0}
-noContact|敵影なし|No contact|Aucun contact|Kein Kontakt|Nessun contatto|Sin contacto|未发现敌舰|적함 미발견|Цель не обнаружена
-airCount|航空攻撃に参加する空母：{0}|Carriers in air attack: {0}|Porte-avions engagés : {0}|Träger am Luftangriff: {0}|Portaerei all’attacco: {0}|Portaaviones en el ataque: {0}|参加空袭的航母：{0}|항공 공격 참가 항모: {0}척|Авианосцев в атаке: {0}
-air|航空攻撃|Air attack|Attaque aérienne|Luftangriff|Attacco aereo|Ataque aéreo|空袭|항공 공격|Авиаудар
-gun|砲撃|Gunfire|Tir naval|Geschützfeuer|Fuoco navale|Fuego naval|炮击|포격|Артиллерия
-noCounter|反撃なし|No return fire|Pas de riposte|Kein Gegenfeuer|Nessuna risposta|Sin fuego de respuesta|无反击|반격 없음|Без ответного огня
-noAttack|攻撃なし|No attack|Pas d’attaque|Kein Angriff|Nessun attacco|Sin ataque|无攻击|공격 없음|Без атаки
-airRules|空母1隻につきダイス3個で攻撃します。シュペー号の反撃はありません。|Each carrier rolls three dice. The Graf Spee cannot return fire.|Chaque porte-avions lance trois dés. Le Graf Spee ne peut pas riposter.|Jeder Träger würfelt dreimal. Die Graf Spee kann nicht zurückschießen.|Ogni portaerei tira tre dadi. La Graf Spee non può rispondere al fuoco.|Cada portaaviones lanza tres dados. El Graf Spee no puede responder al fuego.|每艘航母掷三颗骰子。施佩伯爵号无法反击。|항모당 주사위 3개를 굴립니다. 그라프 슈페는 반격할 수 없습니다.|Каждый авианосец бросает три кубика. «Граф Шпее» не может ответить огнём.
-confirmCombat|両軍の参加艦を確認し、ダイスを振ってください。|Check the ships involved, then roll the dice.|Vérifiez les navires engagés, puis lancez les dés.|Prüfe die beteiligten Schiffe und würfle dann.|Controlla le navi coinvolte e poi tira i dadi.|Revisa los buques implicados y tira los dados.|确认参战舰只后掷骰。|참가 함선을 확인한 뒤 주사위를 굴리세요.|Проверьте участвующие корабли и бросьте кубики.
-roll|ダイスを振る|Roll dice|Lancer les dés|Würfeln|Tira i dadi|Tirar los dados|掷骰|주사위 굴리기|Бросить кубики
-rollAir|航空攻撃のダイスを振る|Roll air attack dice|Lancer les dés de l’attaque aérienne|Für den Luftangriff würfeln|Tira i dadi dell’attacco aereo|Tirar los dados del ataque aéreo|为空袭掷骰|항공 공격 주사위 굴리기|Бросить кубики авиаудара
-rolling|ダイスを振っています…|Rolling dice…|Lancer en cours…|Würfel rollen…|Lancio dei dadi…|Tirando los dados…|正在掷骰…|주사위를 굴리는 중…|Бросаем кубики…
-hits|{0} 命中|Hits: {0}|Touches : {0}|Treffer: {0}|Colpi a segno: {0}|Impactos: {0}|命中 {0} 次|{0}회 명중|Попаданий: {0}
-hitOn|{0}+ で命中|Hits on {0}+|Touche sur {0}+|Treffer ab {0}|Colpisce con {0}+|Impacta con {0}+|掷出 {0}+ 命中|{0}+이면 명중|Попадание при {0}+
-dice|ダイス {0} 個|Dice: {0}|Dés : {0}|Würfel: {0}|Dadi: {0}|Dados: {0}|骰子 {0} 颗|주사위 {0}개|Кубиков: {0}
-resultTip|今回の結果を確認し、次のターンに進みます。|Review the results, then advance to the next turn.|Consultez le bilan, puis passez au tour suivant.|Prüfe die Ergebnisse und gehe zur nächsten Runde.|Controlla il risultato e passa al turno successivo.|Revisa el resultado y pasa al siguiente turno.|查看结果后进入下一回合。|결과를 확인하고 다음 턴으로 진행하세요.|Проверьте итоги и переходите к следующему ходу.
-inspect|ドイツ軍を確認|Inspect German positions|Voir les positions allemandes|Deutsche Positionen zeigen|Mostra le posizioni tedesche|Ver posiciones alemanas|查看德军位置|독일군 위치 보기|Показать позиции Германии
-on|オン|On|Oui|An|Sì|Sí|开启|켜기|Вкл.
-off|オフ|Off|Non|Aus|No|No|关闭|끄기|Выкл.
-nextShip|次の増援|Next reinforcement|Prochain renfort|Nächste Verstärkung|Prossimo rinforzo|Próximo refuerzo|下一支增援|다음 증원|Следующее подкрепление
-reserve|増援待ち|In reserve|En réserve|In Reserve|In riserva|En reserva|增援待命|증원 대기|В резерве
-readySearch|索敵可|Can search|Recherche possible|Suchbereit|Ricognizione pronta|Puede buscar|可搜索|수색 가능|Готов к поиску
-readySortie|出撃可|Can attack|Attaque possible|Angriffsbereit|Attacco pronto|Puede atacar|可出击|출격 가능|Готов к удару
-searched|索敵済み|Searched|Recherche effectuée|Suche erfolgt|Ricognizione conclusa|Ya buscó|已搜索|수색 완료|Поиск выполнен
-joined|攻撃参加|Attacking|En attaque|Greift an|In attacco|Atacando|参加攻击|공격 참가|Атакует
-contact|接触中|In contact|En contact|In Kontakt|In contatto|En contacto|接触中|접촉 중|В контакте
-outOfRange|範囲外|Out of range|Hors de portée|Außer Reichweite|Fuori portata|Fuera de alcance|超出范围|범위 밖|Вне дальности
-voyage|シュペー号の航路|Voyage of the Graf Spee|Parcours du Graf Spee|Route der Graf Spee|Rotta della Graf Spee|Ruta del Graf Spee|施佩伯爵号航线|그라프 슈페 항로|Маршрут «Графа Шпее»
-voyageLegend|矢印は航行方向。数字は到着したターンです。|Arrows show sailing direction. Numbers mark the turn of arrival.|Les flèches indiquent le sens de la navigation. Les nombres indiquent le tour d’arrivée.|Pfeile zeigen die Fahrtrichtung. Die Zahlen geben die Ankunftsrunde an.|Le frecce indicano la direzione. I numeri indicano il turno di arrivo.|Las flechas indican el rumbo. Los números muestran el turno de llegada.|箭头表示航行方向，数字表示抵达回合。|화살표는 항해 방향이고 숫자는 도착한 턴입니다.|Стрелки показывают направление, числа — ход прибытия.
-start|開始|Start|Départ|Start|Partenza|Salida|起点|출발|Старт
-escaped|脱出|Escaped|Échappé|Entkommen|Fuggita|Escapó|脱逃|탈출|Ушёл
-stayed|停留|Stayed|Sur place|Verblieben|Fermo|Sin moverse|停留|정지|Остался на месте
-rollValue|出目 {0}|Roll: {0}|Jet : {0}|Wurf: {0}|Tiro: {0}|Tirada: {0}|骰点 {0}|주사위 {0}|Бросок: {0}
-diceHeader|出目|Roll|Jet|Wurf|Tiro|Tirada|骰点|주사위|Бросок
-convoy|輸送船を捕捉|Convoy intercepted|Convoi intercepté|Konvoi abgefangen|Convoglio intercettato|Convoy interceptado|截获运输船队|수송선단 포착|Конвой перехвачен
-noBattle|戦闘なし|No combat|Aucun combat|Kein Gefecht|Nessun combattimento|Sin combate|无战斗|전투 없음|Боя не было
-discardDummy|ダミーを除去|Decoy removed|Leurre retiré|Attrappe entfernt|Diversivo rimosso|Se retira el señuelo|移除诱饵|더미 제거|Ложная цель убрана
-withdraw|大西洋へ退避|Withdraws to the Atlantic|Se replie dans l’Atlantique|Zieht sich in den Atlantik zurück|Si ritira nell’Atlantico|Se retira al Atlántico|撤往大西洋|대서양으로 퇴피|Отходит в Атлантику
-damageSpeed|シュペー号損傷：移動力1|Graf Spee damaged: speed reduced to 1|Graf Spee endommagé : vitesse réduite à 1|Graf Spee beschädigt: Geschwindigkeit 1|Graf Spee danneggiata: velocità ridotta a 1|Graf Spee dañado: velocidad reducida a 1|施佩伯爵号受损，移动力降至1|그라프 슈페 손상: 이동력 1|«Граф Шпее» повреждён: скорость снижена до 1
-tracking|巡洋艦が追尾を継続|Cruiser continues shadowing|Le croiseur poursuit la filature|Der Kreuzer bleibt auf Verfolgung|L’incrociatore continua a seguire|El crucero mantiene el seguimiento|巡洋舰继续跟踪|순양함 추적 계속|Крейсер продолжает слежение
-vp|{0} 点|{0} VP|{0} PV|{0} SP|{0} PV|{0} PV|{0} 分|{0}점|Очки: {0}
-finalScore|ドイツ軍の最終得点|Final German score|Score allemand final|Deutsche Endpunktzahl|Punteggio finale tedesco|Puntuación final alemana|德国最终得分|독일 최종 점수|Итоговый счёт Германии
-guide|艦を選び、光ったマスをクリックします。毎ターン最大3隻を動かせます。空母1隻につき隣接1マスを索敵します。発見後は、隣にいる未出撃の空母も攻撃できます。シュペー号の移動・砲撃目標・通商破壊はAIが担当します。|Select a ship and click a highlighted hex. Britain can move three ships per turn. Each carrier may search one adjacent hex. After contact, unused carriers adjacent to the contact may join the air attack. The AI moves the Graf Spee, chooses its targets and conducts commerce raids.|Choisissez un navire et un hexagone éclairé. Le Royaume-Uni peut déplacer trois navires par tour. Chaque porte-avions peut fouiller un hexagone adjacent. Après le contact, ceux qui sont à portée et encore disponibles peuvent participer à l’attaque. L’IA déplace le Graf Spee et choisit ses cibles.|Wähle ein Schiff und ein markiertes Hexfeld. Die Briten können pro Runde drei Schiffe bewegen. Jeder Träger kann ein Nachbarfeld absuchen. Nach Kontakt können freie Träger auf Nachbarfeldern am Angriff teilnehmen. Die KI bewegt die Graf Spee und wählt ihre Ziele.|Scegli una nave e un esagono evidenziato. I britannici possono muovere tre navi per turno. Ogni portaerei può perlustrare un esagono adiacente. Dopo il contatto le portaerei adiacenti ancora libere possono attaccare. L’IA muove la Graf Spee e ne sceglie i bersagli.|Elige un buque y un hexágono resaltado. Reino Unido puede mover tres buques por turno. Cada portaaviones busca en un hexágono adyacente. Tras el contacto, los portaaviones adyacentes que sigan disponibles pueden atacar. La IA mueve el Graf Spee y elige sus objetivos.|选择舰船后点击高亮格。英国每回合可移动三艘舰船。每艘航母可搜索一个相邻格。发现目标后，邻近且未出击的航母也可参加攻击。AI负责施佩伯爵号的航行、选定炮击目标及破交袭击。|함선을 선택해 강조된 칸을 누르세요. 영국은 턴마다 최대 3척을 이동할 수 있습니다. 항모마다 인접한 한 칸을 수색합니다. 발견 후에는 인접한 미출격 항모도 공격할 수 있습니다. 그라프 슈페의 이동과 표적 선택, 통상 파괴는 AI가 맡습니다.|Выберите корабль и подсвеченную клетку. Британия может перемещать три корабля за ход. Каждый авианосец проверяет одну соседнюю клетку. После обнаружения соседние свободные авианосцы могут атаковать. ИИ перемещает «Граф Шпее», выбирает цели и атакует торговые суда.
+germanStyle|ドイツAI|German AI|IA allemande|Deutsche KI|IA tedesca|IA alemana|德国 AI|Немецкий ИИ
+aggressive|攻勢|Aggressive|Offensive|Offensiv|Offensiva|Ofensiva|进攻型|Наступательная
+cautious|慎重|Cautious|Prudente|Vorsichtig|Prudente|Prudente|谨慎型|Осторожная
+title|シュペー号追撃戦|Pursuit of the Graf Spee|La poursuite du Graf Spee|Jagd auf die Graf Spee|La caccia alla Graf Spee|La persecución del Graf Spee|追击施佩伯爵号|Погоня за «Графом Шпее»
+language|言語|Language|Langue|Sprache|Lingua|Idioma|语言|Язык
+roles|イギリス：人間 ／ ドイツ：AI|Britain: player / Germany: AI|Royaume-Uni : joueur / Allemagne : IA|Briten: Spieler / Deutschland: KI|Regno Unito: giocatore / Germania: IA|Reino Unido: jugador / Alemania: IA|英国：玩家 ／ 德国：AI|Британия: игрок / Германия: ИИ
+rules|ルール|Rules|Règles|Regeln|Regole|Reglas|规则|Правила
+restart|やり直す|Restart|Recommencer|Neu starten|Ricomincia|Reiniciar|重新开始|Начать заново
+restartAsk|今の対局を終了して、新しく始めますか？|End this game and start a new one?|Abandonner cette partie et en lancer une nouvelle ?|Laufende Partie beenden und eine neue beginnen?|Terminare la partita e iniziarne una nuova?|¿Terminar esta partida y empezar otra?|结束当前对局并开始新对局？|Завершить текущую игру и начать новую?
+points|ドイツ得点|German score|Score allemand|Deutsche Punkte|Punti tedeschi|Puntos alemanes|德国得分|Очки Германии
+fleet|イギリス艦隊|British fleet|Flotte britannique|Britische Flotte|Flotta britannica|Flota británica|英国舰队|Британский флот
+log|行動記録|Action log|Journal de bord|Spielprotokoll|Registro di bordo|Registro de acciones|行动记录|Журнал действий
+credit|原作：中黒 靖 ／ 盤面・駒：提供された国際通信社のハガキ版|Designed by Yasushi Nakaguro. Map and counters from the supplied Kokusai-Tsushin postcard edition.|Jeu de Yasushi Nakaguro. Carte et pions de l’édition carte postale Kokusai-Tsushin fournie.|Spiel von Yasushi Nakaguro. Karte und Spielsteine aus der bereitgestellten Postkartenausgabe von Kokusai-Tsushin.|Gioco di Yasushi Nakaguro. Mappa e pedine dall’edizione in cartolina Kokusai-Tsushin fornita.|Diseño de Yasushi Nakaguro. Mapa y fichas de la edición postal de Kokusai-Tsushin facilitada.|原作：中黑靖。地图与棋子取自提供的国际通信社明信片版。|Автор — Ясуси Накагуро. Карта и фишки из предоставленного открыточного издания Kokusai-Tsushin.
+close|閉じる|Close|Fermer|Schließen|Chiudi|Cerrar|关闭|Закрыть
+turn|第 {0} ターン|Turn {0}|Tour {0}|Runde {0}|Turno {0}|Turno {0}|第 {0} 回合|Ход {0}
+britain|イギリス海軍の移動|British movement|Mouvement britannique|Britische Bewegung|Movimento britannico|Movimiento británico|英国海军移动|Движение британского флота
+search|空母で索敵|Carrier search|Recherche aérienne|Trägersuche|Ricognizione aerea|Búsqueda aérea|航母搜索|Поиск с авианосцев
+combat|戦闘|Combat|Combat|Gefecht|Combattimento|Combate|战斗|Бой
+result|ターン結果|Turn results|Bilan du tour|Rundenergebnis|Esito del turno|Resultado del turno|回合结果|Итоги хода
+end|対局終了|Game over|Partie terminée|Spielende|Partita conclusa|Fin de la partida|对局结束|Конец игры
+gWin|独軍の勝利：6VP以上でブレスト入港|German victory: Brest reached with at least 6 VP|Victoire allemande : Brest atteint avec au moins 6 PV|Deutscher Sieg: Brest mit mindestens 6 SP erreicht|Vittoria tedesca: Brest raggiunta con almeno 6 PV|Victoria alemana: llegada a Brest con al menos 6 PV|德国获胜：以至少6胜利点抵达布雷斯特|Победа Германии: «Бисмарк» в Бресте с 6 или более ПО
+bWin|イギリス海軍の勝利|British victory|Victoire britannique|Britischer Sieg|Vittoria britannica|Victoria británica|英国海军获胜|Победа Британии
+gReason|ドイツ軍は勝利に必要な15点に到達しました。|Germany reached the 15 points needed to win.|L’Allemagne atteint les 15 points nécessaires pour gagner.|Deutschland erreicht die nötigen 15 Punkte.|La Germania raggiunge i 15 punti necessari per vincere.|Alemania alcanza los 15 puntos necesarios para ganar.|德国达到获胜所需的15分。|Германия набрала необходимые для победы 15 очков.
+bReason|ドイツ軍は勝利に必要な15点に届きませんでした。|Germany fell short of the 15 points needed to win.|L’Allemagne n’atteint pas les 15 points nécessaires pour gagner.|Deutschland verfehlt die nötigen 15 Punkte.|La Germania non raggiunge i 15 punti necessari per vincere.|Alemania no alcanza los 15 puntos necesarios para ganar.|德国未达到获胜所需的15分。|Германия не набрала необходимых для победы 15 очков.
+showReport|航路レポートを見る|View voyage report|Voir le rapport de navigation|Routenbericht ansehen|Mostra il rapporto di navigazione|Ver informe de navegación|查看航线报告|Открыть отчёт о маршруте
+saveReport|レポートをHTMLで保存|Save report as HTML|Enregistrer le rapport en HTML|Bericht als HTML speichern|Salva il rapporto in HTML|Guardar informe en HTML|将报告保存为 HTML|Сохранить отчёт в HTML
+map|地図を確認|View map|Voir la carte|Karte ansehen|Mostra la mappa|Ver el mapa|查看地图|Посмотреть карту
+backMap|地図に戻る|Return to map|Revenir à la carte|Zurück zur Karte|Torna alla mappa|Volver al mapa|返回地图|На карту
+new|新しい対局|New game|Nouvelle partie|Neue Partie|Nuova partita|Nueva partida|新对局|Новая игра
+finishMove|移動を終える|End movement|Terminer les déplacements|Bewegung beenden|Termina il movimento|Terminar el movimiento|结束移动|Завершить движение
+cancel|選択を解除|Clear selection|Annuler la sélection|Auswahl aufheben|Deseleziona|Cancelar selección|取消选择|Снять выделение
+undo|移動を1手戻す|Undo last move|Annuler le dernier déplacement|Letzte Bewegung rückgängig|Annulla l’ultimo movimento|Deshacer el último movimiento|撤销上一步移动|Отменить последнее перемещение
+extra|1点を渡し追加移動（D6）|Give Germany 1 VP for extra moves (D6)|Céder 1 PV pour des déplacements en plus (D6)|1 SP für zusätzliche Bewegungen abgeben (W6)|Cedi 1 PV per movimenti extra (D6)|Ceder 1 PV por movimientos extra (D6)|给德国1分以额外移动（D6）|Отдать Германии 1 очко за доп. перемещения (D6)
+extraUsed|追加移動を取得済み|Extra moves granted|Déplacements supplémentaires accordés|Zusatzbewegungen erhalten|Movimenti extra ottenuti|Movimientos extra concedidos|已获得额外移动|Дополнительные перемещения получены
+extraLog|英国がドイツに1点を与え、移動可能数 +{0}|Britain gives Germany 1 VP and gains {0} moves|Le Royaume-Uni cède 1 PV et gagne {0} déplacements|Briten geben Deutschland 1 SP und erhalten {0} Bewegungen|Il Regno Unito cede 1 PV e ottiene {0} movimenti|Reino Unido cede 1 PV y gana {0} movimientos|英国给德国1分，可额外移动 {0} 艘|Британия отдаёт Германии 1 очко и получает {0} доп. перемещений
+finishSearch|索敵を終える|End search|Terminer la recherche|Suche beenden|Termina la ricognizione|Terminar la búsqueda|结束搜索|Завершить поиск
+finishSortie|出撃指定を終える|Finish assigning air strikes|Valider les attaques aériennes|Luftangriffe bestätigen|Conferma gli attacchi aerei|Confirmar los ataques aéreos|完成出击指定|Завершить назначение авиаударов
+airNext|航空攻撃へ|Proceed to air attack|Passer à l’attaque aérienne|Zum Luftangriff|Passa all’attacco aereo|Pasar al ataque aéreo|进入空袭|К авиаудару
+battleNext|戦闘へ|Proceed to combat|Passer au combat|Zum Gefecht|Passa al combattimento|Pasar al combate|进入战斗|К бою
+next|次のターン|Next turn|Tour suivant|Nächste Runde|Turno successivo|Turno siguiente|下一回合|Следующий ход
+DUMMY|ダミー|Decoy|Leurre|Attrappe|Diversivo|Señuelo|诱饵|Ложная цель
+CA|巡洋艦|Cruiser|Croiseur|Kreuzer|Incrociatore|Crucero|巡洋舰|Крейсер
+CV|空母|Carrier|Porte-avions|Flugzeugträger|Portaerei|Portaaviones|航母|Авианосец
+BB|戦艦|Battleship|Cuirassé|Schlachtschiff|Corazzata|Acorazado|战列舰|Линкор
+SPEE|シュペー号|Graf Spee|Graf Spee|Graf Spee|Graf Spee|Graf Spee|施佩伯爵号|«Граф Шпее»
+supply|補給艦|Supply ship|Ravitailleur|Versorgungsschiff|Nave rifornitrice|Buque de suministro|补给舰|Судно снабжения
+ATL|大西洋|Atlantic|Atlantique|Atlantik|Atlantico|Atlántico|大西洋|Атлантика
+IND|インド洋|Indian Ocean|Océan Indien|Indischer Ozean|Oceano Indiano|Océano Índico|印度洋|Индийский океан
+supplyUsed|補給艦を使用|Used a supply ship|Ravitailleur utilisé|Versorgungsschiff eingesetzt|Usata una nave rifornitrice|Buque de suministro utilizado|使用了补给舰|Использовано судно снабжения
+prevContact|前ターンの発見地点|Last turn’s contact|Contact du tour précédent|Kontakt der letzten Runde|Contatto del turno precedente|Contacto del turno anterior|上一回合发现位置|Контакт прошлого хода
+surface|水上艦で発見|Surface contact|Contact de surface|Überwasserkontakt|Contatto di superficie|Contacto de superficie|水面舰发现|Контакт с кораблями
+airContact|空母で発見|Air contact|Contact aérien|Luftkontakt|Contatto aereo|Contacto aéreo|航母发现|Контакт с авиацией
+track|追尾|Shadowing|Filature|Verfolgung|Pedinamento|Seguimiento|跟踪|Слежение
+raid|通商破壊|Commerce raid|Attaque du commerce|Handelskrieg|Incursione al traffico mercantile|Ataque al tráfico mercante|破交袭击|Атака торговых судов
+damage|損傷|Damaged|Endommagé|Beschädigt|Danneggiato|Dañado|受损|Повреждён
+unscratched|無傷|Undamaged|Intact|Unbeschädigt|Intatto|Intacto|未受损|Без повреждений
+sunk|撃沈|Sunk|Coulé|Versenkt|Affondato|Hundido|击沉|Потоплен
+sunkSpee|シュペー号撃沈|Graf Spee sunk|Le Graf Spee est coulé|Graf Spee versenkt|Graf Spee affondato|Graf Spee hundido|施佩伯爵号被击沉|«Граф Шпее» потоплен
+exit|シュペー号が{0}へ脱出|Graf Spee escaped to the {0}|Le Graf Spee s’échappe vers : {0}|Graf Spee entkommt in den {0}|La Graf Spee fugge verso: {0}|El Graf Spee escapa al {0}|施佩伯爵号逃往{0}|«Граф Шпее» ушёл в район: {0}
+scuttle|モンテビデオで自沈|Scuttled at Montevideo|Sabordé à Montevideo|Vor Montevideo selbstversenkt|Autoaffondamento a Montevideo|Autohundido en Montevideo|在蒙得维的亚自沉|Затоплен в Монтевидео
+gFleet|ドイツ海軍|German Navy|Marine allemande|Deutsche Marine|Marina tedesca|Armada alemana|德国海军|Германский флот
+extraLeft|残り {0} 隻|{0} moves left|Déplacements restants : {0}|Verbleibende Bewegungen: {0}|Movimenti rimasti: {0}|Movimientos restantes: {0}|还可移动 {0} 艘|Перемещений осталось: {0}
+searchLeft|索敵可能 {0} 隻|{0} carriers can search|Porte-avions disponibles : {0}|Träger für Suche verfügbar: {0}|Portaerei per ricognizione: {0}|Portaaviones para buscar: {0}|可搜索 {0} 艘|Авианосцев для поиска: {0}
+sortieLeft|出撃可能 {0} 隻|{0} carriers can join|Porte-avions pouvant attaquer : {0}|Verfügbare Träger: {0}|Portaerei disponibili: {0}|Portaaviones que pueden atacar: {0}|可出击 {0} 艘|Авианосцев для удара: {0}
+searchTip|空母1隻につき、隣接する1マスを索敵できます。|Each carrier can search one adjacent hex.|Chaque porte-avions peut fouiller un hexagone adjacent.|Jeder Träger kann ein benachbartes Hexfeld absuchen.|Ogni portaerei può perlustrare un esagono adiacente.|Cada portaaviones puede buscar en un hexágono adyacente.|每艘航母可搜索一个相邻六角格。|Каждый авианосец может проверить одну соседнюю клетку.
+moveTip|駒を選び、地図上の移動先を選んでください。増援は順番に、どちらかの海域から進入できます。|Select a ship, then a highlighted destination. Reinforcements enter in order from either ocean.|Choisissez un navire puis une destination. Les renforts entrent dans l’ordre, depuis l’un ou l’autre océan.|Wähle ein Schiff und ein markiertes Ziel. Verstärkungen kommen der Reihe nach über einen der beiden Ozeane.|Scegli una nave e una destinazione evidenziata. I rinforzi entrano in ordine da uno dei due oceani.|Elige un buque y un destino resaltado. Los refuerzos entran por orden desde cualquiera de los dos océanos.|选择舰船，再点高亮目标格。增援按顺序从任一大洋进入。|Выберите корабль, затем подсвеченную клетку. Подкрепления входят по очереди из любого океана.
+trackedTip|巡洋艦がシュペー号を追尾中。|A cruiser is shadowing the Graf Spee.|Un croiseur suit le Graf Spee.|Ein Kreuzer verfolgt die Graf Spee.|Un incrociatore segue la Graf Spee.|Un crucero sigue al Graf Spee.|巡洋舰正在跟踪施佩伯爵号。|Крейсер следит за «Графом Шпее».
+clickHex|水色の海域をクリック|Click a highlighted sea hex|Cliquez sur un hexagone en surbrillance|Klicke auf ein hellblaues Hexfeld|Clicca su un esagono evidenziato|Haz clic en un hexágono resaltado|点击浅蓝色海域|Щёлкните по подсвеченной морской клетке
+pickCarrier|空母を選択|Select a carrier|Sélectionnez un porte-avions|Wähle einen Flugzeugträger|Seleziona una portaerei|Selecciona un portaaviones|选择航母|Выберите авианосец
+joinAt|未出撃の空母で {0} をクリックすると、航空攻撃に加わります。|Select an unused carrier and click {0} to join the air attack.|Choisissez un porte-avions disponible et cliquez sur {0} pour attaquer.|Wähle einen freien Träger und klicke auf {0}, um am Luftangriff teilzunehmen.|Scegli una portaerei disponibile e clicca su {0} per attaccare.|Elige un portaaviones disponible y pulsa {0} para atacar.|选择尚未出击的航母并点击 {0} 以参加空袭。|Выберите свободный авианосец и щёлкните {0}, чтобы присоединиться к авиаудару.
+located|{0} で発見|Located at {0}|Repéré en {0}|In {0} entdeckt|Individuato in {0}|Localizado en {0}|在 {0} 发现|Обнаружен в {0}
+noContact|敵影なし|No contact|Aucun contact|Kein Kontakt|Nessun contatto|Sin contacto|未发现敌舰|Цель не обнаружена
+airCount|航空攻撃に参加する空母：{0}|Carriers in air attack: {0}|Porte-avions engagés : {0}|Träger am Luftangriff: {0}|Portaerei all’attacco: {0}|Portaaviones en el ataque: {0}|参加空袭的航母：{0}|Авианосцев в атаке: {0}
+air|航空攻撃|Air attack|Attaque aérienne|Luftangriff|Attacco aereo|Ataque aéreo|空袭|Авиаудар
+gun|砲撃|Gunfire|Tir naval|Geschützfeuer|Fuoco navale|Fuego naval|炮击|Артиллерия
+noCounter|反撃なし|No return fire|Pas de riposte|Kein Gegenfeuer|Nessuna risposta|Sin fuego de respuesta|无反击|Без ответного огня
+noAttack|攻撃なし|No attack|Pas d’attaque|Kein Angriff|Nessun attacco|Sin ataque|无攻击|Без атаки
+airRules|空母1隻につきダイス3個で攻撃します。シュペー号の反撃はありません。|Each carrier rolls three dice. The Graf Spee cannot return fire.|Chaque porte-avions lance trois dés. Le Graf Spee ne peut pas riposter.|Jeder Träger würfelt dreimal. Die Graf Spee kann nicht zurückschießen.|Ogni portaerei tira tre dadi. La Graf Spee non può rispondere al fuoco.|Cada portaaviones lanza tres dados. El Graf Spee no puede responder al fuego.|每艘航母掷三颗骰子。施佩伯爵号无法反击。|Каждый авианосец бросает три кубика. «Граф Шпее» не может ответить огнём.
+confirmCombat|両軍の参加艦を確認し、ダイスを振ってください。|Check the ships involved, then roll the dice.|Vérifiez les navires engagés, puis lancez les dés.|Prüfe die beteiligten Schiffe und würfle dann.|Controlla le navi coinvolte e poi tira i dadi.|Revisa los buques implicados y tira los dados.|确认参战舰只后掷骰。|Проверьте участвующие корабли и бросьте кубики.
+roll|ダイスを振る|Roll dice|Lancer les dés|Würfeln|Tira i dadi|Tirar los dados|掷骰|Бросить кубики
+rollAir|航空攻撃のダイスを振る|Roll air attack dice|Lancer les dés de l’attaque aérienne|Für den Luftangriff würfeln|Tira i dadi dell’attacco aereo|Tirar los dados del ataque aéreo|为空袭掷骰|Бросить кубики авиаудара
+rolling|ダイスを振っています…|Rolling dice…|Lancer en cours…|Würfel rollen…|Lancio dei dadi…|Tirando los dados…|正在掷骰…|Бросаем кубики…
+hits|{0} 命中|Hits: {0}|Touches : {0}|Treffer: {0}|Colpi a segno: {0}|Impactos: {0}|命中 {0} 次|Попаданий: {0}
+hitOn|{0}+ で命中|Hits on {0}+|Touche sur {0}+|Treffer ab {0}|Colpisce con {0}+|Impacta con {0}+|掷出 {0}+ 命中|Попадание при {0}+
+dice|ダイス {0} 個|Dice: {0}|Dés : {0}|Würfel: {0}|Dadi: {0}|Dados: {0}|骰子 {0} 颗|Кубиков: {0}
+resultTip|今回の結果を確認し、次のターンに進みます。|Review the results, then advance to the next turn.|Consultez le bilan, puis passez au tour suivant.|Prüfe die Ergebnisse und gehe zur nächsten Runde.|Controlla il risultato e passa al turno successivo.|Revisa el resultado y pasa al siguiente turno.|查看结果后进入下一回合。|Проверьте итоги и переходите к следующему ходу.
+inspect|ドイツ軍を確認|Inspect German positions|Voir les positions allemandes|Deutsche Positionen zeigen|Mostra le posizioni tedesche|Ver posiciones alemanas|查看德军位置|Показать позиции Германии
+on|オン|On|Oui|An|Sì|Sí|开启|Вкл.
+off|オフ|Off|Non|Aus|No|No|关闭|Выкл.
+nextShip|次の増援|Next reinforcement|Prochain renfort|Nächste Verstärkung|Prossimo rinforzo|Próximo refuerzo|下一支增援|Следующее подкрепление
+reserve|増援待ち|In reserve|En réserve|In Reserve|In riserva|En reserva|增援待命|В резерве
+readySearch|索敵可|Can search|Recherche possible|Suchbereit|Ricognizione pronta|Puede buscar|可搜索|Готов к поиску
+readySortie|出撃可|Can attack|Attaque possible|Angriffsbereit|Attacco pronto|Puede atacar|可出击|Готов к удару
+searched|索敵済み|Searched|Recherche effectuée|Suche erfolgt|Ricognizione conclusa|Ya buscó|已搜索|Поиск выполнен
+joined|攻撃参加|Attacking|En attaque|Greift an|In attacco|Atacando|参加攻击|Атакует
+contact|接触中|In contact|En contact|In Kontakt|In contatto|En contacto|接触中|В контакте
+outOfRange|範囲外|Out of range|Hors de portée|Außer Reichweite|Fuori portata|Fuera de alcance|超出范围|Вне дальности
+voyage|シュペー号の航路|Voyage of the Graf Spee|Parcours du Graf Spee|Route der Graf Spee|Rotta della Graf Spee|Ruta del Graf Spee|施佩伯爵号航线|Маршрут «Графа Шпее»
+voyageLegend|矢印は航行方向。数字は到着したターンです。|Arrows show sailing direction. Numbers mark the turn of arrival.|Les flèches indiquent le sens de la navigation. Les nombres indiquent le tour d’arrivée.|Pfeile zeigen die Fahrtrichtung. Die Zahlen geben die Ankunftsrunde an.|Le frecce indicano la direzione. I numeri indicano il turno di arrivo.|Las flechas indican el rumbo. Los números muestran el turno de llegada.|箭头表示航行方向，数字表示抵达回合。|Стрелки показывают направление, числа — ход прибытия.
+start|開始|Start|Départ|Start|Partenza|Salida|起点|Старт
+escaped|脱出|Escaped|Échappé|Entkommen|Fuggita|Escapó|脱逃|Ушёл
+stayed|停留|Stayed|Sur place|Verblieben|Fermo|Sin moverse|停留|Остался на месте
+rollValue|出目 {0}|Roll: {0}|Jet : {0}|Wurf: {0}|Tiro: {0}|Tirada: {0}|骰点 {0}|Бросок: {0}
+diceHeader|出目|Roll|Jet|Wurf|Tiro|Tirada|骰点|Бросок
+convoy|輸送船を捕捉|Convoy intercepted|Convoi intercepté|Konvoi abgefangen|Convoglio intercettato|Convoy interceptado|截获运输船队|Конвой перехвачен
+noBattle|戦闘なし|No combat|Aucun combat|Kein Gefecht|Nessun combattimento|Sin combate|无战斗|Боя не было
+discardDummy|ダミーを除去|Decoy removed|Leurre retiré|Attrappe entfernt|Diversivo rimosso|Se retira el señuelo|移除诱饵|Ложная цель убрана
+withdraw|大西洋へ退避|Withdraws to the Atlantic|Se replie dans l’Atlantique|Zieht sich in den Atlantik zurück|Si ritira nell’Atlantico|Se retira al Atlántico|撤往大西洋|Отходит в Атлантику
+damageSpeed|シュペー号損傷：移動力1|Graf Spee damaged: speed reduced to 1|Graf Spee endommagé : vitesse réduite à 1|Graf Spee beschädigt: Geschwindigkeit 1|Graf Spee danneggiata: velocità ridotta a 1|Graf Spee dañado: velocidad reducida a 1|施佩伯爵号受损，移动力降至1|«Граф Шпее» повреждён: скорость снижена до 1
+tracking|巡洋艦が追尾を継続|Cruiser continues shadowing|Le croiseur poursuit la filature|Der Kreuzer bleibt auf Verfolgung|L’incrociatore continua a seguire|El crucero mantiene el seguimiento|巡洋舰继续跟踪|Крейсер продолжает слежение
+vp|{0} 点|{0} VP|{0} PV|{0} SP|{0} PV|{0} PV|{0} 分|Очки: {0}
+finalScore|ドイツ軍の最終得点|Final German score|Score allemand final|Deutsche Endpunktzahl|Punteggio finale tedesco|Puntuación final alemana|德国最终得分|Итоговый счёт Германии
+guide|艦を選び、光ったマスをクリックします。毎ターン最大3隻を動かせます。空母1隻につき隣接1マスを索敵します。発見後は、隣にいる未出撃の空母も攻撃できます。シュペー号の移動・砲撃目標・通商破壊はAIが担当します。|Select a ship and click a highlighted hex. Britain can move three ships per turn. Each carrier may search one adjacent hex. After contact, unused carriers adjacent to the contact may join the air attack. The AI moves the Graf Spee, chooses its targets and conducts commerce raids.|Choisissez un navire et un hexagone éclairé. Le Royaume-Uni peut déplacer trois navires par tour. Chaque porte-avions peut fouiller un hexagone adjacent. Après le contact, ceux qui sont à portée et encore disponibles peuvent participer à l’attaque. L’IA déplace le Graf Spee et choisit ses cibles.|Wähle ein Schiff und ein markiertes Hexfeld. Die Briten können pro Runde drei Schiffe bewegen. Jeder Träger kann ein Nachbarfeld absuchen. Nach Kontakt können freie Träger auf Nachbarfeldern am Angriff teilnehmen. Die KI bewegt die Graf Spee und wählt ihre Ziele.|Scegli una nave e un esagono evidenziato. I britannici possono muovere tre navi per turno. Ogni portaerei può perlustrare un esagono adiacente. Dopo il contatto le portaerei adiacenti ancora libere possono attaccare. L’IA muove la Graf Spee e ne sceglie i bersagli.|Elige un buque y un hexágono resaltado. Reino Unido puede mover tres buques por turno. Cada portaaviones busca en un hexágono adyacente. Tras el contacto, los portaaviones adyacentes que sigan disponibles pueden atacar. La IA mueve el Graf Spee y elige sus objetivos.|选择舰船后点击高亮格。英国每回合可移动三艘舰船。每艘航母可搜索一个相邻格。发现目标后，邻近且未出击的航母也可参加攻击。AI负责施佩伯爵号的航行、选定炮击目标及破交袭击。|Выберите корабль и подсвеченную клетку. Британия может перемещать три корабля за ход. Каждый авианосец проверяет одну соседнюю клетку. После обнаружения соседние свободные авианосцы могут атаковать. ИИ перемещает «Граф Шпее», выбирает цели и атакует торговые суда.
 `.trim().split('\n')){
  const [key,...values]=row.split('|');
  localeRows[key]=values;
@@ -182,62 +182,62 @@ function eventText([key,...values]){
 }
 </script><script>'use strict';
 for(const row of `
-bisTitle|ビスマルク号を撃沈せよ|Sink the Bismarck!|Coulez le Bismarck !|Versenkt die Bismarck!|Affondate la Bismarck!|¡Hundid el Bismarck!|击沉俾斯麦号！|비스마르크를 격침하라!|Потопить «Бисмарк»!
-bisCredit|盤面・駒：提供された国際通信社のハガキ版|Map and counters from the supplied Kokusai-Tsushin postcard edition.|Carte et pions de l’édition carte postale Kokusai-Tsushin fournie.|Karte und Spielsteine aus der bereitgestellten Postkartenausgabe von Kokusai-Tsushin.|Mappa e pedine dall’edizione in cartolina Kokusai-Tsushin fornita.|Mapa y fichas de la edición postal de Kokusai-Tsushin facilitada.|地图与棋子取自提供的国际通信社明信片版。|지도와 말은 제공된 국제통신사 엽서판을 사용했습니다.|Карта и фишки из предоставленного открыточного издания Kokusai-Tsushin.
-Bismarck|ビスマルク|Bismarck|Bismarck|Bismarck|Bismarck|Bismarck|俾斯麦号|비스마르크|«Бисмарк»
-Hood|フッド|Hood|Hood|Hood|Hood|Hood|胡德号|후드|«Худ»
-Wales|プリンス・オブ・ウェールズ|Prince of Wales|Prince of Wales|Prince of Wales|Prince of Wales|Prince of Wales|威尔士亲王号|프린스 오브 웨일스|«Принс оф Уэлс»
-George|キング・ジョージ5世|King George V|King George V|King George V|King George V|King George V|乔治五世国王号|킹 조지 5세|«Кинг Джордж V»
-Repulse|レパルス|Repulse|Repulse|Repulse|Repulse|Repulse|反击号|리펄스|«Рипалс»
-Victorious|ヴィクトリアス|Victorious|Victorious|Victorious|Victorious|Victorious|胜利号|빅토리어스|«Викториес»
-Rodney|ロドニー|Rodney|Rodney|Rodney|Rodney|Rodney|罗德尼号|로드니|«Родни»
-Ramillies|ラミリーズ|Ramillies|Ramillies|Ramillies|Ramillies|Ramillies|拉米伊号|라밀리즈|«Рэмиллис»
-Renown|レナウン|Renown|Renown|Renown|Renown|Renown|声望号|리나운|«Ринаун»
-Ark|アーク・ロイヤル|Ark Royal|Ark Royal|Ark Royal|Ark Royal|Ark Royal|皇家方舟号|아크 로열|«Арк Ройял»
-confirmSetup|配置を確定|Confirm deployment|Valider le déploiement|Aufstellung bestätigen|Conferma schieramento|Confirmar despliegue|确认部署|배치 확정|Подтвердить расстановку
-undoSetup|配置を1手戻す|Undo last placement|Annuler le dernier placement|Letzte Aufstellung rückgängig|Annulla ultimo piazzamento|Deshacer última colocación|撤销上次部署|직전 배치 취소|Отменить последнюю расстановку
-bisSetup|英軍 初期配置|British deployment|Déploiement britannique|Britische Aufstellung|Schieramento britannico|Despliegue británico|英国初始部署|영국군 초기 배치|Расстановка Британии
-bisSetupTip|フッド、ウェールズ、ダミー3枚の初期位置を選びます。ほかの艦は地図に印刷された位置に配置済みです。|Place Hood, Prince of Wales and the three decoys. Other ships begin at their printed locations.|Placez le Hood, le Prince of Wales et les trois leurres. Les autres navires commencent aux positions imprimées.|Platziere Hood, Prince of Wales und die drei Attrappen. Die übrigen Schiffe starten in ihren aufgedruckten Positionen.|Piazza Hood, Prince of Wales e i tre diversivi. Le altre navi iniziano nelle posizioni stampate.|Coloca al Hood, al Prince of Wales y los tres señuelos. Los demás buques comienzan en sus posiciones impresas.|部署胡德号、威尔士亲王号和三枚诱饵。其余舰船从地图标注处出发。|후드, 프린스 오브 웨일스, 더미 3개를 배치하세요. 나머지 함선의 위치는 지도에 인쇄되어 있습니다.|Разместите «Худ», «Принс оф Уэлс» и три ложные цели. Остальные корабли начинают в обозначенных на карте местах.
-bisMoveTip|使用可能な艦を選んで移動します。|Select an available ship, then its destination.|Choisissez un navire disponible, puis sa destination.|Wähle ein verfügbares Schiff und sein Ziel.|Scegli una nave disponibile e la destinazione.|Elige un buque disponible y su destino.|选择可用舰船，再选择目的地。|이동 가능한 함선과 목적지를 선택하세요.|Выберите доступный корабль и пункт назначения.
-release|英軍 艦隊を解放|Release a British force|Libérer une force britannique|Britischen Verband freigeben|Sblocca una forza britannica|Habilitar una fuerza británica|解锁英国舰队|영국 함대 이동 제한 해제|Разблокировать британское соединение
-releaseTip|英艦隊の解放が必要です。地図上の光っているマスを1つ選んでください。|You must release a British force. Select one highlighted hex on the map.|Vous devez libérer une force britannique. Choisissez un hexagone surligné sur la carte.|Du musst einen britischen Verband freigeben. Wähle ein markiertes Hexfeld auf der Karte.|Devi sbloccare una forza britannica. Scegli un esagono evidenziato sulla mappa.|Debes habilitar una fuerza británica. Elige un hexágono resaltado en el mapa.|必须解锁一支英国舰队。请选择地图上一个高亮的六角格。|영국 함대의 이동 제한을 해제해야 합니다. 지도에서 강조된 칸 하나를 선택하세요.|Нужно разблокировать британское соединение. Выберите один подсвеченный гекс на карте.
-releaseLog|英軍が {0} の艦隊を解放|British force released at {0}|Force britannique libérée en {0}|Britischer Verband in {0} freigegeben|Forza britannica sbloccata in {0}|Fuerza británica habilitada en {0}|已解锁 {0} 的英国舰队|{0}의 영국 함대 이동 제한 해제|Британские корабли разблокированы в {0}
-locked|移動制限中|Movement restricted|Déplacement restreint|Bewegung eingeschränkt|Movimento limitato|Movimiento restringido|移动受限|이동 제한|Движение ограничено
-hexChoose|{0} を選択|Select {0}|Sélectionner {0}|{0} wählen|Seleziona {0}|Seleccionar {0}|选择 {0}|{0} 선택|Выбрать {0}
-hexSearch|{0} を航空索敵|Air search {0}|Fouiller {0} par avion|{0} aus der Luft absuchen|Perlustra {0} dall’aria|Buscar por aire en {0}|航空搜索 {0}|{0} 항공 수색|Воздушный поиск в {0}
-carrierChoice|{0}（{1}）で索敵|Search with {0} ({1})|Fouiller avec {0} ({1})|Mit {0} ({1}) suchen|Perlustra con {0} ({1})|Buscar con {0} ({1})|用 {0}（{1}）搜索|{0}({1})로 수색|Поиск кораблём {0} ({1})
-carrierSelected|{0}を選択中。地図上の水色のマスを1つクリックしてください。|{0} selected. Click one light-blue hex.|{0} sélectionné. Cliquez sur un hexagone bleu clair.|{0} ausgewählt. Klicke auf ein hellblaues Feld.|{0} selezionata. Clicca su un esagono azzurro.|{0} seleccionado. Pulsa un hexágono azul claro.|已选择 {0}。点击一个浅蓝色格。|{0} 선택 중. 하늘색 칸 하나를 누르세요.|Выбран {0}. Щёлкните по одной голубой клетке.
-searchEndTip|索敵結果を確認し、「索敵を終える」を押してください。|Review the search and select End search.|Consultez le résultat puis terminez la recherche.|Prüfe das Suchergebnis und beende die Suche.|Controlla la ricerca e termina la ricognizione.|Revisa la búsqueda y pulsa Terminar la búsqueda.|查看索敌结果，然后结束搜索。|수색 결과를 확인하고 수색 종료를 누르세요.|Проверьте результат и завершите поиск.
-seaSearch|水上索敵|Surface search|Recherche de surface|Überwassersuche|Ricognizione di superficie|Búsqueda de superficie|水面搜索|수상 수색|Поиск надводными кораблями
-bisFound|ビスマルク発見|Bismarck located|Bismarck repéré|Bismarck entdeckt|Bismarck individuata|Bismarck localizado|发现俾斯麦号|비스마르크 발견|«Бисмарк» обнаружен
-bisFoundAt|{0}で {1} にビスマルクを発見しました。|{0} locates Bismarck at {1}.|{0} repère le Bismarck en {1}.|{0}: Bismarck in {1} entdeckt.|{0}: Bismarck individuata in {1}.|{0}: Bismarck localizado en {1}.|{0}在 {1} 发现俾斯麦号。|{0}으로 {1}에서 비스마르크를 발견했습니다.|{0}: «Бисмарк» обнаружен в {1}.
-decoyCheck|ダミー追尾判定|Decoy shadowing check|Test de filature du leurre|Verfolgungswurf der Attrappe|Verifica del pedinamento|Prueba de seguimiento|诱饵跟踪判定|더미 추적 판정|Проверка слежения ложной целью
-decoyFail|追尾失敗。ダミーを除去。|Shadowing failed. Remove the decoy.|Filature manquée. Retirez le leurre.|Verfolgung fehlgeschlagen. Attrappe entfernen.|Pedinamento fallito. Rimuovi il diversivo.|Seguimiento fallido. Retira el señuelo.|跟踪失败。移除诱饵。|추적 실패. 더미를 제거합니다.|Слежение не удалось. Ложная цель снята.
-decoySuccess|追尾成功。次ターンのビスマルクの移動先が公開されます。|Shadowing succeeds. Bismarck’s destination is revealed next turn.|Filature réussie. La destination du Bismarck sera révélée au prochain tour.|Verfolgung erfolgreich. Das nächste Ziel der Bismarck wird aufgedeckt.|Pedinamento riuscito. La destinazione della Bismarck sarà rivelata al prossimo turno.|Seguimiento exitoso. Se revelará el destino del Bismarck en el próximo turno.|跟踪成功。下回合公开俾斯麦号的移动终点。|추적 성공. 다음 턴에 비스마르크의 목적지가 공개됩니다.|Слежение удалось. В следующем ходу откроется пункт назначения «Бисмарка».
-threshold|ビスマルクの速力 {0} ／ {1} 以下でダミー除去|Bismarck speed: {0}. Remove decoy on {1} or less.|Vitesse du Bismarck : {0}. Retirez le leurre sur {1} ou moins.|Bismarcks Fahrt: {0}. Bei {1} oder weniger Attrappe entfernen.|Velocità Bismarck: {0}. Rimuovi il diversivo con {1} o meno.|Velocidad del Bismarck: {0}. Retira el señuelo con {1} o menos.|俾斯麦号航速 {0}。掷出 {1} 或更低时移除诱饵。|비스마르크 속력 {0}. {1} 이하이면 더미를 제거합니다.|Скорость «Бисмарка»: {0}. При {1} или меньше ложная цель снимается.
-searchedAt|{0} が {1} を索敵しました。|{0} searched {1}.|{0} a fouillé {1}.|{0} hat {1} abgesucht.|{0} ha perlustrato {1}.|{0} buscó en {1}.|{0} 已搜索 {1}。|{0}이(가) {1}을 수색했습니다.|{0} проверил {1}.
-searchBack|索敵に戻る|Return to search|Revenir à la recherche|Zurück zur Suche|Torna alla ricognizione|Volver a la búsqueda|返回搜索|수색으로 돌아가기|Вернуться к поиску
-ack|結果を確認|Acknowledge result|Valider le résultat|Ergebnis bestätigen|Conferma il risultato|Confirmar resultado|确认结果|결과 확인|Подтвердить результат
-battleOutcome|戦闘結果|Battle results|Résultats du combat|Gefechtsergebnis|Esito del combattimento|Resultado del combate|战斗结果|전투 결과|Итоги боя
-stages|{0} 段階|Steps: {0}|Pas : {0}|Stufen: {0}|Step: {0}|Pasos: {0}|剩余 {0} 级|{0} 단계|Ступени: {0}
-stepLoss|{0} ステップ損失|{0} steps lost|Pertes de pas : {0}|Stufenverluste: {0}|Step persi: {0}|Pasos perdidos: {0}|损失 {0} 级|{0} 단계 손실|Потеря ступеней: {0}
-convoyRaid|船団攻撃|Convoy attack|Attaque de convoi|Angriff auf Geleitzug|Attacco al convoglio|Ataque al convoy|攻击护航船队|수송선단 공격|Атака конвоя
-resolveGerman|ドイツ軍の行動を解決|Resolve German action|Résoudre l’action allemande|Deutsche Aktion ausführen|Risolvi l’azione tedesca|Resolver acción alemana|结算德国行动|독일군 행동 처리|Разыграть действие Германии
-convoyTip|輸送船団攻撃表で結果を判定します。|Use the convoy attack table.|Utilisez la table d’attaque des convois.|Verwende die Tabelle für Geleitzugangriffe.|Usa la tabella di attacco al convoglio.|Usa la tabla de ataques a convoyes.|使用船队攻击表。|수송선단 공격표로 판정합니다.|Используется таблица атак конвоев.
-convoyNone|このターンに船団攻撃はありません。|No convoy attack this turn.|Aucune attaque de convoi ce tour.|In dieser Runde gibt es keinen Geleitzugangriff.|Nessun attacco al convoglio in questo turno.|No hay ataque a un convoy este turno.|本回合没有攻击船队。|이번 턴에는 수송선단 공격이 없습니다.|В этом ходу конвой не атакован.
-radio|無線傍受|Radio intercept|Interception radio|Funkspruch abgefangen|Intercettazione radio|Intercepción de radio|截获无线电|무선 감청|Перехвачен радиосигнал
-publicHex|位置公開|Position revealed|Position révélée|Position aufgedeckt|Posizione rivelata|Posición revelada|公开位置|위치 공개|Позиция раскрыта
-privateHex|位置は非公開|Position remains hidden|Position encore secrète|Position bleibt geheim|Posizione nascosta|Posición oculta|位置保密|위치 비공개|Позиция остаётся скрытой
-bisWinSunk|英軍の勝利：ビスマルク撃沈|British victory: Bismarck sunk|Victoire britannique : Bismarck coulé|Britischer Sieg: Bismarck versenkt|Vittoria britannica: Bismarck affondata|Victoria británica: Bismarck hundido|英国获胜：击沉俾斯麦号|영국 승리: 비스마르크 격침|Победа Британии: «Бисмарк» потоплен
-bisWinTime|英軍の勝利：18ターン経過|British victory: 18 turns elapsed|Victoire britannique : 18 tours écoulés|Britischer Sieg: 18 Runden abgelaufen|Vittoria britannica: trascorsi 18 turni|Victoria británica: han pasado 18 turnos|英国获胜：18回合结束|영국 승리: 18턴 경과|Победа Британии: истекли 18 ходов
-bisBrestRule|独軍はターン終了時に6VP以上で勝利します。また、英軍より得点が多い状態でターンをブレスト港で終えても勝利します。|Germany wins at the end of a turn with at least 6 VP, or if Bismarck ends the turn in Brest with more VP than Britain.|L’Allemagne gagne en fin de tour avec au moins 6 PV, ou si le Bismarck termine le tour à Brest avec plus de PV que les Britanniques.|Deutschland gewinnt am Rundenende mit mindestens 6 SP oder wenn die Bismarck die Runde in Brest beendet und Deutschland mehr SP als Großbritannien hat.|La Germania vince a fine turno con almeno 6 PV, oppure se la Bismarck termina il turno a Brest e la Germania ha più PV dei britannici.|Alemania gana al final del turno con al menos 6 PV, o si el Bismarck termina el turno en Brest y Alemania tiene más PV que el Reino Unido.|回合结束时，德军取得至少6点胜利点即获胜；若俾斯麦号在布雷斯特港结束回合，且德军胜利点高于英军，德军也获胜。|턴 종료 시 독일군이 6VP 이상이면 승리합니다. 비스마르크가 브레스트에서 턴을 마치고 독일군의 VP가 영국군보다 높아도 승리합니다.|Германия побеждает в конце хода, набрав не менее 6 ПО, или если «Бисмарк» завершает ход в Бресте при преимуществе Германии по ПО.
-sunkBeforeFiring|先に撃沈されたため砲撃できず|Sunk before it could fire|Coulé avant de pouvoir tirer|Vor dem eigenen Feuer versenkt|Affondata prima di poter sparare|Hundido antes de poder disparar|开火前已被击沉|포격 전에 격침됨|Потоплен до своего выстрела
-noSurfaceTarget|同じヘクスに英艦なし・砲撃なし|No British ships in this hex · no gunfire|Aucun navire britannique dans cet hexagone · aucun tir|Keine britischen Schiffe in diesem Hexfeld · kein Geschützfeuer|Nessuna nave britannica in questo esagono · nessun fuoco navale|No hay buques británicos en este hexágono · no hay fuego naval|同一六角格内没有英舰，未炮击|같은 헥스에 영국 함선이 없어 포격 없음|В этом гексе нет британских кораблей · артиллерийского огня нет
-carrierNoGuns|空母のため砲撃なし|Aircraft carrier · no gunfire|Porte-avions · pas de tir naval|Flugzeugträger · kein Geschützfeuer|Portaerei · nessun fuoco navale|Portaaviones · sin fuego naval|航空母舰，未炮击|항공모함은 포격하지 않음|Авианосец · артиллерийского огня нет
-noGunPower|砲撃力なし|No gunfire strength|Puissance de tir nulle|Keine Feuerkraft|Potenza di fuoco nulla|Sin potencia de fuego naval|炮击力为零|포격력 없음|Нет артиллерийской мощи
-bismarckSunkBeforeSalvo|砲撃前にビスマルクが撃沈された|Bismarck was sunk before this ship could fire|Le Bismarck a été coulé avant que ce navire puisse tirer|Die Bismarck wurde versenkt, bevor dieses Schiff feuern konnte|La Bismarck è stata affondata prima che questa nave potesse sparare|El Bismarck fue hundido antes de que este buque pudiera disparar|该舰开火前，俾斯麦号已被击沉|이 함선이 포격하기 전에 비스마르크가 격침됨|«Бисмарк» потоплен до выстрела этого корабля
-bisVoyage|ビスマルク号の航跡|Bismarck’s route|Route du Bismarck|Route der Bismarck|Rotta della Bismarck|Ruta del Bismarck|俾斯麦号航迹|비스마르크 항적|Маршрут «Бисмарка»
-bisGuide|イギリス海軍を操作します。水上で発見できなければ、空母で隣接マスを索敵します。艦隊の解放は移動制限を解除します。ドイツ軍の移動と砲撃目標はAIが決めます。|Command the British fleet. If the surface search fails, use carriers to search adjacent hexes. Releasing a fleet lifts its movement restriction. The AI moves Bismarck and chooses its gunnery targets.|Commandez la flotte britannique. Si la recherche de surface échoue, utilisez les porte-avions pour fouiller les hexagones adjacents. Libérer une force lève sa restriction de déplacement. L’IA contrôle le Bismarck.|Führe die britische Flotte. Bleibt die Überwassersuche erfolglos, suche mit Trägern in benachbarten Hexfeldern. Die Freigabe hebt die Bewegungsbeschränkung auf. Die KI steuert die Bismarck.|Comanda la flotta britannica. Se la ricerca di superficie fallisce, usa le portaerei per cercare negli esagoni adiacenti. Sbloccare una forza rimuove il limite di movimento. L’IA controlla la Bismarck.|Dirige la flota británica. Si falla la búsqueda de superficie, usa portaaviones para buscar en hexágonos adyacentes. Habilitar una fuerza levanta su restricción de movimiento. La IA dirige al Bismarck.|指挥英国舰队。水面搜索未发现目标时，可用航母搜索相邻六角格。解锁舰队可解除移动限制。AI控制俾斯麦号。|영국 함대를 지휘하세요. 수상 수색으로 발견하지 못하면 항모로 인접한 칸을 수색합니다. 함대를 해제하면 이동 제한이 풀립니다. 비스마르크는 AI가 조종합니다.|Командуйте британским флотом. Если надводный поиск не дал результата, авианосцы ищут в соседних клетках. Разблокировка соединения снимает ограничение на движение. «Бисмарком» управляет ИИ.
+bisTitle|ビスマルク号を撃沈せよ|Sink the Bismarck!|Coulez le Bismarck !|Versenkt die Bismarck!|Affondate la Bismarck!|¡Hundid el Bismarck!|击沉俾斯麦号！|Потопить «Бисмарк»!
+bisCredit|盤面・駒：提供された国際通信社のハガキ版|Map and counters from the supplied Kokusai-Tsushin postcard edition.|Carte et pions de l’édition carte postale Kokusai-Tsushin fournie.|Karte und Spielsteine aus der bereitgestellten Postkartenausgabe von Kokusai-Tsushin.|Mappa e pedine dall’edizione in cartolina Kokusai-Tsushin fornita.|Mapa y fichas de la edición postal de Kokusai-Tsushin facilitada.|地图与棋子取自提供的国际通信社明信片版。|Карта и фишки из предоставленного открыточного издания Kokusai-Tsushin.
+Bismarck|ビスマルク|Bismarck|Bismarck|Bismarck|Bismarck|Bismarck|俾斯麦号|«Бисмарк»
+Hood|フッド|Hood|Hood|Hood|Hood|Hood|胡德号|«Худ»
+Wales|プリンス・オブ・ウェールズ|Prince of Wales|Prince of Wales|Prince of Wales|Prince of Wales|Prince of Wales|威尔士亲王号|«Принс оф Уэлс»
+George|キング・ジョージ5世|King George V|King George V|King George V|King George V|King George V|乔治五世国王号|«Кинг Джордж V»
+Repulse|レパルス|Repulse|Repulse|Repulse|Repulse|Repulse|反击号|«Рипалс»
+Victorious|ヴィクトリアス|Victorious|Victorious|Victorious|Victorious|Victorious|胜利号|«Викториес»
+Rodney|ロドニー|Rodney|Rodney|Rodney|Rodney|Rodney|罗德尼号|«Родни»
+Ramillies|ラミリーズ|Ramillies|Ramillies|Ramillies|Ramillies|Ramillies|拉米伊号|«Рэмиллис»
+Renown|レナウン|Renown|Renown|Renown|Renown|Renown|声望号|«Ринаун»
+Ark|アーク・ロイヤル|Ark Royal|Ark Royal|Ark Royal|Ark Royal|Ark Royal|皇家方舟号|«Арк Ройял»
+confirmSetup|配置を確定|Confirm deployment|Valider le déploiement|Aufstellung bestätigen|Conferma schieramento|Confirmar despliegue|确认部署|Подтвердить расстановку
+undoSetup|配置を1手戻す|Undo last placement|Annuler le dernier placement|Letzte Aufstellung rückgängig|Annulla ultimo piazzamento|Deshacer última colocación|撤销上次部署|Отменить последнюю расстановку
+bisSetup|英軍 初期配置|British deployment|Déploiement britannique|Britische Aufstellung|Schieramento britannico|Despliegue británico|英国初始部署|Расстановка Британии
+bisSetupTip|フッド、ウェールズ、ダミー3枚の初期位置を選びます。ほかの艦は地図に印刷された位置に配置済みです。|Place Hood, Prince of Wales and the three decoys. Other ships begin at their printed locations.|Placez le Hood, le Prince of Wales et les trois leurres. Les autres navires commencent aux positions imprimées.|Platziere Hood, Prince of Wales und die drei Attrappen. Die übrigen Schiffe starten in ihren aufgedruckten Positionen.|Piazza Hood, Prince of Wales e i tre diversivi. Le altre navi iniziano nelle posizioni stampate.|Coloca al Hood, al Prince of Wales y los tres señuelos. Los demás buques comienzan en sus posiciones impresas.|部署胡德号、威尔士亲王号和三枚诱饵。其余舰船从地图标注处出发。|Разместите «Худ», «Принс оф Уэлс» и три ложные цели. Остальные корабли начинают в обозначенных на карте местах.
+bisMoveTip|使用可能な艦を選んで移動します。|Select an available ship, then its destination.|Choisissez un navire disponible, puis sa destination.|Wähle ein verfügbares Schiff und sein Ziel.|Scegli una nave disponibile e la destinazione.|Elige un buque disponible y su destino.|选择可用舰船，再选择目的地。|Выберите доступный корабль и пункт назначения.
+release|英軍 艦隊を解放|Release a British force|Libérer une force britannique|Britischen Verband freigeben|Sblocca una forza britannica|Habilitar una fuerza británica|解锁英国舰队|Разблокировать британское соединение
+releaseTip|英艦隊の解放が必要です。地図上の光っているマスを1つ選んでください。|You must release a British force. Select one highlighted hex on the map.|Vous devez libérer une force britannique. Choisissez un hexagone surligné sur la carte.|Du musst einen britischen Verband freigeben. Wähle ein markiertes Hexfeld auf der Karte.|Devi sbloccare una forza britannica. Scegli un esagono evidenziato sulla mappa.|Debes habilitar una fuerza británica. Elige un hexágono resaltado en el mapa.|必须解锁一支英国舰队。请选择地图上一个高亮的六角格。|Нужно разблокировать британское соединение. Выберите один подсвеченный гекс на карте.
+releaseLog|英軍が {0} の艦隊を解放|British force released at {0}|Force britannique libérée en {0}|Britischer Verband in {0} freigegeben|Forza britannica sbloccata in {0}|Fuerza británica habilitada en {0}|已解锁 {0} 的英国舰队|Британские корабли разблокированы в {0}
+locked|未解放|Locked|Non libéré|Gesperrt|Bloccata|Sin habilitar|未解锁|Заблокировано
+hexChoose|{0} を選択|Select {0}|Sélectionner {0}|{0} wählen|Seleziona {0}|Seleccionar {0}|选择 {0}|Выбрать {0}
+hexSearch|{0} を航空索敵|Air search {0}|Fouiller {0} par avion|{0} aus der Luft absuchen|Perlustra {0} dall’aria|Buscar por aire en {0}|航空搜索 {0}|Воздушный поиск в {0}
+carrierChoice|{0}（{1}）で索敵|Search with {0} ({1})|Fouiller avec {0} ({1})|Mit {0} ({1}) suchen|Perlustra con {0} ({1})|Buscar con {0} ({1})|用 {0}（{1}）搜索|Поиск кораблём {0} ({1})
+carrierSelected|{0}を選択中。地図上の水色のマスを1つクリックしてください。|{0} selected. Click one light-blue hex.|{0} sélectionné. Cliquez sur un hexagone bleu clair.|{0} ausgewählt. Klicke auf ein hellblaues Feld.|{0} selezionata. Clicca su un esagono azzurro.|{0} seleccionado. Pulsa un hexágono azul claro.|已选择 {0}。点击一个浅蓝色格。|Выбран {0}. Щёлкните по одной голубой клетке.
+searchEndTip|索敵結果を確認し、「索敵を終える」を押してください。|Review the search and select End search.|Consultez le résultat puis terminez la recherche.|Prüfe das Suchergebnis und beende die Suche.|Controlla la ricerca e termina la ricognizione.|Revisa la búsqueda y pulsa Terminar la búsqueda.|查看索敌结果，然后结束搜索。|Проверьте результат и завершите поиск.
+seaSearch|水上索敵|Surface search|Recherche de surface|Überwassersuche|Ricognizione di superficie|Búsqueda de superficie|水面搜索|Поиск надводными кораблями
+bisFound|ビスマルク発見|Bismarck located|Bismarck repéré|Bismarck entdeckt|Bismarck individuata|Bismarck localizado|发现俾斯麦号|«Бисмарк» обнаружен
+bisFoundAt|{0}で {1} にビスマルクを発見しました。|{0} locates Bismarck at {1}.|{0} repère le Bismarck en {1}.|{0}: Bismarck in {1} entdeckt.|{0}: Bismarck individuata in {1}.|{0}: Bismarck localizado en {1}.|{0}在 {1} 发现俾斯麦号。|{0}: «Бисмарк» обнаружен в {1}.
+decoyCheck|ダミー追尾判定|Decoy shadowing check|Test de filature du leurre|Verfolgungswurf der Attrappe|Verifica del pedinamento|Prueba de seguimiento|诱饵跟踪判定|Проверка слежения ложной целью
+decoyFail|追尾失敗。ダミーを除去。|Shadowing failed. Remove the decoy.|Filature manquée. Retirez le leurre.|Verfolgung fehlgeschlagen. Attrappe entfernen.|Pedinamento fallito. Rimuovi il diversivo.|Seguimiento fallido. Retira el señuelo.|跟踪失败。移除诱饵。|Слежение не удалось. Ложная цель снята.
+decoySuccess|追尾成功。次ターンのビスマルクの移動先が公開されます。|Shadowing succeeds. Bismarck’s destination is revealed next turn.|Filature réussie. La destination du Bismarck sera révélée au prochain tour.|Verfolgung erfolgreich. Das nächste Ziel der Bismarck wird aufgedeckt.|Pedinamento riuscito. La destinazione della Bismarck sarà rivelata al prossimo turno.|Seguimiento exitoso. Se revelará el destino del Bismarck en el próximo turno.|跟踪成功。下回合公开俾斯麦号的移动终点。|Слежение удалось. В следующем ходу откроется пункт назначения «Бисмарка».
+threshold|ビスマルクの速力 {0} ／ {1} 以下でダミー除去|Bismarck speed: {0}. Remove decoy on {1} or less.|Vitesse du Bismarck : {0}. Retirez le leurre sur {1} ou moins.|Bismarcks Fahrt: {0}. Bei {1} oder weniger Attrappe entfernen.|Velocità Bismarck: {0}. Rimuovi il diversivo con {1} o meno.|Velocidad del Bismarck: {0}. Retira el señuelo con {1} o menos.|俾斯麦号航速 {0}。掷出 {1} 或更低时移除诱饵。|Скорость «Бисмарка»: {0}. При {1} или меньше ложная цель снимается.
+searchedAt|{0} が {1} を索敵しました。|{0} searched {1}.|{0} a fouillé {1}.|{0} hat {1} abgesucht.|{0} ha perlustrato {1}.|{0} buscó en {1}.|{0} 已搜索 {1}。|{0} проверил {1}.
+searchBack|索敵に戻る|Return to search|Revenir à la recherche|Zurück zur Suche|Torna alla ricognizione|Volver a la búsqueda|返回搜索|Вернуться к поиску
+ack|結果を確認|Acknowledge result|Valider le résultat|Ergebnis bestätigen|Conferma il risultato|Confirmar resultado|确认结果|Подтвердить результат
+battleOutcome|戦闘結果|Battle results|Résultats du combat|Gefechtsergebnis|Esito del combattimento|Resultado del combate|战斗结果|Итоги боя
+stages|{0} 段階|Steps: {0}|Pas : {0}|Stufen: {0}|Step: {0}|Pasos: {0}|剩余 {0} 级|Ступени: {0}
+stepLoss|{0} ステップ損失|{0} steps lost|Pertes de pas : {0}|Stufenverluste: {0}|Step persi: {0}|Pasos perdidos: {0}|损失 {0} 级|Потеря ступеней: {0}
+convoyRaid|船団攻撃|Convoy attack|Attaque de convoi|Angriff auf Geleitzug|Attacco al convoglio|Ataque al convoy|攻击护航船队|Атака конвоя
+resolveGerman|ドイツ軍の行動を解決|Resolve German action|Résoudre l’action allemande|Deutsche Aktion ausführen|Risolvi l’azione tedesca|Resolver acción alemana|结算德国行动|Разыграть действие Германии
+convoyTip|輸送船団攻撃表で結果を判定します。|Use the convoy attack table.|Utilisez la table d’attaque des convois.|Verwende die Tabelle für Geleitzugangriffe.|Usa la tabella di attacco al convoglio.|Usa la tabla de ataques a convoyes.|使用船队攻击表。|Используется таблица атак конвоев.
+convoyNone|このターンに船団攻撃はありません。|No convoy attack this turn.|Aucune attaque de convoi ce tour.|In dieser Runde gibt es keinen Geleitzugangriff.|Nessun attacco al convoglio in questo turno.|No hay ataque a un convoy este turno.|本回合没有攻击船队。|В этом ходу конвой не атакован.
+radio|無線傍受|Radio intercept|Interception radio|Funkspruch abgefangen|Intercettazione radio|Intercepción de radio|截获无线电|Перехвачен радиосигнал
+publicHex|位置公開|Position revealed|Position révélée|Position aufgedeckt|Posizione rivelata|Posición revelada|公开位置|Позиция раскрыта
+privateHex|位置は非公開|Position remains hidden|Position encore secrète|Position bleibt geheim|Posizione nascosta|Posición oculta|位置保密|Позиция остаётся скрытой
+bisWinSunk|英軍の勝利：ビスマルク撃沈|British victory: Bismarck sunk|Victoire britannique : Bismarck coulé|Britischer Sieg: Bismarck versenkt|Vittoria britannica: Bismarck affondata|Victoria británica: Bismarck hundido|英国获胜：击沉俾斯麦号|Победа Британии: «Бисмарк» потоплен
+bisWinTime|英軍の勝利：18ターン経過|British victory: 18 turns elapsed|Victoire britannique : 18 tours écoulés|Britischer Sieg: 18 Runden abgelaufen|Vittoria britannica: trascorsi 18 turni|Victoria británica: han pasado 18 turnos|英国获胜：18回合结束|Победа Британии: истекли 18 ходов
+bisBrestRule|この版では、独軍は6VP以上を獲得し、ターン終了時にブレスト港にいれば勝利します。|In this version, Germany wins if Bismarck ends the turn in Brest with at least 6 VP.|Dans cette version, l’Allemagne gagne si le Bismarck termine le tour à Brest avec au moins 6 PV.|In dieser Version gewinnt Deutschland, wenn die Bismarck die Runde mit mindestens 6 SP in Brest beendet.|In questa versione la Germania vince se la Bismarck termina il turno a Brest con almeno 6 PV.|En esta versión, Alemania gana si el Bismarck termina el turno en Brest con al menos 6 PV.|此版本中，德国获得至少6胜利点且俾斯麦号在回合结束时位于布雷斯特港即可获胜。|В этой версии Германия побеждает, если к концу хода «Бисмарк» находится в Бресте и набрано не менее 6 ПО.
+sunkBeforeFiring|先に撃沈されたため砲撃できず|Sunk before it could fire|Coulé avant de pouvoir tirer|Vor dem eigenen Feuer versenkt|Affondata prima di poter sparare|Hundido antes de poder disparar|开火前已被击沉|Потоплен до своего выстрела
+noSurfaceTarget|同じヘクスに英艦なし・砲撃なし|No British ships in this hex · no gunfire|Aucun navire britannique dans cet hexagone · aucun tir|Keine britischen Schiffe in diesem Hexfeld · kein Geschützfeuer|Nessuna nave britannica in questo esagono · nessun fuoco navale|No hay buques británicos en este hexágono · no hay fuego naval|同一六角格内没有英舰，未炮击|В этом гексе нет британских кораблей · артиллерийского огня нет
+carrierNoGuns|空母のため砲撃なし|Aircraft carrier · no gunfire|Porte-avions · pas de tir naval|Flugzeugträger · kein Geschützfeuer|Portaerei · nessun fuoco navale|Portaaviones · sin fuego naval|航空母舰，未炮击|Авианосец · артиллерийского огня нет
+noGunPower|砲撃力なし|No gunfire strength|Puissance de tir nulle|Keine Feuerkraft|Potenza di fuoco nulla|Sin potencia de fuego naval|炮击力为零|Нет артиллерийской мощи
+bismarckSunkBeforeSalvo|砲撃前にビスマルクが撃沈された|Bismarck was sunk before this ship could fire|Le Bismarck a été coulé avant que ce navire puisse tirer|Die Bismarck wurde versenkt, bevor dieses Schiff feuern konnte|La Bismarck è stata affondata prima che questa nave potesse sparare|El Bismarck fue hundido antes de que este buque pudiera disparar|该舰开火前，俾斯麦号已被击沉|«Бисмарк» потоплен до выстрела этого корабля
+bisVoyage|ビスマルク号の航跡|Bismarck’s route|Route du Bismarck|Route der Bismarck|Rotta della Bismarck|Ruta del Bismarck|俾斯麦号航迹|Маршрут «Бисмарка»
+bisGuide|イギリス海軍を操作します。艦を選択して移動・航空索敵を行い、ビスマルクを追ってください。ドイツ軍の移動と砲撃目標はAIが決めます。|Command the British fleet. Select a ship to move or search for Bismarck; only released carriers can search. The AI moves Bismarck and chooses its gunnery targets.|Commandez la flotte britannique. Sélectionnez un navire pour le déplacer ou rechercher le Bismarck. Seuls les porte-avions libérés peuvent fouiller. L’IA contrôle le Bismarck.|Führe die britische Flotte. Wähle ein Schiff zum Bewegen oder Suchen; nur freigegebene Träger dürfen suchen. Die KI steuert die Bismarck.|Comanda la flotta britannica. Scegli una nave per muovere o cercare. Solo le portaerei sbloccate possono perlustrare. L’IA controlla la Bismarck.|Dirige la flota británica. Selecciona un buque para mover o buscar. Solo pueden buscar los portaaviones habilitados. La IA dirige al Bismarck.|指挥英国舰队，选择舰船移动或搜索。仅已解锁的航母可以搜索。AI控制俾斯麦号。|Командуйте британским флотом. Выбирайте корабли для движения и поиска. Поиск ведут только разблокированные авианосцы. «Бисмарком» управляет ИИ.
 `.trim().split('\n')){
  const [key,...values]=row.split('|');localeRows[key]=values;
 }

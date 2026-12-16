@@ -1,8 +1,8 @@
 // Additional locales. Each row follows the order of ROGUE_EXTRA_LOCALES.
-const ROGUE_EXTRA_LOCALES = ['fr', 'de', 'it', 'es', 'zh', 'ko', 'ru'];
+const ROGUE_EXTRA_LOCALES = ['fr', 'de', 'it', 'es', 'zh', 'ru'];
 const ROGUE_LANGUAGES = {
   ja: '日本語', en: 'English', fr: 'Français', de: 'Deutsch', it: 'Italiano',
-  es: 'Español', zh: '简体中文', ko: '한국어', ru: 'Русский',
+  es: 'Español', zh: '简体中文', ru: 'Русский',
 };
 function rogueLocaleRows(rows, add) {
   for (const row of rows.trim().split('\n')) {
@@ -13,177 +13,177 @@ function rogueLocaleRows(rows, add) {
 }
 ROGUE_EXTRA_LOCALES.forEach(lang => { ROGUE_TEXT[lang] = { hint: '' }; });
 rogueLocaleRows(`
-top|Accueil|Startseite|Pagina iniziale|Inicio|返回主页|홈으로|Главная
-more|— Suite —|— Weiter —|— Continua —|— Más —|— 继续 —|— 계속 —|— Далее —
-status|Étage {l}  Or {g}  PV {h}({m})  For {s}({ms})  Arm {a}  Exp {e}/{x}|Ebene {l}  Gold {g}  LP {h}({m})  Stä {s}({ms})  Rüst {a}  Erf {e}/{x}|Piano {l}  Oro {g}  PF {h}({m})  For {s}({ms})  Arm {a}  Esp {e}/{x}|Piso {l}  Oro {g}  PV {h}({m})  Fue {s}({ms})  Arm {a}  Exp {e}/{x}|层 {l}  金 {g}  生命 {h}({m})  力量 {s}({ms})  防御 {a}  经验 {e}/{x}|층 {l}  금 {g}  체력 {h}({m})  힘 {s}({ms})  방어 {a}  경험 {e}/{x}|Этаж {l}  Золото {g}  ОЗ {h}({m})  Сила {s}({ms})  Броня {a}  Опыт {e}/{x}
-hungry|Faim|Hungrig|Fame|Hambre|饥饿|배고픔|Голод
-weak|Faiblesse|Schwach|Debolezza|Debilidad|虚弱|쇠약|Слабость
-faint|Évanouissement|Ohnmacht|Svenimento|Desmayo|昏厥|기절|Обморок
-welcome|Bienvenue dans les Donjons du Destin, aventurier !|Willkommen in den Verliesen des Verderbens!|Benvenuto nei Sotterranei del Destino, avventuriero!|¡Bienvenido a las Mazmorras del Destino!|冒险者，欢迎来到末日地牢！|모험가여, 파멸의 던전에 온 것을 환영합니다!|Добро пожаловать в Подземелья Рока!
-noStairs|Pas d’escalier pour descendre ici.|Hier führt keine Treppe hinab.|Qui non ci sono scale per scendere.|Aquí no hay escaleras para bajar.|这里没有下行楼梯。|여기에는 내려가는 계단이 없습니다.|Здесь нет лестницы вниз.
-noUp|Pas d’escalier pour remonter ici.|Hier führt keine Treppe hinauf.|Qui non ci sono scale per salire.|Aquí no hay escaleras para subir.|这里没有上行楼梯。|여기에는 올라가는 계단이 없습니다.|Здесь нет лестницы вверх.
-needAmulet|La magie vous bloque le passage.|Magie versperrt dir den Weg.|La magia ti blocca il passaggio.|La magia te impide el paso.|魔法挡住了去路。|마법이 길을 막고 있습니다.|Магия преграждает путь.
-gold|Vous trouvez {n} pièces d’or|Du findest {n} Goldmünzen|Trovi {n} monete d’oro|Encuentras {n} monedas de oro|找到 {n} 枚金币|금화 {n}개를 찾았습니다|Найдено золото: {n}
-got|Vous ramassez {i} ({k})|Du nimmst {i} ({k}) auf|Raccogli {i} ({k})|Recoges {i} ({k})|获得 {i}（{k}）|{i} 획득 ({k})|Подобрано: {i} ({k})
-packFull|Votre sac est plein|Dein Rucksack ist voll|Lo zaino è pieno|Tu mochila está llena|背包已满|배낭이 가득 찼습니다|Рюкзак полон
-seeHere|Vous voyez {i} ici|Hier siehst du: {i}|Qui vedi {i}|Aquí ves {i}|这里有 {i}|여기에 {i} 있음|Здесь лежит {i}
-moved|Vous marchez sur {i}|Du trittst auf {i}|Passi sopra {i}|Pasas por encima de {i}|踩到了 {i}|{i} 위로 이동했습니다|Вы наступили на предмет: {i}
-hitYou|{m} vous touche|{m} trifft dich|{m} ti colpisce|{m} te alcanza|{m} 击中了你|{m}의 공격에 맞았습니다|Вас поразил противник: {m}
-missYou|{m} vous rate|{m} verfehlt dich|{m} ti manca|{m} falla el ataque|{m} 没有击中你|{m}의 공격이 빗나갔습니다|Противник {m} промахивается
-youHit|Vous touchez la créature : {m}|Du triffst das Monster: {m}|Colpisci il mostro: {m}|Golpeas al monstruo: {m}|你击中了 {m}|{m}에게 명중했습니다|Вы попадаете по цели: {m}
-youMiss|Vous ratez la créature : {m}|Du verfehlst das Monster: {m}|Manchi il mostro: {m}|Fallas el ataque contra {m}|你没有击中 {m}|{m}에 대한 공격이 빗나갔습니다|Вы промахиваетесь. Цель: {m}
-youKill|Vous terrassez la créature : {m}|Du besiegst das Monster: {m}|Sconfiggi il mostro: {m}|Derrotas al monstruo: {m}|你击败了 {m}|{m} 처치|Повержен противник: {m}
-levelUp|Vous passez au niveau {n}|Du erreichst Stufe {n}|Raggiungi il livello {n}|Subes al nivel {n}|升到了 {n} 级|레벨 {n}에 도달했습니다|Достигнут уровень {n}
-hungryMsg|Vous commencez à avoir faim|Du bekommst Hunger|Inizi ad avere fame|Empiezas a tener hambre|你开始感到饥饿|배가 고파지기 시작합니다|Вы начинаете голодать
-weakMsg|La faim vous affaiblit|Der Hunger schwächt dich|La fame ti indebolisce|El hambre te debilita|饥饿让你虚弱|굶주림으로 힘이 빠집니다|Голод отнимает силы
-faintMsg|Vous vous évanouissez de faim|Du wirst vor Hunger ohnmächtig|Svieni per la fame|Te desmayas de hambre|你饿晕了|굶주림으로 쓰러졌습니다|Вы теряете сознание от голода
-stuckMsg|Vous êtes immobilisé|Du wirst festgehalten|Sei immobilizzato|Te tienen inmovilizado|你被困住了|붙잡혀 움직일 수 없습니다|Вас удерживают
-noItem|Vous n’avez rien d’approprié|Du hast nichts Passendes|Non hai nulla di adatto|No tienes nada adecuado|没有合适的物品|적합한 물건이 없습니다|Нет подходящих предметов
-prompt|Quel objet voulez-vous {v} ? (lettre, Échap pour annuler)|Welchen Gegenstand willst du {v}? (Buchstabe, Esc bricht ab)|Quale oggetto vuoi {v}? (lettera, Esc per annullare)|¿Qué quieres {v}? (letra, Esc para cancelar)|要{v}哪个物品？（按字母键，Esc 取消）|어떤 물건을 사용할까요? ({v}, 문자 키, Esc 취소)|Что вы хотите {v}? (буква, Esc — отмена)
-badItem|Objet non valide|Ungültiger Gegenstand|Oggetto non valido|Objeto no válido|无效物品|선택할 수 없는 물건입니다|Нельзя выбрать этот предмет
-v_quaff|boire|trinken|bere|beber|喝|마시기|выпить
-v_read|lire|lesen|leggere|leer|读|읽기|прочесть
-v_eat|manger|essen|mangiare|comer|吃|먹기|съесть
-v_wield|prendre en main|führen|impugnare|empuñar|装备|들기|взять в руку
-v_wear|revêtir|anziehen|indossare|vestir|穿上|입기|надеть
-v_put|passer au doigt|anstecken|infilare al dito|ponerte|戴上|끼기|надеть
-v_drop|déposer|ablegen|lasciare|soltar|丢弃|버리기|бросить
-v_throw|lancer|werfen|lanciare|lanzar|投掷|던지기|метнуть
-v_zap|activer|einsetzen|attivare|activar|使用|사용하기|применить
-dirPrompt|Direction ? (8 4 6 2, diagonales 7 9 1 3, 0 annule)|Richtung? (8 4 6 2, diagonal 7 9 1 3, 0 bricht ab)|Direzione? (8 4 6 2, diagonali 7 9 1 3, 0 annulla)|¿Dirección? (8 4 6 2, diagonales 7 9 1 3, 0 cancela)|方向？（8 4 6 2，斜向 7 9 1 3，0 取消）|방향? (8 4 6 2, 대각선 7 9 1 3, 0 취소)|Направление? (8 4 6 2, диагонали 7 9 1 3, 0 — отмена)
-cannotMove|Impossible d’aller par là|Dort kannst du nicht entlang|Non puoi andare da quella parte|No puedes ir por ahí|无法向那里移动|그쪽으로 갈 수 없습니다|Туда нельзя пройти
-yum|Délicieux ! ({f})|Lecker! ({f})|Che bontà! ({f})|¡Qué rico! ({f})|真好吃！（{f}）|맛있다! ({f})|Вкусно! ({f})
-yuk|Beurk, c’est infect|Igitt, das schmeckt furchtbar|Bleah, che schifo|Puaj, esto sabe fatal|呸，真难吃|으, 맛이 끔찍합니다|Фу, какая гадость
-notFood|Ce n’est pas comestible|Das ist nicht essbar|Non è commestibile|Eso no se puede comer|这不能吃|먹을 수 없습니다|Это несъедобно
-fruit|moisissure visqueuse|Schleimpilz|muffa vischiosa|moho viscoso|黏菌|점균|слизевик
-wearing|Armure enfilée : {i}|Angezogen: {i}|Armatura indossata: {i}|Armadura puesta: {i}|穿上了 {i}|{i} 착용|Надета броня: {i}
-wielding|Arme en main : {i}|In der Hand: {i}|Arma impugnata: {i}|Arma empuñada: {i}|装备了 {i}|{i} 장비|Оружие в руке: {i}
-cursed|Impossible. L’objet semble maudit.|Das geht nicht. Der Gegenstand ist wohl verflucht.|Impossibile. Sembra maledetto.|No puedes. Parece estar maldito.|不能这样做，物品似乎被诅咒了。|할 수 없습니다. 저주받은 것 같습니다.|Не получается. Похоже, предмет проклят.
-armorOff|Armure retirée : {i}|Ausgezogen: {i}|Armatura tolta: {i}|Armadura quitada: {i}|脱下了 {i}|{i} 벗음|Снята броня: {i}
-noArmor|Vous ne portez pas d’armure|Du trägst keine Rüstung|Non indossi un’armatura|No llevas armadura|没有穿护甲|갑옷을 입고 있지 않습니다|На вас нет брони
-alreadyArmor|Retirez d’abord l’armure que vous portez|Zieh zuerst deine Rüstung aus|Togli prima l’armatura che indossi|Quítate primero la armadura que llevas|请先脱下身上的护甲|입고 있는 갑옷을 먼저 벗으세요|Сначала снимите надетую броню
-ringOn|Bague mise : {i}|Angesteckt: {i}|Anello indossato: {i}|Anillo puesto: {i}|戴上了 {i}|{i} 착용|Надето кольцо: {i}
-ringOff|Bague retirée : {i}|Ring abgezogen: {i}|Anello tolto: {i}|Anillo quitado: {i}|摘下了 {i}|{i} 벗음|Снято кольцо: {i}
-noRing|Vous ne portez aucune bague|Du trägst keinen Ring|Non indossi anelli|No llevas anillos|没有戴戒指|끼고 있는 반지가 없습니다|На вас нет колец
-twoRings|Vous portez déjà une bague à chaque main|Du trägst schon an jeder Hand einen Ring|Porti già un anello per mano|Ya llevas un anillo en cada mano|两只手都已戴上戒指|양손에 이미 반지를 끼고 있습니다|На каждой руке уже есть кольцо
-dropped|Objet déposé : {i}|Abgelegt: {i}|Oggetto lasciato: {i}|Objeto soltado: {i}|丢下了 {i}|{i} 내려놓음|Оставлен предмет: {i}
-noRoom|Il y a déjà quelque chose ici|Hier liegt schon etwas|Qui c’è già qualcosa|Aquí ya hay algo|这里已经有东西|이미 무언가 있습니다|Здесь уже что-то лежит
-nothing|Il ne se passe rien|Nichts passiert|Non succede nulla|No pasa nada|什么也没发生|아무 일도 일어나지 않습니다|Ничего не происходит
-searching|Vous fouillez…|Du suchst …|Cerchi…|Estás buscando…|正在搜索……|수색 중…|Вы ищете…
-foundDoor|Vous trouvez une porte secrète|Du findest eine Geheimtür|Trovi una porta segreta|Encuentras una puerta secreta|发现了一扇暗门|비밀문을 찾았습니다|Найдена потайная дверь
-trap_door|Vous tombez dans une trappe !|Du fällst durch eine Falltür!|Cadi in una botola!|¡Caes por una trampilla!|你掉进了活板门！|함정문 아래로 떨어졌습니다!|Вы провалились в люк!
-trap_arrow|Une flèche vous touche|Ein Pfeil trifft dich|Una freccia ti colpisce|Una flecha te alcanza|一支箭射中了你|화살에 맞았습니다|Вас поражает стрела
-trap_arrowMiss|Une flèche vous frôle|Ein Pfeil zischt vorbei|Una freccia ti sfiora|Una flecha pasa rozándote|一支箭从身旁掠过|화살이 스쳐 지나갔습니다|Стрела пролетает мимо
-trap_sleep|Une brume blanche vous endort|Weißer Nebel schläfert dich ein|Una nebbia bianca ti fa addormentare|Una niebla blanca te hace dormir|白雾使你沉睡|흰 안개에 휩싸여 잠들었습니다|Белый туман усыпляет вас
-trap_bear|Un piège à ours vous retient|Du sitzt in einer Bärenfalle fest|Sei preso in una tagliola|Caes en un cepo para osos|你被捕兽夹夹住了|곰덫에 걸렸습니다|Вы попали в капкан
-trap_tele|Vous vous retrouvez ailleurs|Du findest dich woanders wieder|Ti ritrovi altrove|Apareces en otro lugar|你出现在另一个地方|다른 곳으로 옮겨졌습니다|Вы оказываетесь в другом месте
-trap_dart|Une fléchette vous atteint à l’épaule|Ein Wurfpfeil trifft dich an der Schulter|Un dardo ti colpisce alla spalla|Un dardo te alcanza en el hombro|一枚飞镖刺中了肩膀|작은 다트가 어깨에 박혔습니다|Дротик попадает вам в плечо
-trap_dartMiss|Une fléchette siffle près de votre oreille|Ein Wurfpfeil zischt am Ohr vorbei|Un dardo ti sibila vicino all’orecchio|Un dardo te silba junto al oído|一枚飞镖从耳边飞过|작은 다트가 귀 옆을 스쳤습니다|Дротик свистит мимо уха
-trap_rust|Un jet d’eau vous frappe|Ein Wasserschwall trifft dich|Un getto d’acqua ti investe|Te alcanza un chorro de agua|一股水喷到了你身上|물이 쏟아졌습니다|На вас обрушивается струя воды
-rust|Votre armure s’affaiblit|Deine Rüstung wird schwächer|L’armatura si indebolisce|Tu armadura se debilita|护甲受损了|갑옷이 약해졌습니다|Ваша броня ослабевает
-rustSafe|La rouille disparaît aussitôt|Der Rost verschwindet sofort|La ruggine sparisce subito|El óxido desaparece al instante|锈迹立刻消失了|녹이 즉시 사라졌습니다|Ржавчина тут же исчезает
-frozen|{m} vous glace sur place|{m} friert dich ein|{m} ti congela|{m} te congela|{m} 冻住了你|{m} 때문에 얼어붙었습니다|Вас замораживает противник: {m}
-str|Une morsure à la jambe vous affaiblit|Ein Biss ins Bein schwächt dich|Un morso alla gamba ti indebolisce|Una mordedura en la pierna te debilita|腿被咬了一口，力量减弱了|다리를 물려 힘이 약해졌습니다|Укус в ногу лишает вас сил
-strSafe|Une morsure vous affaiblit un instant|Ein Biss schwächt dich kurz|Un morso ti indebolisce per un istante|Una mordedura te debilita un instante|被咬后短暂感到虚弱|물린 뒤 잠시 힘이 빠졌습니다|Укус ненадолго ослабляет вас
-drain|Vous vous sentez soudain plus faible|Du fühlst dich plötzlich schwächer|Ti senti di colpo più debole|De repente te sientes más débil|你突然感到虚弱|갑자기 몸이 약해집니다|Вы внезапно слабеете
-stolen|Votre bourse semble plus légère|Dein Geldbeutel fühlt sich leichter an|La borsa sembra più leggera|Tu bolsa parece más ligera|钱袋变轻了|돈주머니가 가벼워졌습니다|Ваш кошелёк полегчал
-nymph|Elle vous vole {i} !|Sie hat {i} gestohlen!|Ti ha rubato {i}!|¡Te ha robado {i}!|她偷走了 {i}！|{i}을(를) 빼앗겼습니다!|Нимфа украла предмет: {i}!
-held|{m} vous immobilise|{m} hält dich fest|{m} ti immobilizza|{m} te inmoviliza|{m} 缠住了你|{m}에게 붙잡혔습니다|Вас удерживает противник: {m}
-confuse|Le regard de {m} vous désoriente|Der Blick von {m} verwirrt dich|Lo sguardo di {m} ti confonde|La mirada de {m} te confunde|{m} 的目光让你陷入混乱|{m}의 시선에 혼란에 빠졌습니다|Взгляд существа {m} сбивает вас с толку
-breath|{m} crache du feu !|{m} speit Feuer!|{m} sputa fuoco!|¡{m} escupe fuego!|{m} 喷出了火焰！|{m}이(가) 불을 뿜습니다!|{m} извергает пламя!
+top|Accueil|Startseite|Pagina iniziale|Inicio|返回主页|Главная
+more|— Suite —|— Weiter —|— Continua —|— Más —|— 继续 —|— Далее —
+status|Étage {l}  Or {g}  PV {h}({m})  For {s}({ms})  Arm {a}  Exp {e}/{x}|Ebene {l}  Gold {g}  LP {h}({m})  Stä {s}({ms})  Rüst {a}  Erf {e}/{x}|Piano {l}  Oro {g}  PF {h}({m})  For {s}({ms})  Arm {a}  Esp {e}/{x}|Piso {l}  Oro {g}  PV {h}({m})  Fue {s}({ms})  Arm {a}  Exp {e}/{x}|层 {l}  金 {g}  生命 {h}({m})  力量 {s}({ms})  防御 {a}  经验 {e}/{x}|Этаж {l}  Золото {g}  ОЗ {h}({m})  Сила {s}({ms})  Броня {a}  Опыт {e}/{x}
+hungry|Faim|Hungrig|Fame|Hambre|饥饿|Голод
+weak|Faiblesse|Schwach|Debolezza|Debilidad|虚弱|Слабость
+faint|Évanouissement|Ohnmacht|Svenimento|Desmayo|昏厥|Обморок
+welcome|Bienvenue dans les Donjons du Destin, aventurier !|Willkommen in den Verliesen des Verderbens!|Benvenuto nei Sotterranei del Destino, avventuriero!|¡Bienvenido a las Mazmorras del Destino!|冒险者，欢迎来到末日地牢！|Добро пожаловать в Подземелья Рока!
+noStairs|Pas d’escalier pour descendre ici.|Hier führt keine Treppe hinab.|Qui non ci sono scale per scendere.|Aquí no hay escaleras para bajar.|这里没有下行楼梯。|Здесь нет лестницы вниз.
+noUp|Pas d’escalier pour remonter ici.|Hier führt keine Treppe hinauf.|Qui non ci sono scale per salire.|Aquí no hay escaleras para subir.|这里没有上行楼梯。|Здесь нет лестницы вверх.
+needAmulet|La magie vous bloque le passage.|Magie versperrt dir den Weg.|La magia ti blocca il passaggio.|La magia te impide el paso.|魔法挡住了去路。|Магия преграждает путь.
+gold|Vous trouvez {n} pièces d’or|Du findest {n} Goldmünzen|Trovi {n} monete d’oro|Encuentras {n} monedas de oro|找到 {n} 枚金币|Найдено золото: {n}
+got|Vous ramassez {i} ({k})|Du nimmst {i} ({k}) auf|Raccogli {i} ({k})|Recoges {i} ({k})|获得 {i}（{k}）|Подобрано: {i} ({k})
+packFull|Votre sac est plein|Dein Rucksack ist voll|Lo zaino è pieno|Tu mochila está llena|背包已满|Рюкзак полон
+seeHere|Vous voyez {i} ici|Hier siehst du: {i}|Qui vedi {i}|Aquí ves {i}|这里有 {i}|Здесь лежит {i}
+moved|Vous marchez sur {i}|Du trittst auf {i}|Passi sopra {i}|Pasas por encima de {i}|踩到了 {i}|Вы наступили на предмет: {i}
+hitYou|{m} vous touche|{m} trifft dich|{m} ti colpisce|{m} te alcanza|{m} 击中了你|Вас поразил противник: {m}
+missYou|{m} vous rate|{m} verfehlt dich|{m} ti manca|{m} falla el ataque|{m} 没有击中你|Противник {m} промахивается
+youHit|Vous touchez la créature : {m}|Du triffst das Monster: {m}|Colpisci il mostro: {m}|Golpeas al monstruo: {m}|你击中了 {m}|Вы попадаете по цели: {m}
+youMiss|Vous ratez la créature : {m}|Du verfehlst das Monster: {m}|Manchi il mostro: {m}|Fallas el ataque contra {m}|你没有击中 {m}|Вы промахиваетесь. Цель: {m}
+youKill|Vous terrassez la créature : {m}|Du besiegst das Monster: {m}|Sconfiggi il mostro: {m}|Derrotas al monstruo: {m}|你击败了 {m}|Повержен противник: {m}
+levelUp|Vous passez au niveau {n}|Du erreichst Stufe {n}|Raggiungi il livello {n}|Subes al nivel {n}|升到了 {n} 级|Достигнут уровень {n}
+hungryMsg|Vous commencez à avoir faim|Du bekommst Hunger|Inizi ad avere fame|Empiezas a tener hambre|你开始感到饥饿|Вы начинаете голодать
+weakMsg|La faim vous affaiblit|Der Hunger schwächt dich|La fame ti indebolisce|El hambre te debilita|饥饿让你虚弱|Голод отнимает силы
+faintMsg|Vous vous évanouissez de faim|Du wirst vor Hunger ohnmächtig|Svieni per la fame|Te desmayas de hambre|你饿晕了|Вы теряете сознание от голода
+stuckMsg|Vous êtes immobilisé|Du wirst festgehalten|Sei immobilizzato|Te tienen inmovilizado|你被困住了|Вас удерживают
+noItem|Vous n’avez rien d’approprié|Du hast nichts Passendes|Non hai nulla di adatto|No tienes nada adecuado|没有合适的物品|Нет подходящих предметов
+prompt|Quel objet voulez-vous {v} ? (lettre, Échap pour annuler)|Welchen Gegenstand willst du {v}? (Buchstabe, Esc bricht ab)|Quale oggetto vuoi {v}? (lettera, Esc per annullare)|¿Qué quieres {v}? (letra, Esc para cancelar)|要{v}哪个物品？（按字母键，Esc 取消）|Что вы хотите {v}? (буква, Esc — отмена)
+badItem|Objet non valide|Ungültiger Gegenstand|Oggetto non valido|Objeto no válido|无效物品|Нельзя выбрать этот предмет
+v_quaff|boire|trinken|bere|beber|喝|выпить
+v_read|lire|lesen|leggere|leer|读|прочесть
+v_eat|manger|essen|mangiare|comer|吃|съесть
+v_wield|prendre en main|führen|impugnare|empuñar|装备|взять в руку
+v_wear|revêtir|anziehen|indossare|vestir|穿上|надеть
+v_put|passer au doigt|anstecken|infilare al dito|ponerte|戴上|надеть
+v_drop|déposer|ablegen|lasciare|soltar|丢弃|бросить
+v_throw|lancer|werfen|lanciare|lanzar|投掷|метнуть
+v_zap|activer|einsetzen|attivare|activar|使用|применить
+dirPrompt|Direction ? (8 4 6 2, diagonales 7 9 1 3, 0 annule)|Richtung? (8 4 6 2, diagonal 7 9 1 3, 0 bricht ab)|Direzione? (8 4 6 2, diagonali 7 9 1 3, 0 annulla)|¿Dirección? (8 4 6 2, diagonales 7 9 1 3, 0 cancela)|方向？（8 4 6 2，斜向 7 9 1 3，0 取消）|Направление? (8 4 6 2, диагонали 7 9 1 3, 0 — отмена)
+cannotMove|Impossible d’aller par là|Dort kannst du nicht entlang|Non puoi andare da quella parte|No puedes ir por ahí|无法向那里移动|Туда нельзя пройти
+yum|Délicieux ! ({f})|Lecker! ({f})|Che bontà! ({f})|¡Qué rico! ({f})|真好吃！（{f}）|Вкусно! ({f})
+yuk|Beurk, c’est infect|Igitt, das schmeckt furchtbar|Bleah, che schifo|Puaj, esto sabe fatal|呸，真难吃|Фу, какая гадость
+notFood|Ce n’est pas comestible|Das ist nicht essbar|Non è commestibile|Eso no se puede comer|这不能吃|Это несъедобно
+fruit|moisissure visqueuse|Schleimpilz|muffa vischiosa|moho viscoso|黏菌|слизевик
+wearing|Armure enfilée : {i}|Angezogen: {i}|Armatura indossata: {i}|Armadura puesta: {i}|穿上了 {i}|Надета броня: {i}
+wielding|Arme en main : {i}|In der Hand: {i}|Arma impugnata: {i}|Arma empuñada: {i}|装备了 {i}|Оружие в руке: {i}
+cursed|Impossible. L’objet semble maudit.|Das geht nicht. Der Gegenstand ist wohl verflucht.|Impossibile. Sembra maledetto.|No puedes. Parece estar maldito.|不能这样做，物品似乎被诅咒了。|Не получается. Похоже, предмет проклят.
+armorOff|Armure retirée : {i}|Ausgezogen: {i}|Armatura tolta: {i}|Armadura quitada: {i}|脱下了 {i}|Снята броня: {i}
+noArmor|Vous ne portez pas d’armure|Du trägst keine Rüstung|Non indossi un’armatura|No llevas armadura|没有穿护甲|На вас нет брони
+alreadyArmor|Retirez d’abord l’armure que vous portez|Zieh zuerst deine Rüstung aus|Togli prima l’armatura che indossi|Quítate primero la armadura que llevas|请先脱下身上的护甲|Сначала снимите надетую броню
+ringOn|Bague mise : {i}|Angesteckt: {i}|Anello indossato: {i}|Anillo puesto: {i}|戴上了 {i}|Надето кольцо: {i}
+ringOff|Bague retirée : {i}|Ring abgezogen: {i}|Anello tolto: {i}|Anillo quitado: {i}|摘下了 {i}|Снято кольцо: {i}
+noRing|Vous ne portez aucune bague|Du trägst keinen Ring|Non indossi anelli|No llevas anillos|没有戴戒指|На вас нет колец
+twoRings|Vous portez déjà une bague à chaque main|Du trägst schon an jeder Hand einen Ring|Porti già un anello per mano|Ya llevas un anillo en cada mano|两只手都已戴上戒指|На каждой руке уже есть кольцо
+dropped|Objet déposé : {i}|Abgelegt: {i}|Oggetto lasciato: {i}|Objeto soltado: {i}|丢下了 {i}|Оставлен предмет: {i}
+noRoom|Il y a déjà quelque chose ici|Hier liegt schon etwas|Qui c’è già qualcosa|Aquí ya hay algo|这里已经有东西|Здесь уже что-то лежит
+nothing|Il ne se passe rien|Nichts passiert|Non succede nulla|No pasa nada|什么也没发生|Ничего не происходит
+searching|Vous fouillez…|Du suchst …|Cerchi…|Estás buscando…|正在搜索……|Вы ищете…
+foundDoor|Vous trouvez une porte secrète|Du findest eine Geheimtür|Trovi una porta segreta|Encuentras una puerta secreta|发现了一扇暗门|Найдена потайная дверь
+trap_door|Vous tombez dans une trappe !|Du fällst durch eine Falltür!|Cadi in una botola!|¡Caes por una trampilla!|你掉进了活板门！|Вы провалились в люк!
+trap_arrow|Une flèche vous touche|Ein Pfeil trifft dich|Una freccia ti colpisce|Una flecha te alcanza|一支箭射中了你|Вас поражает стрела
+trap_arrowMiss|Une flèche vous frôle|Ein Pfeil zischt vorbei|Una freccia ti sfiora|Una flecha pasa rozándote|一支箭从身旁掠过|Стрела пролетает мимо
+trap_sleep|Une brume blanche vous endort|Weißer Nebel schläfert dich ein|Una nebbia bianca ti fa addormentare|Una niebla blanca te hace dormir|白雾使你沉睡|Белый туман усыпляет вас
+trap_bear|Un piège à ours vous retient|Du sitzt in einer Bärenfalle fest|Sei preso in una tagliola|Caes en un cepo para osos|你被捕兽夹夹住了|Вы попали в капкан
+trap_tele|Vous vous retrouvez ailleurs|Du findest dich woanders wieder|Ti ritrovi altrove|Apareces en otro lugar|你出现在另一个地方|Вы оказываетесь в другом месте
+trap_dart|Une fléchette vous atteint à l’épaule|Ein Wurfpfeil trifft dich an der Schulter|Un dardo ti colpisce alla spalla|Un dardo te alcanza en el hombro|一枚飞镖刺中了肩膀|Дротик попадает вам в плечо
+trap_dartMiss|Une fléchette siffle près de votre oreille|Ein Wurfpfeil zischt am Ohr vorbei|Un dardo ti sibila vicino all’orecchio|Un dardo te silba junto al oído|一枚飞镖从耳边飞过|Дротик свистит мимо уха
+trap_rust|Un jet d’eau vous frappe|Ein Wasserschwall trifft dich|Un getto d’acqua ti investe|Te alcanza un chorro de agua|一股水喷到了你身上|На вас обрушивается струя воды
+rust|Votre armure s’affaiblit|Deine Rüstung wird schwächer|L’armatura si indebolisce|Tu armadura se debilita|护甲受损了|Ваша броня ослабевает
+rustSafe|La rouille disparaît aussitôt|Der Rost verschwindet sofort|La ruggine sparisce subito|El óxido desaparece al instante|锈迹立刻消失了|Ржавчина тут же исчезает
+frozen|{m} vous glace sur place|{m} friert dich ein|{m} ti congela|{m} te congela|{m} 冻住了你|Вас замораживает противник: {m}
+str|Une morsure à la jambe vous affaiblit|Ein Biss ins Bein schwächt dich|Un morso alla gamba ti indebolisce|Una mordedura en la pierna te debilita|腿被咬了一口，力量减弱了|Укус в ногу лишает вас сил
+strSafe|Une morsure vous affaiblit un instant|Ein Biss schwächt dich kurz|Un morso ti indebolisce per un istante|Una mordedura te debilita un instante|被咬后短暂感到虚弱|Укус ненадолго ослабляет вас
+drain|Vous vous sentez soudain plus faible|Du fühlst dich plötzlich schwächer|Ti senti di colpo più debole|De repente te sientes más débil|你突然感到虚弱|Вы внезапно слабеете
+stolen|Votre bourse semble plus légère|Dein Geldbeutel fühlt sich leichter an|La borsa sembra più leggera|Tu bolsa parece más ligera|钱袋变轻了|Ваш кошелёк полегчал
+nymph|Elle vous vole {i} !|Sie hat {i} gestohlen!|Ti ha rubato {i}!|¡Te ha robado {i}!|她偷走了 {i}！|Нимфа украла предмет: {i}!
+held|{m} vous immobilise|{m} hält dich fest|{m} ti immobilizza|{m} te inmoviliza|{m} 缠住了你|Вас удерживает противник: {m}
+confuse|Le regard de {m} vous désoriente|Der Blick von {m} verwirrt dich|Lo sguardo di {m} ti confonde|La mirada de {m} te confunde|{m} 的目光让你陷入混乱|Взгляд существа {m} сбивает вас с толку
+breath|{m} crache du feu !|{m} speit Feuer!|{m} sputa fuoco!|¡{m} escupe fuego!|{m} 喷出了火焰！|{m} извергает пламя!
 `, (lang, key, value) => { ROGUE_TEXT[lang][key] = value; });
 rogueLocaleRows(`
-p_conf|Que se passe-t-il ? Qui suis-je ?|Was ist hier los? Wer bin ich?|Che succede? Chi sono?|¿Qué está pasando? ¿Quién soy?|怎么回事？我是谁？|무슨 일이죠? 나는 누구죠?|Что происходит? Кто я?
-p_hall|Tout semble si cosmique !|Alles wirkt so kosmisch!|Tutto sembra così cosmico!|¡Todo parece tan cósmico!|一切都如此奇幻！|모든 것이 우주적으로 보입니다!|Всё кажется таким космическим!
-p_poison|Vous vous sentez très malade|Dir wird sehr schlecht|Ti senti molto male|Te sientes muy mal|你感到非常难受|몸이 몹시 아픕니다|Вам очень плохо
-p_str|Vos muscles se gonflent de force !|Du fühlst dich stärker!|Ti senti più forte!|¡Te sientes más fuerte!|你感到力量涌现！|힘이 솟아납니다!|Вы чувствуете прилив сил!
-p_see|Cette potion a un goût de jus de moisissure|Der Trank schmeckt nach Schleimpilzsaft|Sa di succo di muffa vischiosa|Sabe a zumo de moho viscoso|这药水有黏菌汁的味道|점균 주스 맛이 납니다|Зелье на вкус как сок слизевика
-p_heal|Vos blessures commencent à guérir|Deine Wunden beginnen zu heilen|Le ferite iniziano a guarire|Tus heridas empiezan a sanar|伤口开始愈合|상처가 낫기 시작합니다|Раны начинают заживать
-p_mdet|Vous sentez la présence des monstres|Du spürst die Anwesenheit von Monstern|Avverti la presenza dei mostri|Percibes la presencia de monstruos|你感应到了怪物|괴물의 기척이 느껴집니다|Вы ощущаете присутствие чудовищ
-p_mdetNo|Une sensation étrange vous traverse|Du hast kurz ein seltsames Gefühl|Provi una strana sensazione|Tienes una sensación extraña|你产生了一瞬间的奇妙感觉|잠시 이상한 느낌이 듭니다|Вас на миг охватывает странное чувство
-p_odet|Vous sentez la magie|Du spürst Magie|Percepisci la magia|Percibes la magia|你感应到了魔法|마법의 기운이 느껴집니다|Вы ощущаете магию
-p_raise|Vous vous sentez plus habile|Du fühlst dich geschickter|Ti senti più abile|Te sientes más hábil|你感到技艺精进|실력이 늘어난 것 같습니다|Вы чувствуете себя опытнее
-p_xheal|Vos blessures guérissent davantage|Deine Wunden heilen deutlich|Le ferite guariscono molto meglio|Tus heridas sanan mucho más|伤口大幅愈合|상처가 크게 회복됩니다|Ваши раны быстро затягиваются
-p_haste|Vous bougez beaucoup plus vite|Du bewegst dich viel schneller|Ti muovi molto più in fretta|Te mueves mucho más rápido|你的动作变快了|움직임이 훨씬 빨라집니다|Вы двигаетесь гораздо быстрее
-p_restore|Une douce chaleur vous rend vos forces|Wärme durchströmt dich und gibt dir Kraft|Un calore ti restituisce le forze|Un calor te devuelve las fuerzas|暖流恢复了你的力量|온기가 퍼지며 힘이 회복됩니다|Приятное тепло возвращает вам силы
-p_blind|L’obscurité vous enveloppe|Dunkelheit umhüllt dich|L’oscurità ti avvolge|La oscuridad te envuelve|黑暗笼罩了你|어둠에 휩싸입니다|Вас окутывает тьма
-p_lev|Vous commencez à flotter|Du beginnst zu schweben|Inizi a fluttuare|Empiezas a flotar|你开始浮在空中|공중에 떠오르기 시작합니다|Вы начинаете парить
-blindEnd|Le voile d’obscurité se lève|Der Schleier der Dunkelheit hebt sich|Il velo di oscurità si solleva|El velo de oscuridad se levanta|黑暗消散了|어둠이 걷혔습니다|Пелена тьмы рассеивается
-confEnd|Votre esprit s’éclaircit|Dein Kopf wird wieder klar|La mente si schiarisce|Tu mente se despeja|混乱消退了|혼란이 가라앉았습니다|Сознание проясняется
-hasteEnd|Vos mouvements ralentissent|Du wirst wieder langsamer|I movimenti rallentano|Tus movimientos se ralentizan|动作恢复正常|움직임이 느려졌습니다|Ваши движения замедляются
-levEnd|Vous redescendez doucement au sol|Du schwebst sanft zu Boden|Scendi dolcemente a terra|Desciendes suavemente al suelo|你轻轻落回地面|사뿐히 땅에 내려왔습니다|Вы мягко опускаетесь на землю
-hallEnd|Tout semble terriblement banal|Alles wirkt wieder langweilig|Tutto sembra di nuovo noioso|Todo vuelve a parecer aburrido|一切又变得平淡了|모든 것이 다시 지루해 보입니다|Всё снова кажется скучным
-blindNoRead|Impossible de lire sans voir|Blind kannst du nicht lesen|Non puoi leggere alla cieca|No puedes leer sin ver|失明时无法阅读|앞이 보이지 않아 읽을 수 없습니다|Вы не можете читать вслепую
-s_conf|Vos mains brillent d’une lueur rouge|Deine Hände leuchten rot|Le mani iniziano a brillare di rosso|Tus manos brillan de rojo|双手泛起红光|손에서 붉은 빛이 납니다|Ваши руки начинают светиться красным
-s_map|Ce parchemin porte une carte|Auf der Schriftrolle ist eine Karte|La pergamena contiene una mappa|El pergamino contiene un mapa|卷轴上绘有地图|두루마리에 지도가 있습니다|На свитке нарисована карта
-s_hold|Les monstres autour de vous se figent|Die Monster um dich herum erstarren|I mostri attorno a te si bloccano|Los monstruos a tu alrededor se paralizan|周围的怪物被定住了|주위의 괴물들이 굳어버렸습니다|Чудовища вокруг вас застывают
-s_sleep|Vous vous endormez|Du schläfst ein|Ti addormenti|Te duermes|你睡着了|잠이 들었습니다|Вы засыпаете
-s_earm|Votre armure brille d’argent|Deine Rüstung leuchtet silbern|L’armatura brilla d’argento|Tu armadura brilla como la plata|护甲闪过银光|갑옷이 은빛으로 빛납니다|Ваша броня сияет серебром
-s_id|C’est un parchemin d’identification|Das ist eine Schriftrolle der Identifikation|È una pergamena di identificazione|Es un pergamino de identificación|这是鉴定卷轴|감정의 두루마리입니다|Это свиток опознания
-s_idWhich|Quel objet voulez-vous identifier ?|Was willst du identifizieren?|Cosa vuoi identificare?|¿Qué quieres identificar?|要鉴定什么？|무엇을 감정할까요?|Что вы хотите опознать?
-s_scare|Un rire dément résonne au loin|In der Ferne ertönt irres Gelächter|Senti una risata folle in lontananza|Oyes una risa demente a lo lejos|远处传来疯狂的笑声|멀리서 미친 듯한 웃음소리가 들립니다|Вдалеке раздаётся безумный смех
-s_food|Votre nez picote : vous sentez de la nourriture|Deine Nase kribbelt: Du riechst Essen|Il naso pizzica: senti odore di cibo|Te pica la nariz: hueles comida|鼻子发痒，你闻到了食物|코가 간질거리며 음식 냄새가 납니다|В носу щекочет: вы чуете еду
-s_foodNo|Votre nez picote|Deine Nase kribbelt|Il naso pizzica|Te pica la nariz|鼻子发痒|코가 간질거립니다|У вас щекочет в носу
-s_tele|Vous vous retrouvez ailleurs|Du findest dich woanders wieder|Ti ritrovi altrove|Apareces en otro lugar|你出现在另一个地方|다른 곳으로 옮겨졌습니다|Вы оказываетесь в другом месте
-s_eweap|Votre arme brille d’une lueur bleue|Deine Waffe leuchtet blau|L’arma brilla di blu|Tu arma brilla de azul|武器闪过蓝光|무기가 푸르게 빛납니다|Ваше оружие светится синим
-s_create|Un faible cri de douleur se fait entendre|Du hörst einen leisen Schmerzensschrei|Senti un debole grido di dolore|Oyes un débil grito de dolor|传来微弱的痛苦叫声|희미한 고통의 비명이 들립니다|Слышен слабый крик боли
-s_curse|Vous vous sentez protégé|Du fühlst dich behütet|Ti senti protetto|Sientes que alguien te protege|你感到有人在守护你|누군가 지켜주는 것 같습니다|Вы чувствуете чью-то защиту
-s_agg|Un bourdonnement aigu retentit|Du hörst ein schrilles Summen|Senti un ronzio acuto|Oyes un zumbido agudo|响起尖锐的嗡鸣声|날카로운 윙윙거림이 들립니다|Раздаётся пронзительное гудение
-s_prot|Un bouclier doré scintille sur votre armure|Ein goldener Schild umgibt deine Rüstung|Uno scudo dorato avvolge l’armatura|Un escudo dorado envuelve tu armadura|金色护盾笼罩了护甲|갑옷이 황금빛 방패에 둘러싸입니다|Золотой щит окутывает вашу броню
-s_noArm|Vous éprouvez un étrange sentiment de perte|Du empfindest einen seltsamen Verlust|Provi uno strano senso di perdita|Sientes una extraña sensación de pérdida|你感到莫名的失落|이상한 상실감이 듭니다|Вы чувствуете странную потерю
-s_noWeap|Vos mains picotent|Deine Hände kribbeln|Le mani pizzicano|Te hormiguean las manos|双手发麻|손이 따끔거립니다|У вас покалывает в руках
-z_light|Le couloir s’illumine puis s’assombrit|Der Gang leuchtet auf und wird wieder dunkel|Il corridoio si illumina, poi si oscura|El pasillo se ilumina y vuelve a oscurecerse|走廊亮起后又暗了下来|통로가 빛났다 어두워집니다|Коридор вспыхивает и снова темнеет
-z_lightRoom|La pièce s’illumine|Der Raum wird hell|La stanza si illumina|La sala se ilumina|房间亮了起来|방이 밝아졌습니다|Комната освещена
-z_bolt|Le rayon ({b}) touche {m}|Der Strahl ({b}) trifft {m}|Il raggio ({b}) colpisce {m}|El rayo ({b}) alcanza a {m}|{b} 击中了 {m}|{b} 광선이 {m}에게 명중|Луч ({b}) поражает цель: {m}
-z_boltMiss|Le rayon ({b}) rate {m}|Der Strahl ({b}) verfehlt {m}|Il raggio ({b}) manca {m}|El rayo ({b}) no alcanza a {m}|{b} 没有击中 {m}|{b} 광선이 {m}을(를) 빗나감|Луч ({b}) пролетает мимо цели: {m}
-z_none|Le rayon disparaît|Der Strahl verschwindet|Il raggio svanisce|El rayo desaparece|光束消失了|광선이 사라졌습니다|Луч исчезает
-z_noCharge|Il ne se passe rien|Nichts passiert|Non succede nulla|No pasa nada|什么也没发生|아무 일도 일어나지 않습니다|Ничего не происходит
-z_tele|{m} disparaît|{m} verschwindet|{m} scompare|{m} desaparece|{m} 消失了|{m}이(가) 사라졌습니다|Противник {m} исчезает
-z_poly|{m} change de forme|{m} verändert seine Gestalt|{m} cambia forma|{m} cambia de forma|{m} 改变了形态|{m}의 모습이 변했습니다|Противник {m} меняет облик
-z_slow|{m} ralentit|{m} wird langsamer|{m} rallenta|{m} se ralentiza|{m} 的动作变慢了|{m}의 움직임이 느려집니다|Противник {m} замедляется
-z_haste|{m} accélère|{m} wird schneller|{m} accelera|{m} se acelera|{m} 的动作变快了|{m}의 움직임이 빨라집니다|Противник {m} ускоряется
-z_invis|{m} devient invisible|{m} wird unsichtbar|{m} diventa invisibile|{m} se vuelve invisible|{m} 隐形了|{m}이(가) 보이지 않게 되었습니다|Противник {m} становится невидимым
-z_cancel|{m} perd ses pouvoirs|{m} verliert seine Kräfte|{m} perde i suoi poteri|{m} pierde sus poderes|{m} 失去了能力|{m}의 힘이 사라졌습니다|Противник {m} теряет свои силы
-z_drain|Vous sentez votre vie s’écouler|Du spürst, wie deine Lebenskraft schwindet|Senti la forza vitale abbandonarti|Sientes escapar tu fuerza vital|生命力正在流失|생명력이 빠져나갑니다|Вы чувствуете, как утекает жизнь
-z_drainNo|Vous ressentez des picotements|Du spürst ein Kribbeln|Senti un formicolio|Sientes un hormigueo|你感到一阵刺麻|몸이 따끔거립니다|Вы чувствуете покалывание
-thrownHit|{i} touche {m}|{i} trifft {m}|{i} colpisce {m}|{i} alcanza a {m}|{i} 击中了 {m}|{i}이(가) {m}에게 명중|Предмет {i} поражает цель: {m}
-thrownMiss|{i} rate {m}|{i} verfehlt {m}|{i} manca {m}|{i} no alcanza a {m}|{i} 没有击中 {m}|{i}이(가) {m}을(를) 빗나감|Предмет {i} пролетает мимо цели: {m}
-invTitle|Votre sac (appuyez sur une touche)|Dein Rucksack (beliebige Taste)|Il tuo zaino (premi un tasto)|Tu mochila (pulsa una tecla)|背包（按任意键返回）|배낭 (아무 키나 누르세요)|Рюкзак (нажмите любую клавишу)
-invEmpty|Vous avez les mains vides|Du hast nichts dabei|Non hai nulla|No llevas nada|你什么也没带|아무것도 없습니다|У вас ничего нет
-inHand|en main|in der Hand|in mano|en la mano|手持|손에 듦|в руке
-onBody|porté|angezogen|indossato|puesto|已穿戴|착용 중|надето
-leftHand|main gauche|linke Hand|mano sinistra|mano izquierda|左手|왼손|левая рука
-rightHand|main droite|rechte Hand|mano destra|mano derecha|右手|오른손|правая рука
-amulet|l’Amulette de Yendor|das Amulett von Yendor|l’Amuleto di Yendor|el Amuleto de Yendor|延多护符|옌도르의 부적|Амулет Йендора
-quit|Vraiment abandonner ? (y/n)|Wirklich aufgeben? (y/n)|Vuoi davvero abbandonare? (y/n)|¿Seguro que quieres abandonar? (y/n)|真的要放弃吗？（y/n）|정말 포기할까요? (y/n)|Действительно выйти? (y/n)
-rip|REPOSE EN PAIX|RUHE IN FRIEDEN|RIPOSA IN PACE|DESCANSA EN PAZ|安息吧|편히 잠드소서|ПОКОЙСЯ С МИРОМ
-ripKilled|Mort causée par : {m}|Todesursache: {m}|Causa della morte: {m}|Causa de muerte: {m}|死因：{m}|사망 원인: {m}|Причина смерти: {m}
-ripOn|à l’étage {l}|auf Ebene {l}|al piano {l}|en el piso {l}|在第 {l} 层|{l}층에서|на этаже {l}
-ripGold|{g} pièces d’or|{g} Goldmünzen|{g} monete d’oro|{g} monedas de oro|{g} 枚金币|금화 {g}개|Золото: {g}
-hunger|la famine|Verhungern|fame|inanición|饥饿|굶주림|голод
-ripQuit|abandon|Aufgegeben|abbandono|abandono|放弃冒险|모험 포기|выход из игры
-trap|un piège|Falle|trappola|trampa|陷阱|함정|ловушка
-win|Vous vous échappez avec l’Amulette de Yendor !|Du entkommst mit dem Amulett von Yendor!|Fuggi con l’Amuleto di Yendor!|¡Escapas con el Amuleto de Yendor!|你带着延多护符逃出了地牢！|옌도르의 부적을 가지고 탈출했습니다!|Вы спаслись с Амулетом Йендора!
-winScore|Or : {g}. Entrée pour rejouer.|Gold: {g}. Mit Enter neu spielen.|Oro: {g}. Premi Invio per ricominciare.|Oro: {g}. Pulsa Intro para volver a jugar.|金币 {g}。按 Enter 重新开始。|금화 {g}개. Enter로 다시 시작.|Золото: {g}. Enter — новая игра.
-again|Entrée pour rejouer.|Mit Enter neu spielen.|Premi Invio per ricominciare.|Pulsa Intro para volver a jugar.|按 Enter 重新开始。|Enter로 다시 시작.|Enter — новая игра.
-btnHelp|Aide|Hilfe|Aiuto|Ayuda|帮助|도움말|Помощь
-nothingHere|Il n’y a rien ici|Hier liegt nichts|Qui non c’è nulla|Aquí no hay nada|这里什么也没有|여기에는 아무것도 없습니다|Здесь ничего нет
-menuKeys|3 menu suivant  8/2 choisir  5 valider  0 fermer|3 nächstes Menü  8/2 wählen  5 OK  0 schließen|3 menu seguente  8/2 scegli  5 OK  0 chiudi|3 menú siguiente  8/2 elegir  5 aceptar  0 cerrar|3 下一菜单  8/2 选择  5 确认  0 关闭|3 다음 메뉴  8/2 선택  5 확인  0 닫기|3 след. меню  8/2 выбор  5 OK  0 закрыть
-menuRun|Appuyez sur 5 pour exécuter.|Mit 5 ausführen.|Premi 5 per eseguire.|Pulsa 5 para ejecutar.|按 5 执行。|5를 눌러 실행하세요.|Нажмите 5 для выполнения.
-m_pack|Sac|Rucksack|Zaino|Mochila|背包|배낭|Рюкзак
-m_quaff|Boire une potion|Trank trinken|Bere una pozione|Beber una poción|喝药水|물약 마시기|Выпить зелье
-m_read|Lire un parchemin|Schriftrolle lesen|Leggere una pergamena|Leer un pergamino|读卷轴|두루마리 읽기|Прочесть свиток
-m_eat|Manger|Essen|Mangiare|Comer|吃东西|먹기|Поесть
-m_wield|Prendre une arme|Waffe führen|Impugnare un’arma|Empuñar un arma|装备武器|무기 들기|Взять оружие
-m_wear|Enfiler une armure|Rüstung anziehen|Indossare un’armatura|Ponerse armadura|穿护甲|갑옷 입기|Надеть броню
-m_off|Retirer l’armure|Rüstung ausziehen|Togliere l’armatura|Quitarse la armadura|脱护甲|갑옷 벗기|Снять броню
-m_ring|Mettre une bague|Ring anstecken|Mettere un anello|Ponerse un anillo|戴戒指|반지 끼기|Надеть кольцо
-m_ringOff|Retirer une bague|Ring abziehen|Togliere un anello|Quitarse un anillo|摘戒指|반지 빼기|Снять кольцо
-m_zap|Utiliser un bâton|Stab benutzen|Usare un bastone|Usar un bastón|使用法杖|지팡이 사용|Применить посох
-m_throw|Lancer|Werfen|Lanciare|Lanzar|投掷|던지기|Метнуть
-m_drop|Déposer|Ablegen|Lasciare|Soltar|丢弃|버리기|Бросить
-m_help|Aide|Hilfe|Aiuto|Ayuda|帮助|도움말|Помощь
-m_quit|Abandonner|Aufgeben|Abbandonare|Abandonar|放弃|포기|Выйти
+p_conf|Que se passe-t-il ? Qui suis-je ?|Was ist hier los? Wer bin ich?|Che succede? Chi sono?|¿Qué está pasando? ¿Quién soy?|怎么回事？我是谁？|Что происходит? Кто я?
+p_hall|Tout semble si cosmique !|Alles wirkt so kosmisch!|Tutto sembra così cosmico!|¡Todo parece tan cósmico!|一切都如此奇幻！|Всё кажется таким космическим!
+p_poison|Vous vous sentez très malade|Dir wird sehr schlecht|Ti senti molto male|Te sientes muy mal|你感到非常难受|Вам очень плохо
+p_str|Vos muscles se gonflent de force !|Du fühlst dich stärker!|Ti senti più forte!|¡Te sientes más fuerte!|你感到力量涌现！|Вы чувствуете прилив сил!
+p_see|Cette potion a un goût de jus de moisissure|Der Trank schmeckt nach Schleimpilzsaft|Sa di succo di muffa vischiosa|Sabe a zumo de moho viscoso|这药水有黏菌汁的味道|Зелье на вкус как сок слизевика
+p_heal|Vos blessures commencent à guérir|Deine Wunden beginnen zu heilen|Le ferite iniziano a guarire|Tus heridas empiezan a sanar|伤口开始愈合|Раны начинают заживать
+p_mdet|Vous sentez la présence des monstres|Du spürst die Anwesenheit von Monstern|Avverti la presenza dei mostri|Percibes la presencia de monstruos|你感应到了怪物|Вы ощущаете присутствие чудовищ
+p_mdetNo|Une sensation étrange vous traverse|Du hast kurz ein seltsames Gefühl|Provi una strana sensazione|Tienes una sensación extraña|你产生了一瞬间的奇妙感觉|Вас на миг охватывает странное чувство
+p_odet|Vous sentez la magie|Du spürst Magie|Percepisci la magia|Percibes la magia|你感应到了魔法|Вы ощущаете магию
+p_raise|Vous vous sentez plus habile|Du fühlst dich geschickter|Ti senti più abile|Te sientes más hábil|你感到技艺精进|Вы чувствуете себя опытнее
+p_xheal|Vos blessures guérissent davantage|Deine Wunden heilen deutlich|Le ferite guariscono molto meglio|Tus heridas sanan mucho más|伤口大幅愈合|Ваши раны быстро затягиваются
+p_haste|Vous bougez beaucoup plus vite|Du bewegst dich viel schneller|Ti muovi molto più in fretta|Te mueves mucho más rápido|你的动作变快了|Вы двигаетесь гораздо быстрее
+p_restore|Une douce chaleur vous rend vos forces|Wärme durchströmt dich und gibt dir Kraft|Un calore ti restituisce le forze|Un calor te devuelve las fuerzas|暖流恢复了你的力量|Приятное тепло возвращает вам силы
+p_blind|L’obscurité vous enveloppe|Dunkelheit umhüllt dich|L’oscurità ti avvolge|La oscuridad te envuelve|黑暗笼罩了你|Вас окутывает тьма
+p_lev|Vous commencez à flotter|Du beginnst zu schweben|Inizi a fluttuare|Empiezas a flotar|你开始浮在空中|Вы начинаете парить
+blindEnd|Le voile d’obscurité se lève|Der Schleier der Dunkelheit hebt sich|Il velo di oscurità si solleva|El velo de oscuridad se levanta|黑暗消散了|Пелена тьмы рассеивается
+confEnd|Votre esprit s’éclaircit|Dein Kopf wird wieder klar|La mente si schiarisce|Tu mente se despeja|混乱消退了|Сознание проясняется
+hasteEnd|Vos mouvements ralentissent|Du wirst wieder langsamer|I movimenti rallentano|Tus movimientos se ralentizan|动作恢复正常|Ваши движения замедляются
+levEnd|Vous redescendez doucement au sol|Du schwebst sanft zu Boden|Scendi dolcemente a terra|Desciendes suavemente al suelo|你轻轻落回地面|Вы мягко опускаетесь на землю
+hallEnd|Tout semble terriblement banal|Alles wirkt wieder langweilig|Tutto sembra di nuovo noioso|Todo vuelve a parecer aburrido|一切又变得平淡了|Всё снова кажется скучным
+blindNoRead|Impossible de lire sans voir|Blind kannst du nicht lesen|Non puoi leggere alla cieca|No puedes leer sin ver|失明时无法阅读|Вы не можете читать вслепую
+s_conf|Vos mains brillent d’une lueur rouge|Deine Hände leuchten rot|Le mani iniziano a brillare di rosso|Tus manos brillan de rojo|双手泛起红光|Ваши руки начинают светиться красным
+s_map|Ce parchemin porte une carte|Auf der Schriftrolle ist eine Karte|La pergamena contiene una mappa|El pergamino contiene un mapa|卷轴上绘有地图|На свитке нарисована карта
+s_hold|Les monstres autour de vous se figent|Die Monster um dich herum erstarren|I mostri attorno a te si bloccano|Los monstruos a tu alrededor se paralizan|周围的怪物被定住了|Чудовища вокруг вас застывают
+s_sleep|Vous vous endormez|Du schläfst ein|Ti addormenti|Te duermes|你睡着了|Вы засыпаете
+s_earm|Votre armure brille d’argent|Deine Rüstung leuchtet silbern|L’armatura brilla d’argento|Tu armadura brilla como la plata|护甲闪过银光|Ваша броня сияет серебром
+s_id|C’est un parchemin d’identification|Das ist eine Schriftrolle der Identifikation|È una pergamena di identificazione|Es un pergamino de identificación|这是鉴定卷轴|Это свиток опознания
+s_idWhich|Quel objet voulez-vous identifier ?|Was willst du identifizieren?|Cosa vuoi identificare?|¿Qué quieres identificar?|要鉴定什么？|Что вы хотите опознать?
+s_scare|Un rire dément résonne au loin|In der Ferne ertönt irres Gelächter|Senti una risata folle in lontananza|Oyes una risa demente a lo lejos|远处传来疯狂的笑声|Вдалеке раздаётся безумный смех
+s_food|Votre nez picote : vous sentez de la nourriture|Deine Nase kribbelt: Du riechst Essen|Il naso pizzica: senti odore di cibo|Te pica la nariz: hueles comida|鼻子发痒，你闻到了食物|В носу щекочет: вы чуете еду
+s_foodNo|Votre nez picote|Deine Nase kribbelt|Il naso pizzica|Te pica la nariz|鼻子发痒|У вас щекочет в носу
+s_tele|Vous vous retrouvez ailleurs|Du findest dich woanders wieder|Ti ritrovi altrove|Apareces en otro lugar|你出现在另一个地方|Вы оказываетесь в другом месте
+s_eweap|Votre arme brille d’une lueur bleue|Deine Waffe leuchtet blau|L’arma brilla di blu|Tu arma brilla de azul|武器闪过蓝光|Ваше оружие светится синим
+s_create|Un faible cri de douleur se fait entendre|Du hörst einen leisen Schmerzensschrei|Senti un debole grido di dolore|Oyes un débil grito de dolor|传来微弱的痛苦叫声|Слышен слабый крик боли
+s_curse|Vous vous sentez protégé|Du fühlst dich behütet|Ti senti protetto|Sientes que alguien te protege|你感到有人在守护你|Вы чувствуете чью-то защиту
+s_agg|Un bourdonnement aigu retentit|Du hörst ein schrilles Summen|Senti un ronzio acuto|Oyes un zumbido agudo|响起尖锐的嗡鸣声|Раздаётся пронзительное гудение
+s_prot|Un bouclier doré scintille sur votre armure|Ein goldener Schild umgibt deine Rüstung|Uno scudo dorato avvolge l’armatura|Un escudo dorado envuelve tu armadura|金色护盾笼罩了护甲|Золотой щит окутывает вашу броню
+s_noArm|Vous éprouvez un étrange sentiment de perte|Du empfindest einen seltsamen Verlust|Provi uno strano senso di perdita|Sientes una extraña sensación de pérdida|你感到莫名的失落|Вы чувствуете странную потерю
+s_noWeap|Vos mains picotent|Deine Hände kribbeln|Le mani pizzicano|Te hormiguean las manos|双手发麻|У вас покалывает в руках
+z_light|Le couloir s’illumine puis s’assombrit|Der Gang leuchtet auf und wird wieder dunkel|Il corridoio si illumina, poi si oscura|El pasillo se ilumina y vuelve a oscurecerse|走廊亮起后又暗了下来|Коридор вспыхивает и снова темнеет
+z_lightRoom|La pièce s’illumine|Der Raum wird hell|La stanza si illumina|La sala se ilumina|房间亮了起来|Комната освещена
+z_bolt|Le rayon ({b}) touche {m}|Der Strahl ({b}) trifft {m}|Il raggio ({b}) colpisce {m}|El rayo ({b}) alcanza a {m}|{b} 击中了 {m}|Луч ({b}) поражает цель: {m}
+z_boltMiss|Le rayon ({b}) rate {m}|Der Strahl ({b}) verfehlt {m}|Il raggio ({b}) manca {m}|El rayo ({b}) no alcanza a {m}|{b} 没有击中 {m}|Луч ({b}) пролетает мимо цели: {m}
+z_none|Le rayon disparaît|Der Strahl verschwindet|Il raggio svanisce|El rayo desaparece|光束消失了|Луч исчезает
+z_noCharge|Il ne se passe rien|Nichts passiert|Non succede nulla|No pasa nada|什么也没发生|Ничего не происходит
+z_tele|{m} disparaît|{m} verschwindet|{m} scompare|{m} desaparece|{m} 消失了|Противник {m} исчезает
+z_poly|{m} change de forme|{m} verändert seine Gestalt|{m} cambia forma|{m} cambia de forma|{m} 改变了形态|Противник {m} меняет облик
+z_slow|{m} ralentit|{m} wird langsamer|{m} rallenta|{m} se ralentiza|{m} 的动作变慢了|Противник {m} замедляется
+z_haste|{m} accélère|{m} wird schneller|{m} accelera|{m} se acelera|{m} 的动作变快了|Противник {m} ускоряется
+z_invis|{m} devient invisible|{m} wird unsichtbar|{m} diventa invisibile|{m} se vuelve invisible|{m} 隐形了|Противник {m} становится невидимым
+z_cancel|{m} perd ses pouvoirs|{m} verliert seine Kräfte|{m} perde i suoi poteri|{m} pierde sus poderes|{m} 失去了能力|Противник {m} теряет свои силы
+z_drain|Vous sentez votre vie s’écouler|Du spürst, wie deine Lebenskraft schwindet|Senti la forza vitale abbandonarti|Sientes escapar tu fuerza vital|生命力正在流失|Вы чувствуете, как утекает жизнь
+z_drainNo|Vous ressentez des picotements|Du spürst ein Kribbeln|Senti un formicolio|Sientes un hormigueo|你感到一阵刺麻|Вы чувствуете покалывание
+thrownHit|{i} touche {m}|{i} trifft {m}|{i} colpisce {m}|{i} alcanza a {m}|{i} 击中了 {m}|Предмет {i} поражает цель: {m}
+thrownMiss|{i} rate {m}|{i} verfehlt {m}|{i} manca {m}|{i} no alcanza a {m}|{i} 没有击中 {m}|Предмет {i} пролетает мимо цели: {m}
+invTitle|Votre sac (appuyez sur une touche)|Dein Rucksack (beliebige Taste)|Il tuo zaino (premi un tasto)|Tu mochila (pulsa una tecla)|背包（按任意键返回）|Рюкзак (нажмите любую клавишу)
+invEmpty|Vous avez les mains vides|Du hast nichts dabei|Non hai nulla|No llevas nada|你什么也没带|У вас ничего нет
+inHand|en main|in der Hand|in mano|en la mano|手持|в руке
+onBody|porté|angezogen|indossato|puesto|已穿戴|надето
+leftHand|main gauche|linke Hand|mano sinistra|mano izquierda|左手|левая рука
+rightHand|main droite|rechte Hand|mano destra|mano derecha|右手|правая рука
+amulet|l’Amulette de Yendor|das Amulett von Yendor|l’Amuleto di Yendor|el Amuleto de Yendor|延多护符|Амулет Йендора
+quit|Vraiment abandonner ? (y/n)|Wirklich aufgeben? (y/n)|Vuoi davvero abbandonare? (y/n)|¿Seguro que quieres abandonar? (y/n)|真的要放弃吗？（y/n）|Действительно выйти? (y/n)
+rip|REPOSE EN PAIX|RUHE IN FRIEDEN|RIPOSA IN PACE|DESCANSA EN PAZ|安息吧|ПОКОЙСЯ С МИРОМ
+ripKilled|Mort causée par : {m}|Todesursache: {m}|Causa della morte: {m}|Causa de muerte: {m}|死因：{m}|Причина смерти: {m}
+ripOn|à l’étage {l}|auf Ebene {l}|al piano {l}|en el piso {l}|在第 {l} 层|на этаже {l}
+ripGold|{g} pièces d’or|{g} Goldmünzen|{g} monete d’oro|{g} monedas de oro|{g} 枚金币|Золото: {g}
+hunger|la famine|Verhungern|fame|inanición|饥饿|голод
+ripQuit|abandon|Aufgegeben|abbandono|abandono|放弃冒险|выход из игры
+trap|un piège|Falle|trappola|trampa|陷阱|ловушка
+win|Vous vous échappez avec l’Amulette de Yendor !|Du entkommst mit dem Amulett von Yendor!|Fuggi con l’Amuleto di Yendor!|¡Escapas con el Amuleto de Yendor!|你带着延多护符逃出了地牢！|Вы спаслись с Амулетом Йендора!
+winScore|Or : {g}. Entrée pour rejouer.|Gold: {g}. Mit Enter neu spielen.|Oro: {g}. Premi Invio per ricominciare.|Oro: {g}. Pulsa Intro para volver a jugar.|金币 {g}。按 Enter 重新开始。|Золото: {g}. Enter — новая игра.
+again|Entrée pour rejouer.|Mit Enter neu spielen.|Premi Invio per ricominciare.|Pulsa Intro para volver a jugar.|按 Enter 重新开始。|Enter — новая игра.
+btnHelp|Aide|Hilfe|Aiuto|Ayuda|帮助|Помощь
+nothingHere|Il n’y a rien ici|Hier liegt nichts|Qui non c’è nulla|Aquí no hay nada|这里什么也没有|Здесь ничего нет
+menuKeys|3 menu suivant  8/2 choisir  5 valider  0 fermer|3 nächstes Menü  8/2 wählen  5 OK  0 schließen|3 menu seguente  8/2 scegli  5 OK  0 chiudi|3 menú siguiente  8/2 elegir  5 aceptar  0 cerrar|3 下一菜单  8/2 选择  5 确认  0 关闭|3 след. меню  8/2 выбор  5 OK  0 закрыть
+menuRun|Appuyez sur 5 pour exécuter.|Mit 5 ausführen.|Premi 5 per eseguire.|Pulsa 5 para ejecutar.|按 5 执行。|Нажмите 5 для выполнения.
+m_pack|Sac|Rucksack|Zaino|Mochila|背包|Рюкзак
+m_quaff|Boire une potion|Trank trinken|Bere una pozione|Beber una poción|喝药水|Выпить зелье
+m_read|Lire un parchemin|Schriftrolle lesen|Leggere una pergamena|Leer un pergamino|读卷轴|Прочесть свиток
+m_eat|Manger|Essen|Mangiare|Comer|吃东西|Поесть
+m_wield|Prendre une arme|Waffe führen|Impugnare un’arma|Empuñar un arma|装备武器|Взять оружие
+m_wear|Enfiler une armure|Rüstung anziehen|Indossare un’armatura|Ponerse armadura|穿护甲|Надеть броню
+m_off|Retirer l’armure|Rüstung ausziehen|Togliere l’armatura|Quitarse la armadura|脱护甲|Снять броню
+m_ring|Mettre une bague|Ring anstecken|Mettere un anello|Ponerse un anillo|戴戒指|Надеть кольцо
+m_ringOff|Retirer une bague|Ring abziehen|Togliere un anello|Quitarse un anillo|摘戒指|Снять кольцо
+m_zap|Utiliser un bâton|Stab benutzen|Usare un bastone|Usar un bastón|使用法杖|Применить посох
+m_throw|Lancer|Werfen|Lanciare|Lanzar|投掷|Метнуть
+m_drop|Déposer|Ablegen|Lasciare|Soltar|丢弃|Бросить
+m_help|Aide|Hilfe|Aiuto|Ayuda|帮助|Помощь
+m_quit|Abandonner|Aufgeben|Abbandonare|Abandonar|放弃|Выйти
 `, (lang, key, value) => { ROGUE_TEXT[lang][key] = value; });
 // Names follow the same order as the original tables.
 var ROGUE_LOCAL_NAMES = {};
@@ -203,7 +203,6 @@ rogueNameTable('monsters', [
 'aquator;pipistrello;centauro;drago;emù;acchiappamosche;grifone;hobgoblin;mostro di ghiaccio;Jabberwock;gheppio;leprecauno;Medusa;ninfa;orco;fantasma;quagga;serpente a sonagli;serpente;troll;unicorno nero;vampiro;spettro;xeroc;yeti;zombi',
 'aquator;murciélago;centauro;dragón;emú;atrapamoscas;grifo;hobgoblin;monstruo de hielo;Jabberwock;cernícalo;duende;Medusa;ninfa;orco;fantasma;cuaga;serpiente de cascabel;serpiente;trol;unicornio negro;vampiro;espectro;xeroc;yeti;zombi',
 '水怪;蝙蝠;半人马;龙;鸸鹋;捕蝇草;狮鹫;大地精;冰怪;炸脖龙;红隼;妖精;美杜莎;宁芙;兽人;幻影;斑驴;响尾蛇;蛇;巨魔;黑独角兽;吸血鬼;怨灵;泽洛克;雪人;僵尸',
-'아쿠아토르;박쥐;켄타우로스;드래곤;에뮤;파리지옥;그리핀;홉고블린;얼음 괴물;재버워크;황조롱이;레프러콘;메두사;님프;오크;유령;콰가;방울뱀;뱀;트롤;검은 유니콘;뱀파이어;망령;제로크;예티;좀비',
 'акватор;летучая мышь;кентавр;дракон;эму;венерина мухоловка;грифон;хобгоблин;ледяное чудовище;Бармаглот;пустельга;лепрекон;медуза;нимфа;орк;фантом;квагга;гремучая змея;змея;тролль;чёрный единорог;вампир;призрак;ксерок;йети;зомби',
 ]);
 rogueNameTable('potion', [
@@ -212,7 +211,6 @@ rogueNameTable('potion', [
 'confusione;allucinazioni;veleno;forza maggiore;vista dell’invisibile;guarigione;rilevamento mostri;rilevamento magia;aumento di livello;guarigione maggiore;velocità;recupero della forza;cecità;levitazione',
 'confusión;alucinaciones;veneno;aumento de fuerza;visión de lo invisible;curación;detección de monstruos;detección de magia;aumento de nivel;curación mayor;velocidad;restauración de fuerza;ceguera;levitación',
 '混乱;幻觉;剧毒;增强力量;看破隐形;治疗;侦测怪物;侦测魔法;升级;强效治疗;加速;恢复力量;失明;漂浮',
-'혼란;환각;독;힘 증가;투명 감지;치유;괴물 탐지;마법 탐지;레벨 상승;대치유;가속;힘 회복;실명;공중 부양',
 'замешательство;галлюцинации;яд;усиление;зрение невидимого;исцеление;обнаружение чудовищ;обнаружение магии;повышение уровня;сильное исцеление;ускорение;восстановление силы;слепота;левитация',
 ]);
 rogueNameTable('scroll', [
@@ -221,7 +219,6 @@ rogueNameTable('scroll', [
 'confusione dei mostri;mappa magica;blocca mostri;sonno;incanta armatura;identifica pozione;identifica pergamena;identifica arma;identifica armatura;identifica anello e bastone;spaventa mostri;rileva cibo;teletrasporto;incanta arma;crea mostro;rimuovi maledizione;risveglia mostri;proteggi armatura',
 'confusión de monstruos;mapa mágico;parálisis de monstruos;sueño;encantamiento de armadura;identificación de pociones;identificación de pergaminos;identificación de armas;identificación de armaduras;identificación de anillos y bastones;terror de monstruos;detección de comida;teletransporte;encantamiento de armas;creación de monstruo;eliminación de maldiciones;despertar de monstruos;protección de armadura',
 '怪物混乱;魔法地图;定身怪物;睡眠;强化护甲;鉴定药水;鉴定卷轴;鉴定武器;鉴定护甲;鉴定戒指与法杖;恐吓怪物;侦测食物;传送;强化武器;召唤怪物;解除诅咒;惊醒怪物;保护护甲',
-'괴물 혼란;마법 지도;괴물 결박;수면;갑옷 강화;물약 감정;두루마리 감정;무기 감정;갑옷 감정;반지와 지팡이 감정;괴물 공포;음식 탐지;순간 이동;무기 강화;괴물 소환;저주 해제;괴물 각성;갑옷 보호',
 'замешательство чудовищ;магическая карта;паралич чудовищ;сон;зачарование брони;опознание зелий;опознание свитков;опознание оружия;опознание брони;опознание колец и посохов;устрашение чудовищ;обнаружение еды;телепортация;зачарование оружия;создание чудовища;снятие проклятия;пробуждение чудовищ;защита брони',
 ]);
 rogueNameTable('ring', [
@@ -230,7 +227,6 @@ rogueNameTable('ring', [
 'protezione;forza;forza costante;ricerca;vista dell’invisibile;ornamento;risveglio dei mostri;destrezza;danno maggiore;rigenerazione;digestione lenta;teletrasporto;furtività;armatura preservata',
 'protección;fuerza;conservación de fuerza;búsqueda;visión de lo invisible;adorno;despertar de monstruos;destreza;daño aumentado;regeneración;digestión lenta;teletransporte;sigilo;conservación de armadura',
 '防护;力量;维持力量;搜索;看破隐形;装饰;惊醒怪物;灵巧;增强伤害;再生;缓慢消化;传送;潜行;保护护甲',
-'보호;힘;힘 유지;탐색;투명 감지;장식;괴물 각성;민첩;피해 증가;재생;느린 소화;순간 이동;은신;갑옷 유지',
 'защита;сила;сохранение силы;поиск;зрение невидимого;украшение;пробуждение чудовищ;ловкость;усиление урона;регенерация;медленное пищеварение;телепортация;скрытность;сохранение брони',
 ]);
 rogueNameTable('stick', [
@@ -239,7 +235,6 @@ rogueNameTable('stick', [
 'luce;invisibilità;fulmine;fuoco;gelo;metamorfosi;dardo magico;velocizza mostro;rallenta mostro;risucchio vitale;nulla;teletrasporto lontano;teletrasporto vicino;annullamento',
 'luz;invisibilidad;rayo;fuego;frío;metamorfosis;proyectil mágico;aceleración de monstruos;ralentización de monstruos;drenaje vital;nada;teletransporte lejano;teletransporte cercano;anulación',
 '光明;隐形;闪电;火焰;寒冰;变形;魔法飞弹;加速怪物;减速怪物;吸取生命;无效;传送远离;传送靠近;取消魔法',
-'빛;투명화;번개;불;냉기;변신;마법 화살;괴물 가속;괴물 감속;생명 흡수;무효;멀리 이동;가까이 이동;마법 해제',
 'свет;невидимость;молния;огонь;холод;превращение;магический снаряд;ускорение чудовищ;замедление чудовищ;похищение жизни;ничто;телепортация прочь;телепортация сюда;отмена магии',
 ]);
 rogueNameTable('weapon', [
@@ -248,7 +243,6 @@ rogueNameTable('weapon', [
 'mazza;spada lunga;arco corto;freccia;pugnale;spada a due mani;dardo;shuriken;lancia',
 'maza;espada larga;arco corto;flecha;daga;espada a dos manos;dardo;shuriken;lanza',
 '钉头锤;长剑;短弓;箭;匕首;双手剑;飞镖;手里剑;长矛',
-'철퇴;장검;단궁;화살;단검;양손검;다트;수리검;창',
 'булава;длинный меч;короткий лук;стрела;кинжал;двуручный меч;дротик;сюрикен;копьё',
 ]);
 rogueNameTable('armor', [
@@ -257,7 +251,6 @@ rogueNameTable('armor', [
 'armatura di cuoio;maglia ad anelli;cuoio borchiato;armatura a scaglie;cotta di maglia;armatura a stecche;armatura a bande;armatura a piastre',
 'armadura de cuero;cota de anillos;cuero tachonado;armadura de escamas;cota de malla;armadura de tablillas;armadura de bandas;armadura de placas',
 '皮甲;环甲;镶钉皮甲;鳞甲;锁子甲;板条甲;带甲;板甲',
-'가죽 갑옷;고리 갑옷;징 박힌 가죽 갑옷;비늘 갑옷;사슬 갑옷;미늘 갑옷;띠 갑옷;판금 갑옷',
 'кожаная броня;кольчатая броня;клёпаная кожа;чешуйчатая броня;кольчуга;шинная броня;полосчатая броня;латная броня',
 ]);
 rogueNameTable('colors', [
@@ -266,7 +259,6 @@ rogueNameTable('colors', [
 'ambra;acquamarina;nero;blu;marrone;trasparente;cremisi;ciano;écru;oro;verde;grigio;magenta;arancione;rosa;a quadri;porpora;rosso;argento;marrone chiaro;mandarino;topazio;turchese;vermiglio;viola;bianco;giallo',
 'ámbar;aguamarina;negro;azul;marrón;transparente;carmesí;cian;crudo;dorado;verde;gris;magenta;naranja;rosa;a cuadros;púrpura;rojo;plateado;canela;mandarina;topacio;turquesa;bermellón;violeta;blanco;amarillo',
 '琥珀色;海蓝色;黑色;蓝色;棕色;透明;深红色;青色;米色;金色;绿色;灰色;洋红色;橙色;粉色;格子纹;紫色;红色;银色;黄褐色;橘色;黄玉色;绿松石色;朱红色;紫罗兰色;白色;黄色',
-'호박색;아쿠아마린색;검정;파랑;갈색;투명;진홍;청록;연베이지;금색;초록;회색;자홍;주황;분홍;격자무늬;자주;빨강;은색;황갈색;귤색;황옥색;옥색;주홍;보라;흰색;노랑',
 'янтарь;аквамарин;чёрный;синий;коричневый;прозрачный;багряный;голубой;экрю;золотой;зелёный;серый;пурпурный;оранжевый;розовый;клетчатый;лиловый;красный;серебряный;светло-коричневый;мандариновый;топазовый;бирюзовый;киноварный;фиолетовый;белый;жёлтый',
 ]);
 rogueNameTable('stones', [
@@ -275,7 +267,6 @@ rogueNameTable('stones', [
 'agata;alessandrite;ametista;corniola;diamante;smeraldo;germanio;granito;granato;giada;kryptonite;lapislazzuli;pietra di luna;ossidiana;onice;opale;perla;peridoto;rubino;zaffiro;stibiotantalite;occhio di tigre;topazio;turchese;taaffeite;zircone',
 'ágata;alejandrita;amatista;cornalina;diamante;esmeralda;germanio;granito;granate;jade;kriptonita;lapislázuli;piedra lunar;obsidiana;ónice;ópalo;perla;peridoto;rubí;zafiro;estibiotantalita;ojo de tigre;topacio;turquesa;taaffeíta;circón',
 '玛瑙;变石;紫水晶;红玉髓;钻石;祖母绿;锗;花岗岩;石榴石;翡翠;氪石;青金石;月光石;黑曜石;缟玛瑙;欧泊;珍珠;橄榄石;红宝石;蓝宝石;锑钽矿;虎眼石;黄玉;绿松石;塔菲石;锆石',
-'마노;알렉산드라이트;자수정;홍옥수;다이아몬드;에메랄드;게르마늄;화강암;석류석;비취;크립토나이트;청금석;월장석;흑요석;오닉스;오팔;진주;감람석;루비;사파이어;스티비오탄탈라이트;호안석;토파즈;터키석;태퍼이트;지르콘',
 'агат;александрит;аметист;сердолик;алмаз;изумруд;германий;гранит;гранат;нефрит;криптонит;лазурит;лунный камень;обсидиан;оникс;опал;жемчуг;перидот;рубин;сапфир;стибиотанталит;тигровый глаз;топаз;бирюза;тааффеит;циркон',
 ]);
 rogueNameTable('woods', [
@@ -284,19 +275,18 @@ rogueNameTable('woods', [
 'avocado;balsa;bambù;banyan;betulla;cedro;ciliegio;cinabro;cipresso;corniolo;legno alla deriva;ebano;olmo;eucalipto;cascata;tsuga;agrifoglio;legno ferro;kukui;mogano;manzanita;acero;quercia;kaki;pecan;pino;pioppo;sequoia;palissandro;abete rosso;teak;noce;zebrano',
 'aguacate;balsa;bambú;baniano;abedul;cedro;cerezo;cinabrio;ciprés;cornejo;madera a la deriva;ébano;olmo;eucalipto;cascada;tsuga;acebo;palo de hierro;kukui;caoba;manzanita;arce;roble;caqui;pacana;pino;álamo;secuoya;palisandro;pícea;teca;nogal;cebrano',
 '鳄梨木;轻木;竹;榕木;桦木;雪松木;樱木;辰砂;柏木;山茱萸木;浮木;乌木;榆木;桉木;瀑布;铁杉木;冬青木;铁木;石栗木;桃花心木;熊果木;枫木;橡木;柿木;山核桃木;松木;杨木;红杉木;紫檀木;云杉木;柚木;胡桃木;斑马木',
-'아보카도나무;발사나무;대나무;반얀나무;자작나무;삼나무;벚나무;진사;사이프러스;층층나무;유목;흑단;느릅나무;유칼립투스;폭포;솔송나무;호랑가시나무;철목;쿠쿠이나무;마호가니;만자니타;단풍나무;참나무;감나무;피칸나무;소나무;포플러;레드우드;자단;가문비나무;티크;호두나무;제브라우드',
 'авокадо;бальса;бамбук;баньян;берёза;кедр;вишня;киноварь;кипарис;кизил;плавник;эбен;вяз;эвкалипт;водопад;тсуга;падуб;железное дерево;кукуи;махагон;манзанита;клён;дуб;хурма;пекан;сосна;тополь;секвойя;палисандр;ель;тик;орех;зебрано',
 ]);
 rogueLocaleRows(`
-foodName|ration|Proviant|razione|ración|口粮|식량|паёк
-food|nourriture|Essen|cibo|comida|食物|음식|еда
-itemKnown|{kind} : {name}|{kind}: {name}|{kind}: {name}|{kind}: {name}|{name}{kind}|{name} {kind}|{kind}: {name}
-itemUnknown|{kind} ({name})|{kind} ({name})|{kind} ({name})|{kind} ({name})|{kind}（{name}）|{kind} ({name})|{kind} ({name})
-itemTitled|parchemin « {name} »|Schriftrolle „{name}“|pergamena «{name}»|pergamino «{name}»|名为“{name}”的卷轴|“{name}” 두루마리|свиток «{name}»
-kind_potion|potion|Trank|pozione|poción|药水|물약|зелье
-kind_scroll|parchemin|Schriftrolle|pergamena|pergamino|卷轴|두루마리|свиток
-kind_ring|bague|Ring|anello|anillo|戒指|반지|кольцо
-kind_stick|bâton|Stab|bastone|bastón|法杖|지팡이|посох
+foodName|ration|Proviant|razione|ración|口粮|паёк
+food|nourriture|Essen|cibo|comida|食物|еда
+itemKnown|{kind} : {name}|{kind}: {name}|{kind}: {name}|{kind}: {name}|{name}{kind}|{kind}: {name}
+itemUnknown|{kind} ({name})|{kind} ({name})|{kind} ({name})|{kind} ({name})|{kind}（{name}）|{kind} ({name})
+itemTitled|parchemin « {name} »|Schriftrolle „{name}“|pergamena «{name}»|pergamino «{name}»|名为“{name}”的卷轴|свиток «{name}»
+kind_potion|potion|Trank|pozione|poción|药水|зелье
+kind_scroll|parchemin|Schriftrolle|pergamena|pergamino|卷轴|свиток
+kind_ring|bague|Ring|anello|anillo|戒指|кольцо
+kind_stick|bâton|Stab|bastone|bastón|法杖|посох
 `, (lang, key, value) => { ROGUE_TEXT[lang][key] = value; });
 ROGUE_TEXT.en.foodName = 'food ration';
 ROGUE_TEXT.en.food = 'food';
@@ -469,40 +459,6 @@ h j k l y u b n, i q r e w W T P R z t d s Q > <
 
 未知药水和卷轴会显示奇怪的名称，使用后就能知道效果。
 按任意键返回。`,
-  ko: `ROGUE — 게임 방법
-
-당신은 @입니다. 26층까지 내려가 옌도르의 부적(,)을 찾고
-다시 지상으로 돌아오세요. 목숨은 하나이며 저장할 수 없습니다.
-
-숫자 키패드
-  7 계단 내려가기  8 위     9 계단 올라가기  0 수색
-  4 왼쪽           5 휴식   6 오른쪽
-  1 줍기           2 아래   3 메뉴 (다시 누르면 다음 메뉴)
-방향키로도 이동합니다. 두 방향키를 함께 누르면 대각선 이동입니다.
-
-전투: 괴물(A–Z) 쪽으로 이동하면 공격합니다.
-줍기: 물건 위를 걸으면 줍습니다.
-계단: % 위에서 7로 내려갑니다. 9로 올라가려면 부적이 필요합니다.
-막다른 길: 0을 여러 번 눌러 비밀문을 찾으세요.
-체력 부족: 5로 쉬거나 물약을 마시세요.
-굶주림: 굶어 죽기 전에 메뉴에서 음식을 드세요.
-
-메뉴: 3으로 배낭을 열고 다시 3을 누르면 명령이 바뀝니다.
-배낭, 물약, 두루마리, 음식, 무기, 갑옷 입기, 갑옷 벗기,
-반지 끼기, 반지 빼기, 지팡이, 던지기, 버리기, 도움말, 포기.
-8/2 선택, 5 확인, 0 닫기.
-던지기나 지팡이 방향은 8 4 6 2, 대각선은 7 9 1 3입니다.
-
-기존 문자 키도 사용할 수 있습니다.
-h j k l y u b n, i q r e w W T P R z t d s Q > <
-
-기호
-  @ 자신   A–Z 괴물   % 계단    + 문       # 통로
-  * 금화   : 음식     ! 물약    ? 두루마리 ) 무기
-  ] 갑옷   = 반지     / 지팡이  ^ 함정     , 부적
-
-모르는 물약과 두루마리는 이상한 이름으로 표시됩니다.
-사용하면 효과를 알 수 있습니다. 아무 키나 누르면 돌아갑니다.`,
   ru: `ROGUE — КАК ИГРАТЬ
 
 Вы — @. Спуститесь на 26-й этаж, найдите Амулет Йендора (,)

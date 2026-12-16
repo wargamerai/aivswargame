@@ -6,7 +6,7 @@ const d6 = () => 1 + Math.floor(Math.random() * 6);
 const d2 = () => d6() + d6();
 const d3x6 = () => d6() + d6() + d6();
 // 8つの言語（ユーザーの指示 2026-11-06）。訳が抜けている言葉は英語で出す
-const DC_LANGS = [['ja', '日本語'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['zh', '中文'], ['ko', '한국어']];
+const DC_LANGS = [['ja', '日本語'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['zh', '中文']];
 const dcLangOk = l => DC_LANGS.some(x => x[0] === l) && !!(window.DC_TEXT && window.DC_TEXT[l]);
 let lang = 'ja';
 try {
@@ -801,7 +801,7 @@ function drawMap() {
     if (c && c.room) {
       const name = T('r_' + c.room);
       const fs = Math.max(8, Z * 0.16);
-      s += '<text x="' + (X + Z / 2) + '" y="' + (Y + fs + 3) + '" text-anchor="middle" font-size="' + fs + '" fill="#fc8">' + name.slice(0, (lang === 'ja' || lang === 'zh' || lang === 'ko') ? 5 : 8) + '</text>';
+      s += '<text x="' + (X + Z / 2) + '" y="' + (Y + fs + 3) + '" text-anchor="middle" font-size="' + fs + '" fill="#fc8">' + name.slice(0, (lang === 'ja' || lang === 'zh') ? 5 : 8) + '</text>';
       if (c.done) s += '<text x="' + (X + Z - 4) + '" y="' + (Y + Z - 4) + '" text-anchor="end" font-size="' + (fs * 1.1) + '" fill="#7c7">✓</text>';
     }
     if (c && c.enemies > 0) {

@@ -512,7 +512,7 @@ const LANG_JP = /[぀-ヿ一-鿿！-｠　-〿]/;
 const LANG_TERM_RE = new RegExp(
   Object.keys(LANG_TERMS).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
 const langCache = new Map();
-const LANGS = ['ja', 'en', 'fr', 'de', 'it', 'es', 'zh', 'ko', 'ru'];
+const LANGS = ['ja', 'en', 'fr', 'de', 'it', 'es', 'zh', 'ru'];
 // 英語の文をいまの言語へ
 const langX = en => {
   const d = window.WAS_I18N && window.WAS_I18N[LANG];
@@ -636,7 +636,7 @@ function setLang(lang){
   document.documentElement.lang = lang;
   document.title = lang === 'ja' ? langDocTitle.ja : langDocTitle.en;
   // ページの字は日本語の書体なので、中国語・韓国語・ロシア語は書体を変える
-  document.body.style.fontFamily = { zh: "'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif", ko: "'Apple SD Gothic Neo','Malgun Gothic',sans-serif", ru: "'Helvetica Neue',Arial,sans-serif" }[lang] || '';
+  document.body.style.fontFamily = { zh: "'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif", ru: "'Helvetica Neue',Arial,sans-serif" }[lang] || '';
   if(lang !== 'ja'){
     langApplyAll();
     langObserver.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title'] });

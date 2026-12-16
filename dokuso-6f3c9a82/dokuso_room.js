@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const CODE = /^[1-9][0-9]{7}$/;
-  const LANG = ['ja', 'en', 'fr', 'de', 'it', 'es', 'zh', 'ko', 'ru'];
+  const LANG = ['ja', 'en', 'fr', 'de', 'it', 'es', 'zh', 'ru'];
   const NS = 'dokusoRoomsV1';
   class RoomClient {
     constructor({ db, uid, D, md, images, core, clock = Date.now, onView = () => {}, onStatus = () => {} }) {

@@ -243,7 +243,7 @@ function mkTx(d){
     lbaTag:(s) => f('✈{s} LBA', { s }), sep:x(', ') };
 }
 Object.keys(RI).forEach(l => { TX[l] = mkTx(RI[l]); });
-const LANG_NAMES = { ja:'日本語', en:'English', fr:'Français', de:'Deutsch', it:'Italiano', es:'Español', zh:'简体中文', ko:'한국어', ru:'Русский' };
+const LANG_NAMES = { ja:'日本語', en:'English', fr:'Français', de:'Deutsch', it:'Italiano', es:'Español', zh:'简体中文', ru:'Русский' };
 const LOC_JA = { 'North Atlantic':'北大西洋', 'Barents Sea':'バレンツ海', 'North Sea':'北海', 'Baltic Sea':'バルト海', 'Mediterranean':'地中海', 'South Atlantic':'南大西洋',
   'Germany':'ドイツ', 'France':'フランス', 'Italy':'イタリア', 'Malta':'マルタ', 'Britain':'英国', 'USA':'米国', 'Leningrad':'レニングラード', 'Russia':'ロシア', 'Neutral port':'中立港' };
 let lang = TX[D.lang] ? D.lang : 'en';
