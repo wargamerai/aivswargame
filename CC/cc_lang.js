@@ -1,8 +1,8 @@
-// コルベット・コマンド — 言語（日本語 / English / Español / Deutsch / Français / Italiano / 中文 / 한국어）
+// コルベット・コマンド — 言語（日本語 / English / Español / Deutsch / Français / Italiano / 中文）
 // 言語はページを開く時に決まる（?lang=xx / 前に選んだ言語）。切り替えるとページを読み直す
 // 日本語と英語はソースの L(日本語, 英語) に直接ある。ほかの言語は cc_i18n_xx.js の、英語の文をキーにした辞書で訳す
 'use strict';
-const LANGS = [['ja', '日本語'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['zh', '中文'], ['ko', '한국어']];
+const LANGS = [['ja', '日本語'], ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['fr', 'Français'], ['it', 'Italiano'], ['zh', '中文']];
 const LANG = (() => {
   let l = null;
   try { l = new URLSearchParams(location.search).get('lang'); } catch (e) {}
