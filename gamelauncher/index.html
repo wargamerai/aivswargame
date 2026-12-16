@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VASSAL Game Launcher | Operations HQ</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--navy:#2f4660;--warnbg:#fff3c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--navy:#9fb8d6;--warnbg:#4a3d12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.8 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:46rem;margin:auto;padding:2rem 1rem 3rem}
+a{color:var(--accent)}
+.top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
+.top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
+h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
+h2{font-size:1.25rem;margin:2.2rem 0 .5rem;padding-bottom:.25rem;border-bottom:2px solid var(--line)}
+h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+.dls{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.2rem 0}
+.dls a{display:inline-block;padding:.7rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
+.dls a small{display:block;font-weight:400;font-size:.8rem}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.7rem 1rem;margin:.8rem 0}
+.note{background:var(--warnbg);border-radius:8px;padding:.7rem 1rem;margin:.8rem 0}
+.flow{counter-reset:s;list-style:none;padding:0}
+.flow li{counter-increment:s;position:relative;padding:.45rem .8rem .45rem 3rem;margin:.4rem 0;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.flow li::before{content:counter(s);position:absolute;left:.8rem;top:.5rem;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--navy);color:var(--bg);font-weight:700;text-align:center;line-height:1.6rem;font-size:.9rem}
+code{background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:0 .3em;font-size:.9em;word-break:break-all}
+.en{display:none}html[lang=en] .ja{display:none}html[lang=en] .en{display:revert}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><a href="../en/home-6f3c9a82.html"><span class="ja">Operations HQ へ</span><span class="en">Back to Operations HQ</span></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+
+<div class="ja">
+<h1>ゲームランチャー</h1>
+<p>よく遊ぶゲームを登録しておくと、一覧から選んで「開く」を押すだけで、VASSAL のモジュールと、一緒に使う AI のアプリやページを一度に開きます。AI と対戦するたびに、VASSAL でモジュールを探して開き、AI のアプリを別に探して開く手間がなくなります。<b>モジュールには一切さわりません。</b></p>
+<div class="dls">
+<a href="VASSAL-Game-Launcher-Mac.zip" download data-umami-event="gamelauncher-mac">Mac 版をダウンロード<small>アプリ（zip）</small></a>
+<a href="VASSAL-Game-Launcher-Windows.zip" download data-umami-event="gamelauncher-win">Windows 版をダウンロード<small>ダブルクリックで開くファイル（zip）</small></a>
+</div>
+<p><small>どちらも VASSAL 3.8 で作りました。VASSAL に入っている Java を使うので、ほかに入れるものはありません。パソコンの言語が日本語なら日本語、それ以外なら英語で出ます。</small></p>
+
+<h2>何をしてくれるのか</h2>
+<ol class="flow">
+<li><b>ゲームを登録します。</b>「＋ 登録」で、ゲームの名前、VASSAL のファイル（モジュール .vmod・セーブ .vsav・ログ .vlog）、一緒に開くもの（AI のアプリ、ページ、URL、またはなし）を入れます。</li>
+<li><b>一覧から選んで開きます。</b>ゲームを選んで「開く」を押す（またはダブルクリック）と、VASSAL がそのファイルで起動し、一緒に開くものも開きます。</li>
+<li><b>登録は変えたり消したりできます。</b>「変える」「− 消す」で直せます。登録を消しても、ファイルは消えません。</li>
+</ol>
+
+<h2>入れ方と使い方（Mac）</h2>
+<ol>
+<li>Mac 版の zip をダウンロードして開くと、「VASSAL Game Launcher」というアプリが出てきます。好きな場所に置きます（「アプリケーション」フォルダや、Dock に入れておくと便利です）。</li>
+<li>初めて開くときは、Mac が「開発元を確認できません」と止めることがあります。そのときは、アプリを<b>右クリック →「開く」→「開く」</b>と押してください。一度開けば、次からは止まりません。</li>
+<li>アプリを開くと、ゲームの一覧が出ます。</li>
+</ol>
+<p>VASSAL は「アプリケーション」フォルダにあるものを使います。別の場所にあるときは、Spotlight で探します。</p>
+
+<h2>入れ方と使い方（Windows）</h2>
+<ol>
+<li>Windows 版の zip をダウンロードし、右クリック →「すべて展開」で展開します。「VASSAL Game Launcher」というフォルダが出てきます。好きな場所に置きます。中のファイルは同じフォルダに置いたままにしてください。</li>
+<li>フォルダの中の <code>VASSAL-Game-Launcher.bat</code> をダブルクリックすると、ゲームの一覧が出ます。</li>
+<li>Windows が「発行元を確認できません」と警告することがあります。そのときは「詳細情報」→「実行」を押してください。</li>
+</ol>
+<p>VASSAL は <code>C:\Program Files\VASSAL-3.8.x</code> などにあるものを探し、何本か入っていればいちばん新しいものを使います。別の場所に入れているときは、フォルダの中に <code>vassal-path.txt</code> というファイルを作り、VASSAL.exe のあるフォルダ（例：<code>D:\Games\VASSAL-3.8.3</code>）を1行だけ書いてください。</p>
+<div class="note">Windows 版は、まだ実際の Windows で十分に試せていません。うまく動かないときは、Operations HQ の掲示板で教えてください。</div>
+
+<h2>気をつけること</h2>
+<ul>
+<li>登録の一覧は、Mac では <code>~/Library/Application Support/ゲームランチャー/games.txt</code>、Windows では <code>%APPDATA%\VASSAL Game Launcher\games.txt</code> に保存します。</li>
+<li>モジュールの中身は変えません。<a href="../savelauncher/index.html">セーブから起動</a>や、ほかのパッチを当てたモジュールとも一緒に使えます。</li>
+</ul>
+</div>
+
+<div class="en">
+<h1>VASSAL Game Launcher</h1>
+<p>Register the games you play often. Then pick one from the list and press "Open": it opens the VASSAL module together with the AI app or page you use with it, in one go. No more opening VASSAL, finding the module, and then finding the AI app separately every time you play. <b>Modules are never changed.</b></p>
+<div class="dls">
+<a href="VASSAL-Game-Launcher-Mac.zip" download data-umami-event="gamelauncher-mac">Download for Mac<small>App (zip)</small></a>
+<a href="VASSAL-Game-Launcher-Windows.zip" download data-umami-event="gamelauncher-win">Download for Windows<small>Double-click file (zip)</small></a>
+</div>
+<p><small>Made for VASSAL 3.8. It uses the Java that comes with VASSAL, so there is nothing else to install. It appears in Japanese on Japanese computers and in English everywhere else.</small></p>
+
+<h2>What it does</h2>
+<ol class="flow">
+<li><b>Register a game.</b> Use "+ Add" to enter the game's name, its VASSAL file (module .vmod, saved game .vsav or log .vlog), and what to open with it (an AI app, a page, a URL, or nothing).</li>
+<li><b>Open it from the list.</b> Select a game and press "Open" (or double-click it). VASSAL starts with that file, and the app or page opens with it.</li>
+<li><b>Edit or remove entries.</b> Use "Edit" and "− Remove". Removing an entry never deletes any files.</li>
+</ol>
+
+<h2>Setup and use (Mac)</h2>
+<ol>
+<li>Download the Mac zip and open it to get the "VASSAL Game Launcher" app. Put it anywhere (the Applications folder or the Dock is handy).</li>
+<li>The first time, macOS may refuse to open it because the developer can't be verified. <b>Right-click the app → Open → Open.</b> After that it opens normally.</li>
+<li>Open the app to see your list of games.</li>
+</ol>
+<p>It uses VASSAL in the Applications folder, or finds it with Spotlight if it's elsewhere.</p>
+
+<h2>Setup and use (Windows)</h2>
+<ol>
+<li>Download the Windows zip, right-click it and choose "Extract All". You get a "VASSAL Game Launcher" folder. Put it anywhere, and keep the files in it together.</li>
+<li>Double-click <code>VASSAL-Game-Launcher.bat</code> in that folder to see your list of games.</li>
+<li>Windows may warn about an unknown publisher. Choose "More info" → "Run anyway".</li>
+</ol>
+<p>It looks for VASSAL in folders such as <code>C:\Program Files\VASSAL-3.8.x</code> and uses the newest one. If VASSAL is somewhere else, create <code>vassal-path.txt</code> in the folder with one line: the folder that holds VASSAL.exe (for example <code>D:\Games\VASSAL-3.8.3</code>).</p>
+<div class="note">The Windows version hasn't been tested much on real Windows yet. If it doesn't work, please tell me on the Operations HQ board.</div>
+
+<h2>Notes</h2>
+<ul>
+<li>The list is saved in <code>~/Library/Application Support/ゲームランチャー/games.txt</code> on a Mac and <code>%APPDATA%\VASSAL Game Launcher\games.txt</code> on Windows.</li>
+<li>Modules are not changed, so it works alongside the <a href="../savelauncher/index.html?lang=en">Save Launcher</a> and modules with other patches.</li>
+</ul>
+</div>
+</main>
+<script>
+(function () {
+  const q = new URLSearchParams(location.search).get("lang");
+  const lang = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+  document.documentElement.lang = lang;
+  document.title = (lang === "ja" ? "ゲームランチャー" : "VASSAL Game Launcher") + " | Operations HQ";
+  document.querySelectorAll("[data-l]").forEach(a => a.setAttribute("aria-current", String(a.dataset.l === lang)));
+})();
+</script>
+</body>
+</html>
