@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat Top Assistant</title>
+<style>
+  :root { --bg:#f4efe2; --ink:#1d2433; --sub:#5b6475; --line:#d6ccb4; --card:#fffdf7; --err:#b3261e; --warn:#a15c00; --info:#2f5b8a; --ok:#2e7d32; --us:#1f4e8c; --jp:#b0272c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.6; }
+  header { background:#22314d; color:#fff; padding:14px 20px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; font-size:13px; color:#c9d3e6; }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .card h3 { margin:12px 0 6px; font-size:15px; }
+  .card h2 { margin:0 0 10px; font-size:17px; border-bottom:2px solid var(--line); padding-bottom:4px; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  label.file { display:inline-block; padding:8px 14px; background:#22314d; color:#fff; border-radius:6px; cursor:pointer; }
+  label.file.sub { background:#6b7690; }
+  input[type=file] { display:none; }
+  select, input[type=number] { font-size:15px; padding:4px 6px; }
+  .side-allies { color:var(--us); font-weight:bold; } .side-japan { color:var(--jp); font-weight:bold; }
+  ul.msgs { list-style:none; margin:0; padding:0; }
+  ul.msgs li { white-space:pre-line; padding:6px 10px; margin-bottom:6px; border-left:5px solid; background:#fff; border-radius:3px; }
+  li.err { border-color:var(--err); } li.warn { border-color:var(--warn); } li.info { border-color:var(--info); } li.adv { border-color:var(--ok); }
+  .tag { display:inline-block; font-size:12px; padding:0 6px; border-radius:3px; color:#fff; margin-right:6px; }
+  .tag.err { background:var(--err); } .tag.warn { background:var(--warn); } .tag.info { background:var(--info); }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  th { background:#efe6cf; }
+  .muted { color:var(--sub); font-size:13px; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+  .bar { display:inline-block; height:12px; background:#5b7fb3; vertical-align:middle; }
+  .hidden { display:none; }
+  .kv { display:grid; grid-template-columns:max-content 1fr; gap:2px 14px; }
+  .kv div:nth-child(odd) { color:var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <div style="float:right"><button id="langBtn" type="button" style="font-size:14px;padding:4px 10px">English</button></div>
+  <h1 data-en="Flat Top Assistant">Flat Top アシスタント</h1>
+  <p data-en="Load a VASSAL (Flat Top 3.5) save. It checks that everything is placed by the rules and gives playing advice. You move all the pieces yourself. It never looks at the enemy's hidden pieces or the enemy's operations charts.">VASSAL（Flat Top 3.5）のセーブを読み込んで、ルールどおりに置けているかを確かめ、打ち方の助言を出します。駒を動かすのはすべて人です。相手の隠れている駒と、相手の作戦チャートは見ません。</p>
+</header>
+<main>
+  <div class="card">
+    <h2 data-en="Load a save">セーブを読み込む</h2>
+    <div class="row">
+      <span data-en="Your side:">自分の陣営：</span>
+      <select id="side"><option value="allies" data-en="Allies (USA)">連合軍（USA）</option><option value="japan" data-en="Japan">日本軍（Japan）</option></select>
+      <label class="file"><span data-en="Choose the current save or log (.vsav / .vlog)">いまのセーブかログを選ぶ（.vsav／.vlog）</span><input type="file" id="fileNow" accept=".vsav,.vlog,.sav,*/*"></label>
+      <label class="file sub"><span data-en="Previous turn's save (only when using .vsav)">前のターンのセーブ（.vsav を使うときだけ）</span><input type="file" id="filePrev" accept=".vsav,.vlog,.sav,*/*"></label>
+    </div>
+    <p class="muted" id="loaded" data-en="Nothing loaded yet.">まだ読み込んでいません。</p>
+    <div class="muted" data-en="&lt;b&gt;A log (.vlog) is all you need.&lt;/b&gt; A VASSAL log holds the position at the start and every move made after it. Load just that one file, and the assistant compares the start with the end and follows each move in between, checking movement, launches, landings and die rolls turn by turn.&lt;br&gt;&lt;b&gt;A save (.vsav) holds only the current position.&lt;/b&gt; From one save it can check only how things are placed. To see what was moved during a turn, also load the previous turn's save with the grey button; it then compares the two.">
+      <b>ログ（.vlog）なら、そのファイル1つだけで足ります。</b>VASSAL のログには、始めの盤面と、そのあと動かしたものが全部入っています。1つ入れれば、始めと終わりを比べ、途中の動きも1つずつたどって、移動・発着・ダイスをターンごとに確かめます。<br>
+      <b>セーブ（.vsav）には、いまの盤面しか入っていません。</b>セーブ1つでは、置き方しか確かめられません。そのターンに動かしたものを確かめたいときは、灰色のボタンで前のターンのセーブも入れてください。2つを比べて確かめます。
+    </div>
+  </div>
+
+  <div id="out" class="hidden">
+    <div class="card"><h2 data-en="Situation">いまの状況</h2><div id="status" class="kv"></div></div>
+    <div class="card"><h2 data-en="Rule check">ルールの確認</h2><ul class="msgs" id="checks"></ul></div>
+    <div class="card"><h2 data-en="Advice">助言</h2><ul class="msgs" id="advice"></ul></div>
+    <div class="card hidden" id="logCard"><h2 data-en="Turn-by-turn check (log)">ターンごとの確認（ログ）</h2><p class="muted" data-en="Replays the VASSAL log from the start and checks, turn by turn, your own side's movement, launches and landings, and die rolls against the rules.">VASSAL のログを初めからたどり、自分の陣営の移動・発着・ダイスを、ターンごとにルールと照らします。</p><div id="logOut"></div></div>
+    <div class="card"><h2 data-en="Task Forces (TF)">任務部隊（TF）</h2><div id="tfs"></div></div>
+    <div class="card"><h2 data-en="Bases">基地</h2><div id="bases"></div></div>
+    <div class="card"><h2 data-en="Air Formations (AF)">航空編隊（AF）</h2><div id="afs"></div></div>
+  </div>
+
+  <div class="card">
+    <h2 data-en="Combat calculator">戦闘の計算</h2>
+    <div class="grid2">
+      <div>
+        <div class="row">
+          <span data-en="Combat">戦闘</span>
+          <select id="cType">
+            <option value="air" data-en="Air-to-air">空対空</option><option value="aa" data-en="Anti-aircraft (BHT 4)">対空（BHT 4）</option><option value="atk" data-en="Air attack">航空攻撃</option><option value="surf" data-en="Surface combat">水上戦闘</option><option value="bomb" data-en="Bombardment (BHT 8)">艦砲射撃（BHT 8）</option>
+          </select>
+        </div>
+        <div class="row" id="planeRow">
+          <span data-en="Plane">機種</span><select id="cPlane"></select>
+          <select id="cAttack"></select>
+        </div>
+        <div class="row"><span data-en="Base BHT">基本の BHT</span><input type="number" id="cBht" min="1" max="15" value="7" style="width:60px"><span data-en="Factors">ファクター</span><input type="number" id="cF" min="1" max="99" value="10" style="width:60px"></div>
+        <div id="mods" class="muted"></div>
+      </div>
+      <div><div id="calcOut"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 data-en="Die-roll odds">ダイスの見込み</h2>
+    <div class="grid2">
+      <div>
+        <b data-en="Search (7.3):">索敵（7.3）：</b>
+        <label><input type="checkbox" id="sNight"> <span data-en="Night">夜</span></label>
+        <label><input type="checkbox" id="sCloud"> <span data-en="Starts in cloud">雲の中で始まる</span></label>
+        <div id="sOut"></div>
+        <b data-en="Shadowing (11.3):">触接（11.3）：</b><label><input type="checkbox" id="shCloud"> <span data-en="TF moved into cloud">TF が雲へ動いた</span></label>
+        <div id="shOut"></div>
+      </div>
+      <div>
+        <b data-en="Interception (14.13, 16.1.2):">迎撃（14.13・16.1.2）：</b><span data-en="Interceptors">迎撃する側</span> <input type="number" id="iA" value="6" min="1" style="width:55px"> <span data-en="Target">相手</span> <input type="number" id="iB" value="10" min="1" style="width:55px">
+        <label><input type="checkbox" id="iLast"> <span data-en="Fought last turn">前のターンに戦った</span></label>
+        <div id="iOut"></div>
+        <b data-en="Night landing (14.10):">夜間着陸（14.10）：</b><select id="nWhere"><option value="ship" data-en="Ship">艦</option><option value="base" data-en="Base">基地</option></select>
+        <label><input type="checkbox" id="nStorm"> <span data-en="Storm">嵐</span></label><label><input type="checkbox" id="nArmed"> <span data-en="Still armed">爆装したまま</span></label>
+        <div id="nOut"></div>
+      </div>
+    </div>
+  </div>
+  <p class="muted" data-en="Checks follow the basic rules. The house rules written in red on the VASSAL module's charts are not used.">ルールは基本ルール（日本語訳）に合わせています。VASSAL モジュールのハウスルール（赤字の表）は使っていません。</p>
+</main>
+<script>
+// XZ（LZMA2）をほどく。VASSAL 3.8 以降のセーブは savedGame がこの形で圧縮されている
+function xzDecode(inp) {
+  let ip = 12; // ストリームの頭（12バイト）を飛ばす
+  let out = new Uint8Array(Math.max(1 << 16, inp.length * 8)), op = 0;
+  const grow = (need) => {
+    if (op + need <= out.length) return;
+    let n = out.length * 2;
+    while (n < op + need) n *= 2;
+    const o = new Uint8Array(n); o.set(out.subarray(0, op)); out = o;
+  };
+  // LZMA の状態
+  let lc = 0, lp = 0, pb = 0, probs = null, state = 0, rep0 = 0, rep1 = 0, rep2 = 0, rep3 = 0;
+  let range = 0, code = 0, rp = 0;
+  const IS_MATCH = 0, IS_REP = 192, IS_REP_G0 = 204, IS_REP_G1 = 216, IS_REP_G2 = 228, IS_REP0_LONG = 240,
+    POS_SLOT = 432, SPEC_POS = 688, ALIGN = 802, LEN = 818, REP_LEN = 1332, LITERAL = 1846;
+  const resetState = () => {
+    probs = new Uint16Array(LITERAL + (0x300 << (lc + lp))).fill(1024);
+    state = 0; rep0 = rep1 = rep2 = rep3 = 0;
+  };
+  const norm = () => { if (range < 0x1000000) { range = (range << 8) >>> 0; code = ((code << 8) | inp[rp++]) >>> 0; } };
+  const bit = (i) => {
+    const p = probs[i], bound = (range >>> 11) * p;
+    let b;
+    if (code < bound) { range = bound; probs[i] = p + ((2048 - p) >> 5); b = 0; }
+    else { range -= bound; code -= bound; probs[i] = p - (p >> 5); b = 1; }
+    norm(); return b;
+  };
+  const tree = (base, n) => { let m = 1; for (let i = 0; i < n; i++) m = (m << 1) | bit(base + m); return m - (1 << n); };
+  const rtree = (base, n) => { let m = 1, s = 0; for (let i = 0; i < n; i++) { const b = bit(base + m); m = (m << 1) | b; s |= b << i; } return s; };
+  const direct = (n) => {
+    let r = 0;
+    for (let i = 0; i < n; i++) {
+      range >>>= 1;
+      let b = 0;
+      if (code >= range) { code -= range; b = 1; }
+      r = ((r << 1) | b) >>> 0; norm();
+    }
+    return r;
+  };
+  const len = (base, ps) => {
+    if (!bit(base)) return tree(base + 2 + (ps << 3), 3);
+    if (!bit(base + 1)) return 8 + tree(base + 130 + (ps << 3), 3);
+    return 16 + tree(base + 258, 8);
+  };
+  const lzmaChunk = (target) => {
+    const pbm = (1 << pb) - 1, lpm = (1 << lp) - 1;
+    while (op < target) {
+      const ps = op & pbm;
+      if (!bit(IS_MATCH + (state << 4) + ps)) {
+        const prev = op ? out[op - 1] : 0;
+        const base = LITERAL + 0x300 * (((op & lpm) << lc) + (prev >> (8 - lc)));
+        let sym = 1;
+        if (state >= 7) {
+          let mb = out[op - rep0 - 1];
+          while (sym < 0x100) {
+            const m = (mb >> 7) & 1; mb <<= 1;
+            const b = bit(base + ((1 + m) << 8) + sym);
+            sym = (sym << 1) | b;
+            if (m !== b) break;
+          }
+        }
+        while (sym < 0x100) sym = (sym << 1) | bit(base + sym);
+        grow(1); out[op++] = sym & 0xff;
+        state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
+        continue;
+      }
+      let l;
+      if (!bit(IS_REP + state)) {
+        l = len(LEN, ps);
+        state = state < 7 ? 7 : 10;
+        const ls = l < 3 ? l : 3;
+        const slot = tree(POS_SLOT + (ls << 6), 6);
+        let dist;
+        if (slot < 4) dist = slot;
+        else {
+          const nd = (slot >> 1) - 1;
+          dist = ((2 | (slot & 1)) << nd) >>> 0;
+          if (slot < 14) dist += rtree(SPEC_POS + dist - slot - 1, nd);
+          else dist = (dist + (direct(nd - 4) << 4 >>> 0) + rtree(ALIGN, 4)) >>> 0;
+        }
+        rep3 = rep2; rep2 = rep1; rep1 = rep0; rep0 = dist;
+        if (dist === 0xffffffff) return;
+      } else {
+        if (!bit(IS_REP_G0 + state)) {
+          if (!bit(IS_REP0_LONG + (state << 4) + ps)) {
+            state = state < 7 ? 9 : 11;
+            grow(1); out[op] = out[op - rep0 - 1]; op++;
+            continue;
+          }
+        } else {
+          let d;
+          if (!bit(IS_REP_G1 + state)) d = rep1;
+          else {
+            if (!bit(IS_REP_G2 + state)) d = rep2;
+            else { d = rep3; rep3 = rep2; }
+            rep2 = rep1;
+          }
+          rep1 = rep0; rep0 = d;
+        }
+        l = len(REP_LEN, ps);
+        state = state < 7 ? 8 : 11;
+      }
+      let n = l + 2;
+      grow(n);
+      const src = op - rep0 - 1;
+      if (src < 0) throw new Error("セーブファイルが壊れています（XZ）");
+      for (let k = 0; k < n; k++) out[op + k] = out[src + k];
+      op += n;
+    }
+  };
+  // ブロックを順に読む
+  for (;;) {
+    const hb = inp[ip];
+    if (hb === 0) break; // 索引に来たら終わり
+    const hsize = (hb + 1) * 4;
+    ip += hsize;
+    for (;;) {
+      const c = inp[ip++];
+      if (c === 0) break;
+      if (c === 1 || c === 2) {
+        const n = ((inp[ip] << 8) | inp[ip + 1]) + 1; ip += 2;
+        grow(n); out.set(inp.subarray(ip, ip + n), op); op += n; ip += n;
+        continue;
+      }
+      if (c < 0x80) throw new Error("セーブファイルが読めません（XZ）");
+      const unpacked = ((c & 0x1f) << 16) + ((inp[ip] << 8) | inp[ip + 1]) + 1;
+      const packed = ((inp[ip + 2] << 8) | inp[ip + 3]) + 1;
+      ip += 4;
+      const mode = (c >> 5) & 3;
+      if (mode >= 2) {
+        let d = inp[ip++];
+        lc = d % 9; d = (d / 9) | 0; lp = d % 5; pb = (d / 5) | 0;
+      }
+      if (mode >= 1) resetState();
+      rp = ip + 1; code = ((inp[ip + 1] << 24) | (inp[ip + 2] << 16) | (inp[ip + 3] << 8) | inp[ip + 4]) >>> 0;
+      rp = ip + 5; range = 0xffffffff;
+      lzmaChunk(op + unpacked);
+      ip += packed;
+    }
+    while (ip % 4) ip++; // ブロックの詰め物
+    const check = inp[7] & 0x0f; // 0:なし 1:CRC32 4:CRC64 10:SHA-256
+    ip += check === 0 ? 0 : check === 1 ? 4 : check === 4 ? 8 : check === 10 ? 32 : 0;
+  }
+  return out.subarray(0, op);
+}
+
+if (typeof module !== "undefined") module.exports = { xzDecode };
+
+// VASSAL のセーブファイル（.vsav）を読んで、駒の一覧を作る（Flat Top 3.5 モジュール用）
+if (typeof T === "undefined") var T = (ja) => ja;
+// 江戸幕府の黄昏アシスタントの読み込み部分を元にした
+
+async function unzipEntry(buf, wanted) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error(T("zip ではありません（VASSAL のセーブファイルを選んでください）", "Not a zip file. Please choose a VASSAL save file."));
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    if (name === wanted) {
+      const lnlen = dv.getUint16(off + 26, true), lxlen = dv.getUint16(off + 28, true);
+      const data = u8.subarray(off + 30 + lnlen + lxlen, off + 30 + lnlen + lxlen + csize);
+      if (method === 0) return data;
+      if (method !== 8) throw new Error(T("このセーブファイルの圧縮形式は読めません", "This save file's compression cannot be read."));
+      const ds = new DecompressionStream("deflate-raw");
+      const out = new Response(new Blob([data]).stream().pipeThrough(ds));
+      return new Uint8Array(await out.arrayBuffer());
+    }
+    p += 46 + nlen + xlen + clen;
+  }
+  return null;
+}
+
+function deobfuscate(bytes) {
+  const head = new TextDecoder().decode(bytes.subarray(0, 5));
+  if (head !== "!VCSK") return new TextDecoder().decode(bytes);
+  const hex = (i) => parseInt(String.fromCharCode(bytes[i], bytes[i + 1]), 16);
+  const key = hex(5);
+  const out = new Uint8Array((bytes.length - 7) >> 1);
+  for (let i = 7, j = 0; i + 1 < bytes.length; i += 2, j++) out[j] = hex(i) ^ key;
+  return new TextDecoder().decode(out);
+}
+
+function splitSeq(s, delim) {
+  const out = [];
+  let cur = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === delim) {
+      if (cur.endsWith("\\")) { cur = cur.slice(0, -1) + c; continue; }
+      out.push(cur); cur = "";
+    } else cur += c;
+  }
+  out.push(cur);
+  return out.map((t) => (t.length > 1 && t.startsWith("'") && t.endsWith("'") ? t.slice(1, -1) : t));
+}
+
+function traitChain(type, state) {
+  const chain = [];
+  let t = type, s = state;
+  for (let guard = 0; guard < 200; guard++) {
+    const tt = splitSeq(t, "\t"), ss = splitSeq(s, "\t");
+    if (tt.length < 2 || tt[0].startsWith("piece;")) { chain.push([tt[0], ss[0] ?? ""]); break; }
+    chain.push([tt[0], ss[0] ?? ""]);
+    t = tt[1];
+    s = ss[1] ?? "";
+  }
+  return chain;
+}
+
+// 駒1つの中身を読む
+function readPiece(id, type, state) {
+  const chain = traitChain(type, state);
+  const basic = chain[chain.length - 1];
+  const bt = splitSeq(basic[0], ";"), bs = splitSeq(basic[1], ";");
+  const p = { id, name: bt[4] || "", image: bt[3] || "", map: bs[0], x: +bs[1], y: +bs[2], hidden: false, hiddenBy: "", level: 0, images: [], label: "", marks: {}, props: [], restrict: "" };
+  for (const [ty, st] of chain.slice(0, -1)) {
+    if (ty.startsWith("hide;")) {
+      if (st && st !== "null") { p.hidden = true; p.hiddenBy = st; }
+    } else if (ty.startsWith("emb2;")) {
+      const f = splitSeq(ty, ";");
+      // 画像の欄は版によって位置が違うので、画像の名前が並んだ欄を探す
+      let imgField = f[17] ?? "";
+      for (let k = 14; k < Math.min(f.length, 22); k++) if (/[A-Za-z][^,]*,/.test(f[k]) && !/^\d/.test(f[k])) { imgField = f[k]; break; }
+      const imgs = splitSeq(imgField, ",");
+      const v = parseInt(splitSeq(st, ";")[0], 10);
+      if (!p.images.length) { p.images = imgs; p.level = isNaN(v) ? 0 : v; }
+      if (!p.allEmb) p.allEmb = [];
+      p.allEmb.push({ imgs, level: isNaN(v) ? 0 : v });
+    } else if (ty.startsWith("label;")) {
+      if (!p.label) p.label = st;
+    } else if (ty.startsWith("mark;")) {
+      const keys = splitSeq(ty.slice(5), ","), vals = splitSeq(st, ",");
+      keys.forEach((k, i) => { p.marks[k] = vals[i] ?? ""; });
+    } else if (ty.startsWith("propertysheet;")) {
+      p.props = splitSeq(st, "~");
+    } else if (ty.startsWith("restrict;")) {
+      p.restrict = ty.slice(9);
+    }
+  }
+  p.allImages = [p.image, ...(p.allEmb || []).flatMap((e) => e.imgs)].join(",");
+  return p;
+}
+
+function parseSave(text) {
+  const pieces = new Map(), stacks = [], boards = {};
+  for (let part of text.split("\x1b")) {
+    part = part.replace(/^\\+/, "").replace(/\\+$/, "");
+    if (part.startsWith("BoardPicker")) continue;
+    if (!part.startsWith("+/")) {
+      continue;
+    }
+    const f = splitSeq(part, "/");
+    const id = f[1], type = f[2] ?? "", state = f.slice(3).join("/");
+    if (type === "stack" || type.startsWith("stack")) {
+      const s = splitSeq(state, ";");
+      stacks.push({ map: s[0], x: +s[1], y: +s[2], ids: s.slice(3).filter(Boolean) });
+      continue;
+    }
+    if (type.startsWith("deck;")) continue;
+    try { pieces.set(id, readPiece(id, type, state)); } catch (e) { /* 読めない駒は飛ばす */ }
+  }
+  // 盤の並び（主地図が西・東か、ミッドウェー・ウェークか）
+  const m = /BoardPicker\tWest\t0\t0\tEast\t1\t0|BoardPicker\t(Midway|Wake)\t0\t0/.exec(text);
+  const re = /\x1bBoardPicker\t([^\x1b]*)/g;
+  let b, first = null;
+  while ((b = re.exec(text))) { if (first === null) first = b[1]; }
+  boards.main = first || "";
+  // 重なりの順（下から上）
+  for (const st of stacks) st.ids.forEach((id, i) => { const p = pieces.get(id); if (p) { p.stackIndex = i; p.stack = st; } });
+  return { pieces: [...pieces.values()], stacks, mainBoards: boards.main };
+}
+
+async function readVsav(buf) {
+  const g = await unzipEntry(buf, "savedGame");
+  if (!g) throw new Error(T("VASSAL のセーブファイルではありません（savedGame がありません）", "Not a VASSAL save file (no savedGame)."));
+  const meta = await unzipEntry(buf, "moduledata");
+  const mod = meta ? (/<name>([^<]*)<\/name>/.exec(new TextDecoder().decode(meta)) || [])[1] : "";
+  let body = g;
+  if (body[0] === 0xfd && body[1] === 0x37 && body[2] === 0x7a && body[3] === 0x58 && body[4] === 0x5a) body = xzDecode(body);
+  const text = deobfuscate(body);
+  // ログ（.vlog）も、セーブも、同じやり方で初めからたどる
+  const log = replayLog(text);
+  return { ...log.final, module: mod || "", log: log.logged ? log : null };
+}
+
+if (typeof module !== "undefined") module.exports = { readVsav, parseSave, deobfuscate, splitSeq, traitChain, readPiece };
+
+// Flat Top のルールの値（基本ルールと、モジュールの作戦チャート・航空記録表から）
+// 表示の言語（ja / en）
+var LANG = "ja";
+var T = (ja, en) => (LANG === "en" ? en : ja);
+
+const PLANES = {
+  // 連合軍　mf 移動力, rf 航続, role: I 迎撃 E 護衛 B 爆撃, iLow: 迎撃は低高度だけ, ph: carrier 艦上機 / land 陸上機 / light 小型水上機 / heavy 大型水上機
+  "A-20": { side: "allies", mf: 9, rf: 6, role: "B", ph: ["land"] },
+  "Avenger": { side: "allies", mf: 7, rf: 8, role: "IB", iLow: true, ph: ["carrier", "land"] },
+  "Avenger Wasp": { side: "allies", mf: 7, rf: 8, role: "IB", iLow: true, ph: ["carrier", "land"] },
+  "Beaufighter": { side: "allies", mf: 9, rf: 6, role: "IEB", ph: ["land"] },
+  "Beaufort": { side: "allies", mf: 7, rf: 8, role: "B", ph: ["land"] },
+  "Buffalo": { side: "allies", mf: 7, rf: 6, role: "IE", ph: ["land"] },
+  "B-17": { side: "allies", mf: 8, rf: 12, role: "B", ph: ["land"] },
+  "B-24": { side: "allies", mf: 8, rf: 15, role: "B", ph: ["land"] },
+  "B-25": { side: "allies", mf: 9, rf: 7, role: "B", ph: ["land"] },
+  "B-26": { side: "allies", mf: 10, rf: 6, role: "B", ph: ["land"] },
+  "Catalina": { side: "allies", mf: 6, rf: 20, role: "B", ph: ["heavy"] },
+  "Dauntless": { side: "allies", mf: 9, rf: 6, role: "IB", iLow: true, ph: ["carrier", "land"] },
+  "Dauntless Wasp": { side: "allies", mf: 9, rf: 6, role: "IB", iLow: true, ph: ["carrier", "land"] },
+  "Devastator": { side: "allies", mf: 6, rf: 5, role: "B", ph: ["carrier"] },
+  "Hudson": { side: "allies", mf: 7, rf: 10, role: "B", ph: ["land"] },
+  "P-38": { side: "allies", mf: 12, rf: 5, role: "IEB", ph: ["land"] },
+  "P-39": { side: "allies", mf: 11, rf: 5, role: "IEB", ph: ["land"] },
+  "P-40": { side: "allies", mf: 11, rf: 5, role: "IEB", ph: ["land"] },
+  "Vindicator": { side: "allies", mf: 7, rf: 5, role: "IB", ph: ["carrier", "land"] },
+  "Wildcat": { side: "allies", mf: 8, rf: 6, role: "IEB", ph: ["carrier", "land"] },
+  // 日本軍
+  "Betty": { side: "japan", mf: 9, rf: 10, role: "B", ph: ["land"] },
+  "Dave": { side: "japan", mf: 4, rf: 6, role: "IE", ph: ["light"] },
+  "Emily": { side: "japan", mf: 9, rf: 24, role: "B", ph: ["heavy"] },
+  "Judy": { side: "japan", mf: 11, rf: 6, role: "IB", iLow: true, ph: ["carrier"] },
+  "Jake": { side: "japan", mf: 5, rf: 9, role: "IE", ph: ["light"] },
+  "Kate": { side: "japan", mf: 7, rf: 7, role: "B", ph: ["carrier", "land"] },
+  "Mavis": { side: "japan", mf: 8, rf: 23, role: "B", ph: ["heavy"] },
+  "Nell": { side: "japan", mf: 8, rf: 8, role: "B", ph: ["land"] },
+  "Pete": { side: "japan", mf: 4, rf: 6, role: "IE", ph: ["light"] },
+  "Rufe": { side: "japan", mf: 9, rf: 6, role: "IEB", ph: ["light"] },
+  "Val": { side: "japan", mf: 9, rf: 7, role: "IB", iLow: true, ph: ["carrier", "land"] },
+  "Zero": { side: "japan", mf: 10, rf: 8, role: "IEB", ph: ["carrier", "land"] },
+};
+// 爆装すると空対空が −6 になる機種（16.10.4）
+const ARMED_FIGHTER_PENALTY = ["Wildcat", "P-38", "P-39", "P-40", "Beaufighter", "Zero", "Rufe"];
+const PLANE_JA = { "Betty": "一式陸攻", "Dave": "九四水偵", "Emily": "二式大艇", "Judy": "彗星", "Jake": "零式水偵", "Kate": "九七艦攻", "Mavis": "九七大艇", "Nell": "九六陸攻", "Pete": "零観", "Rufe": "二式水戦", "Val": "九九艦爆", "Zero": "零戦", "Avenger": "アベンジャー", "Avenger Wasp": "アベンジャー", "Beaufighter": "ボーファイター", "Beaufort": "ボーフォート", "Buffalo": "バッファロー", "Catalina": "カタリナ", "Dauntless": "ドーントレス", "Dauntless Wasp": "ドーントレス", "Devastator": "デバステーター", "Hudson": "ハドソン", "Vindicator": "ヴィンディケーター", "Wildcat": "ワイルドキャット" };
+const planeJa = (n) => (LANG === "en" ? n.replace(/ Wasp$/, "") : PLANE_JA[n] || n);
+
+// 航空命中表（BHT）。順に 空対空, 基地[高GP,高AP,低GP,低AP,急GP,急AP], 艦[高GP,高AP,低GP,低AP,急GP,急AP,雷撃]。0 はできない
+const HIT = {
+  "A-20": [3, 5, 2, 8, 3, 0, 0, 0, 1, 2, 5, 0, 0, 0],
+  "Avenger": [3, 4, 2, 6, 2, 0, 0, 0, 1, 2, 5, 0, 0, 6],
+  "Beaufighter": [6, 0, 0, 5, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0],
+  "Beaufort": [3, 4, 2, 6, 2, 0, 0, 0, 1, 2, 6, 0, 0, 7],
+  "Buffalo": [7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "B-17": [8, 13, 5, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0],
+  "B-24": [3, 13, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0],
+  "B-25": [4, 8, 3, 11, 5, 0, 0, 0, 1, 3, 7, 0, 0, 0],
+  "B-26": [4, 6, 2, 10, 4, 0, 0, 0, 1, 2, 5, 0, 0, 5],
+  "Catalina": [4, 6, 2, 9, 3, 0, 0, 0, 1, 2, 7, 0, 0, 10],
+  "Dauntless": [3, 3, 1, 5, 1, 6, 2, 0, 0, 2, 5, 2, 7, 0],
+  "Devastator": [2, 3, 1, 5, 2, 0, 0, 0, 0, 1, 5, 0, 0, 6],
+  "Hudson": [3, 3, 1, 6, 2, 0, 0, 0, 1, 1, 4, 0, 0, 0],
+  "P-38": [7, 0, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+  "P-39": [7, 0, 0, 5, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+  "P-40": [7, 0, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+  "Vindicator": [3, 0, 0, 0, 0, 0, 0, 0, 0, 1, 5, 3, 6, 0],
+  "Wildcat": [9, 0, 0, 4, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+  "Betty": [3, 4, 2, 6, 2, 0, 0, 0, 1, 2, 5, 0, 0, 9],
+  "Dave": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "Emily": [6, 8, 3, 9, 4, 0, 0, 0, 1, 3, 7, 0, 0, 15],
+  "Jake": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "Judy": [3, 2, 1, 3, 1, 4, 2, 0, 0, 1, 5, 2, 7, 0],
+  "Kate": [2, 4, 2, 6, 2, 0, 0, 0, 1, 2, 6, 0, 0, 10],
+  "Mavis": [5, 6, 2, 7, 3, 0, 0, 0, 1, 2, 6, 0, 0, 15],
+  "Nell": [3, 4, 2, 6, 2, 0, 0, 0, 1, 2, 4, 0, 0, 9],
+  "Pete": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  "Rufe": [6, 0, 0, 3, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+  "Val": [2, 2, 1, 3, 1, 4, 2, 0, 0, 1, 5, 2, 7, 0],
+  "Zero": [9, 0, 0, 3, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+};
+HIT["Avenger Wasp"] = HIT["Avenger"]; HIT["Dauntless Wasp"] = HIT["Dauntless"];
+const SHIP_ATTACKS = [["高高度水平・GP", 7], ["高高度水平・AP", 8], ["低高度水平・GP", 9], ["低高度水平・AP", 10], ["急降下・GP", 11], ["急降下・AP", 12], ["雷撃", 13]];
+const BASE_ATTACKS = [["高高度水平・GP", 1], ["高高度水平・AP", 2], ["低高度水平・GP", 3], ["低高度水平・AP", 4], ["急降下・GP", 5], ["急降下・AP", 6]];
+
+// 戦闘結果表。行 BHT 1〜15、列 1-2,3-4,5-6,7-8,9-10,11-12,13-15,16-20,21-25,26-30,31-35,36-40,41-45,46+。'*' は6で命中1
+const CRT_COLS = [2, 4, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, Infinity];
+const CRT = [
+  ["*", "*", "*", 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2],
+  ["*", "*", 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+  ["*", 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 5],
+  ["*", 1, 1, 1, 1, 2, 2, 2, 3, 4, 4, 5, 6, 6],
+  ["*", 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 8],
+  [0, 1, 1, 2, 2, 2, 3, 4, 5, 6, 7, 8, 8, 9],
+  [0, 1, 1, 2, 2, 3, 3, 4, 5, 7, 8, 9, 10, 11],
+  [0, 1, 1, 2, 2, 3, 4, 5, 6, 7, 9, 10, 11, 13],
+  [0, 1, 2, 2, 3, 3, 4, 5, 7, 8, 10, 11, 13, 14],
+  [0, 1, 2, 2, 3, 4, 5, 6, 7, 9, 11, 12, 14, 16],
+  [0, 1, 2, 3, 3, 4, 5, 6, 8, 10, 12, 13, 16, 17],
+  [0, 1, 2, 3, 4, 4, 6, 7, 9, 11, 13, 15, 17, 19],
+  [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 16, 18, 21],
+  [0, 1, 2, 3, 4, 5, 7, 8, 10, 12, 14, 17, 20, 22],
+  [1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 17, 19, 21, 23],
+];
+// 命中の分布（ダイス1個）。返り値は [{hits, p}]
+function crtDist(bht, factors) {
+  if (factors <= 0) return [{ hits: 0, p: 1 }];
+  const b = Math.max(1, Math.min(15, bht));
+  const col = CRT_COLS.findIndex((c) => factors <= c);
+  const r = CRT[b - 1][col];
+  const out = new Map();
+  for (let d = 1; d <= 6; d++) {
+    let h;
+    if (r === "*") h = d === 6 ? 1 : 0;
+    else h = Math.max(0, r + [-2, -1, 0, 0, 1, 2][d - 1]);
+    out.set(h, (out.get(h) || 0) + 1 / 6);
+  }
+  return [...out.entries()].map(([hits, p]) => ({ hits, p })).sort((a, b) => a.hits - b.hits);
+}
+const crtMean = (bht, f) => crtDist(bht, f).reduce((t, x) => t + x.hits * x.p, 0);
+
+// 空母の航空作戦（作戦チャート A）。mc 最大搭載, lf [標準, 最小], rdy 準備能力, ph
+const CARRIERS = {
+  "Enterprise": { mc: 33, lf: [11, 3], rdy: 9, ph: "CV" },
+  "Enterprise Solomons": { mc: 33, lf: [11, 3], rdy: 9, ph: "CV", note: "ガダルカナルでは準備能力6" },
+  "Hornet": { mc: 33, lf: [11, 3], rdy: 9, ph: "CV" },
+  "Lexington": { mc: 30, lf: [12, 3], rdy: 8, ph: "CV" },
+  "Saratoga": { mc: 32, lf: [12, 3], rdy: 8, ph: "CV" },
+  "Wasp": { mc: 28, lf: [10, 3], rdy: 7, ph: "CV" },
+  "Yorktown": { mc: 30, lf: [11, 3], rdy: 9, ph: "CV" },
+  "Akagi": { mc: 30, lf: [12, 3], rdy: 8, ph: "CV" }, "Kaga": { mc: 30, lf: [12, 3], rdy: 8, ph: "CV" },
+  "Hiryu": { mc: 24, lf: [8, 3], rdy: 7, ph: "CV" }, "Soryu": { mc: 24, lf: [8, 3], rdy: 7, ph: "CV" },
+  "Hiyo": { mc: 18, lf: [7, 3], rdy: 6, ph: "CV" }, "Junyo": { mc: 18, lf: [7, 3], rdy: 6, ph: "CV" },
+  "Hosho": { mc: 7, lf: [3, 1], rdy: 3, ph: "CV" },
+  "Ryujo": { mc: 16, lf: [5, 2], rdy: 4, ph: "CV" },
+  "Shoho": { mc: 10, lf: [4, 2], rdy: 4, ph: "CV" }, "Zuiho": { mc: 10, lf: [4, 2], rdy: 4, ph: "CV" },
+  "Shokaku": { mc: 28, lf: [10, 3], rdy: 8, ph: "CV" }, "Zuikaku": { mc: 28, lf: [10, 3], rdy: 8, ph: "CV" },
+  "Shokaku Coral Sea": { mc: 28, lf: [10, 3], rdy: 8, ph: "CV" }, "Zuikaku Coral Sea": { mc: 28, lf: [10, 3], rdy: 8, ph: "CV" },
+  "Chitose": { mc: 8, lf: [2, 1], rdy: 2, ph: "FP", anch: { mc: 16, lfMax: 8 } },
+  "Kamikawa": { mc: 7, lf: [1, 1], rdy: 1, ph: "FP", anch: { mc: 14, lfMax: 4 } },
+  "Kimikawa": { mc: 7, lf: [1, 1], rdy: 1, ph: "FP", anch: { mc: 14, lfMax: 4 } },
+  "_CAV": { mc: 2, lf: [1, 1], rdy: 1, ph: "FP", anch: { mc: 4, lfMax: 4 } },
+  "_BB_JP": { mc: 1, lf: [1, 1], rdy: 1, ph: "FP" },
+};
+
+// 基地（作戦チャート B）。scen: その値を使うシナリオ。lf: [標準, 最小]（Infinity は無制限）
+const INF = Infinity;
+const BASES = {
+  allies: [
+    { box: [0, 0], name: "オーストラリア", en: "Australia", code: "A", off: true, v: [{ scen: "*", mc: INF, lf: [INF, INF], rdy: 25, ph: "LP,SP" }], not: ["midway"] },
+    { box: [0, 0], name: "ハワイ", en: "Hawaii", code: "H", off: true, v: [{ scen: "midway", mc: INF, lf: [INF, INF], rdy: INF, ph: "LP,SP" }], only: ["midway"] },
+    { box: [1, 0], name: "エスピリトゥサント", en: "Espiritu Santo", code: "E", v: [{ scen: "esol", mc: INF, lf: [5, 3], rdy: 2, ph: "LP,SP", aaf: 4 }, { scen: "scruz,guad", mc: INF, lf: [10, 8], rdy: 10, ph: "LP,SP", aaf: 12, sf: 3 }] },
+    { box: [2, 0], name: "ギリギリ", en: "Gili-Gili", code: "G", v: [{ scen: "esol", mc: 10, lf: [6, 2], rdy: 5, ph: "LP", aaf: 2 }, { scen: "scruz,guad", mc: INF, lf: [10, 6], rdy: 5, ph: "LP", aaf: 7 }] },
+    { box: [3, 0], name: "ヘンダーソン", en: "Henderson", code: "H", v: [{ scen: "esol", mc: INF, lf: [8, 4], rdy: 5, ph: "LP", aaf: 5 }, { scen: "scruz,guad", mc: INF, lf: [12, 6], rdy: 8, ph: "LP", aaf: 10, sf: 1 }] },
+    { box: [4, 0], name: "ンデニ", en: "Ndeni", code: "ND", v: [{ scen: "*", mc: 6, lf: [6, 4], rdy: 2, ph: "SP", aaf: 2 }], not: ["midway"] },
+    { box: [4, 0], name: "マーシャル", en: "Marshalls", code: "MA", v: [{ scen: "midway", mc: INF, lf: [12, 6], rdy: 6, ph: "LP,SP" }], only: ["midway"] },
+    { box: [0, 1], name: "ニューカレドニア", en: "New Caledonia", code: "N", off: true, v: [{ scen: "coral", mc: INF, lf: [4, 4], rdy: 2, ph: "SP" }, { scen: "esol,scruz,guad", mc: INF, lf: [20, 20], rdy: 12, ph: "LP,SP" }] },
+    { box: [1, 1], name: "ポートモレスビー", en: "Port Moresby", code: "M", v: [{ scen: "*", mc: INF, lf: [20, 8], rdy: 8, ph: "LP", aaf: 10 }] },
+    { box: [2, 1], name: "ミッドウェー", en: "Midway", code: "MI", v: [{ scen: "midway", mc: 36, lf: [16, 6], rdy: 9, ph: "LP,SP", aaf: 24, sf: 8 }, { scen: "wake", mc: 30, lf: [12, 4], rdy: 8, ph: "LP,SP" }] },
+    { box: [3, 1], name: "ウェーク", en: "Wake", code: "W", v: [{ scen: "wake", mc: 9, lf: [4, 2], rdy: 3, ph: "LP,SP", aaf: 5, sf: 8, note: "LF 4/2 は陸上機、水上機は 2/1。準備能力は陸上機3、水上機1" }], only: ["wake"] },
+    { box: [3, 1], name: "ジョンストン", en: "Johnston", code: "J", v: [{ scen: "midway", mc: 12, lf: [6, 3], rdy: 4, ph: "LP,SP" }], only: ["midway"] },
+  ],
+  japan: [
+    { box: [0, 0], name: "ブカ", en: "Buka", code: "BK", v: [{ scen: "*", mc: 8, lf: [6, 4], rdy: 2, ph: "LP", aaf: 3 }] },
+    { box: [1, 0], name: "ブナ", en: "Buna", code: "BA", v: [{ scen: "esol", mc: INF, lf: [6, 3], rdy: 3, ph: "LP", aaf: 3 }, { scen: "scruz,guad", mc: INF, lf: [10, 6], rdy: 5, ph: "LP", aaf: 7 }] },
+    { box: [2, 0], name: "ブイン", en: "Buin", code: "BN", v: [{ scen: "*", mc: INF, lf: [10, 5], rdy: 5, ph: "LP", aaf: 7 }] },
+    { box: [3, 0], name: "ガスマタ", en: "Gasmata", code: "G", v: [{ scen: "*", mc: INF, lf: [8, 4], rdy: 4, ph: "LP", aaf: 5 }] },
+    { box: [4, 0], name: "カビエン", en: "Kavieng", code: "K", off: true, v: [{ scen: "*", mc: INF, lf: [10, 5], rdy: 5, ph: "LP" }], not: ["wake"] },
+    { box: [4, 0], name: "クェゼリン", en: "Kwajalein", code: "KW", off: true, v: [{ scen: "wake", mc: INF, lf: [INF, INF], rdy: 5, ph: "LP,SP" }], only: ["wake"] },
+    { box: [0, 1], name: "ラエ", en: "Lae", code: "L", v: [{ scen: "coral", mc: INF, lf: [10, 5], rdy: 5, ph: "LP", aaf: 5 }, { scen: "esol,scruz,guad", mc: INF, lf: [12, 5], rdy: 6, ph: "LP", aaf: 10 }] },
+    { box: [1, 1], name: "ラバウル", en: "Rabaul", code: "R", v: [{ scen: "rabaul,coral", mc: INF, lf: [12, 4], rdy: 7, ph: "LP,SP", aaf: 9 }, { scen: "esol,scruz,guad", mc: INF, lf: [20, 9], rdy: 12, ph: "LP,SP", aaf: 15, sf: 8 }] },
+    { box: [2, 1], name: "ショートランド", en: "Shortland", code: "S", v: [{ scen: "*", mc: INF, lf: [8, 4], rdy: 4, ph: "SP", aaf: 5 }] },
+    { box: [3, 1], name: "トラック", en: "Truk", code: "TR", off: true, v: [{ scen: "*", mc: INF, lf: [INF, INF], rdy: 20, ph: "LP,SP" }], not: ["midway"] },
+    { box: [3, 1], name: "マーシャル", en: "Marshalls", code: "MA", off: true, v: [{ scen: "midway", mc: INF, lf: [12, 6], rdy: 6, ph: "LP,SP" }], only: ["midway"] },
+    { box: [4, 1], name: "ツラギ", en: "Tulagi", code: "T", v: [{ scen: "*", mc: 6, lf: [6, 3], rdy: 2, ph: "SP", aaf: 1 }], not: ["wake"] },
+    { box: [4, 1], name: "ウェーク", en: "Wake", code: "W", v: [{ scen: "wake", mc: 9, lf: [4, 2], rdy: 3, ph: "LP,SP", aaf: 5, sf: 8 }], only: ["wake"] },
+  ],
+};
+
+// 時刻記録チャートの日付（左から）
+const DAYS = [["2月23日", "rabaul"], ["5月4日", "coral"], ["5月5日", "coral"], ["5月6日", "coral"], ["5月7日", "coral"], ["5月8日", "coral"], ["8月24日", "esol"], ["8月25日", "esol"], ["8月26日", "esol"], ["10月25日", "scruz"], ["10月26日", "scruz"], ["10月27日", "scruz"], ["11月12日", "guad"], ["11月13日", "guad"], ["11月14日", "guad"], ["11月15日", "guad"]];
+const DAYS_EN = ["Feb 23", "May 4", "May 5", "May 6", "May 7", "May 8", "Aug 24", "Aug 25", "Aug 26", "Oct 25", "Oct 26", "Oct 27", "Nov 12", "Nov 13", "Nov 14", "Nov 15"];
+const SCEN_EN = { rabaul: "Rabaul", coral: "Coral Sea", esol: "Eastern Solomons", scruz: "Santa Cruz", guad: "Guadalcanal", midway: "Midway", wake: "Wake" };
+const SCEN_JA = { rabaul: "ラバウル", coral: "珊瑚海", esol: "第二次ソロモン（東ソロモン）", scruz: "南太平洋（サンタクルーズ）", guad: "ガダルカナル", midway: "ミッドウェー", wake: "ウェーク" };
+const scenName = (k) => (k ? T(SCEN_JA[k], SCEN_EN[k]) : T("分かりません", "unknown"));
+const BASE_ALL = [...BASES.allies, ...BASES.japan];
+const SHIP_ATTACKS_EN = ["High level, GP", "High level, AP", "Low level, GP", "Low level, AP", "Dive, GP", "Dive, AP", "Torpedo"];
+const isNight = (t) => t <= 5 || t >= 19; // 0100〜0500、1900〜2400
+const hhmm = (t) => String(t).padStart(2, "0") + "00";
+
+if (typeof module !== "undefined") module.exports = { T, setLang: (l) => (LANG = l), DAYS_EN, SCEN_EN, scenName, BASE_ALL, SHIP_ATTACKS_EN, PLANES, HIT, CRT, crtDist, crtMean, CARRIERS, BASES, DAYS, isNight, hhmm, planeJa, ARMED_FIGHTER_PENALTY, SHIP_ATTACKS, BASE_ATTACKS, SCEN_JA };
+
+// セーブから読んだ駒を、Flat Top の盤面（TF・基地・AF・時刻）にまとめ、ルールの確認と助言を作る
+// 操作はすべて人がする。ここでは読むだけ。相手の隠れている駒と、相手の作戦チャートは見ない
+
+const SIDE_JA = { allies: "連合軍", japan: "日本軍" };
+const MAPS = {
+  allies: { tf: "Allied Task Force", air: "Allied Air", rec: "Allied Air Record", ammo: "Allied Ammo" },
+  japan: { tf: "Axis Task Force", air: "Axis Air", rec: "Axis Air Record", ammo: "Axis Ammo" },
+};
+const BOX_JA = { ship: "艦", inflight: "飛行中", justlanded: "着陸直後", readying: "準備中", ready: "発進準備完了" };
+const BOX_EN = { ship: "Ships", inflight: "In Flight", justlanded: "Just Landed", readying: "Readying", ready: "Ready" };
+
+// ---- 駒の種類 ----
+const SHIP_RE = /\b(CVL|CV|CAV|AV|AS|BB|BC|B|CA|CL|DD|APD|AP|AO|PG|PT|SS)\s+(\*|\d+)-(\d+)-(\d+)\s+\((\d+)\)/;
+function shipInfo(p) {
+  const m = SHIP_RE.exec(p.name);
+  if (!m) return null;
+  let type = m[1];
+  if (type === "B") type = "BB";
+  if (type === "AS") type = "AV";
+  const cls = p.name.slice(0, m.index).trim() || p.name.slice(m.index + m[0].length).trim();
+  return { type, gun: m[2] === "*" ? 0 : +m[2], aaf: +m[3], mf: +m[4], df: +m[5], cname: cls };
+}
+function sideOf(p) {
+  const s = (p.allImages + " " + p.name + " " + p.restrict).toUpperCase();
+  if (/ALLIED|USN |USA|AUSTRALIAN|^ALLIED/.test(s) || /\bUSN\b/.test(s)) return "allies";
+  if (/AXIS|IJN|JAPAN/.test(s)) return "japan";
+  return null;
+}
+function numFromImages(p, kind) {
+  const m = new RegExp(kind + "_(\\d+)").exec(p.allImages);
+  return m ? +m[1] : null;
+}
+function planeFactors(p) {
+  // 層の画像 _1, _2, _5, _10 のどれか
+  const e = (p.allEmb || []).find((x) => x.imgs.some((i) => /_(1|2|5|10)S?$/.test(i)));
+  if (!e) return 1;
+  const lv = Math.abs(e.level) || 1;
+  const img = e.imgs[lv - 1] || e.imgs[0] || "";
+  const m = /_(\d+)S?$/.exec(img);
+  return m ? +m[1] : 1;
+}
+function hitsOf(p) {
+  const e = (p.allEmb || []).find((x) => x.imgs.some((i) => /^HP\d+$/.test(i)));
+  if (!e) return 0;
+  const lv = Math.abs(e.level) || 1;
+  return +(/HP(\d+)/.exec(e.imgs[lv - 1] || "HP1")[1]);
+}
+
+// ---- 作戦チャートの区画 ----
+function zoneA(x, y) {
+  // TF1〜5: y 40〜280、TF6〜9: y 280〜520、TF10〜14: y 520〜640。x は 96 から 160 ごと
+  const k = Math.floor((x - 96) / 160);
+  if (k < 0 || k > 4) return null;
+  const left = x - 96 - k * 160 < 80;
+  if (y >= 520 && y < 640) return { tf: 10 + k, box: "ship" };
+  let row = y >= 40 && y < 280 ? 0 : y >= 280 && y < 520 ? 1 : -1;
+  if (row < 0) return null;
+  const tf = row === 0 ? 1 + k : 6 + k;
+  if (row === 1 && k === 4) return null;
+  const yy = y - 40 - row * 240;
+  if (left) return { tf, box: yy < 80 ? "inflight" : "ship" };
+  return { tf, box: yy < 80 ? "justlanded" : yy < 160 ? "readying" : "ready" };
+}
+function zoneB(side, x, y) {
+  const x0 = side === "allies" ? 50 : 96;
+  if (y >= 40 && y < 360) {
+    const k = Math.floor((x - x0) / 80), r = Math.floor((y - 40) / 80);
+    if (k < 0 || k > 9) return null;
+    return { af: r * 10 + k + 1, alt: y - 40 - r * 80 < 40 ? "high" : "low" };
+  }
+  let row = y >= 360 && y < 600 ? 0 : y >= 600 && y < 840 ? 1 : -1;
+  if (row < 0) return null;
+  let col, left;
+  if (side === "allies" && row === 1) {
+    const edges = [[50, 170, 290], [290, 410, 530], [530, 610, 690], [690, 770, 850]];
+    col = edges.findIndex(([a, , c]) => x >= a && x < c);
+    if (col < 0) return null;
+    left = x < edges[col][1];
+  } else {
+    col = Math.floor((x - x0) / 160);
+    if (col < 0 || col > 4) return null;
+    left = x - x0 - col * 160 < 80;
+  }
+  const yy = y - 360 - row * 240;
+  const box = left ? (yy < 80 ? "inflight" : "ship") : yy < 80 ? "justlanded" : yy < 160 ? "readying" : "ready";
+  return { base: [col, row], box: box === "ship" ? "base" : box };
+}
+function recCell(x, y) {
+  const row = Math.floor((y - 100) / 20) + 1;
+  const af = x < 281 ? Math.floor((x - 81) / 20.5) + 1 : 11 + Math.floor((x - 281) / 20);
+  if (row < 1 || row > 24 || af < 1 || af > 40) return null;
+  return { af, time: row };
+}
+
+// ---- 主地図のヘクス ----
+function hexOf(x, y, boards) {
+  const x0 = /Midway|Wake/.test(boards || "") ? 32 : 128, y0 = 252, dx = 48, dy = 56;
+  const col = Math.round((x - x0) / dx);
+  const row = Math.round((y - y0 - (col & 1 ? dy / 2 : 0)) / dy);
+  return { col, row };
+}
+function hexDist(a, b) {
+  const cube = (h) => { const q = h.col, r = h.row - (h.col - (h.col & 1)) / 2; return [q, r, -q - r]; };
+  const [a1, a2, a3] = cube(a), [b1, b2, b3] = cube(b);
+  return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3));
+}
+function hexLabel(h, boards) {
+  if (/Midway|Wake/.test(boards || "")) return letters(h.col) + (h.row + 1);
+  if (h.col < 40) return letters(h.col) + (h.row + 1) + "w";
+  return letters(h.col - 40) + (h.row + 1) + "e";
+}
+function letters(i) {
+  if (i < 0) return "?";
+  const c = String.fromCharCode(65 + (i % 26));
+  return c.repeat(Math.floor(i / 26) + 1);
+}
+
+// ---- 盤面をまとめる ----
+function buildState(save, side) {
+  const P = save.pieces;
+  const M = MAPS[side];
+  const enemy = side === "allies" ? "japan" : "allies";
+  const st = { boards: save.mainBoards, side, enemy, scen: null, day: null, turn: null, tfs: {}, bases: [], afs: {}, rec: {}, mapOwn: [], mapEnemy: [], flagsOwn: [], flagsEnemy: [], clouds: [], notes: [] };
+
+  // 盤とシナリオ
+  if (/Midway/.test(save.mainBoards)) st.scen = "midway";
+  else if (/Wake/.test(save.mainBoards)) st.scen = "wake";
+  const tpr = P.filter((p) => p.map === "Time And Point Record");
+  const turnP = tpr.find((p) => p.name === "Turn");
+  if (turnP) {
+    const k = Math.floor((turnP.x - 80) / 40);
+    if (turnP.y >= 160 && turnP.y < 200 && k >= 0 && k < 12) st.turn = k + 1;
+    else if (turnP.y >= 200 && turnP.y < 240 && k >= 0 && k < 12) st.turn = k + 13;
+  }
+  const dayP = tpr.find((p) => p.name === "Day");
+  if (dayP && dayP.y >= 70 && dayP.y < 125) {
+    const k = Math.floor((dayP.x - 40) / 40);
+    if (DAYS[k]) { st.day = T(DAYS[k][0], DAYS_EN[k]); if (!st.scen) st.scen = DAYS[k][1]; }
+  }
+  const ini = tpr.find((p) => p.name === "Initiative");
+  if (ini && ini.x >= 595 && ini.x < 685 && ini.y >= 195 && ini.y < 245) st.initiative = ini.x < 640 ? "allies" : "japan";
+
+  // 艦と TF ボックス
+  const tfBox = (n) => (st.tfs[n] ||= { n, ships: [], planes: { inflight: [], justlanded: [], readying: [], ready: [] }, links: [], bombs: [] });
+  const onTF = P.filter((p) => p.map === M.tf);
+  const hitsAt = new Map(); // 重なりの上にある命中マーカー → 下の艦
+  for (const p of onTF) {
+    if (p.name === "Hits" && p.stack) {
+      const ids = p.stack.ids;
+      const i = ids.indexOf(p.id);
+      for (let j = i - 1; j >= 0; j--) {
+        const below = P.find((q) => q.id === ids[j]);
+        if (below && shipInfo(below)) { hitsAt.set(below.id, (hitsAt.get(below.id) || 0) + hitsOf(p)); break; }
+      }
+    }
+  }
+  for (const p of onTF) {
+    const z = zoneA(p.x, p.y);
+    if (!z) continue;
+    const si = shipInfo(p);
+    if (si) {
+      const hits = hitsAt.get(p.id) || 0;
+      const crippled = P.some((q) => q.name === "Cripple" && q.stack && p.stack && q.stack === p.stack && q.stackIndex > p.stackIndex);
+      tfBox(z.tf).ships.push({ ...si, name: p.name, id: p.id, hits, crippled: crippled || (si.df >= 3 && hits >= si.df - 1), anchored: P.some((q) => /Anchor/.test(q.name) && q.stack && q.stack === p.stack) });
+      continue;
+    }
+    if (PLANES[p.name]) {
+      tfBox(z.tf).planes[z.box === "ship" ? "inflight" : z.box]?.push(planeObj(p, P));
+      continue;
+    }
+    if (p.name === "Task Force") {
+      const n = numFromImages(p, "TaskForce");
+      if (n && n !== z.tf) tfBox(z.tf).links.push(n);
+    }
+  }
+  // 2つ目の空母のための TF ボックス（4.1.3）は、マーカーを置いた先の TF の一部
+  for (const t of Object.values(st.tfs)) for (const n of t.links) if (st.tfs[n]) st.tfs[n].partOf = t.n;
+
+  // 基地と AF ボックス
+  const onAir = P.filter((p) => p.map === M.air);
+  const baseDefs = BASES[side].filter((b) => (!b.only || b.only.includes(st.scen)) && (!b.not || !b.not.includes(st.scen)));
+  const baseByBox = (bx) => baseDefs.find((b) => b.box[0] === bx[0] && b.box[1] === bx[1]);
+  const bases = new Map();
+  for (const p of onAir) {
+    const z = zoneB(side, p.x, p.y);
+    if (!z) continue;
+    if (z.af) {
+      if (!PLANES[p.name]) continue;
+      const a = (st.afs[z.af] ||= { n: z.af, planes: [] });
+      a.planes.push({ ...planeObj(p, P), alt: z.alt });
+      continue;
+    }
+    const def = baseByBox(z.base);
+    if (!def) continue;
+    const key = def.code + def.name;
+    if (!bases.has(key)) bases.set(key, { def, val: baseVal(def, st.scen), planes: { inflight: [], justlanded: [], readying: [], ready: [], base: [] }, hits: 0, dispersed: 0 });
+    const b = bases.get(key);
+    if (PLANES[p.name]) {
+      const po = planeObj(p, P);
+      b.planes[z.box].push(po);
+      if (po.dispersed) b.dispersed += po.f;
+    } else if (p.name === "Hits") b.hits += hitsOf(p);
+  }
+  st.bases = [...bases.values()];
+
+  // 航空記録表
+  for (const p of P.filter((q) => q.map === M.rec)) {
+    const c = recCell(p.x, p.y);
+    if (!c) continue;
+    const r = (st.rec[c.af] ||= { launch: null, lands: [] });
+    if (p.name === "Launch") r.launch = c.time;
+    else if (PLANES[p.name]) r.lands.push({ type: p.name, time: c.time });
+  }
+
+  // 主地図
+  for (const p of P.filter((q) => q.map === "Map")) {
+    const s = sideOf(p);
+    const h = hexOf(p.x, p.y, save.mainBoards);
+    const own = s === side;
+    if (p.name === "Cloud") { st.clouds.push(h); continue; }
+    if (/Flag/.test(p.name)) {
+      const fs = /Axis/.test(p.name) ? "japan" : "allies";
+      (fs === side ? st.flagsOwn : st.flagsEnemy).push({ h, radar: /Radar/.test(p.name), name: p.name });
+      continue;
+    }
+    const isTF = /TaskForce/.test(p.allImages) || /\bTF\b/.test(p.name) || p.name === "Task Force";
+    const isAF = /AirFormation/.test(p.allImages) || /\bAF\b/.test(p.name) || p.name === "Air Formation";
+    if (!isTF && !isAF) continue;
+    if (!own && p.hidden) continue; // 相手が隠している駒は見ない
+    const o = { kind: isTF ? "TF" : "AF", n: numFromImages(p, isTF ? "TaskForce" : "AirFormation"), h, hidden: p.hidden, label: p.label || "" };
+    (own ? st.mapOwn : st.mapEnemy).push(o);
+  }
+  return st;
+}
+
+function planeObj(p, P) {
+  const f = planeFactors(p);
+  const armed = P.find((q) => /^(GP|AP|T|S|F) Bomb$/.test(q.name) && q.stack && p.stack && q.stack === p.stack && q.stackIndex > p.stackIndex);
+  const dispersed = P.some((q) => q.name === "Dispersed" && q.stack && p.stack && q.stack === p.stack);
+  const mf = +(p.marks["Movement Factor"] || PLANES[p.name].mf);
+  const rf = +(p.marks["Range Factor"] || PLANES[p.name].rf);
+  return { id: p.id, type: p.name, f, armed: armed ? armed.name.split(" ")[0] : null, dispersed, mf, rf, props: p.props };
+}
+function baseVal(def, scen) {
+  const v = def.v.find((x) => x.scen === "*" || x.scen.split(",").includes(scen));
+  return v ? v : { ...def.v[0], unused: true };
+}
+const sumF = (arr) => arr.reduce((t, x) => t + x.f, 0);
+
+// ---- ルールの確認 ----
+const sideName = (s) => T(SIDE_JA[s], s === "allies" ? "Allied" : "Japanese");
+const boxName = (b) => T(BOX_JA[b] || b, BOX_EN[b] || b);
+const baseName = (def) => T(def.name, def.en || def.name);
+const atName = (at) => { const b = BASE_ALL.find((d) => d.name === at); return b ? baseName(b) : at; };
+const pjList = (arr) => [...new Set(arr.map((p) => planeJa(p.type || p)))].join(T("・", ", "));
+const clsName = (s) => s.cname || s.type;
+
+function checkRules(st, prev) {
+  const out = []; // { lv: 'err'|'warn'|'info', msg }
+  const E = (msg) => out.push({ lv: "err", msg }), W = (msg) => out.push({ lv: "warn", msg }), I = (msg) => out.push({ lv: "info", msg });
+  const maxShips = st.side === "allies" ? 15 : 10;
+  // TF のまとまり（4.1.3 の続きのボックスを足す）
+  for (const t of Object.values(st.tfs)) {
+    if (t.partOf) continue;
+    const parts = [t, ...t.links.map((n) => st.tfs[n]).filter(Boolean)];
+    const ships = parts.flatMap((x) => x.ships);
+    if (!ships.length) continue;
+    if (ships.length > maxShips) E(T(`TF${t.n}：艦が ${ships.length} 隻います。${SIDE_JA[st.side]}の TF は ${maxShips} 隻までです（4.1.1）。`, `TF${t.n}: ${ships.length} ships. A ${sideName(st.side)} TF may hold at most ${maxShips} ships (4.1.1).`));
+    const ao = ships.filter((s) => s.type === "AO");
+    if (ao.length && ao.length === ships.length) E(T(`TF${t.n}：AO だけの TF です。AO は AO 以外の艦と同じ TF にいなければなりません（12.10）。`, `TF${t.n}: this TF has only AOs. An AO must be in a TF with at least one non-AO ship (12.10).`));
+  }
+  for (const t of Object.values(st.tfs)) {
+    const cv = t.ships.filter((s) => s.type === "CV" || s.type === "CVL");
+    const av = t.ships.filter((s) => s.type === "AV" || s.type === "CAV");
+    if (cv.length > 1) E(T(`TF${t.n} のボックス：空母が ${cv.length} 隻あります。1つのボックスには CV（CVL）1隻までです。2隻目は次のボックスに置き、そのマーカーを元の TF に置きます（4.1.3）。`, `TF${t.n} box: ${cv.length} carriers. Only one CV/CVL per box. Put the second carrier in another box and place that box's TF marker in the original TF (4.1.3).`));
+    if (av.length > 1) E(T(`TF${t.n} のボックス：AV・CAV が ${av.length} 隻あります。1つのボックスに1隻までです（4.1.4）。`, `TF${t.n} box: ${av.length} AV/CAV. Only one per box (4.1.4).`));
+    if (cv.length && t.n >= 10) E(T(`TF${t.n}：空母は TF1〜9 に置かなければなりません（4.1.1）。`, `TF${t.n}: carriers must be in TF boxes 1–9 (4.1.1).`));
+    // 搭載数と扱える機種
+    const onDeck = [...t.planes.justlanded, ...t.planes.readying, ...t.planes.ready];
+    if (!onDeck.length) continue;
+    const carrier = cv[0];
+    const cdat = carrier ? carrierData(carrier) : null;
+    const cvPlanes = onDeck.filter((p) => PLANES[p.type].ph.includes("carrier"));
+    const fpPlanes = onDeck.filter((p) => PLANES[p.type].ph.includes("light"));
+    const bad = onDeck.filter((p) => !PLANES[p.type].ph.includes("carrier") && !PLANES[p.type].ph.includes("light"));
+    if (bad.length) E(T(`TF${t.n}：${pjList(bad)} は艦に積めません（8.9）。`, `TF${t.n}: ${pjList(bad)} cannot be carried on ships (8.9).`));
+    if (cvPlanes.length && !carrier) E(T(`TF${t.n}：艦上機（${pjList(cvPlanes)}）がいますが、空母がいません（8.9）。`, `TF${t.n}: carrier planes (${pjList(cvPlanes)}) but no carrier in the box (8.9).`));
+    if (fpPlanes.length && !av.length && !t.ships.some((s) => s.type === "BB" && st.side === "japan")) E(T(`TF${t.n}：水上機がいますが、AV・CAV（日本軍なら BB でも可）がいません（8.9）。`, `TF${t.n}: floatplanes but no AV/CAV (or BB for the Japanese) (8.9).`));
+    if (carrier && cdat) {
+      const lf = effLF(carrier, cdat);
+      const n = sumF(cvPlanes);
+      if (n > cdat.mc) E(T(`TF${t.n} の ${carrier.cname}：艦上機が ${n} ファクターで、最大搭載数 ${cdat.mc} を超えています（4.2.1、8.2）。`, `TF${t.n} ${carrier.cname}: ${n} plane factors exceed its Maximum Capacity of ${cdat.mc} (4.2.1, 8.2).`));
+      if (carrier.hits) I(T(`TF${t.n} の ${carrier.cname}：命中 ${carrier.hits}。発着能力は ${lf[0]}/${lf[1]}（最大 ${lf[0] * 2}）に下がっています（21.2.3）。`, `TF${t.n} ${carrier.cname}: ${carrier.hits} hits. Launch Factor is now ${lf[0]}/${lf[1]} (maximum ${lf[0] * 2}) (21.2.3).`));
+      if (lf[0] <= 0) E(T(`TF${t.n} の ${carrier.cname}：発着能力が0です。飛行機は発着できません（21.2.3）。`, `TF${t.n} ${carrier.cname}: Launch Factor is 0. No planes may launch or land (21.2.3).`));
+    }
+    if (st.side === "japan") {
+      const bbs = t.ships.filter((s) => s.type === "BB");
+      if (fpPlanes.length && !av.length && sumF(fpPlanes) > bbs.length) E(T(`TF${t.n}：水上機 ${sumF(fpPlanes)} ファクターに対し、積める BB は ${bbs.length} 隻（各1ファクター）です（4.1.6）。`, `TF${t.n}: ${sumF(fpPlanes)} floatplane factors but only ${bbs.length} BB to carry them (1 factor each) (4.1.6).`));
+    }
+    if (onDeck.some((p) => p.dispersed)) E(T(`TF${t.n}：艦の上で分散している飛行機があります。分散できるのは基地だけです（8.8）。`, `TF${t.n}: dispersed planes on ships. Only bases may disperse planes (8.8).`));
+    for (const box of ["justlanded", "readying"]) for (const p of t.planes[box]) if (p.armed) W(T(`TF${t.n}：${planeJa(p.type)} が「${BOX_JA[box]}」で爆装しています。爆装は「準備中」から「発進準備完了」へ動かすときにします（8.7）。`, `TF${t.n}: ${planeJa(p.type)} is armed in "${BOX_EN[box]}". Planes are armed when moved from Readying to Ready (8.7).`));
+  }
+  // 艦の状態
+  for (const t of Object.values(st.tfs)) for (const s of t.ships) {
+    if (s.hits >= s.df) E(T(`TF${t.n} の ${s.name}：命中 ${s.hits} で耐久値 ${s.df} に達しています。沈んでいるので取り除きます（21.2）。`, `TF${t.n} ${s.name}: ${s.hits} hits reach its Defense Factor of ${s.df}. It is sunk; remove it (21.2).`));
+    else if (s.crippled) W(T(`TF${t.n} の ${s.name}：航行不能です（命中 ${s.hits}／耐久 ${s.df}）。もう動けません。水上戦闘では直衛に置きます（21.2.1、19.3.3）。`, `TF${t.n} ${s.name}: crippled (${s.hits} hits / DF ${s.df}). It cannot move. In surface combat it goes in the screen (21.2.1, 19.3.3).`));
+    else if (s.hits * 2 >= s.df) I(T(`TF${t.n} の ${s.name}：命中 ${s.hits}／耐久 ${s.df}。移動力が半分になっています（21.2.1）。`, `TF${t.n} ${s.name}: ${s.hits} hits / DF ${s.df}. Its Movement Factor is halved (21.2.1).`));
+  }
+  // 基地
+  for (const b of st.bases) {
+    const v = b.val, bn = baseName(b.def);
+    const planes = [...b.planes.justlanded, ...b.planes.readying, ...b.planes.ready];
+    if (v.unused && (planes.length || b.planes.inflight.length)) W(T(`${bn}：この基地はこのシナリオ（${scenName(st.scen)}）では使いません。飛行機の置き場所を確かめてください。`, `${bn}: this base is not used in this scenario (${scenName(st.scen)}). Check where the planes are placed.`));
+    if (b.planes.base.length) I(T(`${bn}：基地の名前の欄（ボックスの外）に ${sumF(b.planes.base)} ファクターあります（${pjList(b.planes.base)}）。「着陸直後」「準備中」「発進準備完了」のどれかに置きましょう。`, `${bn}: ${sumF(b.planes.base)} factors sit on the base's name area, outside the boxes (${pjList(b.planes.base)}). Put them in Just Landed, Readying or Ready.`));
+    const n = sumF(planes);
+    if (v.mc !== Infinity && n > v.mc) E(T(`${bn}：飛行機が ${n} ファクターで、最大搭載数 ${v.mc} を超えています（8.2）。`, `${bn}: ${n} plane factors exceed its Maximum Capacity of ${v.mc} (8.2).`));
+    const ph = v.ph.split(",");
+    const bad = planes.filter((p) => {
+      const k = PLANES[p.type].ph;
+      if (ph.includes("LP") && (k.includes("carrier") || k.includes("land"))) return false;
+      if (ph.includes("SP") && (k.includes("light") || k.includes("heavy"))) return false;
+      return true;
+    });
+    if (bad.length) E(T(`${bn}（${v.ph}）：${pjList(bad)} はこの基地では扱えません（8.9）。`, `${bn} (${v.ph}): ${pjList(bad)} cannot be handled at this base (8.9).`));
+    for (const box of ["justlanded", "ready"]) for (const p of b.planes[box]) if (p.dispersed) E(T(`${bn}：${planeJa(p.type)} が「${BOX_JA[box]}」で分散しています。分散できるのは「準備中」だけです（8.8）。`, `${bn}: ${planeJa(p.type)} is dispersed in "${BOX_EN[box]}". Only planes in Readying may be dispersed (8.8).`));
+    if (b.hits) {
+      const lf0 = v.lf[0] === Infinity ? Infinity : v.lf[0] - (/^SP$/.test(v.ph) ? 1 : 2) * b.hits;
+      I(T(`${bn}：命中 ${b.hits}。発着能力 ${lf0 === Infinity ? "無制限" : lf0}${lf0 <= 0 ? "（0以下：発着できない。ターンごとに相手に VP）" : ""}（21.3、21.5）。`, `${bn}: ${b.hits} hits. Launch Factor ${lf0 === Infinity ? "unlimited" : lf0}${lf0 <= 0 ? " (0 or less: no launching or landing; the enemy scores VP each turn)" : ""} (21.3, 21.5).`));
+    }
+  }
+  // AF
+  for (const a of Object.values(st.afs)) {
+    const P = a.planes;
+    const bombers = P.filter((p) => isBomber(p));
+    const fighters = P.filter((p) => !isBomber(p) && PLANES[p.type].role.includes("I"));
+    const noRole = P.filter((p) => !isBomber(p) && !PLANES[p.type].role.includes("I"));
+    for (const p of P) if (p.armed && !PLANES[p.type].role.includes("B")) E(T(`AF${a.n}：${planeJa(p.type)} は爆撃機になれないので爆装できません（8.12）。`, `AF${a.n}: ${planeJa(p.type)} cannot be a bomber, so it cannot be armed (8.12).`));
+    if (bombers.length) {
+      for (const f of fighters) if (!PLANES[f.type].role.includes("E")) W(T(`AF${a.n}：${planeJa(f.type)} は護衛機になれません。爆撃機と同じ AF にいても護衛になりません（8.12.1）。`, `AF${a.n}: ${planeJa(f.type)} cannot be an escort, even in the same AF as bombers (8.12.1).`));
+      const balt = new Set(bombers.map((p) => p.alt));
+      const esc = fighters.filter((f) => PLANES[f.type].role.includes("E"));
+      if (balt.size === 1 && esc.some((e) => !balt.has(e.alt))) E(T(`AF${a.n}：護衛機の高度が爆撃機と違います。護衛機は爆撃機と同じ高度にいなければなりません（14.16）。`, `AF${a.n}: escorts are at a different altitude from the bombers. Escorts must fly at the bombers' altitude (14.16).`));
+    }
+    for (const f of fighters) if (PLANES[f.type].iLow && f.alt === "high" && !bombers.length) W(T(`AF${a.n}：${planeJa(f.type)} は低高度でしか迎撃できません。高高度では迎撃機になりません（8.12.1）。`, `AF${a.n}: ${planeJa(f.type)} can intercept only at low altitude. At high altitude it is not an interceptor (8.12.1).`));
+    for (const p of P) if (p.armed && ARMED_FIGHTER_PENALTY.includes(p.type)) I(T(`AF${a.n}：爆装した ${planeJa(p.type)} は空対空戦闘で BHT −6 です（16.10.4）。`, `AF${a.n}: armed ${planeJa(p.type)} fights air-to-air at BHT −6 (16.10.4).`));
+    if (noRole.length) I(T(`AF${a.n}：爆装していない ${pjList(noRole)} は戦闘を始められません（8.12.5）。`, `AF${a.n}: unarmed ${pjList(noRole)} cannot initiate combat (8.12.5).`));
+    const rec = st.rec[a.n];
+    if (rec && st.turn && rec.launch === st.turn) for (const p of P) if (p.armed && p.alt === "high") E(T(`AF${a.n}：発進したターンに、爆装した ${planeJa(p.type)} が高高度にいます。爆装した機は発進のターンに高高度へ上がれません（14.15.4）。`, `AF${a.n}: armed ${planeJa(p.type)} is at high altitude on its launch turn. Armed planes cannot go high on the turn they launch (14.15.4).`));
+    if (!rec || !rec.lands.length) W(T(`AF${a.n}：航空記録表に着陸の時刻が書かれていません（8.5）。`, `AF${a.n}: no landing time is marked on the Air Record (8.5).`));
+    else if (st.turn) {
+      const types = new Set(P.map((p) => p.type));
+      for (const t of types) if (!rec.lands.some((l) => l.type === t)) W(T(`AF${a.n}：${planeJa(t)} の着陸の時刻が航空記録表にありません（8.5.5）。`, `AF${a.n}: no landing time for ${planeJa(t)} on the Air Record (8.5.5).`));
+    }
+  }
+  if (prev) compareTurns(st, prev, out);
+  return out;
+}
+function isBomber(p) {
+  const r = PLANES[p.type].role;
+  if (p.armed) return true;
+  return r === "B";
+}
+function carrierData(s) {
+  const nm = s.cname.replace(/\s+(CV|CVL)$/, "");
+  if (CARRIERS[nm]) return CARRIERS[nm];
+  const key = Object.keys(CARRIERS).find((k) => nm.startsWith(k));
+  return key ? CARRIERS[key] : null;
+}
+function effLF(s, d) {
+  const per = s.type === "CV" ? [3, 1] : s.type === "CVL" ? [2, 1] : [1, 1];
+  return [Math.max(0, d.lf[0] - per[0] * s.hits), Math.max(0, d.lf[1] - per[1] * s.hits)];
+}
+
+// 2つのセーブで、準備のボックスの動きを数える
+function compareTurns(st, prev, out) {
+  const E = (msg) => out.push({ lv: "err", msg }), I = (msg) => out.push({ lv: "info", msg });
+  const where = (s) => {
+    const m = new Map();
+    for (const t of Object.values(s.tfs)) for (const [box, arr] of Object.entries(t.planes)) for (const p of arr) m.set(p.id, { at: "TF" + t.n, box, f: p.f, type: p.type });
+    for (const b of s.bases) for (const [box, arr] of Object.entries(b.planes)) for (const p of arr) m.set(p.id, { at: b.def.name, box, f: p.f, type: p.type });
+    for (const a of Object.values(s.afs)) for (const p of a.planes) m.set(p.id, { at: "AF", box: "af", f: p.f, type: p.type });
+    return m;
+  };
+  const a = where(prev), b = where(st);
+  const moves = new Map(); // 場所 → 動かした数
+  const steps = { "justlanded>readying": 1, "readying>ready": 1, "ready>readying": 1 };
+  for (const [id, now] of b) {
+    const before = a.get(id);
+    if (!before) continue;
+    if (before.at === now.at && before.box !== now.box) {
+      const k = before.box + ">" + now.box;
+      if (steps[k]) moves.set(now.at, (moves.get(now.at) || 0) + now.f);
+      else E(T(`${atName(now.at)}：${planeJa(now.type)} が「${boxName(before.box)}」から「${boxName(now.box)}」へ動いています。1ターンに動かせるのは1段だけです（8.6）。`, `${atName(now.at)}: ${planeJa(now.type)} moved from "${boxName(before.box)}" to "${boxName(now.box)}". Planes may move only one box per turn (8.6).`));
+    }
+  }
+  for (const [at, n] of moves) {
+    let rdy = null;
+    const tfm = /^TF(\d+)$/.exec(at);
+    if (tfm) {
+      const t = st.tfs[tfm[1]];
+      const cv = t && t.ships.find((s) => s.type === "CV" || s.type === "CVL");
+      const d = cv && carrierData(cv);
+      if (d) rdy = d.rdy;
+    } else {
+      const bb = st.bases.find((x) => x.def.name === at);
+      if (bb) rdy = bb.val.rdy;
+    }
+    const has = rdy !== null && rdy !== Infinity;
+    if (has && n > rdy) E(T(`${atName(at)}：準備のボックスの間で ${n} ファクター動かしています。準備能力は ${rdy} です（8.6）。`, `${atName(at)}: ${n} factors moved between the readying boxes. Its Readying Factor is ${rdy} (8.6).`));
+    else I(T(`${atName(at)}：準備のボックスの間で ${n} ファクター動かしました${has ? `（準備能力 ${rdy}）` : ""}。`, `${atName(at)}: ${n} factors moved between the readying boxes${has ? ` (Readying Factor ${rdy})` : ""}.`));
+  }
+}
+
+// ---- 助言 ----
+function advise(st) {
+  const out = [];
+  const A = (msg) => out.push(msg);
+  const t = st.turn;
+  if (t) {
+    const next = t % 24 + 1;
+    if (!isNight(t) && isNight(next)) A(T(`次のターン（${hhmm(next)}）から夜です。夜の着陸は、艦で 1〜4（3分の2）、基地で 1〜3（半分）の目で失われます。飛んでいる AF は、なるべくこのターンのうちに着陸させましょう（14.10）。`, `Night begins next turn (${hhmm(next)}). At night a landing factor is lost on 1–4 on a ship (two thirds) and 1–3 at a base (half). Try to land airborne AFs this turn (14.10).`));
+    else if (!isNight(t) && isNight(next % 24 + 1)) A(T(`2ターン後（${hhmm(next % 24 + 1)}）から夜です。いま発進させる攻撃隊は、帰りが夜になります。夜の着陸の損失（艦で3分の2）を見込んでください（14.10）。`, `Night begins in two turns (${hhmm(next % 24 + 1)}). A strike launched now will return at night. Expect night landing losses (two thirds on ships) (14.10).`));
+    if (isNight(t)) A(T("夜のターンです。触接はできません（11.1）。索敵はダイスの目に +1、空の攻撃は BHT −4、空対空は −2、対空は −2 です。", "Night turn. No shadowing (11.1). Search adds +1 to the die roll; air attacks BHT −4, air-to-air −2, AA −2."));
+    if ([6, 12, 18, 24].includes(next)) A(T(`次のターン（${hhmm(next)}）の天候フェイズで、各セクターの風向きが変わるかを振ります（6.2.2）。`, `In the next turn's (${hhmm(next)}) Weather Phase, roll for a wind change in each sector (6.2.2).`));
+    if (next % 2 === 0) A(T(`次のターン（${hhmm(next)}）は偶数ターンなので、雲が風下へ1ヘクス動きます（6.4）。嵐ヘクス（雲が重なるところ）に注意。`, `Next turn (${hhmm(next)}) is even: clouds move one hex downwind (6.4). Watch for storm hexes (where clouds overlap).`));
+    if (next === 1) A(T("次のターン 0100 の航空作戦フェイズの始めに、きのうの損失の3分の1が補充されます（22.1、22.2）。", "At the start of the 0100 Air Operations Phase next turn, one third of yesterday's losses are replaced (22.1, 22.2)."));
+  }
+  // 着陸の期限
+  for (const a of Object.values(st.afs)) {
+    const rec = st.rec[a.n];
+    if (!rec || !t) continue;
+    const due = rec.lands.filter((l) => l.time === t);
+    if (due.length) A(T(`AF${a.n}：${pjList(due)} はこのターン（${hhmm(t)}）に着陸しなければなりません。着陸できないと1ファクターにつき 10 VP を相手に与えます（25.4）。`, `AF${a.n}: ${pjList(due)} must land this turn (${hhmm(t)}). Each factor that fails to land gives the enemy 10 VP (25.4).`));
+    const soon = rec.lands.filter((l) => l.time === t % 24 + 1);
+    if (soon.length) A(T(`AF${a.n}：${pjList(soon)} は次のターンに着陸の期限です。着陸先までの距離を確かめましょう。`, `AF${a.n}: ${pjList(soon)} must land next turn. Check the distance to a landing site.`));
+  }
+  // 位置が分かるもの
+  const ownTF = st.mapOwn.filter((o) => o.kind === "TF" && o.n);
+  const ownAF = st.mapOwn.filter((o) => o.kind === "AF" && o.n);
+  const landing = [];
+  for (const o of ownTF) {
+    const tt = st.tfs[o.n];
+    if (tt && tt.ships.some((s) => ["CV", "CVL"].includes(s.type))) landing.push({ name: T(`TF${o.n}（空母）`, `TF${o.n} (carrier)`), h: o.h });
+  }
+  for (const f of st.flagsOwn) landing.push({ name: T(`味方の基地（${hexLabel(f.h, st.boards)}）`, `friendly base (${hexLabel(f.h, st.boards)})`), h: f.h });
+  for (const o of ownAF) {
+    const a = st.afs[o.n];
+    if (!a || !landing.length) continue;
+    const mf = Math.min(...a.planes.map((p) => p.mf));
+    const best = landing.map((l) => ({ ...l, d: hexDist(o.h, l.h) })).sort((x, y) => x.d - y.d)[0];
+    const rec = st.rec[o.n];
+    const last = rec && rec.lands.length ? Math.min(...rec.lands.map((l) => l.time)) : null;
+    let msg = T(`AF${o.n}（${hexLabel(o.h, st.boards)}、移動力 ${mf}）：いちばん近い着陸先は ${best.name}、${best.d} ヘクス。`, `AF${o.n} (${hexLabel(o.h, st.boards)}, MF ${mf}): nearest landing site is ${best.name}, ${best.d} hexes.`);
+    if (last && t) {
+      const turnsLeft = (last - t + 24) % 24 + 1;
+      const need = Math.ceil(best.d / mf);
+      if (need > turnsLeft) msg += T(` 着陸の期限（${hhmm(last)}）までに ${turnsLeft} ターン、着くのに ${need} ターン要ります。間に合いません。`, ` ${turnsLeft} turn(s) until the landing deadline (${hhmm(last)}), but it needs ${need}. It will not make it.`);
+      else msg += T(` 期限（${hhmm(last)}）までに間に合います（${need} ターン）。`, ` It can make the deadline (${hhmm(last)}) in ${need} turn(s).`);
+    }
+    A(msg);
+  }
+  // 敵の見えている駒
+  const enemyTF = st.mapEnemy.filter((o) => o.kind === "TF");
+  const enemyAF = st.mapEnemy.filter((o) => o.kind === "AF");
+  for (const o of ownTF) {
+    const tt = st.tfs[o.n];
+    if (!tt) continue;
+    const deck = [...tt.planes.ready, ...tt.planes.justlanded];
+    const near = enemyAF.map((e) => ({ e, d: hexDist(o.h, e.h) })).filter((x) => x.d <= 10).sort((a, b) => a.d - b.d);
+    if (near.length && sumF(deck) > 0) A(T(`TF${o.n}：敵の AF が ${near[0].d} ヘクスに見えています。「発進準備完了」と「着陸直後」に ${sumF(deck)} ファクターがいます。爆撃を受けると命中が2倍になります（21.6）。発進させるか、「準備中」へ下げることを考えましょう（ただし「準備中」は雷撃で2倍）。`, `TF${o.n}: an enemy AF is visible ${near[0].d} hexes away. ${sumF(deck)} factors are in Ready and Just Landed; bomb hits on the carrier are doubled (21.6). Consider launching them or moving them back to Readying (though Readying doubles torpedo hits).`));
+    if (near.length) {
+      const cap = tt.planes.ready.filter((p) => !p.armed && PLANES[p.type].role.includes("I"));
+      if (!cap.length) A(T(`TF${o.n}：近くに敵の AF がいますが、上空直衛にできる爆装していない戦闘機が「発進準備完了」にいません。`, `TF${o.n}: an enemy AF is near, but there are no unarmed fighters in Ready for CAP.`));
+    }
+  }
+  // 攻撃隊の届く距離
+  for (const o of ownTF) {
+    const tt = st.tfs[o.n];
+    if (!tt) continue;
+    const armed = tt.planes.ready.filter((p) => p.armed);
+    if (!armed.length) continue;
+    for (const e of enemyTF) {
+      const d = hexDist(o.h, e.h);
+      const reach = armed.map((p) => ({ p, radius: Math.floor((p.mf * (p.rf - 1)) / 2) }));
+      const ok = reach.filter((r) => r.radius >= d).map((r) => r.p);
+      const ng = reach.filter((r) => r.radius < d).map((r) => r.p);
+      A(T(`TF${o.n} から見えている敵 TF（${hexLabel(e.h, st.boards)}）まで ${d} ヘクス。爆装済みで届くのは ${ok.length ? pjList(ok) : "なし"}${ng.length ? `、届かないのは ${pjList(ng)}` : ""}（往復の目安：移動力×(航続−1)÷2。発進・着陸のターンは LF の種類で移動力が減ります）。`, `From TF${o.n} to the visible enemy TF (${hexLabel(e.h, st.boards)}): ${d} hexes. Armed planes that can reach it: ${ok.length ? pjList(ok) : "none"}${ng.length ? `; out of reach: ${pjList(ng)}` : ""} (round-trip estimate: MF × (RF − 1) ÷ 2; launch and landing turns cost movement depending on the LF used).`));
+    }
+  }
+  if (!out.length) A(T("いまの盤面から特に言うことはありません。", "Nothing to point out in the current position."));
+  return out;
+}
+
+if (typeof module !== "undefined") module.exports = { buildState, checkRules, advise, zoneA, zoneB, hexOf, hexDist, hexLabel, shipInfo, carrierData, effLF, sumF, SIDE_JA, BOX_JA, sideName, boxName, baseName };
+
+// VASSAL のログ（.vlog）を初めからたどり、ターンごとに移動・発着・ダイスをルールと照らす
+// 見るのは自分の陣営の駒だけ（相手は相手が自分で確かめる）
+
+// ---- ログを読む ----
+function flatCmds(tok) {
+  while (tok.startsWith("LOG\t")) tok = tok.slice(4);
+  if (!tok.includes("\x1b")) return tok ? [tok] : [];
+  return splitSeq(tok, "\x1b").flatMap(flatCmds);
+}
+
+function replayLog(text) {
+  const tokens = splitSeq(text, "\x1b");
+  const init = [], logged = [];
+  for (const tok of tokens) {
+    if (tok.startsWith("LOG\t")) logged.push(...flatCmds(tok.slice(4)));
+    else init.push(...flatCmds(tok));
+  }
+  const m = /\x1bBoardPicker\t([^\x1b]*)/.exec(text);
+  const mainBoards = m ? m[1] : "";
+  const pieces = new Map(), stacks = new Map(), inStack = new Map();
+  let synth = 0;
+  const unstack = (id) => {
+    const sid = inStack.get(id);
+    if (!sid) return;
+    const s = stacks.get(sid);
+    if (s) s.ids = s.ids.filter((x) => x !== id);
+    inStack.delete(id);
+  };
+  const setPos = (id, map, x, y) => {
+    const e = pieces.get(id);
+    if (e) { e.p.map = map; e.p.x = x; e.p.y = y; }
+  };
+  const events = [];
+  const snap = () => {
+    const ps = [], sts = [];
+    const copy = new Map();
+    for (const [id, e] of pieces) { const c = { ...e.p }; delete c.stack; delete c.stackIndex; copy.set(id, c); ps.push(c); }
+    for (const s of stacks.values()) {
+      const so = { map: s.map, x: s.x, y: s.y, ids: s.ids.slice() };
+      sts.push(so);
+      so.ids.forEach((id, i) => { const c = copy.get(id); if (c) { c.stack = so; c.stackIndex = i; } });
+    }
+    return { pieces: ps, stacks: sts, mainBoards };
+  };
+  function apply(cmd, isLog) {
+    if (cmd.startsWith("+/")) {
+      const f = splitSeq(cmd, "/");
+      const id = f[1], type = f[2] ?? "", state = f.slice(3).join("/");
+      if (type.startsWith("stack")) {
+        const s = splitSeq(state, ";");
+        const ids = s.slice(3).filter(Boolean);
+        stacks.set(id, { map: s[0], x: +s[1], y: +s[2], ids });
+        for (const x of ids) { unstack(x); inStack.set(x, id); }
+        return;
+      }
+      if (type.startsWith("deck;")) return;
+      try { pieces.set(id, { type, p: readPiece(id, type, state) }); } catch (e) { return; }
+      if (isLog) events.push({ k: "add", id, name: pieces.get(id).p.name });
+    } else if (cmd.startsWith("-/")) {
+      const id = splitSeq(cmd, "/")[1];
+      const e = pieces.get(id);
+      if (e && isLog) events.push({ k: "remove", id, name: e.p.name, map: e.p.map, x: e.p.x, y: e.p.y, before: { ...e.p } });
+      unstack(id);
+      pieces.delete(id);
+      stacks.delete(id);
+    } else if (cmd.startsWith("D/")) {
+      const f = splitSeq(cmd, "/");
+      const id = f[1], e = pieces.get(id);
+      if (!e) return;
+      const before = e.p;
+      try { e.p = readPiece(id, e.type, f[2] ?? ""); } catch (err) { return; }
+      if (isLog) events.push({ k: "change", id, name: e.p.name, before });
+    } else if (cmd.startsWith("M/")) {
+      const f = splitSeq(cmd, "/");
+      const [, id, nm, nx, ny, under, om, ox, oy] = f;
+      const x = +nx, y = +ny;
+      if (stacks.has(id)) {
+        const s = stacks.get(id);
+        s.map = nm; s.x = x; s.y = y;
+        for (const pid of s.ids) setPos(pid, nm, x, y);
+        if (isLog) for (const pid of s.ids) { const e = pieces.get(pid); if (e) events.push({ k: "move", id: pid, name: e.p.name, from: { map: om, x: +ox, y: +oy }, to: { map: nm, x, y } }); }
+        return;
+      }
+      const e = pieces.get(id);
+      if (!e) return;
+      const from = { map: e.p.map, x: e.p.x, y: e.p.y };
+      unstack(id);
+      setPos(id, nm, x, y);
+      if (under && under !== "null" && (pieces.has(under) || stacks.has(under))) {
+        let sid = inStack.get(under);
+        if (!sid && stacks.has(under)) sid = under;
+        if (sid) {
+          const s = stacks.get(sid);
+          const i = s.ids.indexOf(under);
+          s.ids.splice(i < 0 ? s.ids.length : i + 1, 0, id);
+          inStack.set(id, sid);
+        } else {
+          const nid = "syn" + ++synth;
+          stacks.set(nid, { map: nm, x, y, ids: [under, id] });
+          inStack.set(under, nid); inStack.set(id, nid);
+        }
+      }
+      if (isLog) events.push({ k: "move", id, name: e.p.name, from, to: { map: nm, x, y }, isTurn: e.p.name === "Turn" && nm === "Time And Point Record" });
+    } else if (cmd.startsWith("CHAT")) {
+      if (!isLog) return;
+      const t = cmd.slice(4);
+      const r = /die roll = (\d+)\s*\*+\s*<([^>]*)>/.exec(t);
+      if (r) events.push({ k: "roll", v: +r[1], who: r[2], text: t });
+      else events.push({ k: "chat", text: t });
+    }
+  }
+  for (const c of init) apply(c, false);
+  const segs = [];
+  let start = snap(), startEv = 0, startedByTurn = false;
+  for (const c of logged) {
+    const n0 = events.length;
+    // ターンのマーカーを動かす直前で区切る
+    if (c.startsWith("M/")) {
+      const id = splitSeq(c, "/")[1];
+      const e = pieces.get(id);
+      if (e && e.p.name === "Turn" && e.p.map === "Time And Point Record") {
+        const end = snap();
+        segs.push({ start, end, events: events.slice(startEv), startedByTurn, endsWithTurn: true });
+        apply(c, true);
+        start = snap(); startEv = events.length; startedByTurn = true;
+        continue;
+      }
+    }
+    apply(c, true);
+    void n0;
+  }
+  segs.push({ start, end: snap(), events: events.slice(startEv), startedByTurn, endsWithTurn: false });
+  return { segs: segs.filter((s) => s.events.length), final: snap(), logged: logged.length, mainBoards };
+}
+
+// ---- ルールと照らす ----
+const crtHits = (bht, f, d) => {
+  if (f <= 0) return 0;
+  const b = Math.max(1, Math.min(15, bht));
+  const r = CRT[b - 1][CRT_COLS.findIndex((c) => f <= c)];
+  if (r === "*") return d === 6 ? 1 : 0;
+  return Math.max(0, r + [-2, -1, 0, 0, 1, 2][d - 1]);
+};
+const NIGHT_THR = { ship: 4, base: 3 }; // この目以下で失われる
+
+function checkLog(log, side) {
+  const result = [];
+  for (const seg of log.segs) {
+    const st0 = buildState(seg.start, side), st1 = buildState(seg.end, side);
+    const t = st0.turn;
+    const out = [], dice = [];
+    const E = (msg) => out.push({ lv: "err", msg }), W = (msg) => out.push({ lv: "warn", msg }), I = (msg) => out.push({ lv: "info", msg });
+    const B = st1.boards;
+    const hx = (pos) => hexOf(pos.x, pos.y, B);
+    const lab = (h) => hexLabel(h, B);
+    const ownMarker = (p) => p && p.map === "Map" && sideOf(p) === side && (/TaskForce|AirFormation/.test(p.allImages));
+    const kindOf = (p) => (/TaskForce/.test(p.allImages) ? "TF" : "AF");
+    const numOf = (p) => numFromImages(p, kindOf(p) === "TF" ? "TaskForce" : "AirFormation");
+    const byId0 = new Map(seg.start.pieces.map((p) => [p.id, p]));
+    const byId1 = new Map(seg.end.pieces.map((p) => [p.id, p]));
+
+    // ターンのマーカー
+    if (seg.endsWithTurn && t) {
+      const nt = buildState(log.segs[log.segs.indexOf(seg) + 1]?.start || seg.end, side).turn;
+      if (nt && nt !== t % 24 + 1) E(T(`時刻記録：${hhmm(t)} のあと ${hhmm(nt)} へ進めています。1ターンずつ進めます（5.10）。`, `Time Record: advanced from ${hhmm(t)} to ${hhmm(nt)}. Advance one turn at a time (5.10).`));
+    }
+
+    // 飛行機がどこからどこへ行ったか（発進と着陸）
+    const where = (st) => {
+      const m = new Map();
+      for (const tf of Object.values(st.tfs)) for (const [box, arr] of Object.entries(tf.planes)) for (const p of arr) m.set(p.id, { at: "TF" + tf.n, kind: "tf", tf: tf.n, box, p });
+      for (const b of st.bases) for (const [box, arr] of Object.entries(b.planes)) for (const p of arr) m.set(p.id, { at: b.def.name, kind: "base", base: b, box, p });
+      for (const a of Object.values(st.afs)) for (const p of a.planes) m.set(p.id, { at: "AF" + a.n, kind: "af", af: a.n, p });
+      return m;
+    };
+    const w0 = where(st0), w1 = where(st1);
+    const use = new Map(); // 発着した場所 → { launch, land, afs:Set }
+    const U = (k) => use.get(k) || (use.set(k, { launch: 0, land: 0, afs: new Set(), landAfs: new Set() }), use.get(k));
+    const afLaunch = new Map(), afLand = new Map(); // AF 番号 → 場所
+    for (const [id, now] of w1) {
+      const b = w0.get(id);
+      if (!b) continue;
+      if (b.kind !== "af" && now.kind === "af") { const u = U(b.at); u.launch += now.p.f; u.afs.add(now.af); afLaunch.set(now.af, b); }
+      if (b.kind === "af" && now.kind !== "af") { const u = U(now.at); u.land += b.p.f; u.landAfs.add(b.af); afLand.set(b.af, now); }
+    }
+    // 着陸の途中で除かれた分（夜間着陸など）
+    const lostOnLanding = new Map();
+    for (const [id, b] of w0) if (b.kind === "af" && !w1.has(id)) lostOnLanding.set(b.af, (lostOnLanding.get(b.af) || 0) + b.p.f);
+
+    // 発着能力（LF）
+    const lfOf = (at) => {
+      const m = /^TF(\d+)$/.exec(at);
+      if (m) {
+        const tf = st0.tfs[m[1]];
+        const cv = tf && tf.ships.find((s) => ["CV", "CVL"].includes(s.type));
+        const av = tf && tf.ships.find((s) => ["AV", "CAV"].includes(s.type));
+        const sh = cv || av;
+        const d = sh && carrierData(sh);
+        if (!d) return null;
+        const [n, mi] = effLF(sh, d);
+        return { norm: n, min: mi, max: n * (sh.anchored && av ? 4 : 2), name: `TF${m[1]} ${sh.cname}` };
+      }
+      const b = st0.bases.find((x) => x.def.name === at);
+      if (!b) return null;
+      const v = b.val, red = (/^SP$/.test(v.ph) ? 1 : 2) * b.hits;
+      const n = v.lf[0] === Infinity ? Infinity : Math.max(0, v.lf[0] - red);
+      return { norm: n, min: Math.min(v.lf[1], n), max: n * 2, name: baseName(b.def), off: b.def.off };
+    };
+    const lfCat = new Map(); // 場所 → 'full' | 'half' | 'none'
+    for (const [at, u] of use) {
+      const lf = lfOf(at);
+      const total = u.launch + u.land;
+      if (!lf) continue;
+      let cat = total <= lf.min ? "full" : total <= lf.norm ? "half" : "none";
+      if (total > lf.max) E(T(`${lf.name}：このターンに ${total} ファクター発着しています（発進 ${u.launch}、着陸 ${u.land}）。最大 LF は ${lf.max} です（8.4、14.9）。`, `${lf.name}: ${total} factors launched/landed this turn (launch ${u.launch}, land ${u.land}). Maximum LF is ${lf.max} (8.4, 14.9).`));
+      else I(T(`${lf.name}：発進 ${u.launch}・着陸 ${u.land}、計 ${total}（LF ${lf.norm === Infinity ? "∞" : lf.norm}/${lf.min === Infinity ? "∞" : lf.min}）。この AF の移動は${cat === "full" ? "移動力いっぱい" : cat === "half" ? "移動力の半分（切り上げ）まで" : "0（動けない）"}（14.8）。`, `${lf.name}: launched ${u.launch}, landed ${u.land}, total ${total} (LF ${lf.norm === Infinity ? "∞" : lf.norm}/${lf.min === Infinity ? "∞" : lf.min}). AFs using it may move ${cat === "full" ? "their full MF" : cat === "half" ? "half their MF (rounded up)" : "0 hexes"} (14.8).`));
+      lfCat.set(at, cat);
+      // 6.10 風上への移動
+      if (/^TF/.test(at) && total > lf.min) {
+        const tfn = +at.slice(2);
+        const mk = seg.end.pieces.find((p) => ownMarker(p) && kindOf(p) === "TF" && numOf(p) === tfn);
+        const path = mk ? markerPath(mk.id) : null;
+        if (path && path.len >= 2) W(T(`TF${tfn}：最小 LF を超えて発着したので、このターンの移動のうちに風上へ1ヘクス動かなければなりません（6.10）。${path.len} ヘクス動いています。風上へ1ヘクス入っているか確かめてください。`, `TF${tfn}: launches/landings exceeded the minimum LF, so the carrier must move one hex upwind this turn (6.10). It moved ${path.len} hexes; check that one of them was upwind.`));
+      }
+    }
+
+    // 地図のマーカーの経路
+    function markerPath(id) {
+      const p0 = byId0.get(id);
+      const pts = [];
+      if (p0 && p0.map === "Map") pts.push({ x: p0.x, y: p0.y });
+      for (const ev of seg.events) if (ev.k === "move" && ev.id === id && ev.to.map === "Map") pts.push(ev.to);
+      if (!pts.length) return null;
+      const hs = pts.map(hx);
+      let len = 0;
+      for (let i = 1; i < hs.length; i++) len += hexDist(hs[i - 1], hs[i]);
+      return { hs, len, net: hexDist(hs[0], hs[hs.length - 1]), wasOn: !!(p0 && p0.map === "Map") };
+    }
+    const pathTxt = (hs) => hs.map(lab).join("→");
+    const cloudsAt = (st, h) => st.clouds.filter((c) => c.col === h.col && c.row === h.row).length;
+
+    // TF の移動（12.2、12.4、12.7、6.6）
+    const tfMarks = seg.end.pieces.filter((p) => ownMarker(p) && kindOf(p) === "TF");
+    for (const mk of tfMarks) {
+      const n = numOf(mk);
+      const tf = n && st0.tfs[n];
+      if (!tf) continue;
+      const parts = [tf, ...tf.links.map((k) => st0.tfs[k]).filter(Boolean)];
+      const ships = parts.flatMap((x) => x.ships);
+      if (!ships.length) continue;
+      const path = markerPath(mk.id);
+      if (!path || !path.wasOn) continue;
+      let mf = Math.min(...ships.map((s) => (s.crippled || s.anchored ? 0 : s.hits * 2 >= s.df ? Math.max(1, Math.floor(s.mf / 2)) : s.mf)));
+      const why = [];
+      if (ships.some((s) => s.crippled)) why.push(T("航行不能の艦", "a crippled ship"));
+      if (ships.some((s) => s.anchored)) why.push(T("投錨している艦", "an anchored ship"));
+      if (cloudsAt(st0, path.hs[0]) >= 2) { mf = 0; why.push(T("嵐ヘクスで始まった", "started in a storm hex")); }
+      if (path.len > mf) E(T(`TF${n}：${path.len} ヘクス動いています（${pathTxt(path.hs)}）。移動力は ${mf} です${why.length ? `（${why.join("、")}）` : ""}（12.2、12.4${why.length ? "、21.2.1、12.7、6.6" : ""}）。`, `TF${n}: moved ${path.len} hexes (${pathTxt(path.hs)}). Its MF is ${mf}${why.length ? ` (${why.join(", ")})` : ""} (12.2, 12.4${why.length ? ", 21.2.1, 12.7, 6.6" : ""}).`));
+      else if (path.len) I(T(`TF${n}：${path.len} ヘクス（${pathTxt(path.hs)}）、移動力 ${mf} の内です。`, `TF${n}: ${path.len} hexes (${pathTxt(path.hs)}), within MF ${mf}.`));
+      // 途中で嵐に入ったら止まる
+      for (let i = 1; i < path.hs.length - 1; i++) if (cloudsAt(st0, path.hs[i]) >= 2) { E(T(`TF${n}：嵐ヘクス ${lab(path.hs[i])} に入ったあとも動いています。嵐ヘクスに入った TF はそこで止まります（6.6）。`, `TF${n}: kept moving after entering storm hex ${lab(path.hs[i])}. A TF entering a storm hex stops there (6.6).`)); break; }
+    }
+
+    // AF の移動（14.3、14.4、14.8、14.11）
+    const afMarks = seg.end.pieces.filter((p) => ownMarker(p) && kindOf(p) === "AF");
+    const afMarksAll = [...afMarks, ...seg.events.filter((e) => e.k === "remove" && e.before && ownMarker(e.before) && kindOf(e.before) === "AF").map((e) => e.before)];
+    for (const mk of afMarksAll) {
+      const n = numOf(mk);
+      if (!n) continue;
+      const a = st1.afs[n] || st0.afs[n];
+      if (!a || !a.planes.length) continue;
+      const path = markerPath(mk.id);
+      if (!path) continue;
+      const mf = Math.min(...a.planes.map((p) => p.mf));
+      const src = afLaunch.get(n), dst = afLand.get(n);
+      let allow = mf, note = [];
+      for (const loc of [src, dst].filter(Boolean)) {
+        const cat = lfCat.get(loc.at);
+        if (cat === "half") { allow = Math.min(allow, Math.ceil(mf / 2)); note.push(T(`${atName(loc.at)} で標準 LF`, `normal LF at ${atName(loc.at)}`)); }
+        if (cat === "none") { allow = 0; note.push(T(`${atName(loc.at)} で最大 LF`, `maximum LF at ${atName(loc.at)}`)); }
+      }
+      if (src && lfOf(src.at)?.off) continue; // 地図の外の基地から（14.11）
+      let hs = path.hs, len = path.len;
+      // 発進した AF は、置いたヘクスから数える
+      if (src && !path.wasOn) {
+        const first = hs[0];
+        let home = null;
+        if (src.kind === "tf") { const tm = seg.end.pieces.find((p) => ownMarker(p) && kindOf(p) === "TF" && numOf(p) === src.tf); if (tm) home = hx(tm); }
+        else home = st1.flagsOwn.map((f) => f.h).sort((x, y) => hexDist(first, x) - hexDist(first, y))[0];
+        if (home && hexDist(first, home) > 0) E(T(`AF${n}：${atName(src.at)} から発進したのに、最初に ${lab(first)} に置いています。発進したヘクス（${lab(home)}）から動かします（14.2.4）。`, `AF${n}: launched from ${atName(src.at)} but first placed at ${lab(first)}. It starts from the launch hex (${lab(home)}) (14.2.4).`));
+      }
+      if (len > allow) E(T(`AF${n}：${len} ヘクス動いています（${pathTxt(hs)}）。動けるのは ${allow} ヘクスです（移動力 ${mf}${note.length ? "、" + note.join("、") : ""}）（14.3、14.4、14.8）。`, `AF${n}: moved ${len} hexes (${pathTxt(hs)}). It may move ${allow} (MF ${mf}${note.length ? ", " + note.join(", ") : ""}) (14.3, 14.4, 14.8).`));
+      else if (len) I(T(`AF${n}：${len} ヘクス（${pathTxt(hs)}）、動ける ${allow} ヘクスの内です。`, `AF${n}: ${len} hexes (${pathTxt(hs)}), within the ${allow} allowed.`));
+      // 着陸したヘクス
+      if (dst) {
+        const last = hs[hs.length - 1];
+        let home = null;
+        if (dst.kind === "tf") { const tm = seg.end.pieces.find((p) => ownMarker(p) && kindOf(p) === "TF" && numOf(p) === dst.tf); if (tm) home = hx(tm); }
+        else if (!lfOf(dst.at)?.off) home = st1.flagsOwn.map((f) => f.h).sort((x, y) => hexDist(last, x) - hexDist(last, y))[0];
+        if (home && hexDist(last, home) > 0) E(T(`AF${n}：${atName(dst.at)} に着陸していますが、AF は ${lab(last)} にいて、${atName(dst.at)}（${lab(home)}）に着いていません。`, `AF${n}: landed at ${atName(dst.at)}, but the AF is at ${lab(last)}, not at ${atName(dst.at)} (${lab(home)}).`));
+      }
+    }
+
+    // 動かなければならないのに動いていない
+    if (seg.endsWithTurn) {
+      for (const a of Object.values(st1.afs)) {
+        if (!a.planes.length) continue;
+        const on = seg.end.pieces.some((p) => ownMarker(p) && kindOf(p) === "AF" && numOf(p) === a.n);
+        if (!on) W(T(`AF${a.n}：AF ボックスに飛行機がいるのに、AF マーカーが地図にありません。AF ボックスに置いた飛行機は、そのターンに必ず発進します（14.6、8.5.1）。`, `AF${a.n}: planes are in the AF box but the AF marker is not on the map. Planes put in an AF box must launch that turn (14.6, 8.5.1).`));
+        const rec = st1.rec[a.n];
+        if (rec && t) {
+          const due = rec.lands.filter((l) => l.time === t).map((l) => l.type);
+          const late = a.planes.filter((p) => due.includes(p.type));
+          if (late.length) E(T(`AF${a.n}：${pjList(late)} はこのターン（${hhmm(t)}）が着陸の期限でしたが、まだ飛んでいます。除いて、相手に1ファクター 10 VP を与えます（8.5.5、25.4）。`, `AF${a.n}: ${pjList(late)} had to land this turn (${hhmm(t)}) but are still flying. Remove them; the enemy gets 10 VP per factor (8.5.5, 25.4).`));
+        }
+      }
+      // 発進記録の書き忘れ
+      for (const n of afLaunch.keys()) {
+        const rec = st1.rec[n];
+        if (!rec || rec.launch !== t) W(T(`AF${n}：このターンに発進しましたが、航空記録表の ${t ? hhmm(t) : ""} に発進の X がありません（8.5.4）。`, `AF${n}: launched this turn, but there is no launch X at ${t ? hhmm(t) : ""} on the Air Record (8.5.4).`));
+      }
+    }
+
+    // 雲（6.4）：ターンの始めから入っているログだけ
+    if (seg.startedByTurn && t) {
+      const c0 = new Map(seg.start.pieces.filter((p) => p.name === "Cloud" && p.map === "Map").map((p) => [p.id, p]));
+      for (const p of seg.end.pieces.filter((q) => q.name === "Cloud" && q.map === "Map")) {
+        const b = c0.get(p.id);
+        if (!b) continue;
+        const d = hexDist(hx(b), hx(p));
+        if (t % 2 === 0 && d === 0) W(T(`雲（${lab(hx(p))}）：偶数ターン（${hhmm(t)}）なのに動いていません。風下へ1ヘクス動かします（6.4）。`, `Cloud (${lab(hx(p))}): even turn (${hhmm(t)}) but it did not move. Move it one hex downwind (6.4).`));
+        if (t % 2 === 0 && d > 1) W(T(`雲：${lab(hx(b))} から ${lab(hx(p))} へ ${d} ヘクス動いています。動くのは1ヘクスです（セクターをまたいで置き直すときを除く）（6.4）。`, `Cloud: moved ${d} hexes from ${lab(hx(b))} to ${lab(hx(p))}. Clouds move one hex (unless re-placed after crossing a sector) (6.4).`));
+        if (t % 2 === 1 && d > 0) W(T(`雲：奇数ターン（${hhmm(t)}）なのに ${lab(hx(b))} から ${lab(hx(p))} へ動いています。雲が動くのは偶数ターンだけです（6.4）。`, `Cloud: odd turn (${hhmm(t)}) but it moved from ${lab(hx(b))} to ${lab(hx(p))}. Clouds move only on even turns (6.4).`));
+      }
+    }
+
+    // ---- ダイス ----
+    const evs = seg.events;
+    const used = new Set();
+    // 夜間着陸（14.10）
+    if (t && isNight(t)) {
+      for (const [n, dst] of afLand) {
+        const landed = [...w1.values()].filter((x) => x.at === dst.at && w0.get(x.p.id)?.af === n);
+        const fIn = landed.reduce((s, x) => s + x.p.f, 0);
+        const fBefore = (st0.afs[n]?.planes || []).reduce((s, p) => s + p.f, 0);
+        const lost = Math.max(0, fBefore - fIn);
+        const idx = evs.findIndex((e) => e.k === "move" && w0.get(e.id)?.af === n && !(e.to.map === "Map"));
+        let rolls = [];
+        if (idx >= 0) {
+          for (let i = idx - 1; i >= 0 && rolls.length < fBefore; i--) { if (evs[i].k === "roll" && !used.has(i)) rolls.unshift(i); else if (evs[i].k !== "chat") break; }
+          if (!rolls.length) for (let i = idx + 1; i < evs.length && rolls.length < fBefore; i++) { if (evs[i].k === "roll" && !used.has(i)) rolls.push(i); else if (evs[i].k !== "chat" && evs[i].k !== "move" && evs[i].k !== "remove" && evs[i].k !== "change") break; }
+        }
+        rolls.forEach((i) => used.add(i));
+        const where = dst.kind === "tf" ? "ship" : "base";
+        const armed = (st0.afs[n]?.planes || []).some((p) => p.armed);
+        const thr = NIGHT_THR[where] + (armed ? 1 : 0);
+        const vals = rolls.map((i) => evs[i].v);
+        const expect = vals.filter((v) => v <= thr).length;
+        const head = T(`夜間着陸 AF${n} → ${atName(dst.at)}：${fBefore} ファクター`, `Night landing AF${n} → ${atName(dst.at)}: ${fBefore} factors`);
+        if (vals.length !== fBefore) E(T(`${head}。ダイスは1ファクターに1回振ります（14.10）が、${vals.length} 回です（${vals.join("・") || "なし"}）。`, `${head}. Roll once per factor (14.10), but ${vals.length} roll(s) found (${vals.join(", ") || "none"}).`));
+        if (expect !== lost) E(T(`${head}。目 ${vals.join("・")} → 表では ${expect} ファクター失われます（${thr} 以下で失う${armed ? "、爆装は目 −1" : ""}）が、実際は ${lost} ファクター失っています（14.10）。嵐ならさらに目 −1 です。`, `${head}. Rolls ${vals.join(", ")} → the table loses ${expect} factor(s) (lost on ${thr} or less${armed ? ", −1 for armed" : ""}), but ${lost} were lost (14.10). In a storm the roll is −1 more.`));
+        else if (vals.length) dice.push(T(`${head}。目 ${vals.join("・")} → ${lost} ファクター失う。表どおりです。`, `${head}. Rolls ${vals.join(", ")} → ${lost} lost. Matches the table.`));
+      }
+    }
+    // そのほかのダイス：このときありえる戦闘をルールで解いて並べる
+    const enemyTF = st1.mapEnemy.filter((o) => o.kind === "TF"), enemyAF = st1.mapEnemy.filter((o) => o.kind === "AF");
+    const same = (a, b) => a.col === b.col && a.row === b.row;
+    const cands = (d) => {
+      const c = [];
+      const night = t && isNight(t);
+      for (const o of st1.mapOwn.filter((x) => x.kind === "AF" && x.n)) {
+        const a = st1.afs[o.n];
+        if (!a) continue;
+        const cloud = cloudsAt(st1, o.h) > 0;
+        if (enemyTF.some((e) => same(e.h, o.h)) || st1.flagsEnemy.some((f) => same(f.h, o.h))) {
+          const toShip = enemyTF.some((e) => same(e.h, o.h));
+          const groups = new Map();
+          for (const p of a.planes.filter((q) => q.armed)) {
+            const dive = p.alt === "low" && HIT[p.type][toShip ? 11 : 5] > 0;
+            const idx = p.armed === "T" ? 13 : toShip ? (p.alt === "high" ? 7 : dive ? 11 : 9) : p.alt === "high" ? 1 : dive ? 5 : 3;
+            const k = p.type + "|" + (idx + (p.armed === "AP" && p.armed !== "T" ? 1 : 0));
+            const g = groups.get(k) || { type: p.type, idx: idx + (p.armed === "AP" ? 1 : 0), f: 0, armed: p.armed };
+            g.f += p.f; groups.set(k, g);
+          }
+          for (const g of groups.values()) {
+            const base = HIT[g.type][g.idx] || 0;
+            if (!base) continue;
+            const bht = base - (night ? 4 : 0) - (cloud ? 2 : 0);
+            c.push(T(`AF${o.n} の ${planeJa(g.type)} ${g.f}（${g.armed}）の${toShip ? "艦" : "基地"}攻撃なら：BHT ${bht} → 命中 ${crtHits(bht, g.f, d)}`, `if AF${o.n} ${planeJa(g.type)} ${g.f} (${g.armed}) attacking a ${toShip ? "ship" : "base"}: BHT ${bht} → ${crtHits(bht, g.f, d)} hits`));
+          }
+        }
+        if (enemyAF.some((e) => same(e.h, o.h))) {
+          const f = a.planes.filter((p) => !p.armed && PLANES[p.type].role.includes("I"));
+          const byT = new Map();
+          for (const p of f) byT.set(p.type, (byT.get(p.type) || 0) + p.f);
+          for (const [ty, n] of byT) { const bht = HIT[ty][0] - (night ? 2 : 0) - (cloud ? 1 : 0); c.push(T(`AF${o.n} の ${planeJa(ty)} ${n} の空対空なら：BHT ${bht} → 命中 ${crtHits(bht, n, d)}`, `if AF${o.n} ${planeJa(ty)} ${n} in air-to-air: BHT ${bht} → ${crtHits(bht, n, d)} hits`)); }
+        }
+      }
+      for (const o of st1.mapOwn.filter((x) => x.kind === "TF" && x.n)) {
+        const tf = st1.tfs[o.n];
+        if (!tf || !enemyAF.some((e) => same(e.h, o.h))) continue;
+        const aaf = tf.ships.reduce((s, x) => s + x.aaf, 0);
+        const bht = 4 - (night ? 2 : 0) - (cloudsAt(st1, o.h) ? 1 : 0);
+        c.push(T(`TF${o.n} の対空（AAF ${aaf}）なら：BHT ${bht}（高高度の敵には −2）→ 命中 ${crtHits(bht, aaf, d)}`, `if TF${o.n} anti-aircraft (AAF ${aaf}): BHT ${bht} (−2 vs high altitude) → ${crtHits(bht, aaf, d)} hits`));
+      }
+      const sN = 4 - (night ? 1 : 0);
+      c.push(T(`索敵なら：${d <= sN ? "成功" : "失敗"}（${sN} 以下で成功、雲の中で始まれば −1）`, `if search: ${d <= sN ? "success" : "failure"} (success on ${sN} or less; −1 more if starting in cloud)`));
+      if (!night) c.push(T(`触接なら：${d <= 5 ? "成功" : "失敗"}（5 以下、TF が雲へ動いたら 4 以下）`, `if shadowing: ${d <= 5 ? "success" : "failure"} (5 or less; 4 or less if the TF moved into cloud)`));
+      return c;
+    };
+    evs.forEach((e, i) => {
+      if (e.k !== "roll" || used.has(i)) return;
+      const near = [];
+      for (let j = i - 1; j >= 0 && j >= i - 3; j--) if (evs[j].k === "chat") near.unshift(evs[j].text);
+      dice.push(T(`ダイス ${e.v}（${e.who}）`, `Die ${e.v} (${e.who})`) + (near.length ? T(`　直前のチャット：「${near.join(" / ")}」`, `  chat before it: "${near.join(" / ")}"`) : "") + "\n" + cands(e.v).map((x) => "・" + x).join("\n"));
+    });
+    result.push({ turn: t, day: st0.day, startedByTurn: seg.startedByTurn, endsWithTurn: seg.endsWithTurn, out, dice, nEvents: seg.events.length });
+  }
+  return result;
+}
+
+if (typeof module !== "undefined") module.exports = { replayLog, checkLog, flatCmds, crtHits };
+
+// 画面：読み込み、表示、戦闘の計算（日本語・英語）
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let saveNow = null, savePrev = null, nameNow = "", namePrev = "";
+
+  // ---- 言語 ----
+  const jaText = new Map();
+  document.querySelectorAll("[data-en]").forEach((e) => jaText.set(e, e.innerHTML));
+  function applyLang() {
+    document.documentElement.lang = LANG;
+    jaText.forEach((ja, e) => (e.innerHTML = LANG === "en" ? e.dataset.en : ja));
+    $("langBtn").textContent = LANG === "en" ? "日本語" : "English";
+    fillPlanes();
+    setupCalc();
+    dice();
+    render();
+  }
+  $("langBtn").addEventListener("click", () => {
+    LANG = LANG === "en" ? "ja" : "en";
+    try { localStorage.setItem("flattopLang", LANG); } catch (e) {}
+    applyLang();
+  });
+
+  async function load(input, which) {
+    const f = input.files[0];
+    if (!f) return;
+    try {
+      const s = await readVsav(await f.arrayBuffer());
+      if (which === "now") { saveNow = s; nameNow = f.name; } else { savePrev = s; namePrev = f.name; }
+      render();
+    } catch (e) {
+      $("loaded").textContent = T("読み込めませんでした：", "Could not read the file: ") + e.message;
+    }
+    input.value = "";
+  }
+  $("fileNow").addEventListener("change", (e) => load(e.target, "now"));
+  $("filePrev").addEventListener("change", (e) => load(e.target, "prev"));
+  $("side").addEventListener("change", render);
+
+  const paren = (x) => T(`（${x}）`, ` (${x})`);
+
+  function render() {
+    if (!saveNow) return;
+    const side = $("side").value;
+    const st = buildState(saveNow, side);
+    const prev = savePrev ? buildState(savePrev, side) : null;
+    $("loaded").innerHTML = `${T("いまのセーブ：", "Current save: ")}<b>${esc(nameNow)}</b>${namePrev ? `　${T("前のセーブ：", "Previous save: ")}<b>${esc(namePrev)}</b>` : ""}${saveNow.module && !/Flat Top/i.test(saveNow.module) ? `　<span style="color:var(--err)">${paren(T("Flat Top のセーブではないようです：", "This does not look like a Flat Top save: ") + esc(saveNow.module))}</span>` : ""}`;
+    $("out").classList.remove("hidden");
+    const tfN = (arr) => arr.filter((o) => o.kind === "TF").length, afN = (arr) => arr.filter((o) => o.kind === "AF").length;
+    const comma = T("、", ", ");
+    // 状況
+    const t = st.turn;
+    const kv = [
+      [T("陣営", "Side"), `<span class="side-${side}">${sideName(side)}</span>`],
+      [T("シナリオ", "Scenario"), scenName(st.scen)],
+      [T("日付", "Date"), st.day || T("分かりません", "unknown")],
+      [T("時刻", "Time"), t ? hhmm(t) + paren(isNight(t) ? T("夜", "night") : T("昼", "day")) : T("分かりません（時刻記録チャートのターンのマーカーが読めません）", "unknown (the Turn marker on the Time Record chart cannot be read)")],
+      [T("イニシアティブ", "Initiative"), st.initiative ? sideName(st.initiative) : T("マーカーなし", "no marker")],
+      [T("地図に見えている敵", "Enemy visible on the map"), `TF ${tfN(st.mapEnemy)}${comma}AF ${afN(st.mapEnemy)}`],
+      [T("地図の自分の駒", "Your pieces on the map"), `TF ${tfN(st.mapOwn)}${comma}AF ${afN(st.mapOwn)}${paren(T("隠しているものも含む", "hidden ones included"))}`],
+    ];
+    $("status").innerHTML = kv.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+    // 確認
+    const checks = checkRules(st, prev);
+    const tag = { err: T("違反", "Error"), warn: T("注意", "Warning"), info: T("情報", "Info") };
+    $("checks").innerHTML = checks.length ? checks.map((c) => `<li class="${c.lv}"><span class="tag ${c.lv}">${tag[c.lv]}</span>${esc(c.msg)}</li>`).join("") : `<li class="info">${T("見つかった問題はありません。", "No problems found.")}</li>`;
+    $("advice").innerHTML = advise(st).map((m) => `<li class="adv">${esc(m)}</li>`).join("");
+    // ログ
+    $("logCard").classList.toggle("hidden", !saveNow.log);
+    if (saveNow.log) {
+      const segs = checkLog(saveNow.log, side);
+      $("logOut").innerHTML = segs.length ? segs.map((g) => {
+        const head = `${g.day ? g.day + " " : ""}${g.turn ? hhmm(g.turn) : T("時刻不明", "time unknown")}${isNight(g.turn || 12) ? T("（夜）", " (night)") : ""}${g.startedByTurn ? "" : T("（ログの始めから）", " (from the start of the log)")}`;
+        const items = [...g.out.map((c) => `<li class="${c.lv}"><span class="tag ${c.lv}">${tag[c.lv]}</span>${esc(c.msg)}</li>`), ...g.dice.map((d) => `<li class="adv">${esc(d)}</li>`)];
+        return `<h3>${esc(head)}</h3><ul class="msgs">${items.join("") || `<li class="info">${T("このターンの自分の動きに、ルールに合わない点はありません。", "Nothing against the rules in your moves this turn.")}</li>`}</ul>`;
+      }).join("") : `<p class="muted">${T("ログに動きがありません。", "The log has no moves.")}</p>`;
+    }
+    // TF
+    const tfs = Object.values(st.tfs).filter((x) => x.ships.length || Object.values(x.planes).some((a) => a.length));
+    const pos = (kind, n) => { const o = st.mapOwn.find((m) => m.kind === kind && m.n === n); return o ? hexLabel(o.h, st.boards) + (o.hidden ? paren(T("隠している", "hidden")) : "") : T("地図になし", "not on map"); };
+    const pl = (arr) => arr.length ? arr.map((p) => `${esc(planeJa(p.type))}×${p.f}${p.armed ? paren(p.armed) : ""}${p.dispersed ? paren(T("分散", "dispersed")) : ""}`).join(comma) : "−";
+    const th = (a) => a.map((x) => `<th>${x}</th>`).join("");
+    $("tfs").innerHTML = tfs.length ? `<table><tr>${th(["TF", T("艦", "Ships"), T("移動力", "MF"), boxName("inflight"), boxName("justlanded"), boxName("readying"), boxName("ready"), T("地図", "Map")])}</tr>` + tfs.map((x) => {
+      const mf = x.ships.length ? Math.min(...x.ships.map((s) => (s.crippled ? 0 : s.hits * 2 >= s.df ? Math.max(1, Math.floor(s.mf / 2)) : s.mf))) : "−";
+      const ships = x.ships.map((s) => `${esc(s.cname || s.type)} ${s.type}${s.hits ? `<span style="color:var(--err)"> [${T("命中", "hits ")}${s.hits}/${s.df}${s.crippled ? T("・航行不能", ", crippled") : ""}]</span>` : ""}`).join(comma);
+      return `<tr><td>TF${x.n}${x.partOf ? `<br><span class="muted">${T(`TF${x.partOf} の一部`, `part of TF${x.partOf}`)}</span>` : ""}</td><td>${ships || "−"}</td><td>${mf}</td><td>${pl(x.planes.inflight)}</td><td>${pl(x.planes.justlanded)}</td><td>${pl(x.planes.readying)}</td><td>${pl(x.planes.ready)}</td><td>${x.partOf ? "−" : pos("TF", x.n)}</td></tr>`;
+    }).join("") + `</table>` : `<p class="muted">${T("作戦チャート A に艦がありません。", "No ships on Air Operations Chart A.")}</p>`;
+    // 基地
+    $("bases").innerHTML = st.bases.length ? `<table><tr>${th([T("基地", "Base"), T("値", "Values"), boxName("inflight"), boxName("justlanded"), boxName("readying"), boxName("ready")])}</tr>` + st.bases.map((b) => {
+      const v = b.val, lf = (n) => (n === Infinity ? "∞" : n);
+      return `<tr><td>${esc(baseName(b.def))}${b.def.off ? `<br><span class=muted>${T("地図の外", "off map")}</span>` : ""}${b.hits ? `<br><span style="color:var(--err)">${T("命中", "hits ")}${b.hits}</span>` : ""}</td><td>MC ${lf(v.mc)}　LF ${lf(v.lf[0])}/${lf(v.lf[1])}　${T("準備", "RF")} ${lf(v.rdy)}　${v.ph}${v.aaf ? `　${T("対空", "AAF")} ${v.aaf}` : ""}${v.sf ? `　${T("砲", "SF")} ${v.sf}` : ""}${v.unused ? `<br><span class=muted>${T("このシナリオでは使わない", "not used in this scenario")}</span>` : ""}</td><td>${pl(b.planes.inflight)}</td><td>${pl(b.planes.justlanded)}</td><td>${pl(b.planes.readying)}</td><td>${pl(b.planes.ready)}</td></tr>`;
+    }).join("") + `</table>` : `<p class="muted">${T("作戦チャート B の基地に飛行機がありません。", "No planes at bases on Air Operations Chart B.")}</p>`;
+    // AF
+    const afs = Object.values(st.afs);
+    $("afs").innerHTML = afs.length ? `<table><tr>${th(["AF", T("高高度", "High"), T("低高度", "Low"), T("移動力", "MF"), T("発進", "Launched"), T("着陸の期限", "Must land"), T("地図", "Map")])}</tr>` + afs.map((a) => {
+      const hi = a.planes.filter((p) => p.alt === "high"), lo = a.planes.filter((p) => p.alt === "low");
+      const rec = st.rec[a.n];
+      const lands = rec ? [...new Set(rec.lands.map((l) => `${planeJa(l.type)} ${hhmm(l.time)}`))].join(comma) : T("記録なし", "not recorded");
+      return `<tr><td>AF${a.n}</td><td>${pl(hi)}</td><td>${pl(lo)}</td><td>${Math.min(...a.planes.map((p) => p.mf))}</td><td>${rec && rec.launch ? hhmm(rec.launch) : "−"}</td><td>${lands || "−"}</td><td>${pos("AF", a.n)}</td></tr>`;
+    }).join("") + `</table>` : `<p class="muted">${T("飛んでいる AF はありません。", "No AFs in the air.")}</p>`;
+  }
+
+  // ---- 戦闘の計算 ----
+  const MODS = () => ({
+    air: [[T("RF を使わない（迎撃機・護衛機）", "Not using RF (interceptors, escorts)"), -6], [T("夜", "Night"), -2], [T("雲", "Cloud"), -1], [T("爆装した戦闘機", "Armed fighter"), -6]],
+    aa: [[T("目標が高高度", "Target at high altitude"), -2], [T("夜", "Night"), -2], [T("雲", "Cloud"), -1]],
+    atk: [[T("艦が航行不能", "Ship crippled"), 2], [T("艦が投錨", "Ship anchored"), 2], [T("夜", "Night"), -4], [T("雲", "Cloud"), -2]],
+    surf: [[T("目標が投錨", "Target anchored"), 1], [T("目標が航行不能", "Target crippled"), 1]],
+    bomb: [],
+  });
+  function fillPlanes() {
+    const cur = $("cPlane").value;
+    const list = Object.keys(HIT).filter((k) => !/Wasp/.test(k)).sort((a, b) => planeJa(a).localeCompare(planeJa(b), LANG));
+    $("cPlane").innerHTML = `<option value="">${T("（手で入れる）", "(enter by hand)")}</option>` + list.map((k) => `<option value="${k}">${planeJa(k)}</option>`).join("");
+    $("cPlane").value = cur;
+  }
+  function setupCalc() {
+    const ty = $("cType").value, cur = $("cAttack").value;
+    $("planeRow").style.display = ty === "air" || ty === "atk" ? "" : "none";
+    $("cAttack").style.display = ty === "atk" ? "" : "none";
+    $("cAttack").innerHTML = [...SHIP_ATTACKS.map(([n, i], k) => `<option value="s${i}">${T("艦・" + n, "Ship: " + SHIP_ATTACKS_EN[k])}</option>`), ...BASE_ATTACKS.map(([n, i], k) => `<option value="b${i}">${T("基地・" + n, "Base: " + SHIP_ATTACKS_EN[k])}</option>`)].join("");
+    if (cur) $("cAttack").value = cur;
+    const m = MODS()[ty];
+    $("mods").innerHTML = T("修正：", "Modifiers: ") + (m.map(([n, v]) => `<label><input type="checkbox" data-m="${v}"> ${n}${paren((v > 0 ? "+" : "") + v)}</label>`).join(" ") || T("なし", "none"));
+    if (ty === "aa") $("cBht").value = 4;
+    if (ty === "bomb") $("cBht").value = 8;
+    fillBht();
+  }
+  function fillBht() {
+    const ty = $("cType").value, pl = $("cPlane").value;
+    if (!pl) return calc();
+    if (ty === "air") $("cBht").value = HIT[pl][0] || 1;
+    if (ty === "atk") { const i = +$("cAttack").value.slice(1); $("cBht").value = HIT[pl][i] || 0; }
+    calc();
+  }
+  function calc() {
+    const base = +$("cBht").value, f = +$("cF").value;
+    if (!base) { $("calcOut").innerHTML = `<p style="color:var(--err)">${T("この機種はこの攻撃ができません（表で「−」）。", "This plane cannot make this attack (\"−\" on the table).")}</p>`; return; }
+    let mod = 0;
+    document.querySelectorAll("#mods input:checked").forEach((c) => (mod += +c.dataset.m));
+    const bht = Math.max(1, Math.min(15, base + mod));
+    const d = crtDist(bht, f);
+    const mean = d.reduce((t, x) => t + x.hits * x.p, 0);
+    const modTxt = mod ? paren(T("修正 ", "modifier ") + (mod > 0 ? "+" : "") + mod) + ` → <b>${bht}</b>` : "";
+    $("calcOut").innerHTML = `<p>BHT ${base}${modTxt}${T(`、${f} ファクター。命中の平均 `, `, ${f} factors. Average hits `)}<b>${mean.toFixed(2)}</b></p>` +
+      `<table><tr><th>${T("命中", "Hits")}</th><th>${T("確率", "Chance")}</th><th></th></tr>` + d.map((x) => `<tr><td>${x.hits}</td><td>${Math.round(x.p * 100)}%</td><td><span class="bar" style="width:${Math.round(x.p * 200)}px"></span></td></tr>`).join("") + `</table>` +
+      `<p class="muted">${T("ダイス 1：結果−2、2：−1、3・4：そのまま、5：+1、6：+2（20.3）。", "Die roll 1: result −2, 2: −1, 3–4: as is, 5: +1, 6: +2 (20.3).")}</p>`;
+  }
+  $("cType").addEventListener("change", setupCalc);
+  ["cPlane", "cAttack"].forEach((id) => $(id).addEventListener("change", fillBht));
+  ["cBht", "cF"].forEach((id) => $(id).addEventListener("input", calc));
+  $("mods").addEventListener("change", calc);
+
+  // ---- ダイスの見込み ----
+  const pct = (n) => `${Math.round((Math.max(0, Math.min(6, n)) / 6) * 100)}%`;
+  function dice() {
+    const s = 4 - ($("sNight").checked ? 1 : 0) - ($("sCloud").checked ? 1 : 0);
+    $("sOut").innerHTML = T(`成功 ${pct(s)}（目 ${s >= 1 ? `1〜${s}` : "なし"}）`, `Success ${pct(s)} (roll ${s >= 1 ? `1–${s}` : "none"})`);
+    const sh = 5 - ($("shCloud").checked ? 1 : 0);
+    $("shOut").innerHTML = T(`成功 ${pct(sh)}（昼だけ。夜は触接できない）`, `Success ${pct(sh)} (day only; no shadowing at night)`);
+    const a = +$("iA").value, b = +$("iB").value;
+    let need = a <= 5 ? (b <= 5 ? 5 : 4) : b <= 5 ? 4 : 3;
+    if ($("iLast").checked) need -= 1;
+    $("iOut").innerHTML = T(`${need}〜6 で成功：${pct(7 - need)}`, `Success on ${need}–6: ${pct(7 - need)}`);
+    let elim = $("nWhere").value === "ship" ? 4 : 3;
+    if ($("nStorm").checked) elim += 1;
+    if ($("nArmed").checked) elim += 1;
+    $("nOut").innerHTML = T(`1ファクターごとに、失われる見込み ${pct(elim)}、無事 ${pct(6 - elim)}`, `Per factor: lost ${pct(elim)}, safe ${pct(6 - elim)}`);
+  }
+  document.querySelectorAll("#sNight,#sCloud,#shCloud,#iA,#iB,#iLast,#nWhere,#nStorm,#nArmed").forEach((e) => e.addEventListener("input", dice));
+
+  // 最初の言語：?lang=en、前に選んだもの、なければブラウザが日本語なら日本語、ほかは英語
+  let saved = null;
+  try { saved = localStorage.getItem("flattopLang"); } catch (e) {}
+  const q = /[?&]lang=(en|ja)/.exec(location.search);
+  LANG = q ? q[1] : saved || (/^ja/i.test(navigator.language || "") ? "ja" : "en");
+  applyLang();
+})();
+
+</script>
+</body>
+</html>
