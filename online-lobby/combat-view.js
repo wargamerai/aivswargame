@@ -243,14 +243,17 @@
     function paint() {
       if (isActive(currentRoom())) return;
       if (!frame?.visible) {
+        // 相手の戦闘が終わっても、最後の画面は残して、見る人が「閉じる」を押すまで消さない（2026-12-17：すぐ消えて読めない）
+        // keep the last battle screen until the viewer closes it
         if (mirrorOn) {
-          modal.classList.remove('show');
           flash.classList.remove('show');
+          showHoldClose();
         }
         mirrorOn = false;
         renderChoices();
         return;
       }
+      hideHoldClose();
       const opening = !modal.classList.contains('show');
       mirrorOn = true;
       modal.classList.add('show');
@@ -280,6 +283,21 @@
       renderChoices(rowsChanged);
       if (rowsChanged || opening) planEditor.repaintRows();
     }
+    let holdBtn = null;
+    function showHoldClose() {
+      if (!modal.classList.contains('show')) return;
+      if (!holdBtn) {
+        holdBtn = document.createElement('button');
+        holdBtn.type = 'button';
+        holdBtn.className = 'was-hold-close';
+        holdBtn.style.cssText = 'display:block;margin:10px auto;padding:6px 18px;font:inherit;font-weight:bold;background:#e8a317;color:#102b42;border:none;border-radius:4px;cursor:pointer;';
+        holdBtn.addEventListener('click', () => { hideHoldClose(); modal.classList.remove('show'); modal.removeAttribute('data-shared-view'); });
+      }
+      holdBtn.textContent = translate('戦闘は終わりました。閉じる', 'The battle is over. Close');
+      const box = modal.querySelector('.modal-box, .combat-box') || modal.firstElementChild || modal;
+      box.appendChild(holdBtn);
+    }
+    function hideHoldClose() { if (holdBtn && holdBtn.parentNode) holdBtn.remove(); }
     async function poll() {
       if (reading || isActive(currentRoom()) || !currentRoom() || currentRoom().status === 'waiting') return;
       if (!inBattle(currentRoom()) && !mirrorOn) return;
