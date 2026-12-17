@@ -552,7 +552,7 @@
         .was-chat-float {position:fixed; left:12px; bottom:12px; z-index:900; width:320px; min-width:220px; min-height:180px; max-width:90vw; max-height:85vh;
           resize:both; overflow:auto; padding:8px 10px; background:#102b42; color:#fff; border:1px solid #5b819b; border-radius:8px; box-shadow:0 4px 16px #0008;}
         .was-chat-float #was-room-chat {display:flex; flex-direction:column; height:100%;}
-        .was-chat-float #was-room-chat-title {cursor:move; user-select:none; margin:0 0 6px; font-size:15px;}
+        .was-chat-float {cursor:move;} .was-chat-float input, .was-chat-float button, .was-chat-float .was-room-chat-messages {cursor:auto;} .was-chat-float #was-room-chat-title {cursor:move; user-select:none; margin:0 0 6px; font-size:15px;}
         .was-chat-float #was-room-chat .was-room-chat-messages {flex:1; height:auto; min-height:6rem;}
       `;
       document.head.appendChild(css2);
@@ -577,10 +577,13 @@
       setInterval(placeRight, 1500);
       // 右下の角で大きさを変えたら、それからは自動で合わせない / after a manual resize, stop auto-fitting
       chatBox.addEventListener('pointerdown', ev => { const r = chatBox.getBoundingClientRect(); if (ev.clientX > r.right - 22 && ev.clientY > r.bottom - 22) chatBox.dataset.moved = '1'; });
-      const head = chatBox.querySelector('#was-room-chat-title');
-      if (head) head.addEventListener('pointerdown', ev => {
-        const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+      // 枠のどこをつかんでも動かせる（入力欄・ボタン・発言の欄・右下の角はのぞく）（相手の声 2026-12-17）/ drag from anywhere on the box
+      chatBox.addEventListener('pointerdown', ev => {
+        const r = chatBox.getBoundingClientRect();
+        if (ev.clientX > r.right - 22 && ev.clientY > r.bottom - 22) return; // 大きさを変える角 / resize corner
+        if (ev.target.closest('input, button, textarea, a, select, .was-room-chat-messages')) return;
         chatBox.dataset.moved = '1';
+        const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
         const mv = e => { chatBox.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - dx)) + 'px'; chatBox.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - dy)) + 'px'; chatBox.style.bottom = 'auto'; };
         const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
         addEventListener('pointermove', mv); addEventListener('pointerup', up); ev.preventDefault();
