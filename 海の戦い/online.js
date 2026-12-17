@@ -563,10 +563,15 @@
       // 最初は地図の右の空き（右の欄のすぐ左）に置く（相手の声 2026-12-17）/ start in the free space right of the map
       const placeRight = () => {
         const rp = document.getElementById('rightPane'); if (!rp || chatBox.dataset.moved) return;
-        const r = rp.getBoundingClientRect(), w = chatBox.offsetWidth || 320;
-        if (r.left > w + 20) { chatBox.style.left = Math.round(r.left - w - 8) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
+        const r = rp.getBoundingClientRect(), img = document.getElementById('mapImg');
+        // 地図の右端と右の欄の間の空きに合わせて幅を決める（地図の倍率が変わっても合わせ直す）/ fit the gap between the map and the right pane
+        const mr = img ? img.getBoundingClientRect().right : 0, gap = Math.floor(r.left - Math.max(mr, 0) - 16);
+        if (gap >= 220) { const w = Math.min(380, gap); chatBox.style.width = w + 'px'; chatBox.style.left = Math.round(r.left - w - 8) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
+        else if (r.left > 340) { chatBox.style.width = '320px'; chatBox.style.left = Math.round(r.left - 328) + 'px'; chatBox.style.top = 'auto'; chatBox.style.bottom = '12px'; }
       };
       placeRight(); addEventListener('resize', placeRight);
+      { const img = document.getElementById('mapImg'); if (img && 'ResizeObserver' in window) new ResizeObserver(placeRight).observe(img); }
+      setInterval(placeRight, 1500);
       const head = chatBox.querySelector('#was-room-chat-title');
       if (head) head.addEventListener('pointerdown', ev => {
         const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
