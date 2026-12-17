@@ -560,9 +560,17 @@
       const sync = () => { chatBox.style.display = chatBox.querySelector('#was-room-chat') ? '' : 'none'; };
       new MutationObserver(sync).observe(chatBox, { childList: true });
       sync();
+      // 最初は地図の右の空き（右の欄のすぐ左）に置く（相手の声 2026-12-17）/ start in the free space right of the map
+      const placeRight = () => {
+        const rp = document.getElementById('rightPane'); if (!rp || chatBox.dataset.moved) return;
+        const r = rp.getBoundingClientRect(), w = chatBox.offsetWidth || 320;
+        if (r.left > w + 20) { chatBox.style.left = Math.round(r.left - w - 8) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
+      };
+      placeRight(); addEventListener('resize', placeRight);
       const head = chatBox.querySelector('#was-room-chat-title');
       if (head) head.addEventListener('pointerdown', ev => {
         const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+        chatBox.dataset.moved = '1';
         const mv = e => { chatBox.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - dx)) + 'px'; chatBox.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - dy)) + 'px'; chatBox.style.bottom = 'auto'; };
         const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
         addEventListener('pointermove', mv); addEventListener('pointerup', up); ev.preventDefault();
