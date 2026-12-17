@@ -587,13 +587,13 @@
         // 地図の欄のスクロールバーにかからないよう、右端はスクロールバーの左まで（相手の声 2026-12-17）/ stay left of the map area's scrollbar
         const ma = document.getElementById('mapArea'), mar = ma ? ma.getBoundingClientRect() : null;
         const edge = Math.min(r.left, mar ? mar.left + ma.clientLeft + ma.clientWidth : r.left) - 8;
-        const mr = img ? img.getBoundingClientRect().right : 0, gap = Math.floor(edge - Math.max(mr, 0) - 8);
+        const mr = img && mar ? Math.min(mar.left + ma.clientLeft + img.offsetWidth, mar.right) : (img ? img.getBoundingClientRect().right : 0), gap = Math.floor(edge - Math.max(mr, 0) - 8);
         if (gap >= 220) { const w = Math.min(380, gap); chatBox.style.width = w + 'px'; chatBox.style.left = Math.round(edge - w) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
         else if (edge > 332) { chatBox.style.width = '320px'; chatBox.style.left = Math.round(edge - 320) + 'px'; chatBox.style.top = 'auto'; chatBox.style.bottom = '12px'; }
       };
       placeRight(); addEventListener('resize', placeRight);
       { const img = document.getElementById('mapImg'); if (img && 'ResizeObserver' in window) new ResizeObserver(placeRight).observe(img); }
-      setInterval(placeRight, 1500);
+      // スクロールでは動かさない。合わせ直すのは、窓の大きさか地図の倍率が変わったときだけ（相手の声 2026-12-17）/ no re-fit on scroll
       // 右下の角で大きさを変えたら、それからは自動で合わせない / after a manual resize, stop auto-fitting
       chatBox.addEventListener('pointerdown', ev => { const r = chatBox.getBoundingClientRect(); if (ev.clientX > r.right - 22 && ev.clientY > r.bottom - 22) chatBox.dataset.moved = '1'; });
       // 枠のどこをつかんでも動かせる（入力欄・ボタン・発言の欄・右下の角はのぞく）（相手の声 2026-12-17）/ drag from anywhere on the box
