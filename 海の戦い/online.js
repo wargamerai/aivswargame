@@ -545,13 +545,32 @@
     // チャットは右下の道具の中でなく、独立した窓にする（ユーザーの指示 2026-12-17）。「チャットを別窓で開く」も使える
     const chatBox = make('div', 'was-chat-float');
     document.body.appendChild(chatBox);
-    chat = window.WAS_ROOM_CHAT.create({ container: chatBox, request, translate: tr, seatName });
+    // 折りたたみ：たたむと小さな帯だけ。たたんでいる間に来た発言の数を出す（ユーザーの指示 2026-12-17）/ collapsible, with an unread count
+    let chatUnread = 0;
+    const foldBtn = make('button', 'was-chat-fold');
+    foldBtn.type = 'button';
+    const foldLabel = () => { const c = chatBox.classList.contains('folded'); foldBtn.textContent = c ? tr(`チャット ▲${chatUnread ? `（新しい発言 ${chatUnread}）` : ''}`, `Chat ▲${chatUnread ? ` (${chatUnread} new)` : ''}`) : tr('たたむ ▼', 'Collapse ▼'); foldBtn.classList.toggle('unread', c && chatUnread > 0); };
+    foldBtn.addEventListener('click', () => {
+      const c = !chatBox.classList.contains('folded');
+      chatBox.classList.toggle('folded', c);
+      if (c) { chatBox.dataset.h = chatBox.style.height || ''; chatBox.style.height = 'auto'; } else { chatBox.style.height = chatBox.dataset.h || ''; chatUnread = 0; }
+      foldLabel();
+    });
+    chatBox.appendChild(foldBtn);
+    foldLabel();
+    chat = window.WAS_ROOM_CHAT.create({ container: chatBox, request, translate: tr, seatName,
+      onIncoming: messages => { if (chatBox.classList.contains('folded') && messages.some(m => m.seat !== room?.seat)) { chatUnread += messages.filter(m => m.seat !== room?.seat).length; foldLabel(); } } });
     {
       const css2 = document.createElement('style');
       css2.textContent = `
         .was-chat-float {position:fixed; left:12px; bottom:12px; z-index:900; width:320px; min-width:220px; min-height:180px; max-width:90vw; max-height:85vh;
           resize:both; overflow:auto; padding:8px 10px; background:#102b42; color:#fff; border:1px solid #5b819b; border-radius:8px; box-shadow:0 4px 16px #0008;}
         .was-chat-float #was-room-chat {display:flex; flex-direction:column; height:100%;}
+        .was-chat-fold {display:block; margin:0 0 4px auto; padding:2px 8px; font:inherit; font-size:12px; cursor:pointer;}
+        .was-chat-fold.unread {background:#ffd394; color:#102b42; font-weight:bold;}
+        .was-chat-float.folded {min-height:0; min-width:0; width:auto !important; resize:none; overflow:hidden; padding:4px;}
+        .was-chat-float.folded #was-room-chat {display:none;}
+        .was-chat-float.folded .was-chat-fold {margin:0;}
         .was-chat-float {cursor:move;} .was-chat-float input, .was-chat-float button, .was-chat-float .was-room-chat-messages {cursor:auto;} .was-chat-float #was-room-chat-title {cursor:move; user-select:none; margin:0 0 6px; font-size:15px;}
         .was-chat-float #was-room-chat .was-room-chat-messages {flex:1; height:auto; min-height:6rem;}
       `;
@@ -562,7 +581,7 @@
       sync();
       // 最初は地図の右の空き（右の欄のすぐ左）に置く（相手の声 2026-12-17）/ start in the free space right of the map
       const placeRight = () => {
-        const rp = document.getElementById('rightPane'); if (!rp || chatBox.dataset.moved) return;
+        const rp = document.getElementById('rightPane'); if (!rp || chatBox.dataset.moved || chatBox.classList.contains('folded')) return;
         const r = rp.getBoundingClientRect(), img = document.getElementById('mapImg');
         // 地図の右端と右の欄の間の空きに合わせて幅を決める（地図の倍率が変わっても合わせ直す）/ fit the gap between the map and the right pane
         // 地図の欄のスクロールバーにかからないよう、右端はスクロールバーの左まで（相手の声 2026-12-17）/ stay left of the map area's scrollbar
