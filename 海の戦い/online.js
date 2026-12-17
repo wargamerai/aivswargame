@@ -558,8 +558,29 @@
     });
     chatBox.appendChild(foldBtn);
     foldLabel();
+    // 相手の発言が来たら音を鳴らす（Up Front と同じ音。ユーザーの指示 2026-12-17）/ chime on an incoming message
+    let chimeCtx = null;
+    const chime = () => {
+      try {
+        chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const ctx = chimeCtx; if (ctx.state === 'suspended') void ctx.resume();
+        [880, 1320].forEach((freq, i) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime + i * 0.12;
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+          osc.connect(gain).connect(ctx.destination); osc.start(t); osc.stop(t + 0.3);
+        });
+      } catch (e) { /* 音が出せないときは鳴らさない */ }
+    };
+    // ブラウザは、一度画面に触れるまで音を出させないので、最初の操作で音の準備をする / unlock audio on the first gesture
+    addEventListener('pointerdown', () => { try { chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)(); if (chimeCtx.state === 'suspended') void chimeCtx.resume(); } catch (e) {} }, { once: true, capture: true });
     chat = window.WAS_ROOM_CHAT.create({ container: chatBox, request, translate: tr, seatName,
-      onIncoming: messages => { if (chatBox.classList.contains('folded') && messages.some(m => m.seat !== room?.seat)) { chatUnread += messages.filter(m => m.seat !== room?.seat).length; foldLabel(); } } });
+      onIncoming: messages => {
+        const theirs = messages.filter(m => m.seat !== room?.seat);
+        if (!theirs.length) return;
+        chime();
+        if (chatBox.classList.contains('folded')) { chatUnread += theirs.length; foldLabel(); }
+      } });
     {
       const css2 = document.createElement('style');
       css2.textContent = `
