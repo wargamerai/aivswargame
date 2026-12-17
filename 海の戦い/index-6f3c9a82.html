@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <title>海の戦い - War at Sea</title>
 <script src="lang_i18n.js"></script>
-<script src="lang.js?v=2026.12.15"></script>
+<script src="lang.js?v=end8-20261217"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="report.js?v=jp-jpeg"></script>
 <script>
@@ -868,13 +868,16 @@ async function advancePhase(){
   if(phaseIdx >= 9 || document.getElementById('britishReturnDialog').open) return;
   // 枢軸の移動のフェイズで1隻も動かしていなければ、確かめてから進む（移動を忘れたまま進まないように）
   // 8ターン目に港に残っている枢軸の艦があれば、確かめてから進む（スティーブさんの提案 2026-11-08）
-  if(phaseIdx === 3 && humanSide === 'axis' && !simMode && currentTurn >= 8){
-    const inPort = SHIPS.filter(s => s.side === 'axis' && !s.sunk && !s.removed && s.type !== 'UBOAT' && PORTS[s.location]);
-    if(inPort.length && !confirm(wasL('最後のターン（8ターン）です。港に残っている枢軸の艦があります:') + '\n' + inPort.map(s => s.name).join(', ') + '\n' + wasL('全部の艦を海に出さなくてよいですか？'))) return;
-  }
-  if(phaseIdx === 3 && humanSide === 'axis' && !simMode){
-    const moved = SHIPS.some(s => s.side === 'axis' && (s.movedThisTurn || (onlineGame() && s.twoAreaPending)));
-    if(!moved && !confirm('まだ枢軸の艦を1隻も動かしていません。このまま次のフェイズへ進みますか？')) return;
+  // 動かしていない艦があれば知らせて、フェイズは進めない（ユーザーの指示 2026-12-17）
+  //   同じ艦のまま、もう一度押した時だけ進む（港に残すのを決めている時のため）
+  if((phaseIdx === 2 || phaseIdx === 3) && humanSide === (phaseIdx === 2 ? 'allies' : 'axis') && !simMode){
+    const left = unmovedShips(humanSide);
+    const key = currentTurn + ':' + phaseIdx + ':' + left.map(s => s.id).join(',');
+    if(left.length && window.__unmovedWarned !== key){
+      window.__unmovedWarned = key;
+      alert(wasL('まだ動かしていない艦があります。フェイズは進めません:') + '\n' + left.map(s => s.name + ' (' + locLabel(s.location) + ')').join('\n') + '\n\n' + wasL('動かさないと決めている時は、もう一度「次フェイズ▶」を押してください。'));
+      return;
+    }
   }
   resolveTwoAreaMoves(); // 6.3 / 6.4 2海域移動のダイスは、全艦の移動先を決めたあとにまとめて振る
   lockOptionRules();
@@ -1290,6 +1293,20 @@ function renderLocShipList(){
 
 // 2.4 フランスの港が閉じているか（6ターンの後）。閉じた後、フランスにいる艦は出撃できない
 function isFranceClosed(){ return currentTurn > 6; }
+// 移動のフェイズで、まだ動かしていない（動かせる）艦
+function unmovedShips(side){
+  return SHIPS.filter(s => {
+    if(s.side !== side || s.sunk || s.removed || s.landed || s.failedMove || s.returnPending) return false;
+    if(s.movedThisTurn || s.twoAreaPending) return false;
+    if(!s.location || !(PORTS[s.location] || SEAS[s.location]) || s.location === 'Russia' && s.type === 'CONVOY') return false;
+    if(SEAS[s.location] && s.type !== 'CONVOY') return false;
+    try {
+      const d = getShipDests(s, s.location);
+      return !!(d && ((d.seas && d.seas.length) || (d.seas2 && d.seas2.length)));
+    } catch(e){ return false; }
+  });
+}
+
 function canSelectForMove(ship){
   return !!ship && !ship.sunk && !ship.removed && !ship.failedMove && !ship.returnPending &&
     (!onlineGame() || onlineResolving || onlineMayAct()) &&
@@ -7000,6 +7017,7 @@ async function runAICombat(){
 function endTurn(){
   lockOptionRules();
   const log = [];
+  if(hasEnded){ if(typeof showReportSave === 'function') showReportSave(); return; }
   const wasAtLastTurn = currentTurn >= 8; // ターン8終了時のみ true（ゲーム終了表示用）
   // 海域支配は phase 7 で設定済み（前ターン維持ルール含む）、ここでは触らない
   // POC加算（5.8）: 海域支配POCはphase 9で加算済み、ここでは中立残留・船団上陸のみ
@@ -7030,6 +7048,19 @@ function endTurn(){
   pocTurnDelta = 0;
   log.push(`このターンの連合獲得POC: ${lastTurnPocGain>=0?'+':''}${lastTurnPocGain}`);
 
+  // ターン8の終わりでゲームを終える（9ターン目には入らない。ユーザーの指示 2026-12-17）
+  if(wasAtLastTurn){
+    log.push('ゲーム終了');
+    hasEnded = true;
+    placeControlMarkers();
+    renderPhaseBar();
+    placeAllShips();
+    renderPortButtons(); renderLocShipList(); renderDestButtons();
+    renderStatus(); renderSeaResetButtons(); updatePOC();
+    document.getElementById('moveStatus').innerHTML = log.join('<br>');
+    if(typeof showReportSave === 'function'){ window.__reportShown = true; setTimeout(() => showReportSave(), 200); }
+    return;
+  }
   // 3) フラグ解除と船団のターン経過カウント（帰還は phase 8 で完結）
   SHIPS.forEach(s => {
     s.failedMove = false;
@@ -7669,7 +7700,7 @@ function executeMoveCommand(){
 }
 
 function endTurnCommand(){
-  if(resignedGuard() || phaseIdx < 9) return;
+  if(resignedGuard() || phaseIdx < 9 || hasEnded) return;
   if(!onlineGame()) return endTurn();
   return publishOnlineAction(async () => {
     const finished = currentTurn >= 8;
@@ -7713,6 +7744,8 @@ function renderOnlineControls(active){
     const winner = resigned ? (resigned === 'axis' ? '連合の勝ち' : '枢軸の勝ち')
       : (poc > 0 ? '連合の勝ち' : poc < 0 ? '枢軸の勝ち' : '引き分け');
     outcome.textContent = `${wasL(winner)}（POC ${poc >= 0 ? '+' : ''}${poc}）`;
+    // 相手の画面にも、ゲーム終了とレポートの保存の画面を出す
+    if(!window.__reportShown && typeof showReportSave === 'function'){ window.__reportShown = true; setTimeout(() => showReportSave(), 200); }
   }
 }
 

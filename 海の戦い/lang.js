@@ -409,6 +409,8 @@ const LANG_TERMS = {
   '選択艦': 'Selected',
   '閉じる': 'Close',
   "最後のターン（8ターン）のため、修理はありません": "No repairs: this is the last turn (turn 8)",
+  "まだ動かしていない艦があります。フェイズは進めません:": "Some ships have not moved yet. The phase will not advance:",
+  "動かさないと決めている時は、もう一度「次フェイズ▶」を押してください。": "If you mean to leave them, press \"Next Phase ▶\" again.",
   "最後のターン（8ターン）です。港に残っている枢軸の艦があります:": "This is the last turn (turn 8). Some Axis ships are still in port:",
   "全部の艦を海に出さなくてよいですか？": "Are you sure you do not want to move all ships out to sea?",
   "ゲームに出す艦にチェックを入れてください。外した艦は、ゲームに出ません（ハンデ用）。Uボートは外せません。": "Check the ships that take part. Unchecked ships will not appear in the game (a handicap). U-boats cannot be removed.",
