@@ -42,7 +42,7 @@ const SEA_POSITIONS = {
     allies: { x: 9.10,  y: 22.16 }, // nao-e
     axis:   { x: 15.91, y: 21.97 }, // nao-g
     uboat:  { x: 16.12, y: 26.92 }, // nao-u
-    convoy: { x: 8.84,  y: 26.99 }  // nao-c
+    convoy: { x: 14.0,  y: 15.5 }   // nao-c（地図の文字にかからないよう上の空いた海へ。相手の声 2026-12-17）
   },
   Barents: {
     allies: { x: 47.01, y: 26.52 }, // b-e
