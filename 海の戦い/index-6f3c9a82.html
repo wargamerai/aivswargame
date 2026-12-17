@@ -6866,7 +6866,8 @@ async function runNextCombat(){
   let area = areas[0];
   // 次の海域は枢軸（人間）が選ぶ
   if(areas.length > 1 && (onlineGame() || humanSide === 'axis')){
-    await openCombatModal(null, [], onlineGame() ? { overviewAreas: areas } : undefined);
+    // 海域を選ぶときは艦を並べない。海域の名前のボタンだけ（ユーザーの指示 2026-12-17：艦が出ると混乱する）
+    await openCombatModal(null, []);
     document.getElementById('combatTitle').textContent = '戦闘する海域の選択';
     area = await chooseInPhaseLabel('次に戦闘する海域を選んでください（戦闘は1つの海域ずつ、Uボート戦闘→航空攻撃→水上戦闘）',
       areas.map(a => ({ label: combatAreaLabel(a), value: a, bg: SEA_COLOR[a] || '#444' })), 'axis');
