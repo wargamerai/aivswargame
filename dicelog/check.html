@@ -108,6 +108,9 @@ async function show(game) {
   catch (e) { sum.textContent = T.loadErr + e.message; return; }
   const rows = Object.entries(data || {}).map(([key, v]) => ({ key, ...v })).sort((a, b) => a.at - b.at);
   if (!rows.length) { sum.textContent = T.none; return; }
+  // 記録を表示した回数を日ごとに1つ数える（ユーザーの指示 2026-12-17。見るのは持ち主だけ）
+  try { const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    fetch(`${DB}/diceV1/stats/views/${day}.json`, { method: "PUT", body: JSON.stringify({ ".sv": { increment: 1 } }) }).catch(() => {}); } catch (e) {}
   const seen = {}; for (const r of rows) seen[r.n] = (seen[r.n] || 0) + 1;
   const dups = Object.keys(seen).filter((n) => seen[n] > 1).map(Number);
   const maxN = Math.max(...rows.map((r) => r.n));
