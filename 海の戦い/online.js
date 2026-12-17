@@ -565,9 +565,12 @@
         const rp = document.getElementById('rightPane'); if (!rp || chatBox.dataset.moved) return;
         const r = rp.getBoundingClientRect(), img = document.getElementById('mapImg');
         // 地図の右端と右の欄の間の空きに合わせて幅を決める（地図の倍率が変わっても合わせ直す）/ fit the gap between the map and the right pane
-        const mr = img ? img.getBoundingClientRect().right : 0, gap = Math.floor(r.left - Math.max(mr, 0) - 16);
-        if (gap >= 220) { const w = Math.min(380, gap); chatBox.style.width = w + 'px'; chatBox.style.left = Math.round(r.left - w - 8) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
-        else if (r.left > 340) { chatBox.style.width = '320px'; chatBox.style.left = Math.round(r.left - 328) + 'px'; chatBox.style.top = 'auto'; chatBox.style.bottom = '12px'; }
+        // 地図の欄のスクロールバーにかからないよう、右端はスクロールバーの左まで（相手の声 2026-12-17）/ stay left of the map area's scrollbar
+        const ma = document.getElementById('mapArea'), mar = ma ? ma.getBoundingClientRect() : null;
+        const edge = Math.min(r.left, mar ? mar.left + ma.clientLeft + ma.clientWidth : r.left) - 8;
+        const mr = img ? img.getBoundingClientRect().right : 0, gap = Math.floor(edge - Math.max(mr, 0) - 8);
+        if (gap >= 220) { const w = Math.min(380, gap); chatBox.style.width = w + 'px'; chatBox.style.left = Math.round(edge - w) + 'px'; chatBox.style.top = '60px'; chatBox.style.bottom = 'auto'; }
+        else if (edge > 332) { chatBox.style.width = '320px'; chatBox.style.left = Math.round(edge - 320) + 'px'; chatBox.style.top = 'auto'; chatBox.style.bottom = '12px'; }
       };
       placeRight(); addEventListener('resize', placeRight);
       { const img = document.getElementById('mapImg'); if (img && 'ResizeObserver' in window) new ResizeObserver(placeRight).observe(img); }
