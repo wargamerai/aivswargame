@@ -572,6 +572,8 @@
       placeRight(); addEventListener('resize', placeRight);
       { const img = document.getElementById('mapImg'); if (img && 'ResizeObserver' in window) new ResizeObserver(placeRight).observe(img); }
       setInterval(placeRight, 1500);
+      // 右下の角で大きさを変えたら、それからは自動で合わせない / after a manual resize, stop auto-fitting
+      chatBox.addEventListener('pointerdown', ev => { const r = chatBox.getBoundingClientRect(); if (ev.clientX > r.right - 22 && ev.clientY > r.bottom - 22) chatBox.dataset.moved = '1'; });
       const head = chatBox.querySelector('#was-room-chat-title');
       if (head) head.addEventListener('pointerdown', ev => {
         const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
