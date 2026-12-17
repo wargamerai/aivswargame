@@ -542,7 +542,28 @@
       request, currentRoom: () => room, translate: tr, seatName,
       reportError: error => { errorText = error.message; updateStatus(); console.error(error); },
     });
-    chat = window.WAS_ROOM_CHAT.create({ container: tools, request, translate: tr, seatName });
+    // チャットは右下の道具の中でなく、独立した窓にする（ユーザーの指示 2026-12-17）。「チャットを別窓で開く」も使える
+    const chatBox = make('div', 'was-chat-float');
+    document.body.appendChild(chatBox);
+    chat = window.WAS_ROOM_CHAT.create({ container: chatBox, request, translate: tr, seatName });
+    {
+      const css2 = document.createElement('style');
+      css2.textContent = `
+        .was-chat-float {position:fixed; left:12px; bottom:12px; z-index:900; width:320px; min-width:220px; min-height:180px; max-width:90vw; max-height:85vh;
+          resize:both; overflow:auto; padding:8px 10px; background:#102b42; color:#fff; border:1px solid #5b819b; border-radius:8px; box-shadow:0 4px 16px #0008;}
+        .was-chat-float #was-room-chat {display:flex; flex-direction:column; height:100%;}
+        .was-chat-float #was-room-chat-title {cursor:move; user-select:none; margin:0 0 6px; font-size:15px;}
+        .was-chat-float #was-room-chat .was-room-chat-messages {flex:1; height:auto; min-height:6rem;}
+      `;
+      document.head.appendChild(css2);
+      const head = chatBox.querySelector('#was-room-chat-title');
+      if (head) head.addEventListener('pointerdown', ev => {
+        const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+        const mv = e => { chatBox.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - dx)) + 'px'; chatBox.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - dy)) + 'px'; chatBox.style.bottom = 'auto'; };
+        const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); };
+        addEventListener('pointermove', mv); addEventListener('pointerup', up); ev.preventDefault();
+      });
+    }
     clearAfterReconnect = Boolean(credentials);
     gameContext();
     updateStatus();
