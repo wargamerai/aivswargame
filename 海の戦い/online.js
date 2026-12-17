@@ -556,6 +556,10 @@
         .was-chat-float #was-room-chat .was-room-chat-messages {flex:1; height:auto; min-height:6rem;}
       `;
       document.head.appendChild(css2);
+      // チャットを別窓に出したら、空になった枠は隠す。戻したらまた出す / hide the empty box while the chat is popped out
+      const sync = () => { chatBox.style.display = chatBox.querySelector('#was-room-chat') ? '' : 'none'; };
+      new MutationObserver(sync).observe(chatBox, { childList: true });
+      sync();
       const head = chatBox.querySelector('#was-room-chat-title');
       if (head) head.addEventListener('pointerdown', ev => {
         const r = chatBox.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
