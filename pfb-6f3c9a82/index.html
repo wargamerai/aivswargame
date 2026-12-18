@@ -1065,9 +1065,10 @@ function requireStartingRoster(team,{selected,lineup,starter,positions}) {
 // GAME CLASS
 // ============================================================
 class Game {
-    constructor(playerTeam, allPlayers, fixedOpp, selectedRosters, dome = false) {
+    constructor(playerTeam, allPlayers, fixedOpp, selectedRosters, dome = false, noDH = false) {
         this.playerTeam = playerTeam;
         this.dome = dome;
+        this.noDH = Boolean(noDH);
         this.adjustedBalance = true;
         const playerRows = allPlayers.filter(r=>r['チーム']===playerTeam);
         if (fixedOpp) {
@@ -1092,6 +1093,17 @@ class Game {
         this.lineups  = [l0, l1];
         this.benches  = [b0, b1];
         this.positions=this.lineups.map((lineup,side)=>rosters[side].positions || assignFieldPositions(lineup));
+        // DHなし（セ・リーグの球場）: 指名打者はベンチへ、先発投手が9番を打つ
+        const benchedDH=[null,null];
+        if (this.noDH) this.lineups.forEach((lineup,side)=>{
+            const starter=[p0,p1][side][0]?.row;
+            const fielders=new Set(Object.values(this.positions[side]));
+            const dh=lineup.findIndex(row=>!fielders.has(row));
+            if (!starter || dh<0) return;
+            benchedDH[side]=lineup.splice(dh,1)[0];
+            this.benches[side].unshift(benchedDH[side]);
+            lineup.push(starter);
+        });
         this.fieldingReview=[[],[]];
         this.curPit   = [p0[0]||null, p1[0]||null];
         for (const pitcher of this.curPit) if (pitcher) pitcher.enter(1, true);
@@ -1115,7 +1127,27 @@ class Game {
         this.appearances=new Set(this.lineups.flat().map(row=>String(row.Index)));
         this.responsible=Object.create(null);
         this.leadingPitchers=null;
+        if (this.noDH) this.logAdd(`DHなし（セ・リーグの球場）　投手が打席に立ちます${benchedDH.some(Boolean)?`（${benchedDH.filter(Boolean).map(playerName).join('・')}はベンチ）`:''}`,'l-info');
         this.preparePlate();
+    }
+    // DHなしで、投手の打順に代打・代走が入った（次の守りで投手を代える）
+    pitcherOutOfOrder(side = this.defSide) {
+        const p = this.curPit[side];
+        return Boolean(this.noDH && p && !this.lineups[side].includes(p.row));
+    }
+    // DHなし: 新しい投手を前の投手の打順に入れる（代打・代走が入っていればその打順）
+    putPitcherInOrder(side, departing, pitcher) {
+        const lineup = this.lineups[side];
+        let index = lineup.indexOf(departing.row);
+        if (index < 0) {
+            const fielders = new Set(Object.values(this.positions[side]));
+            index = lineup.findIndex(row => !fielders.has(row));
+        }
+        if (index < 0) return;
+        const out = lineup[index];
+        if (out !== departing.row) this.removed.add(out);
+        lineup[index] = pitcher.row;
+        this.appearances.add(String(pitcher.row.Index));
     }
     get batSide()  { return this.half; }
     get defSide()  { return 1-this.half; }
@@ -1206,6 +1238,7 @@ class Game {
     }
     replacePitcher(pitcher) {
         const departing=this.pitcher;
+        if (this.noDH && departing) this.putPitcherInOrder(this.defSide, departing, pitcher);
         this.curPit[this.defSide] = pitcher;
         pitcher.enter(this.inning);
         this.pitchingOrder[this.defSide].push({id:String(pitcher.row.Index),inning:this.inning,outs:this.outs,
@@ -1214,7 +1247,7 @@ class Game {
     }
     canReplacePitcher() {
         const p = this.pitcher;
-        if (p.unavailable || (p.shock === 2 && this.outs === 0 && p.lastInning !== this.inning)) return true;
+        if (p.unavailable || this.pitcherOutOfOrder() || (p.shock === 2 && this.outs === 0 && p.lastInning !== this.inning)) return true;
         if (!p.facedBatters && p.appearanceInning === this.inning) return false;
         if (!p.isStarter || this.inning > 5) return true;
         const own = this.scores[this.defSide];
@@ -1244,6 +1277,15 @@ class Game {
         if (this.bases.every(Boolean)) score += (current ? p.C : p.cardC + (p.form?.adjust || 0)) * 0.5;
         return score;
     }
+    // 序盤（4回まで）に先発が大きく負けた: 5点差以上はすぐ、4点差はその回は投げて次の回の頭
+    earlyKnockout() {
+        const p = this.pitcher;
+        if (!p || !p.isStarter || !p.facedBatters) return false;
+        const behind = this.scores[this.batSide] - this.scores[this.defSide];
+        const inningStart = this.outs === 0 && this.bases.every(b => !b);
+        if (behind >= 5 && this.inning <= 4) return true;
+        return behind >= 4 && inningStart && this.inning <= 5;
+    }
     // 交代する投手を返す（交代しないなら null）
     cpuReliever() {
         const p = this.pitcher;
@@ -1267,7 +1309,9 @@ class Game {
         if (closerSpot && closerReady && p !== closer && (inningStart || p.fatigued || p.shock === 2)) return closer;
 
         // 2. 投げられない・スタミナを超えた
-        const forced = p.shock === 2 || p.fatigued;
+        const forced = p.shock === 2 || p.fatigued || this.pitcherOutOfOrder();
+        // 序盤に大量失点した先発: 4回までに5点差以上負けたらすぐ、4点差なら次の回の頭で代える
+        if (!forced && p.isStarter && this.earlyKnockout()) return weakest() || (pool[0] ?? null);
         // 先発は5回までは代えない
         if (!forced && p.isStarter && this.inning <= 5) return null;
         if (!forced && this.inning < 5) return null;
@@ -1352,9 +1396,14 @@ class Game {
     catcherT() { return fieldCard(this.defPositions.C,'C').throwing; }
     autoPitChange(beforePlate = false) {
         const p = this.pitcher;
-        if (!p || !(p.unavailable || p.shock === 2 && p.lastInning !== this.inning)) return;
+        const pinched = this.pitcherOutOfOrder();
+        if (!p || !(p.unavailable || pinched || p.shock === 2 && p.lastInning !== this.inning)) return;
         const available = this.pitchers[this.defSide].filter(pitcher => !pitcher.isUsed);
         const enter = next => this.replacePitcher(next);
+        if (pinched && available.length && (this.isAuto || this.versusAI && this.defSide !== this.humanSide)) {
+            enter(this.cpuReliever() || available[0]);
+            return;
+        }
         if (available.length) {
             if (this.isAuto || this.manualForcedSubs===false) {
                 enter(available[0]);
@@ -2959,7 +3008,7 @@ function cpuDefensePlan(g) {
     const forward=Boolean(g.bases[2] && g.outs<2 && close && g.inning>=6);
     const cautious=!forward&&Boolean(g.bases[0] && !g.bases[1] && Number(g.bases[0].S2)>=80 && g.pitcher.G>0);
     const profile=g.profiles?.[g.defSide];
-    const reliever=g.canReplacePitcher() ? g.cpuReliever() : null;
+    const reliever=g.canReplacePitcher()||g.earlyKnockout() ? g.cpuReliever() : null;
     const fieldingChange=profile?.lateDefense&&g.inning===8&&g.outs===0&&
         g.scores[g.defSide]>g.scores[g.batSide]&&g.fielderChangeInning!==g.inning;
     return {forward,cautious,reliever,fieldingChange};
@@ -3634,12 +3683,12 @@ document.getElementById('file-input').addEventListener('change', function(e) {
 <script src="report-limit.js?v=report-credit"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="pfb-results.js?v=report-png"></script>
-<script src="pfb-match.js?v=fielding-review"></script>
+<script src="pfb-match.js?v=nodh"></script>
 <script src="pfb-actual-usage.js"></script>
 <script src="pfb-manager-model.js?v=5976"></script>
 <script src="pfb-manager.js?v=5976"></script>
-<script src="pfb-season.js?v=relief-pull"></script>
-<script src="pfb-season-ui.js?v=qualified"></script>
+<script src="pfb-season.js?v=nodh"></script>
+<script src="pfb-season-ui.js?v=real2026"></script>
 <script src="pfb-online-config.js"></script>
 <script src="pfb-room.js"></script>
 <script src="pfb-online-core.js?v=balance-v2"></script>

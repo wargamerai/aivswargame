@@ -39,6 +39,7 @@ const PFBSeasonUI=(()=>{
         if(value.match) importMatch(value.match);
         season=value.season;
         data=value.roster;
+        const switched=!value.match&&PFBSeason.applyRealSchedule(season);
         PFBSeason.updateSavedPitching(season,data);
         dashboardLeague=season.league;
         statTeam='';
@@ -54,6 +55,7 @@ const PFBSeasonUI=(()=>{
         }else{
             gameInst=null;players=data;show('news');
         }
+        if(switched)autosave();
     }
     function leave(){
         autosave();
@@ -115,10 +117,19 @@ const PFBSeasonUI=(()=>{
                 return `<tr${player.team===season.team?' class="my-club"':''}><td>${index+1}</td><th scope="row">${esc(player.name)}</th><td>${teamLabel(player.team)}</td>${values.map(value=>`<td>${value}</td>`).join('')}</tr>`;
             }).join('')}</tbody></table></div>` : '<p>対象選手はまだいません。</p>'}</section>`;
     }
+    function interTable(){
+        if(!season.fixtures.some(f=>f.interleague))return '';
+        const order=PFBSeason.interRank(season);
+        const title=season.interChampion?`交流戦（優勝　${teamLabel(season.interChampion)}）`:'交流戦';
+        return `<section><h3>${title}</h3><div class="table-scroll"><table><thead><tr><th>順位</th><th>球団</th><th>試合</th><th>勝</th><th>敗</th><th>分</th><th>勝率</th><th>差</th><th>得点</th><th>失点</th></tr></thead><tbody>${order.map(([team,x],i)=>{
+            const winRate=x.w+x.l?PFBSeason.rateText(x.w/(x.w+x.l)):'—';
+            return `<tr class="${team===season.team?'my-club':''}"><td>${i+1}</td><th>${teamLabel(team)}</th><td>${x.w+x.l+x.t}</td><td>${x.w}</td><td>${x.l}</td><td>${x.t}</td><td>${winRate}</td><td>${i?PFBSeason.gb(order[0][1],x):'—'}</td><td>${x.r}</td><td>${x.ra}</td></tr>`;
+        }).join('')}</tbody></table></div></section>`;
+    }
     function standings(){
         const leagues=Object.entries(PFBSeason.LEAGUES);
         return `<div class="season-league-grid">${leagues.map(([key,{name}])=>
-            `<section><h3>${name}</h3>${standingsTable(key)}</section>`).join('')}</div>
+            `<section><h3>${name}</h3>${standingsTable(key)}</section>`).join('')}</div>${interTable()}
             <div class="season-league-grid season-leaders">${leagues.map(([key,{name}])=>
             `<section><h3>${name}の個人成績</h3>${leaderTable(key,false)}${leaderTable(key,true)}</section>`).join('')}</div>`;
     }
@@ -145,7 +156,7 @@ const PFBSeasonUI=(()=>{
     }
     function calendar(){
         const year=PFBSeason.dateOf(season.day).getUTCFullYear();
-        const list=season.fixtures.filter(f=>f.league===dashboardLeague||f.league==='日本');
+        const list=season.fixtures.filter(f=>f.league===dashboardLeague||f.league==='日本'||f.interleague&&[f.away,f.home].some(t=>season.clubs[dashboardLeague].includes(t)));
         const days=new Map();
         for(const f of list){const games=days.get(f.day)||[];games.push(f);days.set(f.day,games)}
         const start=PFBSeason.dateOf(0);

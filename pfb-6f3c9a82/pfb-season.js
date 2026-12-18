@@ -20,6 +20,12 @@ const PFBSeason = (() => {
     const NAMES = {Tigers:'阪神',Baystars:'DeNA',Giants:'巨人',Dragons:'中日',Carp:'広島',Swallows:'ヤクルト',
         Hawks:'ソフトバンク',Fighters:'日本ハム',Buffaloes:'オリックス',Eagles:'楽天',Lions:'西武',Marines:'ロッテ'};
     const DOMES = new Set(['Giants','Dragons','Hawks','Fighters','Buffaloes','Lions']);
+    // 2026年の本物の公式戦日程（実際に行われた日、858試合・交流戦108試合を含む）。月日＋ホーム＋ビジター
+    const REAL_CODES = {T:'Tigers',B:'Baystars',G:'Giants',D:'Dragons',C:'Carp',S:'Swallows',
+        H:'Hawks',F:'Fighters',O:'Buffaloes',E:'Eagles',L:'Lions',M:'Marines'};
+    const REAL_2026 = '0327GT 0327BS 0327CD 0327ML 0327OE 0327HF 0328GT 0328BS 0328CD 0328ML 0328OE 0328HF 0329GT 0329BS 0329CD 0329ML 0329OE 0329HF 0331SC 0331DG 0331TB 0331FM 0331EH 0331LO 0401DG 0401TB 0401FM 0401EH 0401LO 0402SC 0402DG 0402TB 0402FM 0402EH 0402LO 0403GB 0403SD 0403CT 0403FO 0403LE 0403MH 0404GB 0404SD 0404CT 0404FO 0404LE 0404MH 0405GB 0405SD 0405CT 0405FO 0405LE 0405MH 0407BD 0407TS 0407CG 0407EF 0407OM 0407HL 0408BD 0408TS 0408CG 0408EF 0408OM 0408HL 0409TS 0409EF 0409OM 0409HL 0410GS 0410DT 0410LM 0411GS 0411BC 0411DT 0411FH 0411EO 0411LM 0412GS 0412BC 0412DT 0412FH 0412EO 0412LM 0414SB 0414DC 0414TG 0414MF 0414OL 0414HE 0415DC 0415MF 0415OL 0415HE 0416SB 0416TG 0416MF 0416OL 0416HE 0417SG 0417TD 0417CB 0417FL 0417EM 0417HO 0418SG 0418TD 0418CB 0418FL 0418EM 0418HO 0419SG 0419TD 0419CB 0419FL 0419EM 0419HO 0421GD 0421BT 0421CS 0421FE 0421LH 0421MO 0422GD 0422BT 0422CS 0422FE 0422LH 0422MO 0423CS 0423FE 0423LH 0424BG 0424DS 0424OF 0425BG 0425DS 0425TC 0425EL 0425OF 0425HM 0426BG 0426DS 0426TC 0426EL 0426OF 0428GC 0428ST 0428DB 0428LF 0428ME 0428OH 0429GC 0429ST 0429DB 0429LF 0429ME 0429OH 0430GC 0430ST 0430DB 0430LF 0501SB 0501TG 0501CD 0501FO 0501ML 0501HE 0502SB 0502TG 0502CD 0502FO 0502ML 0502HE 0503SB 0503TG 0503FO 0503ML 0503HE 0504GS 0504BC 0504DT 0504EF 0504LH 0504OM 0505GS 0505BC 0505DT 0505EF 0505LH 0505OM 0506GS 0506BC 0506DT 0506EF 0506LH 0506OM 0508DG 0508TB 0508CS 0508LE 0508OF 0508HM 0509DG 0509TB 0509CS 0509LE 0509OF 0509HM 0510DG 0510TB 0510CS 0510LE 0510OF 0510HM 0512GC 0512ST 0512BD 0512EO 0512MF 0512HL 0513GC 0513ST 0513BD 0513MF 0513HL 0514BD 0514EO 0514MF 0515GB 0515DS 0515TC 0515FL 0515EH 0515MO 0516GB 0516DS 0516TC 0516FL 0516EH 0516MO 0517GB 0517DS 0517TC 0517FL 0517EH 0517MO 0519SG 0519TD 0519CB 0519FE 0519LM 0519OH 0520TD 0520CB 0520FE 0520LM 0520OH 0521SG 0521CB 0522GT 0522DC 0522EM 0522LO 0522HF 0523GT 0523BS 0523DC 0523EM 0523LO 0523HF 0524GT 0524BS 0524DC 0524EM 0524LO 0524HF 0526GH 0526SL 0526BO 0526DE 0526TF 0526CM 0527GH 0527SL 0527BO 0527DE 0527TF 0527CM 0528GH 0528SL 0528BO 0528DE 0528TF 0528CM 0529FG 0529ES 0529LB 0529MT 0529OD 0529HC 0530FG 0530ES 0530LB 0530MT 0530OD 0530HC 0531FG 0531ES 0531LB 0531MT 0531OD 0531HC 0602GO 0602SM 0602BE 0602DH 0603GO 0603SM 0603BE 0603DH 0603TL 0603CF 0604GO 0604SM 0604BE 0604DH 0604TL 0604CF 0605GM 0605SF 0605BH 0605DL 0605TE 0605CO 0606GM 0606SF 0606BH 0606DL 0606TE 0606CO 0607GM 0607SF 0607BH 0607DL 0607CO 0609FB 0609EG 0609LC 0609MD 0609OS 0609HT 0610FB 0610EG 0610LC 0610MD 0610OS 0610HT 0611FB 0611EG 0611LC 0611MD 0611OS 0611HT 0612FD 0612EC 0612LG 0612MB 0612OT 0612HS 0613FD 0613EC 0613LG 0613MB 0613OT 0613HS 0614FD 0614EC 0614LG 0614MB 0614OT 0614HS 0616TL 0616CF 0617TE 0619GD 0619SC 0619BT 0619FH 0619ME 0619OL 0620GD 0620SC 0620FH 0620OL 0621GD 0621SC 0621BT 0621FH 0621ME 0621OL 0622EL 0623DB 0623TS 0623CG 0623FM 0623EL 0623HO 0624DB 0624FM 0624HO 0625DB 0625EL 0625HO 0626LF 0627CT 0627LF 0627OE 0628SD 0628BG 0628CT 0628LF 0628MH 0628OE 0630GS 0630BC 0630TD 0630FO 0630EM 0630HL 0701GS 0701FO 0701EM 0701HL 0702BC 0702TD 0702FO 0702HL 0703SB 0703DG 0703TC 0703EF 0703OL 0703HM 0704SB 0704DG 0704EF 0704HM 0705SB 0705DG 0705TC 0705EF 0705OL 0705HM 0707GT 0707BD 0707CS 0707LE 0707MF 0707OH 0708GT 0708BD 0708CS 0708LE 0708MF 0708OH 0709GT 0709BD 0709CS 0710BG 0710DC 0710TS 0710FL 0710MO 0710HE 0711BG 0711DC 0711TS 0711FL 0711MO 0711HE 0712BG 0712DC 0712TS 0712FL 0712MO 0712HE 0714SG 0714DT 0714CB 0714FH 0714EO 0714LM 0715SG 0715DT 0715CB 0715FH 0715EO 0715LM 0716SG 0716DT 0716FH 0716EO 0716LM 0717GD 0717BS 0717CT 0718GD 0718BS 0718CT 0718EL 0718MH 0718OF 0719GD 0719BS 0719CT 0719EL 0719MH 0719OF 0720GC 0720SD 0720TB 0720EL 0720MH 0720OF 0721GC 0721SD 0721TB 0721HO 0722GC 0722SD 0722TB 0722LF 0722ME 0722HO 0723LF 0723ME 0723HO 0724SC 0724DB 0724TG 0724LH 0724OM 0725SC 0725DB 0725TG 0725FE 0725LH 0725OM 0726SC 0726DB 0726TG 0726FE 0726LH 0726OM 0731GB 0731ST 0731CD 0731FM 0731LO 0801GB 0801ST 0801CD 0801FM 0801EH 0801LO 0802GB 0802ST 0802CD 0802FM 0802EH 0802LO 0803OE 0804BT 0804DS 0804CG 0804ML 0804HF 0805BT 0805DS 0805CG 0805ML 0805OE 0805HF 0806BT 0806DS 0806CG 0806OE 0806HF 0807GS 0807BC 0807TD 0807FE 0807LH 0807MO 0808GS 0808BC 0808TD 0808FE 0808LH 0808MO 0809GS 0809BC 0809TD 0809FE 0809LH 0809MO 0811GT 0811DB 0811FL 0811EO 0811HM 0812GT 0812SC 0812DB 0812FL 0812EO 0812HM 0813GT 0813DB 0813FL 0813EO 0813HM 0814SB 0814DG 0814CT 0814LM 0814OF 0814HE 0815SB 0815DG 0815CT 0815LM 0815OF 0815HE 0816SB 0816DG 0816CT 0816LM 0816OF 0816HE 0818BG 0818TS 0818CD 0818FH 0818EM 0818LO 0819BG 0819TS 0819CD 0819FH 0819EM 0819LO 0820BG 0820TS 0820CD 0820FH 0820EM 0820LO 0821GC 0821BT 0821DS 0821EL 0821MF 0822GC 0822DS 0822EL 0822HO 0823GC 0823BT 0823DS 0823EL 0823MF 0823HO 0825SG 0825DT 0825CB 0825LF 0825MH 0825OE 0826SG 0826DT 0826CB 0826LF 0826MH 0826OE 0827SG 0827DT 0827CB 0827MH 0827OE 0828BD 0828TG 0828CS 0828FM 0828LE 0828OH 0829BD 0829TG 0829CS 0829FM 0829LE 0829OH 0830BD 0830TG 0830CS 0830FM 0830LE 0830OH 0901GB 0901ST 0901DC 0901FH 0901EO 0901ML 0902GB 0902ST 0902DC 0902FH 0902EO 0903ST 0903DC 0904SD 0904CG 0904EF 0904OM 0904HL 0905SD 0905TB 0905CG 0905EF 0905OM 0905HL 0906TB 0906CG 0906EF 0906OM 0906HL 0908GD 0908BS 0908ME 0908OL 0908HF 0909GD 0909BS 0909TC 0909ME 0909OL 0909HF 0910GD 0910BS 0910ME 0910OL 0910HF 0911CB 0911OL 0911HM 0912GT 0912DS 0912CB 0912LF 0912OE 0912HM 0913SC 0913BG 0913TD 0913LF 0913HM 0914SC 0914BG 0914TD 0915SC 0915BG 0915TD 0915FM 0915EL 0915OH 0916ME 0916OH 0917SB 0917TC 0917FL 0917ME 0917OH 0918GD 0918BS 0918TC 0919GD 0919BS 0919TC 0919FO 0919EH 0919ML 0920GS 0920DC 0920TB 0920FO 0920EH 0921DC 0921TB 0921FO 0922ST 0922BD 0922CG 0922FE 0922MO 0922HL 0923ST 0923BD 0923CG 0923FE 0923MO 0923HL 0924CG 0924FE 0925SD 0925BT 0925CG 0925LM 0925OH 0926SD 0926BT 0926LM 0926OF 0926HE 0927GS 0927BC 0927LE 0927MF 0927HO 0928BC 0928LE 0928MF 0929GC 0929EM 0929LO 0930TS 0930EM 1001TG 1001CD 1001EH 1001MF 1002SG 1002MH 1003GB 1003SD 1003CT 1003EO 1003MH 1004SC 1004BT 1004ME 1005EH 1005ML 1006TC 1006ML 1007TC 1008TS';
+    // 2026年のポストシーズンの初日（CSファースト10/10、CSファイナル10/14、日本シリーズ10/24）
+    const REAL_POST = {first:Date.UTC(2026,9,10),final:Date.UTC(2026,9,14),japan:Date.UTC(2026,9,24)};
 
     const suffix = team => String(team).trim().split(/\s+/).at(-1);
     const nameOf = team => NAMES[suffix(team)] || team;
@@ -86,13 +92,48 @@ const PFBSeason = (() => {
         return games;
     }
 
+    function realCalendar(clubs) {
+        const bySuffix = new Map([...clubs.CL,...clubs.PL].map(team => [suffix(team),team]));
+        return REAL_2026.split(' ').map((item,index) => {
+            const day = Math.round((Date.UTC(2026,Number(item.slice(0,2))-1,Number(item.slice(2,4)))-START_DAY)/DAY_MS);
+            const home = bySuffix.get(REAL_CODES[item[4]]), away = bySuffix.get(REAL_CODES[item[5]]);
+            const league = leagueOf(home);
+            const interleague = league !== leagueOf(away);
+            return {id:`R-${item}-${index}`,league,phase:'regular',day,away,home,...(interleague ? {interleague:true,label:'交流戦'} : {})};
+        });
+    }
+    const postDay = key => Math.round((REAL_POST[key]-START_DAY)/DAY_MS);
+
+    // 今のシーズンを本物の日程に切り替える: 済んだ試合はそのまま、まだの公式戦を本物の日程（その日から先）に入れ替える
+    function applyRealSchedule(season) {
+        if (!season || season.realSchedule) return false;
+        season.realSchedule = true;
+        season.interRecords ||= {};
+        if (season.stage !== 'regular') return true;
+        const playedToday = season.fixtures.some(f => f.day === season.day && f.result);
+        const from = playedToday ? season.day + 1 : season.day;
+        season.fixtures = season.fixtures.filter(f => f.phase !== 'regular' || f.result || f.cancelled || f.day < from);
+        season.fixtures.push(...realCalendar(season.clubs).filter(f => f.day >= from));
+        advanceSchedule(season);
+        return true;
+    }
+
+    function interRank(season) {
+        const teams = [...season.clubs.CL,...season.clubs.PL];
+        const line = team => season.interRecords?.[team] || standingsLine();
+        const wins = (team,opponent) => season.fixtures.filter(f => f.interleague && f.result &&
+            (f.home === team && f.away === opponent && f.result[1] > f.result[0] || f.away === team && f.home === opponent && f.result[0] > f.result[1])).length;
+        return teams.map(team => [team,line(team)]).sort((a,b) => percent(b[1].w,b[1].w+b[1].l) - percent(a[1].w,a[1].w+a[1].l) ||
+            b[1].w-a[1].w || wins(b[0],a[0]) - wins(a[0],b[0]) || b[1].r-b[1].ra-(a[1].r-a[1].ra));
+    }
+
     function create(data,league,team) {
         const clubs = {CL:teamsIn(data,'CL'),PL:teamsIn(data,'PL')};
         if (clubs.CL.length !== 6 || clubs.PL.length !== 6 || !clubs[league]?.includes(team)) {
             throw new Error('12球団がそろった選手データCSVを読み込んでください。');
         }
-        const days = [...leagueCalendar(clubs.CL,'CL'),...leagueCalendar(clubs.PL,'PL')].sort((a,b) => a.day-b.day);
-        return {version:VERSION,league,team,clubs,day:0,fixtures:days,stage:'regular',
+        const days = realCalendar(clubs).sort((a,b) => a.day-b.day);
+        return {version:VERSION,league,team,clubs,day:days[0].day,fixtures:days,stage:'regular',realSchedule:true,interRecords:{},
             champion:null,leagueChampions:{},series:{},stats:{},postStats:{},usage:{},injuries:{},
             pitching:{},longInjuries:{},news:[],records:{},reports:{},pitchTotals:{},postPitchTotals:{},playerInfo:{},active:null};
     }
@@ -159,7 +200,8 @@ const PFBSeason = (() => {
             const lead = ranked[0];
             const rival = ranked.find(([team]) => team === series.winner);
             const extra = gb(lead[1],rival[1]) >= 10 || percent(rival[1].w,rival[1].w+rival[1].l) < .5;
-            openSeries(season,`${series.league}-final`,series.league,'CSファイナル',lead[0],series.winner,game.day+3,extra?2:1,extra?5:4,extra?7:6);
+            const finalDay = season.realSchedule ? Math.max(game.day+1,postDay('final')) : game.day+3;
+            openSeries(season,`${series.league}-final`,series.league,'CSファイナル',lead[0],series.winner,finalDay,extra?2:1,extra?5:4,extra?7:6);
         } else if (series.stage === 'CSファイナル') {
             season.leagueChampions[series.league] = series.winner;
         } else {
@@ -175,13 +217,15 @@ const PFBSeason = (() => {
         const nextDay = Math.max(season.day,...season.fixtures.map(game => game.day)) + 4;
         if (season.stage === 'regular') {
             season.stage = 'cs';
+            const firstDay = season.realSchedule ? Math.max(nextDay-3,postDay('first')) : nextDay;
             for (const league of ['CL','PL']) {
                 const ranked = rank(season,league);
-                openSeries(season,`${league}-first`,league,'CSファースト',ranked[1][0],ranked[2][0],nextDay);
+                openSeries(season,`${league}-first`,league,'CSファースト',ranked[1][0],ranked[2][0],firstDay);
             }
         } else if (season.stage === 'cs' && season.leagueChampions.CL && season.leagueChampions.PL) {
             season.stage = 'japan';
-            openSeries(season,'japan','日本','日本シリーズ',season.leagueChampions.CL,season.leagueChampions.PL,nextDay,0,4,Infinity);
+            const japanDay = season.realSchedule ? Math.max(nextDay-3,postDay('japan')) : nextDay;
+            openSeries(season,'japan','日本','日本シリーズ',season.leagueChampions.CL,season.leagueChampions.PL,japanDay,0,4,Infinity);
             season.series.japan.max = null;
         }
         const dated = fixture(season);
@@ -448,7 +492,8 @@ const PFBSeason = (() => {
                 plan.lineup = order.map(({batter})=>batter);
             }
         }
-        const g=new Game(game.away,data,game.home,selected,DOMES.has(suffix(game.home)));
+        // 2026年はセ・リーグの球場（交流戦・CS・日本シリーズを含む）だけDHなし
+        const g=new Game(game.away,data,game.home,selected,DOMES.has(suffix(game.home)),season.realSchedule&&leagueOf(game.home)==='CL');
         g.seasonMatch={id:game.id,day:game.day,phase:game.phase,noDraw:Boolean(game.noDraw),date:dayText(game.day),label:game.label || LEAGUES[game.league].name};
         g.longInjuries=season.longInjuries;
         g.humanSide=[game.away,game.home].indexOf(season.team);
@@ -522,7 +567,7 @@ const PFBSeason = (() => {
             if (decide) {
                 simulateDecisions(g, decide, lead);
             } else {
-                if(g.canReplacePitcher()){
+                if(g.canReplacePitcher()||g.earlyKnockout()){
                     const next=g.cpuReliever();
                     if(next)g.replacePitcher(next);
                 }
@@ -788,7 +833,7 @@ const PFBSeason = (() => {
     function simulateDecisions(g, decide, lead) {
         const choose = (side, kind, options, preferred, hitChance) =>
             learnedChoice(g, decide, side, kind, options, preferred, hitChance);
-        if (g.canReplacePitcher()) {
+        if (g.canReplacePitcher() || g.earlyKnockout()) {
             const next = g.cpuReliever();
             if (next) g.replacePitcher(next);
         }
@@ -969,6 +1014,11 @@ const PFBSeason = (() => {
                 const line=season.records[team] ||= standingsLine();
                 line[runs>against?'w':runs<against?'l':'t']++;
                 line.r+=runs; line.ra+=against;
+                if (game.interleague) {
+                    const inter=(season.interRecords ||= {})[team] ||= standingsLine();
+                    inter[runs>against?'w':runs<against?'l':'t']++;
+                    inter.r+=runs; inter.ra+=against;
+                }
             }
         }
         collectStats(season,game,g,report);
@@ -993,9 +1043,13 @@ const PFBSeason = (() => {
         }
         if (game.phase!=='regular') finishRound(season,game);
         season.news.unshift({day:game.day,fixture:game.id,text:`${game.label || LEAGUES[game.league].name}　${nameOf(game.away)} ${away}－${home} ${nameOf(game.home)}`});
+        if (game.interleague && !season.interChampion && !season.fixtures.some(f => f.interleague && !f.result && !f.skipped && !f.cancelled)) {
+            season.interChampion = interRank(season)[0][0];
+            season.news.unshift({day:game.day,text:`${nameOf(season.interChampion)}が交流戦優勝`});
+        }
         advanceSchedule(season);
     }
 
     return {VERSION,LEAGUES,PROFILES,COLUMN,teamsIn,nameOf,leagueOf,dayText,dateOf,idOf,usageLimit,usageExhausted,escape,rateText,percent,
-        statLine,standingsLine,create,rank,gb,fixture,applyResult,namedRoster,rememberRoster,starterStamina,rankStarters,updateSavedPitching,newGame,readyPitcher,available,DOMES,simulate,chartHitPercent,matchupHitPercent,managerBattingOrder,improveDefense,advanceHalf,saveHalfScore};
+        statLine,standingsLine,create,applyRealSchedule,interRank,rank,gb,fixture,applyResult,namedRoster,rememberRoster,starterStamina,rankStarters,updateSavedPitching,newGame,readyPitcher,available,DOMES,simulate,chartHitPercent,matchupHitPercent,managerBattingOrder,improveDefense,advanceHalf,saveHalfScore};
 })();
