@@ -30,7 +30,7 @@ const boardVariables = [
   'convoyPocPending', 'convoyPocLog', 'seaControl', 'retreatedSeas', 'combatDone', 'lbaUsed',
   'axisLbaChecked', 'pendingAxisDisabledForUI', 'combatLog', 'alliedTargetModeLog',
   'alliedPostureLog', 'gameResigned', 'gameId', 'onlineSetup', 'hasEnded', 'combatInProgress',
-  'alliedLbaSelection', 'alliedLbaReady', 'optionRulesLocked',
+  'alliedLbaSelection', 'alliedLbaReady', 'optionRulesLocked', 'eventLog',
 ];
 const reportFields = ['turns', 'start', 'before', 'combat', 'lba', 'shots', 'sea'];
 
@@ -249,9 +249,12 @@ function roomDetail(room, seat) {
     detail.preset = room.preset || null;
     detail.proposal = room.upFront.proposal || null;
   }
+  // いま相手が何をしているか（修理を選んでいる、など）。相手の画面に出す
+  if (room.activity?.text) detail.activity = { seat: room.activity.seat, text: room.activity.text };
   if (room.prompt && (seat === room.activeSeat || (seat === room.prompt.seat && !room.prompt.answered))) {
     const { id, question, options, answer } = room.prompt;
     detail.prompt = { id, seat: room.prompt.seat, question, options };
+    if (room.prompt.form) detail.prompt.form = room.prompt.form;
     if (seat === room.activeSeat && room.prompt.answered) detail.prompt.answer = answer;
   }
   return detail;
@@ -538,7 +541,17 @@ function visibleCombatFrame(value) {
 }
 
 const upFrontActions = new Set(['signal', 'up-front-view', 'up-front-checkpoint', 'swap', 'proposal']);
-const warAtSeaActions = new Set(['state', 'save', 'prompt', 'answer', 'plans', 'plan-answer', 'dice', 'combat-view']);
+const warAtSeaActions = new Set(['state', 'save', 'prompt', 'answer', 'plans', 'plan-answer', 'dice', 'combat-view', 'activity']);
+
+// 修理・帰還など、一人用と同じ表の画面で答える質問の中身（盤面と同じ決まりで、安全な値だけ）
+function promptForm(value) {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || typeof value.kind !== 'string' || !/^[a-z-]{1,20}$/.test(value.kind) ||
+      !isSafeBoardValue(value) || textEncoder.encode(JSON.stringify(value)).byteLength > 32 * 1024) {
+    throw new RequestError(400, 'invalidPrompt', '質問の内容を確認してください。');
+  }
+  return value;
+}
 const upFrontFactions = new Set(['ger', 'rus', 'us', 'jpn', 'uk', 'ita', 'fra', 'fin']);
 const upFrontOutcomes = new Set([
   'NONE', 'PIN', 'PANIC_KIA', 'PANIC_ROUT', 'KIA', 'WOUND', 'BERSERK',
@@ -828,7 +841,7 @@ export function createLobbyHandler({
     try {
       verifyOrigin(req);
       const method = req.method;
-      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|preset|swap|proposal|up-front-view|up-front-checkpoint))?$/.exec(pathname);
+      const match = /^\/api\/rooms\/([a-f0-9]{16})(?:\/(join|leave|state|save|prompt|answer|plans|plan-answer|dice|combat-view|chat|signal|preset|swap|proposal|activity|up-front-view|up-front-checkpoint))?$/.exec(pathname);
       const list = pathname === '/api/rooms';
       const restore = pathname === '/api/rooms/restore';
       if (!list && !match && !restore) throw new RequestError(404, 'notFound', '該当するページがありません。');
@@ -1135,6 +1148,7 @@ export function createLobbyHandler({
         room.revision++;
         room.prompt = null;
         room.planSession = null;
+        room.activity = null;
         if (body.status === 'finished') room.status = 'finished';
         activity(room);
         return showJson(res, 200, roomDetail(room, seat));
@@ -1196,6 +1210,7 @@ export function createLobbyHandler({
         }
         const question = validateText(body.question, 500, 'invalidPrompt', '質問の表示を確認してください。', true);
         const options = promptOptions(body.options);
+        const form = promptForm(body.form);
         if (room.prompt && !room.prompt.answered) {
           if (room.prompt.seat === target && room.prompt.question === question &&
               JSON.stringify(room.prompt.options) === JSON.stringify(options)) {
@@ -1204,9 +1219,18 @@ export function createLobbyHandler({
           throw new RequestError(409, 'answerPending', '相手の回答を待っています。');
         }
         const promptId = randomHex(8);
-        room.prompt = { id: promptId, seat: target, question, options, answered: false };
+        room.prompt = { id: promptId, seat: target, question, options, answered: false, ...(form ? { form } : {}) };
         activity(room);
         return showJson(res, 201, { promptId });
+      }
+      if (method === 'POST' && action === 'activity') {
+        // 手番の人が「いま何をしているか」を知らせる（空の文で消す）
+        if (!seat) throw new RequestError(401, 'playerRequired', '参加者だけが操作できます。');
+        needPlaying(room);
+        const text = typeof body.text === 'string' && body.text.trim()
+          ? validateText(body.text, 400, 'invalidActivity', '表示する文を確認してください。') : '';
+        room.activity = text ? { seat, text } : null;
+        return showJson(res, 200, { ok: true });
       }
       if (method === 'POST' && action === 'answer') {
         needPlaying(room);
@@ -1214,7 +1238,8 @@ export function createLobbyHandler({
           throw new RequestError(409, 'stalePrompt', 'この選択はすでに終了しています。');
         }
         if (!seat || seat !== room.prompt.seat) throw new RequestError(403, 'promptRecipientRequired', 'この陣営には回答できません。');
-        if (!room.prompt.options.some(option => option.value === body.value) ||
+        const formAnswer = room.prompt.form && typeof body.value === 'string' && body.value.length <= 8000;
+        if ((!formAnswer && !room.prompt.options.some(option => option.value === body.value)) ||
             (room.prompt.answered && room.prompt.answer !== body.value)) {
           throw new RequestError(400, 'invalidAnswer', '選択肢から回答を選んでください。');
         }

@@ -77,6 +77,14 @@ const LANG_EXACT = {
 
 // 語句の訳（長い語句から順に置き換える）
 const LANG_TERMS = {
+  "（このターン動ける）": " (may move this turn)",
+  "（このターンは港に残る）": " (stays in port this turn)",
+  "出港判定に失敗したので、このターンは動けません": "failed its sortie roll and cannot move this turn",
+  "枢軸の帰還: ": "Axis returns: ",
+  "連合の帰還: ": "Allied returns: ",
+  "出発の港（": "back to its starting port (",
+  "）へ戻す": ")",
+  "支配なし": "no control",
   "まだ枢軸の艦を1隻も動かしていません。このまま次のフェイズへ進みますか？": "You have not moved any Axis ships yet. Go on to the next phase?",
   "（撃てる艦なし）": " (no ships able to fire)",
   "目標を1つ戻す": "Undo one target",
@@ -158,6 +166,17 @@ const LANG_TERMS = {
   '枢軸艦 修理フェイズ': 'Axis Ships: Repair Phase',
   '枢軸艦 帰還フェイズ': 'Axis Ships: Return Phase',
   '2海域移動・ダイス判定': '2-area move (die roll)',
+  // 2026-12-18 記録・表の質問・港へ戻す
+  '連合軍艦 修理フェイズ': 'Allied Ships: Repair Phase',
+  '連合軍艦 帰還フェイズ': 'Allied Ships: Return Phase',
+  '記録': 'Log',
+  '記録（戦闘以外）': 'Log (other than combat)',
+  '記録なし': 'No entries',
+  '記録を見る': 'Open the log',
+  '相手の操作の結果': "Results of your opponent's actions",
+  'ロシア艦の出港判定': 'Soviet ship sortie rolls',
+  '出発の港へ戻す': 'Return to the starting port',
+  '戦闘以外の記録（ダイス・POC・修理・帰還など）': 'Log of everything except combat (dice, POC, repairs, returns)',
   '行動を選んでください': 'choose an action',
   'イタリア艦隊の接収': 'Fate of the Italian Fleet',
   'ドイツ軍 航空攻撃': 'German Air Strike',

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Online Wargame Lobby</title>
   <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
-  <link rel="stylesheet" href="style.css?v=name-first-1">
-  <script src="firebase-lobby-mode.js?v=spark-public-v1" data-public-lobby></script>
+  <link rel="stylesheet" href="style.css?v=push-20261218">
+  <script src="firebase-lobby-mode.js?v=push-20261218" data-public-lobby></script>
 </head>
 <body>
   <header class="page-header">
@@ -77,6 +77,10 @@
         <ul id="playing-rooms" class="room-list"></ul>
         <p id="playing-empty" class="empty" data-ja="確認中…">Checking…</p>
       </section>
+
+      <section class="panel lobby-talk" id="lobby-talk" aria-label="Chat">
+        <p class="hint" data-ja="ロビーとゲームの画面で同じチャットがつながっています。ゲームの途中でロビーに戻っても、ここで相手と話せます。">This chat is shared by the lobby and the game screens. If you come back to the lobby during a game, you can still talk to your opponent here.</p>
+      </section>
     </div>
   </main>
   </template>
@@ -126,12 +130,40 @@
       }
       lobbyIntro.textContent = lobbyCopy('Find an opponent, host a match, or watch a game in progress.', '対戦相手を募集したり、進行中の対戦を観戦したりできます。');
       lobbyTemplate.replaceWith(lobbyTemplate.content);
-      for (const src of ['online-saves.js?v=sides-in-room-1', 'lobby.js?v=sides-in-room-1']) {
+      for (const src of ['online-saves.js?v=sides-in-room-1', 'lobby.js?v=sides-in-room-1', 'room-chat.js?v=talk-20261218']) {
         const script = document.createElement('script');
         script.src = src;
         script.async = false;
+        if (src.startsWith('room-chat')) script.onload = openTalk;
         document.head.append(script);
       }
+    }
+    // ロビー共通のチャット（ゲームの画面のチャットと同じ流れ）
+    function openTalk() {
+      const box = document.getElementById('lobby-talk');
+      if (!box || !window.WAS_ROOM_CHAT || !window.WAS_LOBBY_TALK) { if (box) box.hidden = true; return; }
+      let audio = null;
+      const chime = () => {
+        try {
+          audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+          if (audio.state === 'suspended') void audio.resume();
+          [880, 1320].forEach((freq, i) => {
+            const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + i * 0.12;
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+            osc.connect(gain).connect(audio.destination); osc.start(t); osc.stop(t + 0.3);
+          });
+        } catch (e) { /* 音が出せないときは鳴らさない */ }
+      };
+      addEventListener('pointerdown', () => { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') void audio.resume(); } catch (e) {} }, { once: true, capture: true });
+      const chat = window.WAS_ROOM_CHAT.create({
+        container: box, request: () => Promise.reject(new Error('no room')),
+        translate: (ja, en) => lobbyCopy(en, ja), seatName: () => '',
+        talk: window.WAS_LOBBY_TALK,
+        identity: () => ({ name: (document.getElementById('player-name')?.value || '').trim() || lobbyCopy('Guest', 'ゲスト'), game: 'lobby' }),
+        onIncoming: chime,
+      });
+      chat.updateRoom({ seat: null });
     }
     void openLobby();
   </script>

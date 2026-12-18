@@ -51,7 +51,7 @@
     return el;
   }
 
-  function create({ request, currentRoom, translate, seatName, reportError }) {
+  function create({ request, currentRoom, translate, seatName, reportError, pushed = () => false }) {
     const get = id => document.getElementById(id);
     const modal = get('combatModal');
     const columns = { allies: get('alliesShipList'), axis: get('axisShipList') };
@@ -61,6 +61,48 @@
     decisionBox.hidden = true;
     decisionBox.setAttribute('aria-live', 'polite');
     get('aiDecisionLabel').after(decisionBox);
+    // 見ている側に、相手が振ったダイスと結果を出す（2026-12-18：見ている側はダイスも結果も分からなかった）
+    const diceBox = document.createElement('section');
+    diceBox.className = 'shared-combat-dice';
+    diceBox.hidden = true;
+    diceBox.setAttribute('aria-live', 'polite');
+    decisionBox.after(diceBox);
+    let diceCursor = 0;
+    let diceReset = 0;
+    let diceRows = [];
+    function renderDice() {
+      const room = currentRoom();
+      const show = !isActive(room) && diceRows.length > 0 && modal.classList.contains('show');
+      diceBox.hidden = !show;
+      if (!show) return;
+      const head = document.createElement('strong');
+      head.textContent = translate('ダイスと結果', 'Dice and results');
+      const list = document.createElement('div');
+      list.className = 'shared-combat-dice-list';
+      for (const event of diceRows.slice(-8)) {
+        const row = document.createElement('div');
+        const who = event.target ? event.actor + ' → ' + event.target : event.actor;
+        const dice = event.rolls.map(roll => (roll.kind === 'damage' ? translate('損害', 'dmg ') : '') + '⚂' + roll.value).join(' ');
+        row.textContent = (event.phase ? event.phase + '：' : '') + who + '　' + dice + (event.result ? '　→ ' + event.result : '');
+        list.appendChild(row);
+      }
+      diceBox.replaceChildren(head, list);
+      list.scrollTop = list.scrollHeight;
+    }
+    async function readDice() {
+      const data = await request('/dice?after=' + diceCursor);
+      if (Number.isSafeInteger(data.resetCursor) && data.resetCursor > diceReset) {
+        // 戦闘がやり直しになったときは、取り消された目を消す
+        diceReset = data.resetCursor;
+        diceRows = diceRows.filter(event => event.seq < diceReset);
+      }
+      for (const event of data.events || []) {
+        if (event.seq > diceCursor && !diceRows.some(row => row.seq === event.seq)) diceRows.push(event);
+      }
+      diceRows = diceRows.slice(-40);
+      if (Number.isSafeInteger(data.cursor)) diceCursor = Math.max(diceCursor, data.cursor);
+      renderDice();
+    }
     const planEditor = window.WAS_COMBAT_PLANS.create({
       modal, after: decisionBox, currentSeat: () => currentRoom()?.seat,
       translate, submit: (planId, values) => request('/plan-answer', 'POST', { planId, values }),
@@ -71,6 +113,9 @@
       .shared-combat-selection {margin-top:6px; display:flex; flex-wrap:wrap; gap:5px; max-height:25vh; overflow:auto;}
       .shared-combat-selection button {padding:5px 9px; font:inherit; background:#446780; border:1px solid #86a9bd; border-radius:4px; color:#fff; cursor:pointer;}
       .shared-combat-selection button:disabled {opacity:.63; cursor:default;}
+      .shared-combat-dice {margin:5px 0 9px; padding:6px 10px; border:1px solid #c9a23a; border-radius:5px; background:#2b2a18; color:#ffe9a8;}
+      .shared-combat-dice-list {max-height:9.5em; overflow:auto; font-size:14px; line-height:1.45;}
+      .shared-combat-dice-list > div:last-child {color:#fff; font-weight:bold;}
     `;
     document.head.appendChild(css);
     let seq = 0;
@@ -281,6 +326,7 @@
         button.disabled = true;
       }
       renderChoices(rowsChanged);
+      renderDice();
       if (rowsChanged || opening) planEditor.repaintRows();
     }
     let holdBtn = null;
@@ -298,17 +344,22 @@
       box.appendChild(holdBtn);
     }
     function hideHoldClose() { if (holdBtn && holdBtn.parentNode) holdBtn.remove(); }
-    async function poll() {
+    let lastPoll = 0;
+    async function poll(force = false) {
       if (reading || isActive(currentRoom()) || !currentRoom() || currentRoom().status === 'waiting') return;
       if (!inBattle(currentRoom()) && !mirrorOn) return;
+      // 知らせが届く時は、知らせのたびに読む。届かない時だけ、短い間隔で見に行く
+      if (!force && pushed() && Date.now() - lastPoll < 2500) return;
+      lastPoll = Date.now();
       reading = true;
       try {
         const next = await request('/combat-view?after=' + seq);
-        if (!isActive(currentRoom()) && Object.hasOwn(next, 'frame')) {
+        if (!isActive(currentRoom()) && Object.hasOwn(next, 'frame') && next.seq >= seq) {
           seq = next.seq;
           frame = next.frame;
           paint();
         }
+        await readDice().catch(() => {});
       } catch {
         // The next poll retries without discarding the last frame.
       } finally {
@@ -339,7 +390,7 @@
     watch.observe(modal, options);
     watch.observe(flash, options);
     setInterval(poll, 160);
-    return { updateRoom, setDecision, clearDecision, flush, updatePlan: planEditor.update, isCombat: () => inBattle(currentRoom()) };
+    return { updateRoom, setDecision, clearDecision, flush, poll: () => poll(true), updatePlan: planEditor.update, isCombat: () => inBattle(currentRoom()) };
   }
 
   window.WAS_COMBAT_VIEW = { create };

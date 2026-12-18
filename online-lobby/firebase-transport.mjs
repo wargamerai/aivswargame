@@ -393,12 +393,16 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
 
   function changeSignal(id) {
     if (updateSignals.has(id)) return updateSignals.get(id);
-    const signal = { value: null, stop: null };
+    const signal = { value: null, stop: null, listeners: new Set() };
     signal.stop = sdk.onValue(at('changes', id), snapshot => {
       const value = snapshot.val()?.stamp ?? null;
       if (value !== signal.value) {
         signal.value = value;
         responseCache.delete(id);
+        // 部屋が変わったら、見ている画面にすぐ知らせる（定期的に見に行くのを待たない）
+        for (const listener of signal.listeners) {
+          try { listener(value); } catch { /* 画面の処理の失敗で知らせを止めない */ }
+        }
       }
     }, () => {
       signal.value = null;
@@ -480,6 +484,42 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
     return untilAbort(task, signal);
   }
 
+  // 部屋が変わった知らせを受け取る（相手の操作・チャット・戦闘の画面など）
+  function watchRoom(id, listener) {
+    roomId(id);
+    const signal = changeSignal(id);
+    signal.listeners.add(listener);
+    return () => signal.listeners.delete(listener);
+  }
+
+  // ロビー共通のチャット：部屋の外でも中でも、同じ発言の流れを見る。部屋を開いた人のブラウザを通さず、直接読み書きする
+  const talkRoot = () => sdk.child(root, 'talk');
+  const talkDays = 3 * 24 * hour;
+  async function sendTalk({ name, text, game = '', seat = '', room = '' }) {
+    const ref = sdk.push(talkRoot());
+    const entry = {
+      name: String(name || '').slice(0, 40), text: String(text || '').slice(0, 1000), uid, at: sdk.serverTimestamp(),
+      game: String(game || '').slice(0, 20), seat: String(seat || '').slice(0, 10), room: String(room || '').slice(0, 16),
+    };
+    await sdk.set(ref, entry);
+    return { id: ref.key, ...entry, at: now() };
+  }
+  function watchTalk(listener) {
+    const recent = sdk.query(talkRoot(), sdk.orderByChild('at'), sdk.limitToLast(100));
+    const stop = sdk.onChildAdded(recent, snapshot => {
+      const value = snapshot.val();
+      if (!value || typeof value.text !== 'string') return;
+      try { listener({ id: snapshot.key, ...value, mine: value.uid === uid }); } catch { /* 表示の失敗で止めない */ }
+    }, () => {});
+    // 古い発言（3日より前）は、見た人が片付ける
+    void (async () => {
+      const old = sdk.query(talkRoot(), sdk.orderByChild('at'), sdk.endAt(now() - talkDays), sdk.limitToFirst(50));
+      const rows = await get(old).catch(() => null);
+      await Promise.all(Object.keys(rows || {}).map(key => sdk.set(sdk.child(talkRoot(), key), null).catch(() => {})));
+    })();
+    return stop;
+  }
+
   async function close() {
     watchOffset();
     for (const signal of updateSignals.values()) signal.stop();
@@ -488,5 +528,5 @@ export function createFirebaseTransport(sdk, database, uid, options = {}) {
     await Promise.all([...hosts.values()].map(host => host.stop()));
   }
 
-  return { uid, listRooms, reserveRoom, publishRoom, removeRoom, hostRoom, request, invalidateRoom, close };
+  return { uid, listRooms, reserveRoom, publishRoom, removeRoom, hostRoom, request, invalidateRoom, watchRoom, sendTalk, watchTalk, close };
 }

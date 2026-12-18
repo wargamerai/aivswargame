@@ -154,3 +154,9 @@ button:disabled, .resume-link[aria-disabled="true"] { opacity: 0.56; cursor: wai
   color: #8a2a1d;
   font-weight: 700;
 }
+
+/* ロビー共通のチャット（ゲームの画面のチャットと同じ流れ） */
+.lobby-talk { background: #102b42; color: #fff; }
+.lobby-talk .hint { color: #cfe0ee; }
+.lobby-talk #was-room-chat .was-room-chat-messages { height: 14rem; }
+.lobby-talk #was-room-chat h3 { margin: 0 0 6px; }

@@ -41,6 +41,37 @@
   let combatView = null;
   let chat = null;
   let pollingPlans = false;
+  // 部屋が変わったら知らせが届く（相手の操作をすぐ映す）。届かない環境では、これまでどおり定期的に見に行く
+  let pushed = false;
+  let changeWaiters = [];
+  let lastActivity = '';
+  function waitChange(ms) {
+    return new Promise(resolve => {
+      const entry = { resolve, timer: setTimeout(() => { changeWaiters = changeWaiters.filter(item => item !== entry); resolve(); }, ms) };
+      changeWaiters.push(entry);
+    });
+  }
+  function wakeWaiters() {
+    const waiting = changeWaiters;
+    changeWaiters = [];
+    for (const entry of waiting) { clearTimeout(entry.timer); entry.resolve(); }
+  }
+  function onRoomChange() {
+    wakeWaiters();
+    void refresh();
+    void refreshPlan();
+    void combatView?.poll?.();
+    void chat?.poll?.();
+  }
+  // 自分がいま何をしているかを、相手の画面に出す（修理を選んでいる、など）
+  function announce(ja, en = ja) {
+    if (!enabled || !room?.seat || room.status !== 'playing') return;
+    const clean = value => String(value || '').replace(/[\s\u2063]+/g, ' ').trim().slice(0, 190);
+    const value = clean(ja) ? clean(ja) + '\u2063' + clean(en) : '';
+    if (value === lastActivity) return;
+    lastActivity = value;
+    void request('/activity', 'POST', { text: value }).catch(() => {});
+  }
 
   function readCredentials() {
     if (spectating) return null;
@@ -104,6 +135,11 @@
         else if (room.seat && room.seat === room.activeSeat) progress = tr('★あなたの手番です。操作してください', '★Your turn. Make your moves');
         else if (room.seat) progress = tr('相手の手番です（' + seatName(room.activeSeat) + 'の操作待ち）。終わるまでお待ちください', "Opponent's turn (" + seatName(room.activeSeat) + ' to act). Please wait');
         else progress = tr(seatName(room.activeSeat) + 'の操作待ち', seatName(room.activeSeat) + ' to act');
+        // 相手がいま何をしているか（修理を選んでいる、など）
+        if (room.activity?.text && room.activity.seat !== room.seat) {
+          const [ja, en] = String(room.activity.text).split('\u2063');
+          progress = tr(seatName(room.activity.seat) + '：' + ja, seatName(room.activity.seat) + ': ' + (en || ja));
+        }
       }
       if (room.status === 'finished') progress = tr('対戦終了', 'Match finished');
       message = identity + ' · ' + progress;
@@ -227,7 +263,7 @@
     combatView.updatePlan(started);
     try {
       for (const until = Date.now() + 10 * 60 * 1000; Date.now() < until;) {
-        await delay(450);
+        await (pushed ? waitChange(3000) : delay(450));
         let plan;
         try {
           plan = await request('/plans');
@@ -297,19 +333,49 @@
   function closeQuestion() {
     if (dialog.open) dialog.close();
   }
+  let incomingForm = null;
+  function dropIncomingForm() {
+    if (incomingForm === null) return;
+    incomingForm = null;
+    window.WAS_GAME?.cancelForm?.();
+  }
   function showIncomingPrompt(prompt) {
     if (combatView?.isCombat()) {
       if (activePrompt !== null) closeQuestion();
       activePrompt = null;
+      dropIncomingForm();
       return;
     }
     if (!room?.seat || !prompt || prompt.seat !== room.seat || Object.hasOwn(prompt, 'answer')) {
       if (activePrompt !== null) closeQuestion();
       activePrompt = null;
+      dropIncomingForm();
       return;
     }
     if (activePrompt === prompt.id) return;
     activePrompt = prompt.id;
+    if (prompt.form && window.WAS_GAME?.answerForm) {
+      // 修理・帰還などは、一人用と同じ表の画面で答える
+      closeQuestion();
+      const id = prompt.id;
+      incomingForm = id;
+      void (async () => {
+        for (;;) {
+          const value = await window.WAS_GAME.answerForm(prompt.form, prompt.question);
+          if (incomingForm !== id) return;
+          try {
+            await request('/answer', 'POST', { promptId: id, value });
+            incomingForm = null;
+            return;
+          } catch (error) {
+            if (error.status === 409) return;
+            errorText = error.message;
+            updateStatus();
+          }
+        }
+      })();
+      return;
+    }
     showQuestion(prompt.question, prompt.options, async value => {
       await request('/answer', 'POST', { promptId: prompt.id, value });
       closeQuestion();
@@ -319,6 +385,8 @@
     if (!options.length) throw new Error('No legal choice for ' + side);
     const shared = combatView?.isCombat();
     if (room.seat === side) {
+      // 自分で選ぶ間は、相手の画面に「〜を選んでいます」と出す
+      announce(question.split('\n')[0] + ' を選んでいます', 'choosing: ' + question.split('\n')[0]);
       if (shared) {
         return new Promise(resolve => combatView.setDecision(side, question, options, {
           ...settings, choose: value => { combatView.clearDecision(); resolve(value); },
@@ -330,7 +398,7 @@
       }));
     }
     const { promptId } = await request('/prompt', 'POST', {
-      revision: room.revision, seat: side, question, options,
+      revision: room.revision, seat: side, question, options, ...(settings.form ? { form: settings.form } : {}),
     });
     if (shared) {
       combatView.setDecision(side, question, options, { ...settings, key: promptId });
@@ -346,7 +414,7 @@
     status.after(cancel);
     try {
       while (Date.now() < until && !canceled) {
-        await delay(700);
+        await (pushed ? waitChange(3000) : delay(700));
         const data = await request('');
         if (data.prompt?.id !== promptId) throw new Error(tr('選択の依頼が終了しました。', 'The decision request was closed.'));
         if (Object.hasOwn(data.prompt, 'answer')) return data.prompt.answer;
@@ -358,6 +426,18 @@
       decisionText = '';
       updateStatus();
     }
+  }
+  // 表の質問（修理・帰還など）。自分の番なら自分の画面で、相手の番なら相手の画面で、一人用と同じ表を出す
+  async function askForm(side, question, form, english = question) {
+    if (room.seat === side) {
+      announce(question + ' を選んでいます', 'choosing: ' + english);
+      try {
+        return await window.WAS_GAME.answerForm(form, question);
+      } finally {
+        announce('');
+      }
+    }
+    return ask(side, question, [{ label: question, value: 'form' }], { form });
   }
   async function saveMatch() {
     if (saveButton.disabled) return;
@@ -539,7 +619,7 @@
     dialog.append(heading, make('div', 'was-online-choices'), make('p', 'was-online-question-error'));
     document.body.appendChild(dialog);
     combatView = window.WAS_COMBAT_VIEW.create({
-      request, currentRoom: () => room, translate: tr, seatName,
+      request, currentRoom: () => room, translate: tr, seatName, pushed: () => pushed,
       reportError: error => { errorText = error.message; updateStatus(); console.error(error); },
     });
     // チャットは右下の道具の中でなく、独立した窓にする（ユーザーの指示 2026-12-17）。「チャットを別窓で開く」も使える
@@ -575,8 +655,11 @@
     // ブラウザは、一度画面に触れるまで音を出させないので、最初の操作で音の準備をする / unlock audio on the first gesture
     addEventListener('pointerdown', () => { try { chimeCtx = chimeCtx || new (window.AudioContext || window.webkitAudioContext)(); if (chimeCtx.state === 'suspended') void chimeCtx.resume(); } catch (e) {} }, { once: true, capture: true });
     chat = window.WAS_ROOM_CHAT.create({ container: chatBox, request, translate: tr, seatName,
+      // ロビー共通のチャット：部屋を出てロビーに戻っても、同じ流れで話せる（ユーザーの指示 2026-12-18）
+      talk: directPlay ? null : (window.WAS_LOBBY_TALK || null),
+      identity: () => ({ name: (room?.seat && room.seats?.[room.seat]?.name) || tr('ゲスト', 'Guest'), seat: room?.seat || '', game: 'war-at-sea', room: roomId || '' }),
       onIncoming: messages => {
-        const theirs = messages.filter(m => m.seat !== room?.seat);
+        const theirs = messages.filter(m => typeof m.mine === 'boolean' ? !m.mine : m.seat !== room?.seat);
         if (!theirs.length) return;
         chime();
         if (chatBox.classList.contains('folded')) { chatUnread += theirs.length; foldLabel(); }
@@ -633,11 +716,18 @@
     gameContext();
     updateStatus();
     void refresh();
-    setInterval(refresh, 1100);
-    setInterval(refreshPlan, 420);
+    if (!directPlay && window.WAS_ROOM_WATCH) {
+      window.WAS_ROOM_WATCH(roomId, onRoomChange).then(() => { pushed = true; }).catch(() => {});
+    }
+    // 知らせが届くときは、念のための読み直しだけ（5秒ごと）。届かないときは、これまでどおり
+    let tick = 0;
+    setInterval(() => { tick++; if (!pushed || tick % 5 === 0) void refresh(); }, 1100);
+    setInterval(() => { if (!pushed) void refreshPlan(); }, 420);
+    setInterval(() => { if (pushed) void refreshPlan(); }, 3000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) onRoomChange(); });
   }
 
-  window.WAS_ONLINE = { enabled, get seat() { return room?.seat || credentials?.seat || null; }, canAct, runAction, commit, ask, askPlans, publishDice, flushCombatView: () => combatView?.flush() };
+  window.WAS_ONLINE = { enabled, get seat() { return room?.seat || credentials?.seat || null; }, canAct, runAction, commit, ask, askForm, askPlans, publishDice, announce, flushCombatView: () => combatView?.flush() };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
   else install();
 })();

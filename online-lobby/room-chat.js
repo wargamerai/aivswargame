@@ -1,7 +1,9 @@
 (function () {
   'use strict';
 
-  function create({ container, request, translate: tr, seatName, collapsibleLog = false, onIncoming = null }) {
+  function create({ container, request, translate: tr, seatName, collapsibleLog = false, onIncoming = null, talk = null, identity = null }) {
+    // talk：ロビー共通のチャット（部屋の外でも中でも同じ発言の流れ）。使えないときは部屋のチャットを使う
+    let talkApi = null;
     function element(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -292,13 +294,16 @@
         if (!Number.isSafeInteger(message.seq) || published.has(message.seq)) continue;
         const row = element('div', 'was-room-chat-message');
         const parsed = parseMessage(message.text);
+        const author = talkApi
+          ? [message.seat === 'allies' || message.seat === 'axis' ? seatName(message.seat) : '', message.name || tr('ゲスト', 'Guest')].filter(Boolean).join(' ')
+          : seatName(message.seat) + ' ' + message.name;
         row.append(
-          element('strong', 'was-room-chat-author', seatName(message.seat) + ' ' + message.name),
+          element('strong', 'was-room-chat-author', author),
           element('span', 'was-room-chat-text', parsed.original)
         );
         row.dataset.seq = String(message.seq);
         row.dataset.text = parsed.original;
-        const mine = Boolean(room?.seat) && message.seat === room.seat;
+        const mine = typeof message.mine === 'boolean' ? message.mine : Boolean(room?.seat) && message.seat === room.seat;
         rowInfo.set(row, { parsed, mine });
         void showIncomingMessage(row, parsed, mine);
         const following = Array.from(timeline.children).find(item => Number(item.dataset.seq) > message.seq);
@@ -329,7 +334,7 @@
       return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))]);
     }
     async function poll() {
-      if (!room || polling) return;
+      if (talkApi || !room || polling) return;
       polling = true;
       try {
         const data = await withinTime(request('/chat?after=' + cursor), 15000);
@@ -352,9 +357,27 @@
     function updateRoom(next) {
       const first = !room;
       room = next;
-      form.hidden = !room?.seat;
-      hint.hidden = Boolean(room?.seat);
+      form.hidden = !room?.seat && !talkApi;
+      hint.hidden = Boolean(room?.seat) || Boolean(talkApi);
       if (first && room) void poll();
+    }
+    if (talk) {
+      const openedAt = Date.now();
+      let talkSeq = 0;
+      Promise.resolve(talk).then(api => {
+        if (!api) return;
+        talkApi = api;
+        form.hidden = false;
+        hint.hidden = true;
+        title.textContent = tr('チャット（ロビー共通）', 'Chat (shared with the lobby)');
+        api.watch(entry => {
+          const message = { seq: ++talkSeq, seat: entry.seat || null, name: entry.name || '', text: entry.text, sentAt: entry.at, mine: entry.mine };
+          ingest([message]);
+          if (!entry.mine && typeof entry.at === 'number' && entry.at > openedAt - 5000 && onIncoming) {
+            try { onIncoming([message]); } catch (e) { /* 音や通知の失敗でチャットは止めない */ }
+          }
+        });
+      }).catch(() => {});
     }
 
     form.addEventListener('submit', async event => {
@@ -395,6 +418,13 @@
           pending = { raw: text, text: fit(1000), short: fit(300), clientId };
         }
         let data;
+        if (talkApi) {
+          const who = identity ? identity() : {};
+          await withinTime(talkApi.send({ ...who, text: pending.text }), 20000);
+          if (input.value.trim() === text) input.value = '';
+          pending = null;
+          return;
+        }
         try {
           data = await withinTime(request('/chat', 'POST', { text: pending.text, clientId: pending.clientId }), 20000);
         } catch (error) {
@@ -423,7 +453,7 @@
     // 画面に戻った時はすぐ読み直す
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void poll(); });
     window.addEventListener('online', () => void poll());
-    return { updateRoom };
+    return { updateRoom, poll };
   }
 
   window.WAS_ROOM_CHAT = { create };

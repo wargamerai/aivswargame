@@ -13,8 +13,8 @@
   const importLocal = name => import(new URL(name, script));
   const ready = Promise.all([
     importLocal('firebase-deployment.mjs?v=spark-public-v1'),
-    importLocal('firebase-lobby-bridge.mjs'),
-    importLocal('firebase-transport.mjs'),
+    importLocal('firebase-lobby-bridge.mjs?v=push-20261218'),
+    importLocal('firebase-transport.mjs?v=push-20261218'),
   ]).then(async ([deployment, bridge, firebase]) => {
     const settings = loopback ? {
       config: {
@@ -34,6 +34,9 @@
     const lobby = bridge.createFirebaseLobbyBridge({ transport, storage: sessionStorage, origin: location.origin, credentialPrefix });
     const room = query.get('room');
     if (bridge.ownsFirebaseRoom(sessionStorage, room, credentialPrefix)) await lobby.startHost(room);
+    // 部屋が変わった知らせと、ロビー共通のチャット
+    lobby.watch = (id, listener) => transport.watchRoom(id, listener);
+    lobby.talk = { send: entry => transport.sendTalk(entry), watch: listener => transport.watchTalk(listener) };
     return lobby;
   });
   // Game pages and the lobby show a connection message of their own.
@@ -66,4 +69,7 @@
 
   window.WAS_FIREBASE_LOBBY = { ready, urlForFirebase, ownsRoom, lobbyLink, credentialPrefix };
   window.WAS_ROOM_FETCH = (url, options) => ready.then(lobby => lobby.fetch(url, options));
+  // 部屋が変わったらすぐ呼ぶ（呼べないときは、各画面がこれまでどおり定期的に見に行く）
+  window.WAS_ROOM_WATCH = (id, listener) => ready.then(lobby => lobby.watch(id, listener));
+  window.WAS_LOBBY_TALK = ready.then(lobby => lobby.talk);
 })();

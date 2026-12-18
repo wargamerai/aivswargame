@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <title>海の戦い - War at Sea</title>
 <script src="lang_i18n.js"></script>
-<script src="lang.js?v=end8-20261217"></script>
+<script src="lang.js?v=push-20261218"></script>
 <script src="../report-image.js?v=jp-jpeg"></script>
 <script src="report.js?v=jp-jpeg"></script>
 <script>
@@ -342,6 +342,7 @@ body.hide-force .force-label { display:none; }
   <button class="zbtn" id="toggleUnits" onclick="toggleUnits()" style="width:auto;padding:0 10px;font-size:0.85em;">駒表示</button>
   <button class="zbtn" id="toggleForce" onclick="toggleForce()" style="width:auto;padding:0 10px;font-size:0.85em;" title="各海域の戦力の数字（攻・空・ASW・U）を出す／消す">戦力表示</button>
   <button id="onlineLogBtn" class="zbtn" onclick="showCombatLog()" style="width:auto;padding:0 10px;font-size:0.85em;background:#557;display:none;">戦闘ログ</button>
+  <button id="eventLogBtn" class="zbtn" onclick="showEventLog()" style="width:auto;padding:0 10px;font-size:0.85em;background:#575;display:none;" title="戦闘以外の記録（ダイス・POC・修理・帰還など）">記録</button>
   <label style="font-size:0.85em;margin-left:8px;display:none;">プレイ陣営:
     <select id="humanSideSelect" onchange="setHumanSide(this.value)" style="font-size:0.85em;">
       <option value="axis">枢軸</option>
@@ -657,6 +658,7 @@ function endCombatLogEntry(){
 }
 function showCombatLog(){
   const modal = document.getElementById('combatLogModal');
+  modal.querySelector('h3').textContent = '戦闘ログ';
   const body = document.getElementById('combatLogBody');
   if(!combatLog.length){
     body.innerHTML = '<div style="padding:10px;color:#aac;">戦闘ログなし</div>';
@@ -671,6 +673,94 @@ function showCombatLog(){
   modal.classList.add('show');
 }
 function hideCombatLog(){ document.getElementById('combatLogModal').classList.remove('show'); }
+
+// === 記録（戦闘以外：ダイス・POC・修理・帰還など）。オンラインでは相手の画面にも出す（ユーザーの指示 2026-12-18） ===
+const eventLog = []; // [{n, turn, phase, text}]
+let eventSeen = 0;   // この画面で見た（または自分で書いた）記録の番号
+let eventsPrimed = false;
+function noteEvent(text){
+  String(text || '').split('\n').forEach(line => {
+    const t = line.replace(/<[^>]+>/g, '').trim();
+    if(!t) return;
+    const n = (eventLog.length ? eventLog[eventLog.length - 1].n : 0) + 1;
+    eventLog.push({ n, turn: currentTurn, phase: phaseIdx, text: t });
+    eventSeen = Math.max(eventSeen, n);
+  });
+  if(eventLog.length > 400) eventLog.splice(0, eventLog.length - 400);
+}
+function eventHeading(e){ return `T${e.turn} ${PHASE_NAMES[(e.phase || 1) - 1] || ''}`; }
+function showEventLog(){
+  const modal = document.getElementById('combatLogModal');
+  modal.querySelector('h3').textContent = '記録（戦闘以外）';
+  const body = document.getElementById('combatLogBody');
+  body.replaceChildren();
+  if(!eventLog.length){
+    const none = document.createElement('div');
+    none.style.cssText = 'padding:10px;color:#aac;';
+    none.textContent = '記録なし';
+    body.appendChild(none);
+  }
+  let head = '';
+  for(const e of eventLog){
+    const h = eventHeading(e);
+    if(h !== head){
+      head = h;
+      const div = document.createElement('div');
+      div.style.cssText = 'background:#243;color:#cec;padding:4px 8px;font-weight:bold;margin-top:6px;';
+      div.textContent = h;
+      body.appendChild(div);
+    }
+    const line = document.createElement('div');
+    line.style.cssText = 'padding:2px 12px;font-size:0.9em;';
+    line.textContent = e.text;
+    body.appendChild(line);
+  }
+  modal.classList.add('show');
+  body.scrollTop = body.scrollHeight;
+}
+// 相手の操作で出たダイスや結果を、相手の画面に知らせる
+function showNewEvents(list){
+  let box = document.getElementById('eventToast');
+  if(!box){
+    box = document.createElement('div');
+    box.id = 'eventToast';
+    box.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1500;max-width:min(640px,92vw);max-height:45vh;overflow:auto;background:#1d2b1a;color:#f2f7e8;border:2px solid #9c6;border-radius:8px;padding:8px 12px;box-shadow:0 4px 18px #000a;font-size:14px;';
+    document.body.appendChild(box);
+  }
+  box.replaceChildren();
+  const title = document.createElement('div');
+  title.style.cssText = 'font-weight:bold;color:#cf9;margin-bottom:4px;';
+  title.textContent = '相手の操作の結果';
+  box.appendChild(title);
+  let head = '';
+  for(const e of list.slice(-30)){
+    const h = eventHeading(e);
+    if(h !== head){ head = h; const d = document.createElement('div'); d.style.cssText = 'color:#ad8;font-size:12px;margin-top:3px;'; d.textContent = h; box.appendChild(d); }
+    const line = document.createElement('div');
+    line.textContent = e.text;
+    box.appendChild(line);
+  }
+  const buttons = document.createElement('div');
+  buttons.style.cssText = 'text-align:right;margin-top:6px;';
+  const more = document.createElement('button');
+  more.className = 'locBtn'; more.textContent = '記録を見る';
+  more.onclick = () => { box.remove(); showEventLog(); };
+  const close = document.createElement('button');
+  close.className = 'locBtn'; close.textContent = '閉じる'; close.style.marginLeft = '6px';
+  close.onclick = () => box.remove();
+  buttons.append(more, close);
+  box.appendChild(buttons);
+}
+// オンラインで手番の側に出る結果のアラート（ダイス・POC・修理など）は、記録にも残す
+{
+  const shownAlert = window.alert;
+  window.alert = msg => {
+    try {
+      if(onlineGame() && onlineResolving && /⚂|POC|修理|接収|除去|出撃|投入|出港/.test(String(msg))) noteEvent(String(msg));
+    } catch(e) { /* 記録の失敗で表示は止めない */ }
+    return shownAlert(msg);
+  };
+}
 
 // === ターン ===
 let currentTurn = 1;
@@ -864,6 +954,22 @@ function applyNeutralPenalty(){
   updatePOC();
   alert(log.join('\n'));
 }
+// 15.2 ロシア艦の出港判定（5・6で出港）。人が連合を動かすときは、移動の前にまとめて振って、出られる艦を見てから選ぶ
+function rollRussianSortie(){
+  const ships = SHIPS.filter(s => s.country === 'RU' && s.side === 'allies' && !s.sunk && !s.removed && s.location && PORTS[s.location]);
+  if(!ships.length) return;
+  const lines = ships.map(s => {
+    const r = rollD6();
+    s.sortieTurn = currentTurn;
+    s.canMoveThisTurn = r >= 5;
+    if(!s.canMoveThisTurn){ s.movedThisTurn = true; s.failedMove = true; }
+    return `${s.name}: 出港判定⚂${r} ${s.canMoveThisTurn ? '成功（このターン動ける）' : '失敗（このターンは港に残る）'}`;
+  });
+  if(simMode) return;
+  if(onlineGame()) noteEvent('ロシア艦の出港判定\n' + lines.join('\n'));
+  else alert('ロシア艦の出港判定:\n' + lines.join('\n'));
+  renderLocShipList();
+}
 async function advancePhase(){
   if(phaseIdx >= 9 || document.getElementById('britishReturnDialog').open) return;
   // 枢軸の移動のフェイズで1隻も動かしていなければ、確かめてから進む（移動を忘れたまま進まないように）
@@ -886,7 +992,8 @@ async function advancePhase(){
   // フェイズ進行時の自動処理
   if(phaseIdx === 2){
     if(onlineGame() && currentTurn === 1) await chooseOnlineBritishSetup();
-    else if(!onlineGame() && humanSide === 'axis') await aiAlliedMove(); // 人が連合を持つ時は、人が動かす
+    else if(!onlineGame() && humanSide === 'axis') await aiAlliedMove();
+    if(onlineGame() || humanSide === 'allies') rollRussianSortie(); // 人が連合を持つ時は、人が動かす
   } else if(phaseIdx === 3){
     if(!onlineGame() && humanSide === 'allies') await aiAxisMove(); // 人が連合を持つ時は、ドイツ軍AI（axis_ai.js）が枢軸を動かす
   } else if(phaseIdx === 4){
@@ -1048,10 +1155,13 @@ async function advancePhase(){
         }
       }
     }
+    const onlineAlliedPorts = onlineGame() ? await askOnlineReturns('allies', alliesToReturn) : null;
+    const alliedSummary = [];
     for(const ship of alliesToReturn){
       if(onlineGame()){
         const ports = getReturnPorts(ship);
-        ship.location = await chooseOnlinePort(ship, ports);
+        ship.location = onlineAlliedPorts.get(ship.id) || ports[0] || ship.homePort || HOME_PORT[ship.country];
+        alliedSummary.push(`${ship.name}→${locLabel(ship.location)}`);
         if(ship.location === 'Neutral') ship.arrivedNeutralTurn = currentTurn;
         ship.atDock = false;
         continue;
@@ -1096,6 +1206,7 @@ async function advancePhase(){
       if(ship.location === 'Neutral') ship.arrivedNeutralTurn = currentTurn;
       ship.atDock = false;
     }
+    if(alliedSummary.length) noteEvent('連合の帰還: ' + alliedSummary.join('、'));
     // 枢軸艦は新UIで個別選択（港 or 洋上補給）
     const axisToReturn = shipsToReturn.filter(s => s.side === 'axis');
     if(axisToReturn.length){
@@ -1148,10 +1259,11 @@ async function advancePhase(){
     // 5.8 船団の POC も、海域の支配と一緒に付ける（帰還のフェイズで入港した船団。チャックさんの報告 2026-11-07）
     if(convoyPocPending){
       delta += convoyPocPending;
-      convoyPocLog.forEach(t => { console.log('[POC]   ' + t); if(!simMode && typeof announceBig === 'function') announceBig(t); });
+      convoyPocLog.forEach(t => { console.log('[POC]   ' + t); noteEvent(t); if(!simMode && typeof announceBig === 'function') announceBig(t); });
       convoyPocPending = 0; convoyPocLog = [];
     }
     addPoc(delta);
+    noteEvent(`POC ${delta >= 0 ? '+' : ''}${delta}（${Object.keys(seaControl).filter(k => seaControl[k]).map(k => `${SEA_LABEL[k] || k}:${seaControl[k] === 'axis' ? '枢軸' : '連合'}`).join('、') || '支配なし'}）→ 合計 ${poc >= 0 ? '+' : ''}${poc}`);
     console.log(`[POC] phase 9 完了: delta=${delta} poc ${pocBefore} → ${poc}`);
     updatePOC();
   }
@@ -1323,6 +1435,10 @@ function getValidDests(){
   const twoSeas = reachable.filter(sea => !sameSea.includes(sea) &&
     moves.every(m => m.seas.includes(sea) || m.seas2.includes(sea)));
   const ports = moves[0].ports.filter(port => moves.every(m => m.ports.includes(port)));
+  // このターン動かした艦は、出発した港へ戻せる（ユーザーの指示 2026-12-18：オンラインでは戻せなかった）
+  const origins = new Set(chosen.map(ship => ship.originThisTurn || ''));
+  const origin = chosen[0].originThisTurn;
+  if(origins.size === 1 && origin && PORTS[origin] && chosen.every(ship => ship.location !== origin) && !ports.includes(origin)) ports.push(origin);
   return { seas: sameSea, seas2: twoSeas, ports };
 }
 
@@ -1440,8 +1556,9 @@ function renderDestButtons(){
   const sea2Btns = seas2.map(k =>
     `<button class="locBtn sea${selectedDest===k?' sel':''}" style="background:${SEA_COLOR[k]};border-color:${SEA_COLOR[k]};opacity:0.7;border-style:dashed;" title="2海域移動・ダイス判定" onclick="selectDest('${k}')">⚂${SEA_LABEL[k]}</button>`
   ).join('');
+  const backTo = selectedShipIds.map(id => SHIPS.find(s => s.id === id)?.originThisTurn).find(Boolean);
   const portBtns = ports.map(k =>
-    `<button class="locBtn port${selectedDest===k?' sel':''}" onclick="selectDest('${k}')">${PORT_LABEL[k]}</button>`
+    `<button class="locBtn port${selectedDest===k?' sel':''}" onclick="selectDest('${k}')" ${k === backTo ? 'title="出発の港へ戻す"' : ''}>${k === backTo ? '↩' : ''}${PORT_LABEL[k]}</button>`
   ).join('');
   let html = seaBtns + sea2Btns + portBtns;
   if(seas2.length){
@@ -3154,6 +3271,58 @@ function chooseBritishMediterraneanReturns(ships){
   });
 }
 
+function returnFormUI(rows, side){
+  return new Promise(resolve => {
+    const modal = document.getElementById('axisReturnModal');
+    const tbody = document.getElementById('axisReturnBody');
+    modal.querySelector('h3').textContent = side === 'allies' ? '連合軍艦 帰還フェイズ' : '枢軸艦 帰還フェイズ';
+    const chosen = {};
+    const okBtn = document.getElementById('axisReturnOkBtn');
+    okBtn.style.display = '';
+    const update = () => {
+      okBtn.disabled = rows.some(row => !chosen[row.id]);
+      okBtn.style.opacity = okBtn.disabled ? '0.4' : '1';
+    };
+    tbody.innerHTML = '';
+    for(const row of rows){
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.textContent = row.name + (row.damage > 0 ? ` [損害${row.damage}/${row.def}]` : '');
+      tr.appendChild(tdName);
+      const tdLoc = document.createElement('td');
+      tdLoc.textContent = SEA_LABEL[row.from] || PORT_LABEL[row.from] || row.from;
+      tr.appendChild(tdLoc);
+      const tdBtn = document.createElement('td');
+      const options = row.ports.map(p => ({ value: p, label: (PORT_LABEL[p] || p) + (p === 'France' && currentTurn === 6 ? '（次ターン除去）' : '') }));
+      if(row.refuel) options.push({ value: 'refuel', label: '洋上補給' });
+      for(const option of options){
+        const btn = document.createElement('button');
+        btn.className = 'ret-btn';
+        btn.textContent = option.label;
+        btn.dataset.value = option.value;
+        btn.onclick = () => {
+          chosen[row.id] = option.value;
+          for(const b of tdBtn.children){
+            const on = b.dataset.value === option.value;
+            b.style.outline = on ? '2px solid #ffcc44' : '';
+            b.style.background = on ? '#a83' : '';
+          }
+          update();
+        };
+        tdBtn.appendChild(btn);
+      }
+      tr.appendChild(tdBtn);
+      tbody.appendChild(tr);
+    }
+    okBtn.onclick = () => {
+      if(rows.some(row => !chosen[row.id])) return;
+      modal.classList.remove('show');
+      resolve(chosen);
+    };
+    update();
+    modal.classList.add('show');
+  });
+}
 // 枢軸艦帰還UI: 縦に艦一覧、各行に到達可能港ボタン＋洋上補給ボタン＋やり直し
 // options.autoDefault: 戦闘フェイズ即時帰還時のみ true（DE/IT 自動コミット＋港にいる艦フィルタ）
 // 枢軸AIは北大西洋のドイツ艦をドイツへ帰し、南大西洋では洋上補給も使う。
@@ -4194,28 +4363,53 @@ async function executeRepair(side){
 }
 
 // 人間側の修理: 港ごとに各艦の修理量を指定（途中までの修理可）
-function showRepairUI(side){
+function repairEntries(side){
   const entries = [];
   Object.keys(PORTS).forEach(portKey => {
     const port = PORTS[portKey];
-    if(portRepairCapacity(portKey) <= 0) return;
+    const capacity = portRepairCapacity(portKey);
+    if(capacity <= 0) return;
     if(port.side !== 'neutral' && port.side !== side) return;
     const ships = SHIPS.filter(s => canRepairInPort(s, portKey) && s.side === side);
-    if(ships.length) entries.push({ portKey, port, ships });
+    if(ships.length) entries.push({ portKey, capacity, ships });
   });
-  if(!entries.length) return Promise.resolve([]);
+  return entries;
+}
+function applyRepairAmounts(entries, amounts){
+  const log = [];
+  for(const entry of entries){
+    const lines = [];
+    for(const ship of entry.ships){
+      const rep = amounts[ship.id] || 0;
+      if(rep <= 0) continue;
+      ship.damage -= rep;
+      ship.spd = Math.max(1, ship.spdOrig - ship.damage);
+      if(ship.damage < ship.def && ship.atkOrig > 0){
+        ship.atk = ship.atkOrig;
+      }
+      lines.push(`${ship.name}: -${rep} → 残${ship.damage}/${ship.def}`);
+    }
+    if(lines.length){
+      log.push(`<b>${PORT_LABEL[entry.portKey]||entry.portKey}(${entry.capacity})</b>: ${lines.join(' / ')}`);
+    }
+  }
+  return log;
+}
+// 修理の表（一人用もオンラインも同じ画面）。entries の艦は {id, name, damage, def} があればよい。決めた修理量 {艦id: 量} を返す
+function repairFormUI(entries, side){
   return new Promise(resolve => {
     const modal = document.getElementById('axisRepairModal');
     const tbody = document.getElementById('axisRepairBody');
+    modal.querySelector('h3').textContent = side === 'allies' ? '連合軍艦 修理フェイズ' : '枢軸艦 修理フェイズ';
     const amounts = {}; // shipId → 修理量
     const usedIn = entry => entry.ships.reduce((sum, s) => sum + (amounts[s.id] || 0), 0);
 
     function render(){
       tbody.innerHTML = '';
       for(const entry of entries){
-        const left = entry.port.repair - usedIn(entry);
+        const left = entry.capacity - usedIn(entry);
         const head = document.createElement('tr');
-        head.innerHTML = `<td colspan="3" style="background:#1a2a3a;"><b>${PORT_LABEL[entry.portKey]||entry.portKey}</b> 修理量${entry.port.repair}（残り${left}）</td>`;
+        head.innerHTML = `<td colspan="3" style="background:#1a2a3a;"><b>${PORT_LABEL[entry.portKey]||entry.portKey}</b> 修理量${entry.capacity}（残り${left}）</td>`;
         tbody.appendChild(head);
         for(const ship of entry.ships){
           const amt = amounts[ship.id] || 0;
@@ -4251,30 +4445,19 @@ function showRepairUI(side){
     }
 
     document.getElementById('axisRepairOkBtn').onclick = () => {
-      const log = [];
-      for(const entry of entries){
-        const lines = [];
-        for(const ship of entry.ships){
-          const rep = amounts[ship.id] || 0;
-          if(rep <= 0) continue;
-          ship.damage -= rep;
-          ship.spd = Math.max(1, ship.spdOrig - ship.damage);
-          if(ship.damage < ship.def && ship.atkOrig > 0){
-            ship.atk = ship.atkOrig;
-          }
-          lines.push(`${ship.name}: -${rep} → 残${ship.damage}/${ship.def}`);
-        }
-        if(lines.length){
-          log.push(`<b>${PORT_LABEL[entry.portKey]||entry.portKey}(${entry.port.repair})</b>: ${lines.join(' / ')}`);
-        }
-      }
       modal.classList.remove('show');
-      resolve(log);
+      resolve(amounts);
     };
 
     render();
     modal.classList.add('show');
   });
+}
+async function showRepairUI(side){
+  const entries = repairEntries(side);
+  if(!entries.length) return [];
+  const amounts = await repairFormUI(entries, side);
+  return applyRepairAmounts(entries, amounts);
 }
 
 // シミュレーションモード（true=高速・アニメ無し）
@@ -6185,13 +6368,26 @@ function executeMove(){
     if(!canSelectForMove(s)) return;
     const origin = s.originThisTurn || s.location;
     const dest = selectedDest;
+    // 出発した港へ戻す：動かさなかったことにする（米国艦の参戦は、決まりどおり続く）
+    if(s.originThisTurn && dest === s.originThisTurn && PORTS[dest] && s.location !== dest){
+      s.location = dest;
+      s.twoAreaPending = false;
+      s.movedThisTurn = false;
+      s.originThisTurn = null;
+      log.push(`${s.name}: 出発の港（${locLabel(dest)}）へ戻す`);
+      return;
+    }
     const { seas, seas2, ports } = getShipDests(s, origin);
     if(![...seas, ...seas2, ...ports].includes(dest)){
       log.push(`${s.name}: ${locLabel(dest)} へ移動不可`);
       return;
     }
-    // 15.2 ロシア艦は5/6で出港
-    if(s.country === 'RU'){
+    // 15.2 ロシア艦は5/6で出港。移動のフェイズの始めに振ってあれば、その結果を使う（先に振ってから選ぶ。ユーザーの指示 2026-12-18）
+    if(s.country === 'RU' && s.sortieTurn === currentTurn && !s.canMoveThisTurn){
+      log.push(`${s.name}: 出港判定に失敗したので、このターンは動けません`);
+      return;
+    }
+    if(s.country === 'RU' && s.sortieTurn !== currentTurn){
       const r = rollD6();
       if(r < 5){
         log.push(`${s.name}: 出港判定⚂${r}<5 失敗 → 移動不可`);
@@ -6246,6 +6442,7 @@ function executeMove(){
   renderLocShipList(); renderDestButtons(); renderStatus(); renderSeaResetButtons();
   // ログ表示
   document.getElementById('moveStatus').innerHTML = log.join('<br>');
+  log.filter(line => /⚂|戻す/.test(line)).forEach(noteEvent);
   return log.length > 0;
 }
 function clearSelection(){
@@ -7412,29 +7609,77 @@ async function chooseOnlineBritishSetup(){
   renderLocShipList();
 }
 
+// オンラインの修理：その艦の持ち主の画面に、一人用と同じ修理の表を出す（ユーザーの指示 2026-12-18）
+const formText = value => String(value).replace(/[<>"'&`\\\u0000-\u001f\u007f]/g, ' ').slice(0, 200);
+function parseFormAnswer(answer){
+  try {
+    const list = JSON.parse(answer);
+    if(Array.isArray(list)) return new Map(list.filter(item => Array.isArray(item) && item.length === 2));
+  } catch(e) { /* 下で失敗にする */ }
+  throw new Error('答えの形が正しくありません。');
+}
 async function repairOnline(){
   const log = [];
-  for(const port of Object.keys(PORTS)){
-    let capacity = portRepairCapacity(port);
-    if(capacity <= 0) continue;
-    const ships = SHIPS.filter(ship => canRepairInPort(ship, port));
-    for(const ship of ships){
-      const max = Math.min(capacity, ship.damage);
-      if(!max) break;
-      const repair = await onlineAsk(ship.side, `${PORT_LABEL[port]}・${ship.name}の修理（損害${ship.damage}、残り修理枠${capacity}）`,
-        Array.from({ length: max + 1 }, (_, i) => ({ label: i ? `${i}点修理` : '修理しない', value: i })));
-      if(!repair) continue;
-      ship.damage -= repair;
-      capacity -= repair;
-      ship.spd = Math.max(1, ship.spdOrig - ship.damage);
-      if(ship.damage < ship.def && ship.atkOrig > 0) ship.atk = ship.atkOrig;
-      log.push(`${ship.name}: -${repair} → 残${ship.damage}/${ship.def}`);
+  for(const side of ['axis', 'allies']){
+    const entries = repairEntries(side);
+    if(!entries.length) continue;
+    const form = { kind: 'repair', side, entries: entries.map(entry => ({
+      port: entry.portKey, capacity: entry.capacity,
+      ships: entry.ships.map(ship => ({ id: ship.id, name: formText(ship.name), damage: ship.damage, def: ship.def }))
+    })) };
+    const answer = await window.WAS_ONLINE.askForm(side, side === 'allies' ? '連合軍の修理' : '枢軸の修理', form,
+      side === 'allies' ? 'Allied repairs' : 'Axis repairs');
+    const given = parseFormAnswer(answer);
+    const amounts = {};
+    for(const entry of entries){
+      let used = 0;
+      for(const ship of entry.ships){
+        const n = given.get(ship.id) || 0;
+        if(!Number.isInteger(n) || n < 0 || n > ship.damage) throw new Error('修理の量が正しくありません。');
+        used += n;
+        amounts[ship.id] = n;
+      }
+      if(used > entry.capacity) throw new Error('修理の量が港の修理量を超えています。');
     }
+    log.push(...applyRepairAmounts(entries, amounts));
   }
-  document.getElementById('repairStatus').textContent = log.length ? log.join(' / ') : '修理対象艦なし';
+  document.getElementById('repairStatus').innerHTML = log.length ? log.join('<br>') : '修理対象艦なし';
   placeAllShips();
   renderLocShipList();
   return log;
+}
+
+// 相手から届いた表の質問に、一人用と同じ画面で答える
+async function answerOnlineForm(form){
+  if(form?.kind === 'repair'){
+    const entries = form.entries.map(entry => ({ portKey: entry.port, capacity: entry.capacity, ships: entry.ships }));
+    return JSON.stringify(Object.entries(await repairFormUI(entries, form.side)));
+  }
+  if(form?.kind === 'return'){
+    return JSON.stringify(Object.entries(await returnFormUI(form.rows, form.side)));
+  }
+  throw new Error('この質問には答えられません。ページを読み込み直してください。');
+}
+function cancelOnlineForm(){
+  document.getElementById('axisRepairModal').classList.remove('show');
+  document.getElementById('axisReturnModal').classList.remove('show');
+}
+
+// 帰還先をまとめて聞く（港が2つ以上ある艦だけ）。{艦id: 港|'refuel'} の Map を返す
+async function askOnlineReturns(side, ships, refuelOk){
+  const rows = ships.map(ship => ({
+    id: ship.id, name: formText(ship.name), damage: ship.damage || 0, def: ship.def || 0, from: ship.location,
+    ports: getReturnPorts(ship), refuel: Boolean(refuelOk && refuelOk(ship))
+  })).filter(row => row.ports.length + (row.refuel ? 1 : 0) > 1);
+  if(!rows.length) return new Map();
+  const answer = await window.WAS_ONLINE.askForm(side, side === 'allies' ? '連合軍艦の帰還先' : '枢軸艦の帰還先',
+    { kind: 'return', side, rows }, side === 'allies' ? 'Allied return ports' : 'Axis return ports');
+  const given = parseFormAnswer(answer);
+  for(const row of rows){
+    const value = given.get(row.id);
+    if(!(row.ports.includes(value) || (row.refuel && value === 'refuel'))) throw new Error('帰還先が正しくありません。');
+  }
+  return given;
 }
 
 function chooseOnlinePort(ship, ports){
@@ -7445,6 +7690,31 @@ function chooseOnlinePort(ship, ports){
 
 async function returnOnlineAxisShips(allShips, options){
   const ships = options.autoDefault ? allShips.filter(ship => SEAS[ship.location]) : allShips;
+  if(!options.autoDefault){
+    const refuelOk = ship => !ship.forcedReturn && ship.country === 'DE' && currentTurn <= 3 &&
+      (ship.location === 'NorthAtlantic' || ship.location === 'SouthAtlantic');
+    const answers = await askOnlineReturns('axis', ships, refuelOk);
+    const summary = [];
+    for(const ship of ships){
+      const ports = getReturnPorts(ship);
+      const origin = ship.location;
+      const choice = answers.get(ship.id) || ports[0] || ship.homePort || HOME_PORT[ship.country];
+      if(choice === 'refuel'){
+        const roll = rollD6();
+        if(roll <= 6 - currentTurn) ship.refuelTurn = currentTurn;
+        else ship.location = 'Neutral';
+        noteEvent(`${ship.name}: 洋上補給 ⚂${roll}${roll <= 6 - currentTurn ? '≤' : '>'}${6 - currentTurn} → ${locLabel(ship.location)}`);
+      } else {
+        ship.location = choice;
+        summary.push(`${ship.name}→${locLabel(choice)}`);
+      }
+      if(ship.location === 'Neutral') ship.arrivedNeutralTurn = currentTurn;
+      ship.atDock = false;
+      void origin;
+    }
+    if(summary.length) noteEvent('枢軸の帰還: ' + summary.join('、'));
+    return;
+  }
   for(const ship of ships){
     const ports = getReturnPorts(ship);
     const origin = ship.location;
@@ -7462,6 +7732,7 @@ async function returnOnlineAxisShips(allShips, options){
       if(roll <= 6 - currentTurn) ship.refuelTurn = currentTurn;
       else ship.location = 'Neutral';
       logCombatLine(`${ship.name}: 洋上補給 ⚂${roll} → ${locLabel(ship.location)}`);
+      noteEvent(`${ship.name}: 洋上補給 ⚂${roll} → ${locLabel(ship.location)}`);
     } else {
       ship.location = port;
     }
@@ -7755,6 +8026,7 @@ function setOnlineContext(seat, active, waiting){
   aiSide = null;
   document.querySelectorAll('[onclick="saveGameToFile()"], [onclick="pickLoadFile()"], #seaResetHeading, #seaResetButtons, #soloSeatHeading, #soloSeatPicker').forEach(element => { element.style.display = 'none'; });
   document.getElementById('onlineLogBtn').style.display = '';
+  document.getElementById('eventLogBtn').style.display = '';
   document.getElementById('optionStartModal').style.display = active && !onlineSetup ? 'flex' : 'none';
   document.getElementById('onlineSetupBtn').disabled = !active || onlineSetup;
   if(active && !onlineSetup) showBritishSetupIfAvailable();
@@ -7780,11 +8052,12 @@ function snapshotOnlineGame(){
     lines: entry.lines.slice(-500).map(boardText)
   })).slice(-120);
   data.vars.convoyPocLog = convoyPocLog.map(boardText);
+  data.vars.eventLog = eventLog.slice(-400).map(e => ({ n: e.n, turn: e.turn, phase: e.phase, text: boardText(e.text).slice(0, 400) }));
   data.vars.pendingAxisDisabledForUI = pendingAxisDisabledForUI.map(entry => entry.shipId);
   return data;
 }
 
-const onlineShipNumbers = ['atk', 'atkOrig', 'def', 'spd', 'spdOrig', 'air', 'damage', 'arrivedNeutralTurn', 'refuelTurn', 'turnsAtSea', 'airHitTurn'];
+const onlineShipNumbers = ['atk', 'atkOrig', 'def', 'spd', 'spdOrig', 'air', 'damage', 'arrivedNeutralTurn', 'refuelTurn', 'turnsAtSea', 'airHitTurn', 'sortieTurn'];
 const onlineShipFlags = ['_cvDeclared', '_toMalta', 'atDock', 'canMoveThisTurn', 'disabled', 'disabledThisTurn', 'englandByChoice', 'failedMove', 'forcedReturn', 'fromMalta', 'landed', 'movedThisTurn', 'oobRemoved', 'removed', 'returnPending', 'sunk', 'twoAreaPending', 'usEntered'];
 const onlineShipLocations = ['location', 'homePort', 'originThisTurn', 'sunkAt'];
 function restoreOnlineGame(snapshot, seat){
@@ -7821,11 +8094,21 @@ function restoreOnlineGame(snapshot, seat){
       pendingAxisDisabledForUI: Array.isArray(vars.pendingAxisDisabledForUI) ? vars.pendingAxisDisabledForUI : []
     }
   }, seat || null);
+  // 記録：相手の操作で増えた分は、画面に知らせる（読み込み直した直後は知らせない）
+  const incoming = Array.isArray(vars.eventLog) ? vars.eventLog.filter(e => e && Number.isInteger(e.n) && typeof e.text === 'string') : [];
+  const fresh = eventsPrimed ? incoming.filter(e => e.n > eventSeen) : [];
+  eventLog.length = 0;
+  eventLog.push(...incoming);
+  eventSeen = Math.max(eventSeen, ...incoming.map(e => e.n), 0);
+  eventsPrimed = true;
+  if(fresh.length) showNewEvents(fresh);
 }
 
 window.WAS_GAME = {
   snapshot: snapshotOnlineGame,
   restore: restoreOnlineGame,
+  answerForm: answerOnlineForm,
+  cancelForm: cancelOnlineForm,
   phase: () => phaseIdx,
   setOnlineContext
 };
@@ -7842,11 +8125,11 @@ setPhase('move');
 renderPhaseBar();
 </script>
 <script src="../online-lobby/combat-plans.js"></script>
-<script src="../online-lobby/combat-view.js?v=hold-20261217"></script>
-<script src="../online-lobby/firebase-lobby-mode.js?v=spark-public-v1"></script>
+<script src="../online-lobby/combat-view.js?v=push-20261218"></script>
+<script src="../online-lobby/firebase-lobby-mode.js?v=push-20261218"></script>
 <script src="../online-lobby/direct-game-mode.js"></script>
 <script src="../online-lobby/online-saves.js?v=2026.12.15-c"></script>
-<script src="../online-lobby/room-chat.js?v=2026.12.15-c"></script>
-<script src="online.js?v=chat-float-20261217j"></script>
+<script src="../online-lobby/room-chat.js?v=push-20261218"></script>
+<script src="online.js?v=push-20261218"></script>
 </body>
 </html>

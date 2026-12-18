@@ -1,4 +1,4 @@
-import { createLobbyHandler } from './lobby-core.mjs';
+import { createLobbyHandler } from './lobby-core.mjs?v=push-20261218';
 import { createBrowserUpFrontSaveKey } from './lobby-browser-runtime.mjs';
 import { createSailHandler, exportSailRoom, importSailRoom } from '../帆船の戦い/wsm_online_core.mjs';
 
