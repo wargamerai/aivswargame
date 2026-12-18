@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>南太平洋海戦 ― 空母部隊指揮官</title>
+<style>
+  :root { --bg: #0e1620; --panel: #16212d; --line: #2c3c4e; --text: #e6edf3; --dim: #93a4b5; --ally: #4da3ff; --enemy: #ff5b5b; --gold: #f2c14e; --ok: #5bd18b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; font-size: 15px; }
+  #app { display: grid; grid-template-columns: 1fr 470px; height: 100vh; }
+  #mapwrap { position: relative; overflow: auto; background: var(--bg); }
+  #mapinner { position: relative; transform-origin: 0 0; }
+  #mapimg { display: block; width: 2000px; height: 1457px; user-select: none; -webkit-user-drag: none; }
+  #overlay { position: absolute; left: 0; top: 0; }
+  #mapbar { position: sticky; top: 0; left: 0; z-index: 5; display: flex; gap: 6px; padding: 6px; background: rgba(14,22,32,.85); }
+  #mapbar button { padding: 3px 10px; }
+  #hint { position: sticky; left: 0; bottom: 0; z-index: 5; padding: 6px 10px; background: rgba(14,22,32,.9); color: var(--gold); min-height: 1.8em; }
+  #side { display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); min-height: 0; }
+  #head { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #head h1 { font-size: 17px; margin: 0 0 4px; }
+  #clock { font-size: 20px; color: var(--gold); }
+  #status { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  #body { flex: 1; overflow: auto; padding: 10px 14px; }
+  #elist { max-height: 30vh; overflow: auto; padding: 6px 14px; border-bottom: 1px solid #2a3a50; background: var(--panel); }
+  #elist:empty { display: none; }
+  #elist h2 { margin: 2px 0 4px; font-size: 14px; }
+  #elist .msg { cursor: pointer; }
+  #gofoot { padding: 0 14px; background: var(--panel); min-height: 58px; }
+  #gofoot .gobar { position: static; margin: 0; }
+  #foot { padding: 8px 14px; border-top: 1px solid var(--line); display: flex; gap: 6px; flex-wrap: wrap; }
+  button { background: #22344a; color: var(--text); border: 1px solid #3c5674; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #2c4462; }
+  button.primary { background: #2f6d3e; border-color: #4a9a5e; }
+  button.primary:hover { background: #3a8550; }
+  button.warn { background: #6b2a2a; border-color: #9a4a4a; }
+  button:disabled { opacity: .45; cursor: default; }
+  .choice { display: block; width: 100%; text-align: left; margin: 6px 0; }
+  h2 { font-size: 15px; margin: 14px 0 6px; color: var(--gold); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  h3 { font-size: 14px; margin: 10px 0 4px; }
+  .msg { margin: 3px 0; line-height: 1.5; }
+  .msg.sight { color: #ffd6a0; }
+  .msg.combat { color: #ffb3b3; }
+  .msg.sink { color: #ff6b6b; font-weight: bold; }
+  .msg.air { color: #b9dcff; }
+  .msg.phase { color: var(--gold); margin-top: 8px; }
+  .msg.loss { color: #ff9b9b; }
+  .dim { color: var(--dim); font-size: 13px; }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: #121c27; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { border-bottom: 1px solid var(--line); padding: 3px 4px; text-align: left; }
+  input[type=number] { width: 52px; background: #0f1823; color: var(--text); border: 1px solid #3c5674; border-radius: 4px; padding: 2px 4px; }
+  select { background: #0f1823; color: var(--text); border: 1px solid #3c5674; border-radius: 4px; padding: 2px 4px; font: inherit; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  .dirpad { display: grid; grid-template-columns: repeat(3, 44px); gap: 3px; }
+  .dirpad button { padding: 4px 0; }
+  .pill { display: inline-block; padding: 1px 7px; border-radius: 10px; background: #263a50; font-size: 12px; margin-left: 4px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .tabs button.on { background: #3a5a80; }
+  .mini { padding: 1px 8px; font-size: 13px; }
+  .mini2 { padding: 3px 10px; font-size: 13px; margin-left: 6px; }
+  .pm { display: inline-flex; align-items: center; gap: 4px; }
+  .pm b { min-width: 2.2em; text-align: center; }
+  table.ready td, table.ready th { padding: 3px 3px; white-space: nowrap; }
+  h4 { font-size: 13px; margin: 10px 0 2px; color: #b9dcff; }
+  .notice { border: 1px solid #4a9a5e; color: #7fe0a0; border-radius: 6px; padding: 6px 10px; margin: 6px 0; font-size: 15px; }
+  .warnline { color: var(--gold); }
+  .gobar { position: sticky; bottom: 0; background: var(--panel); padding: 8px 0; margin-top: auto; }
+  button.big { font-size: 16px; padding: 8px 22px; }
+  a.ref { color: #ff8a8a; cursor: pointer; text-decoration: underline; }
+  .enemy { border-bottom: 1px solid var(--line); padding: 5px 2px; }
+  .enemy.open { background: #2a2a18; }
+  #title { position: fixed; inset: 0; background: rgba(6,10,16,.92); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #title .card { max-width: 720px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px 28px; line-height: 1.7; }
+  #title h1 { margin-top: 0; color: var(--gold); }
+label.opt{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;margin:6px 0;border:1px solid #3a4a60;border-radius:8px;cursor:pointer;flex-wrap:nowrap}
+label.opt input{width:26px;height:26px;flex:0 0 26px;margin:0;cursor:pointer;accent-color:#3a8a4a}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="mapwrap">
+    <div id="mapbar">
+      <button id="zin">＋</button><button id="zout">－</button><button id="zfit">全体</button><button id="zme">味方へ</button>
+      <button id="eraseOld">前の印を全部消す</button>
+      <button id="trackBtn">航跡を消す</button>
+    </div>
+    <div id="mapinner"><img id="mapimg" src="map.webp" alt="地図"><canvas id="overlay" width="2000" height="1457"></canvas></div>
+    <div id="hint"></div>
+  </div>
+  <div id="side">
+    <div id="head">
+      <h1>南太平洋海戦 ― 第61任務部隊</h1>
+      <div id="clock"></div>
+      <div id="status"></div>
+    </div>
+    <div id="elist"></div>
+    <div id="body"></div>
+    <div id="gofoot"></div>
+    <div id="foot">
+      <button id="saveBtn">セーブ</button><button id="loadBtn">ロード</button><button id="logBtn">記録</button><button id="helpBtn">遊び方</button>
+    </div>
+  </div>
+</div>
+<div id="title"><div class="card">
+  <h1>南太平洋海戦（サンタクルーズ）</h1>
+  <p>1942年10月25日 0100。あなたは米海軍の空母部隊の指揮官として、空母エンタープライズとホーネットを率いています。日本の機動部隊（翔鶴・瑞鶴・瑞鳳）が、ガダルカナルの北のどこかにいます。</p>
+  <p>敵の姿は、索敵機や見張りの報告で分かったところだけが地図に出ます。索敵機を出し、敵の空母を見つけ、攻撃隊を送ってください。ほかの米軍（ヘンダーソン飛行場、エスピリトゥサントの陸上機、戦艦ワシントンの部隊）と日本軍は、コンピューターが動かします。</p>
+  <p class="dim">Flat Top のシナリオ 4.b「サンタクルーズ 戦役」（66ターン、1ターン1時間）。処理はルールどおりに行います。</p>
+  <label class="opt"><input type="checkbox" id="optFog"><span> 戦場の霧：攻撃隊が狙う艦は攻撃隊まかせ。戦果の報告はぶれる（駆逐艦を戦艦と見まちがえる、命中の数がちがう、など）。勝利点はゲームの終わりまで分からない。</span></label>
+  <label class="opt"><input type="checkbox" id="optNoWx"><span> 雲と嵐を地図に描かない。</span></label>
+  <label class="opt"><input type="checkbox" id="optWatch"><span> 見るだけ：米空母部隊もコンピューターが動かし、あなたは見ているだけ。</span></label>
+  <div class="row"><button class="primary" id="startBtn">はじめから</button><button id="contBtn">続きから（自動の控え）</button><button id="loadFileBtn">セーブを読む</button></div>
+</div></div>
+<input type="file" id="fileIn" accept=".json" style="display:none">
+<script src="mapdata.js?v=72"></script>
+<script src="rules.js?v=72"></script>
+<script src="geo.js?v=72"></script>
+<script src="scenario.js?v=72"></script>
+<script src="lang.js?v=72"></script>
+<script src="engine.js?v=72"></script>
+<script src="ai.js?v=72"></script>
+<script src="ui.js?v=72"></script>
+</body>
+</html>
