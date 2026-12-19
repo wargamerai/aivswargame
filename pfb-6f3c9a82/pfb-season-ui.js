@@ -140,12 +140,13 @@ const PFBSeasonUI=(()=>{
         const score=f.result?` ${f.result[0]}−${f.result[1]} `:' 対 ';
         return `<button type="button" class="season-fixture${[f.away,f.home].includes(season.team)?' my-club':''}" data-season="report" data-id="${esc(f.id)}"${f.result?'':' disabled'}>${teamLabel(f.away)}${score}${teamLabel(f.home)}${f.label?` <small>${esc(f.label)}</small>`:''}${f.cancelled?'（振替）':''}</button>`;
     }
-    // 終わった試合の先発投手（ローテーションの参考に。ユーザーの指示 2026-12-20）
+    // 終わった試合の、担当球団の先発投手（ローテーションの参考に。ほかの球団は出さない。ユーザーの指示 2026-12-20）
     function pastStarters(f){
         const pitchers=f.result&&season.reports?.[f.id]?.pitchers;
-        if(!pitchers)return '';
-        const name=side=>pitchers.find(p=>p.side===side&&p.started)?.name||'―';
-        return `<small class="season-past-starters">先発 ${esc(name(0))}・${esc(name(1))}</small>`;
+        const side=[f.away,f.home].indexOf(season.team);
+        if(!pitchers||side<0)return '';
+        const name=pitchers.find(p=>p.side===side&&p.started)?.name;
+        return name?`<small class="season-past-starters">先発 ${esc(name)}</small>`:'';
     }
     function starterSelect(fixture){
         if(busy || ![fixture.away,fixture.home].includes(season.team) ||
