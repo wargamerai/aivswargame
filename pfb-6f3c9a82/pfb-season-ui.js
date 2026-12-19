@@ -160,17 +160,22 @@ const PFBSeasonUI=(()=>{
         const days=new Map();
         for(const f of list){const games=days.get(f.day)||[];games.push(f);days.set(f.day,games)}
         const start=PFBSeason.dateOf(0);
-        const startDate=Date.UTC(year,month,1);
-        const last=new Date(Date.UTC(year,month+1,0)).getUTCDate();
-        const blanks=(new Date(startDate).getUTCDay()+6)%7;
-        const rows=[...Array(blanks).fill('<div></div>'),...Array.from({length:last},(_,i)=>{
-            const day=Math.round((Date.UTC(year,month,i+1)-start.getTime())/86400000);
-            const matches=(days.get(day)||[]).map(f=>gameButton(f)+starterSelect(f)).join('');
-            const rest=new Date(Date.UTC(year,month,i+1)).getUTCDay()===1;
-            return `<div class="season-date${day===season.day?' current-date':''}"><b>${i+1}</b>${matches|| (rest?'<small>休み</small>':'')}</div>`;
-        })].join('');
+        // その月と翌月を並べて出す（ユーザーの指示 2026-12-20）
+        const grid=m=>{
+            const startDate=Date.UTC(year,m,1);
+            const last=new Date(Date.UTC(year,m+1,0)).getUTCDate();
+            const blanks=(new Date(startDate).getUTCDay()+6)%7;
+            const rows=[...Array(blanks).fill('<div></div>'),...Array.from({length:last},(_,i)=>{
+                const day=Math.round((Date.UTC(year,m,i+1)-start.getTime())/86400000);
+                const matches=(days.get(day)||[]).map(f=>gameButton(f)+starterSelect(f)).join('');
+                const rest=new Date(Date.UTC(year,m,i+1)).getUTCDay()===1;
+                return `<div class="season-date${day===season.day?' current-date':''}"><b>${i+1}</b>${matches|| (rest?'<small>休み</small>':'')}</div>`;
+            })].join('');
+            return `<div class="season-calendar">${['月','火','水','木','金','土','日'].map(x=>'<b class="calendar-weekday">'+x+'</b>').join('')}${rows}</div>`;
+        };
+        const next=month<11?`<div class="season-calendar-head"><b>${year}年${month+2}月</b></div>${grid(month+1)}`:'';
         return `<div class="season-calendar-head"><button type="button" data-season="month-prev">前月</button><b>${year}年${month+1}月</b><button type="button" data-season="month-next">翌月</button></div>
-            <div class="season-calendar">${['月','火','水','木','金','土','日'].map(x=>'<b class="calendar-weekday">'+x+'</b>').join('')}${rows}</div>`;
+            ${grid(month)}${next}`;
     }
     function statTable(){
         const teams=season.clubs[dashboardLeague];
