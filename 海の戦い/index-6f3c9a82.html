@@ -322,6 +322,13 @@ body.hide-force .force-label { display:none; }
   <button id="endTurnBtn" class="zbtn" onclick="endTurnCommand()" style="width:auto;padding:0 12px;background:#883;font-weight:bold;" title="POC のフェイズまで進むと押せます">ターン終了</button>
   <button class="zbtn" onclick="saveGameToFile()" style="width:auto;padding:0 8px;font-size:0.8em;background:#365;" title="ここまでの状態をファイルに保存する">Save</button>
   <button class="zbtn" onclick="pickLoadFile()" style="width:auto;padding:0 8px;font-size:0.8em;background:#356;" title="セーブファイルを読み込んで続きから遊ぶ">Load</button>
+  <!-- サイコロの秒数（ラスさんの要望 2026-12-20）: 1個が転がる秒数と、艦ごとの間の秒数を決められる -->
+  <button class="zbtn" onclick="toggleDiceSpeed()" style="width:auto;padding:0 8px;font-size:0.8em;background:#546;" title="サイコロの速さ">🎲 秒数</button>
+  <span id="diceSpeedPanel" hidden style="font-size:0.8em;background:#223;border:1px solid #557;border-radius:4px;padding:2px 8px;">
+    <label>サイコロ1個が転がる秒数 <input id="diceRollSec" type="number" min="0" max="5" step="0.05" style="width:4.5em;" onchange="setDiceSpeed()"></label>
+    <label style="margin-left:8px;">艦ごとの間の秒数 <input id="diceGapSec" type="number" min="0" max="10" step="0.1" style="width:4.5em;" onchange="setDiceSpeed()"></label>
+    <button class="zbtn" onclick="resetDiceSpeed()" style="width:auto;padding:0 6px;margin-left:6px;">元に戻す</button>
+  </span>
   <input type="file" id="loadFileInput" accept=".json,application/json" style="display:none;" onchange="loadGameFromFile(this)">
   <!-- 対戦の途中でも言語を切り替えられる（ユーザーの指示 2026-12-17）。読み込み直して、部屋と席はそのまま -->
   <select id="wasLangSwitch" class="no-lang" title="言語 / Language" style="font-size:0.8em;margin-left:6px;" onchange="(function(v){try{localStorage.setItem('wasLang',v);}catch(e){} const u=new URL(location.href); u.searchParams.set('lang',v); location.replace(u.href);})(this.value)">
@@ -2372,6 +2379,7 @@ async function resolveSurfaceCombat(seaKey, modalAlreadyOpen, oneRound = false){
     // === 空母の攻撃の宣言（戦闘の始まりに1回。以後この戦闘のあいだ続き、取り消せない）===
     // 攻撃力のある空母は、攻撃すると宣言すれば、通常の艦と同じ扱い（撃てる・保護なし）。宣言しなければこの戦闘では撃たない
     if(!cvAsked){ await declareCarrierAttacks(seaKey); cvAsked = true; }
+    aiCarriersDeclareIfAlone(seaKey);
     updateConvoyOpen(seaKey);
     startProtectedView(seaKey);
     // === 目標の宣言（両軍とも先に全艦の目標を決め、結果を見てからは変えられない）===
@@ -2589,11 +2597,23 @@ async function declareSurfaceTargets(shooters, enemySide, seaKey, decl, pendDecl
     i++;
   }
 }
+// AIの空母は保護を残すため攻撃しない。ただし守ってくれる味方の艦（空母・船団・Uボート以外）がいなければ、
+// 保護の意味がないので攻撃を宣言する。戦闘の途中で味方がみな沈んだときも、次のラウンドから撃つ
+// （イーグルがゴリツァに撃たずに沈んだ。ラスさんの報告、ユーザーの指示 2026-12-20）
+function aiCarriersDeclareIfAlone(seaKey){
+  const here = s => s.location === seaKey && !s.sunk && !s.returnPending;
+  for(const cv of SHIPS.filter(s => here(s) && s.side === aiSide && s.type === 'CV' && !s._cvDeclared && s.atk >= 1 && !s.disabled)){
+    const shields = SHIPS.some(s => here(s) && s.side === cv.side && s.type !== 'CV' && s.type !== 'CONVOY' && s.type !== 'UBOAT');
+    if(shields) continue;
+    cv._cvDeclared = true;
+    logCombatLine(`${cv.name}: 守る味方の艦がいないので攻撃を宣言`);
+  }
+}
 // 空母の攻撃の宣言。人間側は選ぶ、AI側は保護を残すため自分からは攻撃しない
 async function declareCarrierAttacks(seaKey){
   const cvs = SHIPS.filter(s => s.location === seaKey && !s.sunk && !s.returnPending && s.type === 'CV' && s.atk >= 1 && !s.disabled);
   for(const cv of cvs){
-    if(cv.side === aiSide) continue;
+    if(cv.side === aiSide) continue; // AIの空母は aiCarriersDeclareIfAlone で毎ラウンド決める
     highlightShip(cv.id, 'firing');
     const go = await chooseInPhaseLabel(`${cv.name}: 攻撃しますか？（攻撃すると、この戦闘のあいだ通常の艦と同じ扱い。取り消せません）`, [
       { label:'攻撃しない', value:false, bg:'#446' },
@@ -4068,7 +4088,28 @@ function waitForTargetClick(side, focusSea){
 }
 
 // 1ダイスを「ロール（シェイク）→ 結果表示」で演出
-async function rollAnimDice(diceEl, finalRoll, finalCls, durationMs=550){
+// サイコロの秒数（画面の「🎲 秒数」で決める。この機械に保存する）
+const DICE_ROLL_DEFAULT = 0.55, DICE_GAP_DEFAULT = 0.4;
+function diceSec(key, def){ try { const v = parseFloat(localStorage.getItem(key)); return (isFinite(v) && v >= 0) ? v : def; } catch(e){ return def; } }
+function diceRollMs(){ return diceSec('wasDiceRoll', DICE_ROLL_DEFAULT) * 1000; }
+function diceGapMs(){ return diceSec('wasDiceGap', DICE_GAP_DEFAULT) * 1000; }
+function showDiceSpeed(){
+  document.getElementById('diceRollSec').value = diceSec('wasDiceRoll', DICE_ROLL_DEFAULT);
+  document.getElementById('diceGapSec').value = diceSec('wasDiceGap', DICE_GAP_DEFAULT);
+}
+function toggleDiceSpeed(){ const p = document.getElementById('diceSpeedPanel'); p.hidden = !p.hidden; if(!p.hidden) showDiceSpeed(); }
+function setDiceSpeed(){
+  const r = parseFloat(document.getElementById('diceRollSec').value), g = parseFloat(document.getElementById('diceGapSec').value);
+  try {
+    if(isFinite(r) && r >= 0) localStorage.setItem('wasDiceRoll', String(r));
+    if(isFinite(g) && g >= 0) localStorage.setItem('wasDiceGap', String(g));
+  } catch(e){}
+  showDiceSpeed();
+}
+function resetDiceSpeed(){ try { localStorage.removeItem('wasDiceRoll'); localStorage.removeItem('wasDiceGap'); } catch(e){} showDiceSpeed(); }
+async function rollAnimDice(diceEl, finalRoll, finalCls, durationMs){
+  // 秒数は「🎲 秒数」の設定に合わせる（損害のサイコロなど短めのものは、同じ割合で縮める）
+  durationMs = (durationMs == null) ? diceRollMs() : durationMs * diceRollMs() / 550;
   // ロール中: shake + ランダム数字
   diceEl.classList.add('rolling');
   diceEl.textContent = '?';
@@ -4214,7 +4255,7 @@ async function playOneEvent(e, dicePhase = '水上戦闘'){
           if(tgtSt && !tgtSt.querySelector('.result-label.disabled')) tgtSt.insertAdjacentHTML('beforeend', ' <span class="result-label disabled">即時帰還</span>');
         }
       }
-      await wait(400);
+      await wait(diceGapMs());
       if(attRow) attRow.classList.remove('firing');
       if(tgtRow) tgtRow.classList.remove('target');
       break;
@@ -4249,7 +4290,7 @@ async function playOneEvent(e, dicePhase = '水上戦闘'){
         else                label = `<span class="result-label miss">外れ</span>`;
         diceEl.insertAdjacentHTML('beforeend', label);
       }
-      await wait(400);
+      await wait(diceGapMs());
       if(attRow) attRow.classList.remove('firing');
       if(tgtRow) tgtRow.classList.remove('target');
       break;
