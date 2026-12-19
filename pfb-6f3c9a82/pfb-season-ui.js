@@ -140,6 +140,13 @@ const PFBSeasonUI=(()=>{
         const score=f.result?` ${f.result[0]}−${f.result[1]} `:' 対 ';
         return `<button type="button" class="season-fixture${[f.away,f.home].includes(season.team)?' my-club':''}" data-season="report" data-id="${esc(f.id)}"${f.result?'':' disabled'}>${teamLabel(f.away)}${score}${teamLabel(f.home)}${f.label?` <small>${esc(f.label)}</small>`:''}${f.cancelled?'（振替）':''}</button>`;
     }
+    // 終わった試合の先発投手（ローテーションの参考に。ユーザーの指示 2026-12-20）
+    function pastStarters(f){
+        const pitchers=f.result&&season.reports?.[f.id]?.pitchers;
+        if(!pitchers)return '';
+        const name=side=>pitchers.find(p=>p.side===side&&p.started)?.name||'―';
+        return `<small class="season-past-starters">先発 ${esc(name(0))}・${esc(name(1))}</small>`;
+    }
     function starterSelect(fixture){
         if(busy || ![fixture.away,fixture.home].includes(season.team) ||
             fixture.result || fixture.cancelled || fixture.skipped || fixture.id===season.active) return '';
@@ -167,7 +174,7 @@ const PFBSeasonUI=(()=>{
             const blanks=(new Date(startDate).getUTCDay()+6)%7;
             const rows=[...Array(blanks).fill('<div></div>'),...Array.from({length:last},(_,i)=>{
                 const day=Math.round((Date.UTC(year,m,i+1)-start.getTime())/86400000);
-                const matches=(days.get(day)||[]).map(f=>gameButton(f)+starterSelect(f)).join('');
+                const matches=(days.get(day)||[]).map(f=>gameButton(f)+pastStarters(f)+starterSelect(f)).join('');
                 const rest=new Date(Date.UTC(year,m,i+1)).getUTCDay()===1;
                 return `<div class="season-date${day===season.day?' current-date':''}"><b>${i+1}</b>${matches|| (rest?'<small>休み</small>':'')}</div>`;
             })].join('');
