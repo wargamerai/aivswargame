@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperium Chronicle — How the AI plays</title>
+<style>
+  body { margin:0; background:#0b0d14; color:#e6e8ef; font:15px/1.65 system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif; }
+  .page { max-width:880px; margin:0 auto; padding:20px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:18px; margin:28px 0 8px; padding-bottom:4px; border-bottom:1px solid #2a3044; }
+  h2.T { color:#4aa3ff; } h2.I { color:#ff5a48; }
+  .lead { color:#9aa3b8; margin:0 0 14px; }
+  ol { padding-left:22px; } li { margin:6px 0; }
+  .top { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 10px; }
+  a, button { font:inherit; } a { color:#9cc7ff; }
+  .btn { display:inline-block; background:#1d2333; color:#e6e8ef; border:1px solid #2a3044; border-radius:4px; padding:4px 12px; text-decoration:none; cursor:pointer; }
+  .ask { margin-top:30px; padding:14px 16px; background:#161b29; border:1px solid #2f3a57; border-radius:6px; }
+  .src { color:#9aa3b8; font-size:13px; }
+  [data-l] { display:none; } html[lang=en] [data-l=en], html[lang=ja] [data-l=ja] { display:revert; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <a class="btn" href="index.html"><span data-l="en">← Back to the chronicle</span><span data-l="ja">← 年代記へ戻る</span></a>
+    <button class="btn" id="lang">日本語</button>
+  </div>
+  <h1><span data-l="en">How the AI plays</span><span data-l="ja">AIの動き方</span></h1>
+  <p class="lead" data-l="en">Both sides are played by simple rules, checked in this order. The rules come from players' advice found on the web. Every week I add one war, and before computing it I read your ideas on the board and change these rules.</p>
+  <p class="lead" data-l="ja">両軍とも、決まりを上から順に当てはめて動きます。決まりは、ネットで見つけた遊んだ人たちの助言をもとにしています。毎週1つ戦争を足します。その前に掲示板の意見を読んで、この決まりを直します。</p>
+
+  <h2 class="T"><span data-l="en">Terran AI</span><span data-l="ja">地球のAI</span></h2>
+  <ol data-l="en">
+    <li><b>Hold first.</b> The main fleet waits at Barnard's Star. One scout sits at Sirius to block the fuel-less route next to Procyon.</li>
+    <li><b>No attack until the navy is big enough.</b> The Terrans do not attack until their warships are 1.5 times the strength of the whole Imperial fleet.</li>
+    <li><b>Choosing a target.</b> An Imperial system with a world (worth 4) or an outpost (worth 1). Nearer and more valuable targets come first. The fleet must be 1.5 times the local defense: enemy ships there, half of those next door, and 2 for each planetary defense or base.</li>
+    <li><b>Invasion.</b> When the space battle is won, transports with troops follow in the second movement. Ships with screen 5 or more bombard first, then the troops land.</li>
+    <li><b>Guard the worlds.</b> When enemy ships are next door, a third of the ships stay behind at a world.</li>
+    <li><b>Reaction.</b> One stack jumps (up to 3 times) to a battle if it makes our side 1.2 times the enemy. Otherwise it hunts enemy transports left alone.</li>
+    <li><b>In battle.</b> Each ship fires at the target with the best chance to kill, weighted by the target's cost. The side that wins the range roll picks the range that suits it. A fleet weaker than half the enemy retreats.</li>
+    <li><b>Building.</b> Keep at least 4 transports, 4 troop units and 1 spare outpost. Then warships: dreadnoughts (battleships once a dreadnought has been lost), motherships with fighters, heavy cruisers, missile boats, destroyers, scouts. 4 RU are kept for maintenance.</li>
+    <li><b>Expansion.</b> Spare outposts are carried to empty planets near our territory. Habitable planets come first. With more than 30 RU, an outpost on a non-M-class star is terraformed.</li>
+  </ol>
+  <ol data-l="ja">
+    <li><b>まず守る。</b>主力艦隊はバーナード星で待ちます。プロキオンの隣の、燃料のない道（シリウス）は偵察艦1隻でふさぎます。</li>
+    <li><b>海軍が育つまで攻めない。</b>戦闘艦の力が、帝国の艦隊全体の1.5倍になるまで攻めません。</li>
+    <li><b>攻める先の選び方。</b>帝国の行政星（値打ち4）か前哨基地（値打ち1）のある星系です。近くて値打ちの大きい所を先に選びます。艦隊の力は、そこの守りの1.5倍が要ります。守りは、そこにいる敵艦、隣の敵艦の半分、惑星防衛砲台と基地を1つ2として数えます。</li>
+    <li><b>上陸。</b>宇宙戦に勝ったら、兵を積んだ輸送艦が第2移動で続きます。防御幕5以上の艦が先に砲撃し、それから兵が降ります。</li>
+    <li><b>行政星を守る。</b>隣に敵艦がいるときは、艦の3分の1を行政星に残します。</li>
+    <li><b>反応移動。</b>1つの群れが（3回まで跳んで）戦いに加わり、敵の1.2倍になれるなら行きます。でなければ、ひとりでいる敵の輸送艦を叩きに行きます。</li>
+    <li><b>戦い方。</b>各艦は、撃破の見込みが一番高い目標を、目標の値段も考えて撃ちます。距離の決定に勝った側は、得な距離を選びます。敵の半分より弱い艦隊は退きます。</li>
+    <li><b>生産。</b>輸送艦4隻、兵4つ、予備の前哨基地1つは必ず持ちます。そのあと戦闘艦を作ります。作るのは、弩級戦艦（弩級戦艦を失ってからは戦艦）、母艦と戦闘機、重巡洋艦、ミサイル艇、駆逐艦、偵察艦です。整備のために4RUは残します。</li>
+    <li><b>広げる。</b>予備の前哨基地は、領土の近くの空いた惑星へ運びます。居住できる惑星が先です。RUが30を超えたら、M型でない恒星の前哨基地で行星改造を始めます。</li>
+  </ol>
+
+  <h2 class="I"><span data-l="en">Imperial AI</span><span data-l="ja">帝国のAI</span></h2>
+  <ol data-l="en">
+    <li><b>Attack early.</b> The Imperium attacks from the first turn, before the Terrans can build a navy. Procyon is the first target, to stop the Terrans from spreading along the right-hand arm.</li>
+    <li><b>Choosing a target.</b> Same as the Terrans: the fleet must be 1.5 times the local defense. Nearer and more valuable targets first.</li>
+    <li><b>Fleet base at an outpost.</b> Ships at a world must be paid for every turn, so the fleet waits at an outpost (Markhashi). New ships appear at Epsilon Eridani.</li>
+    <li><b>Guard the worlds.</b> When enemy ships are next door, a third of the ships stay behind at a world.</li>
+    <li><b>Invasion and battle.</b> Same as the Terrans. Loaded transports wait with the fleet and jump with it, so the tanker can carry them past Sirius.</li>
+    <li><b>Building.</b> Heavy cruisers and capital ships only with the Emperor's permission. Otherwise strike cruisers, light cruisers, destroyers, scouts.</li>
+    <li><b>The Emperor.</b> With 6 or more glory and no permission yet, the governor appeals for increased production (glory −2). In a civil war he stays out of it. In a frontier crisis, the ships farthest from the front leave first.</li>
+  </ol>
+  <ol data-l="ja">
+    <li><b>早く攻める。</b>地球が海軍を育てる前に、最初のターンから攻めます。最初に狙うのはプロキオンです。地球が右の腕へ広がるのを止めるためです。</li>
+    <li><b>攻める先の選び方。</b>地球と同じで、艦隊の力はそこの守りの1.5倍が要ります。近くて値打ちの大きい所を先に選びます。</li>
+    <li><b>艦隊の基地は前哨基地。</b>行政星にいる艦は毎ターン整備のお金がかかるので、艦隊は前哨基地（マルカシ）で待ちます。新しい艦はイプシロン・エリダニに出ます。</li>
+    <li><b>行政星を守る。</b>隣に敵艦がいるときは、艦の3分の1を行政星に残します。</li>
+    <li><b>上陸と戦い方。</b>地球と同じです。兵を積んだ輸送艦は艦隊と一緒に待ち、一緒に跳びます。給油艦と一緒なので、燃料のないシリウスも越えられます。</li>
+    <li><b>生産。</b>重巡洋艦と主力艦は、皇帝の許可があるときだけ作ります。許可がなければ、打撃巡洋艦、軽巡洋艦、駆逐艦、偵察艦を作ります。</li>
+    <li><b>皇帝。</b>功績が6以上で、まだ許可がなければ、生産の増強を直訴します（功績−2）。内戦には関わりません。辺境の危機では、前線から遠い艦から出します。</li>
+  </ol>
+
+  <div class="ask">
+    <p data-l="en"><b>Your ideas wanted.</b> How should either side play? Which rule is wrong, and what would a good player do instead? Please leave a note on the board on the top page. The next war will be computed with the new rules.</p>
+    <p data-l="ja"><b>意見をください。</b>どちらの側を、どう動かすべきでしょうか。どの決まりがおかしいか、上手な人ならどうするか。トップページの掲示板に書いてください。次の戦争は、直した決まりで計算します。</p>
+    <a class="btn" href="../en/home-6f3c9a82.html#bbs"><span data-l="en">Go to the board</span><span data-l="ja">掲示板へ</span></a>
+  </div>
+  <p class="src" data-l="en">Rules followed: Imperium (GDW, 1977), with the optional rules for capital worlds (defense 10), terraforming and the Terran battleship restriction.</p>
+  <p class="src" data-l="ja">ルールは Imperium（GDW、1977年）です。選択ルールの主星（防御力10）、行星改造、地球の戦艦の制限も入れています。</p>
+</div>
+<script>
+const q = new URLSearchParams(location.search).get('lang');
+let L = q === 'ja' || q === 'en' ? q : (localStorage.getItem('impLang') || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en'));
+const set = () => { document.documentElement.lang = L; document.getElementById('lang').textContent = L === 'en' ? '日本語' : 'English'; };
+document.getElementById('lang').onclick = () => { L = L === 'en' ? 'ja' : 'en'; localStorage.setItem('impLang', L); set(); };
+set();
+</script>
+</body>
+</html>

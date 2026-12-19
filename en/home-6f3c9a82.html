@@ -259,102 +259,43 @@
 
 <div class="container">
     <h1>Operations HQ</h1>
-    <section class="peasant-intro" aria-label="Pe@sant">
-        <a href="https://peasant-homepage.web.app/?lang=en" data-umami-event="peasant-banner-click">
-            <img src="./peasant-banner-1200.jpg"
-                 srcset="./peasant-banner-720.jpg 720w, ./peasant-banner-1200.jpg 1200w"
-                 sizes="(max-width: 600px) calc(100vw - 66px), (max-width: 1000px) 90vw, 900px"
-                 alt="Pe@sant — Classic board wargames in your browser" width="1200" height="400" fetchpriority="high">
-        </a>
-        <p>I’ve made a new app called Pe@sant. Think of it as a VASSAL-like tabletop that runs in your browser, even on a smartphone.</p>
-    </section>
-    <p class="site-note" style="margin:0 0 16px;"><strong>Today's note:</strong> Raid on St Nazaire is almost finished and I'm test-playing it now, but I just can't win. Is it really this hard to score points? Could someone tell me? 10–20 points is the best I can manage.</p>
-
-    <!-- Buy Me a Coffee（英語トップだけ） -->
-    <p class="coffee" style="margin:0 0 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <a href="https://buymeacoffee.com/aiwargame" target="_blank" rel="noopener" data-umami-event="buymeacoffee-click"
-           style="display:inline-block;padding:8px 16px;background:#ffdd00;color:#000;border-radius:8px;font-weight:bold;text-decoration:none;">☕ Buy me a coffee</a>
-        <span>All games here are free. If you enjoy them, a coffee helps me keep making more. Thank you!</span>
-    </p>
-
-    <!-- 今日のお知らせ（ボタンの上）。翌日になったら下の News & Updates へ移す -->
-    <div class="news" style="margin:0 0 16px;">
-        <h2>Today's Updates</h2>
-        <h3 id="updates-20261217">December 17 — Up Front</h3>
-        <ul>
-            <li><strong>Who sets up first</strong>. Each scenario card says which side sets up first ("Attacker sets up and moves 1st", "Defender …", "German …", "Axis …"). The game now follows it, online and against the AI. The side that sets up second sees the other side's groups first, then sets up. Scenarios A, B and M (decided by RNC) and R (special rules) are unchanged: both sides set up at the same time.</li>
-            <li><strong>Hero cards</strong>. When you choose the man for the Hero, the list shows each man's own firepower, and the group's total firepower is shown below it. Picking a man updates the total. For a machine gun the list says the bracketed firepower is the one that is doubled. The fire result and the log show it as "FOX firepower 4 → 8".</li>
-            <li><strong>Terrain of an emptied group</strong>. When transfers leave a group with no men, its terrain cards now go to the discard pile.</li>
-            <li><strong>Fuller log</strong>. Each fire line shows the group firepower and the firepower needed; each action lists the cards played and the choices you made.</li>
-            <li><strong>Online room</strong>. The Resign and Copy log buttons are shown again in the room.</li>
-        </ul>
+    <!-- 今日のメモ（一番上。2026-12-19 色と枠をつけた） -->
+    <div class="today-note" style="margin:0 0 20px;padding:14px 18px;background:#e6f0fb;border:3px solid #2f5d8a;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.12);color:#1d3550;text-align:left;display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+        <svg width="120" height="110" viewBox="0 0 120 110" aria-hidden="true" style="flex:none">
+            <!-- 書き物をするゴリラ -->
+            <ellipse cx="52" cy="80" rx="34" ry="26" fill="#4a4a52"/>
+            <circle cx="22" cy="34" r="9" fill="#4a4a52"/><circle cx="22" cy="34" r="4.5" fill="#8c7b70"/>
+            <circle cx="82" cy="34" r="9" fill="#4a4a52"/><circle cx="82" cy="34" r="4.5" fill="#8c7b70"/>
+            <ellipse cx="52" cy="36" rx="30" ry="28" fill="#4a4a52"/>
+            <path d="M30 30c4-8 14-10 22-6 8-4 18-2 22 6-6-2-14 0-22 2-8-2-16-4-22-2z" fill="#3a3a40"/>
+            <ellipse cx="52" cy="44" rx="21" ry="17" fill="#c9b3a3"/>
+            <ellipse cx="43" cy="36" rx="4.2" ry="5" fill="#fff"/><ellipse cx="61" cy="36" rx="4.2" ry="5" fill="#fff"/>
+            <circle cx="44" cy="38" r="2.6" fill="#222"/><circle cx="62" cy="38" r="2.6" fill="#222"/>
+            <circle cx="45" cy="37" r=".9" fill="#fff"/><circle cx="63" cy="37" r=".9" fill="#fff"/>
+            <ellipse cx="48.5" cy="46" rx="2" ry="1.4" fill="#6b5548"/><ellipse cx="55.5" cy="46" rx="2" ry="1.4" fill="#6b5548"/>
+            <path d="M45 52c4 4 10 4 14 0" fill="none" stroke="#6b5548" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="36" cy="48" rx="4" ry="2.4" fill="#e8a0a0" opacity=".7"/><ellipse cx="68" cy="48" rx="4" ry="2.4" fill="#e8a0a0" opacity=".7"/>
+            <ellipse cx="52" cy="84" rx="18" ry="14" fill="#8c7b70"/>
+            <!-- 机と紙 -->
+            <rect x="4" y="92" width="112" height="10" rx="3" fill="#a06a3a"/>
+            <path d="M56 78l44-6 6 20-46 6z" fill="#ffffff" stroke="#2f5d8a" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M64 82l30-4M65 87l28-4M66 92l18-2.5" stroke="#9ab4d0" stroke-width="2" stroke-linecap="round"/>
+            <!-- 鉛筆を持つ腕 -->
+            <path d="M78 66c10 2 14 10 12 18" fill="none" stroke="#4a4a52" stroke-width="12" stroke-linecap="round"/>
+            <circle cx="89" cy="86" r="7" fill="#8c7b70"/>
+            <path d="M92 84l14-22" stroke="#f2b632" stroke-width="5" stroke-linecap="round"/>
+            <path d="M106 62l3-5" stroke="#e88a8a" stroke-width="5" stroke-linecap="round"/>
+            <path d="M92 84l-2 4" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- もう片方の手は紙をおさえる -->
+            <path d="M26 70c-4 8 2 16 12 18" fill="none" stroke="#4a4a52" stroke-width="12" stroke-linecap="round"/>
+            <circle cx="40" cy="88" r="7" fill="#8c7b70"/>
+        </svg>
+        <div style="flex:1;min-width:220px;">
+            <div style="font-weight:bold;font-size:1.1em;margin-bottom:4px;">📝 Today's note</div>
+            <div>For a long time I wanted to just sit back and watch Imperium, and see the flow of history unfold. So I finally built it: a watch-only Imperium. If you have ideas about the strategy or how the AI plays, I'll use them.</div>
+        </div>
     </div>
-
-    <!-- 掲示板：不具合・要望（Firebase Realtime Database の bbsV1。ルールは online-lobby/firebase-rules.json） -->
-    <section class="bbs" id="bbs" aria-label="Bug reports and requests">
-        <h2>Bug reports &amp; requests</h2>
-        <p class="bbs-lead">Found a bug or have a request? Leave a short note here. Posts are public.</p>
-        <form id="bbs-form">
-            <textarea id="bbs-text" maxlength="1000" placeholder="Which game, what happened, or what you would like" required></textarea>
-            <div class="bbs-row">
-                <input id="bbs-name" maxlength="30" placeholder="Name (optional)">
-                <button type="submit" id="bbs-send">Post</button>
-            </div>
-            <div class="bbs-status" id="bbs-status"></div>
-        </form>
-        <ul id="bbs-list"></ul>
-    </section>
-    <script type="module">
-        const sdk = 'https://www.gstatic.com/firebasejs/13.4.0/';
-        const config = {
-            apiKey: 'AIzaSyC6M8Qv1Nn67jitbwRkdoAVPEI4l8rwsWY',
-            appId: '1:363287683309:web:c6da5f72bc862ea9e36ce4',
-            authDomain: 'wargamerai-online-lobby.firebaseapp.com',
-            projectId: 'wargamerai-online-lobby',
-            databaseURL: 'https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app',
-        };
-        const $ = id => document.getElementById(id);
-        const status = t => { $('bbs-status').textContent = t; };
-        try {
-            const [{ initializeApp }, A, D] = await Promise.all(['app', 'auth', 'database'].map(n => import(sdk + 'firebase-' + n + '.js')));
-            const app = initializeApp(config, 'bbs');
-            const db = D.getDatabase(app), auth = A.getAuth(app);
-            const posts = D.query(D.ref(db, 'bbsV1/posts'), D.orderByChild('at'), D.limitToLast(50));
-            D.onValue(posts, snap => {
-                const list = $('bbs-list'); list.textContent = '';
-                const rows = []; snap.forEach(c => { rows.push(c.val()); });
-                if (!rows.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
-                for (const r of rows.reverse()) {
-                    const li = document.createElement('li');
-                    const meta = document.createElement('div'); meta.className = 'bbs-meta';
-                    meta.textContent = (r.name || 'Anonymous') + ' — ' + new Date(r.at).toLocaleString();
-                    const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
-                    li.append(meta, text); list.appendChild(li);
-                }
-            }, () => status('Could not load posts.'));
-            try { $('bbs-name').value = localStorage.getItem('bbsName') || ''; } catch {}
-            $('bbs-form').addEventListener('submit', async e => {
-                e.preventDefault();
-                const text = $('bbs-text').value.trim(), name = $('bbs-name').value.trim().slice(0, 30);
-                if (!text) return;
-                $('bbs-send').disabled = true; status('Posting…');
-                try {
-                    const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
-                    const id = D.push(D.ref(db, 'bbsV1/posts')).key;
-                    await D.update(D.ref(db, 'bbsV1'), {
-                        ['posts/' + id]: { name, text: text.slice(0, 1000), at: D.serverTimestamp(), uid: user.uid },
-                        ['last/' + user.uid]: D.serverTimestamp(),
-                    });
-                    $('bbs-text').value = ''; status('Thank you! Your post is up.');
-                    try { localStorage.setItem('bbsName', name); } catch {}
-                } catch (err) {
-                    status('Could not post. Please wait a minute and try again.');
-                } finally { $('bbs-send').disabled = false; }
-            });
-        } catch (err) { status('The board is not available right now.'); }
-    </script>
-
-    <div class="btn-group">
+    <div class="btn-group" style="margin:0 0 24px;">
         <a id="online-lobby-entry" class="theater-btn" href="../online-lobby/" data-umami-event="game-online-lobby">
             <img src="./online-wargame-lobby-banner.jpg" width="1500" height="500" decoding="async"
                  alt="Online Wargame Lobby – War at Sea, Up Front, Wooden Ships &amp; Iron Men">
@@ -397,12 +338,56 @@
                 setInterval(() => refresh().catch(() => {}), 60000);
             } catch (e) { box.hidden = true; }
         </script>
+    </div>
+    <!-- インペリウム年代記：AIどうしの戦いを、みんなで再生して見る（2026-12-19） -->
+    <section class="imperium-intro" aria-label="Imperium Chronicle" style="margin:0 0 24px;">
+        <iframe id="impFrame" scrolling="no" src="../imperium-6f3c9a82/index.html?lang=en&amp;embed=1" title="IMPERIUM Chronicle" loading="lazy"
+                style="display:block;width:100%;height:calc(min(100vw - 66px, 900px) * 0.78 + 260px);border:1px solid #2a3044;border-radius:6px;background:#0b0d14;"></iframe>
+        <p style="margin:8px 0 0;">IMPERIUM Chronicle: two AIs fight the long war between the Imperium and the Terrans, one war a week, for hundreds of years. Watch the map change and the history pile up.</p>
+        <script>
+            // 中の画面の高さに枠を合わせる（枠の中で縦に動かない）
+            addEventListener('message', e => { const h = e.data && e.data.impHeight; const f = document.getElementById('impFrame'); if (h && f && e.source === f.contentWindow) f.style.height = h + 'px'; });
+        </script>
+        <style>
+            .imp-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin:12px 0 0; }
+            .imp-links a { display:flex; flex-direction:column; gap:2px; padding:12px 16px; border-radius:8px; text-decoration:none;
+                background:linear-gradient(135deg,#141a2b,#1f2a44); border:1px solid #34446a; color:#eef2fb; box-shadow:0 2px 8px rgba(0,0,0,.25);
+                transition:transform .15s, box-shadow .15s, border-color .15s; }
+            .imp-links a:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.35); border-color:#6c8cd0; }
+            .imp-links b { font-size:1.05em; letter-spacing:.02em; }
+            .imp-links span { font-size:.85em; color:#aab6d3; }
+            .imp-links a.main { background:linear-gradient(135deg,#3a1414,#1a2c55); border-color:#7a5a8a; }
+        </style>
+        <div class="imp-links">
+            <a class="main" href="../imperium-6f3c9a82/index.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-chronicle"><b>▶ Full chronicle</b><span>Both chronicles, Imperial and Terran</span></a>
+            <a href="../imperium-6f3c9a82/ai.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-ai"><b>⚙ How the AI plays</b><span>The rules each side follows</span></a>
+            <a href="../imperium-6f3c9a82/power.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-power"><b>📊 Strength of the powers</b><span>Income, fleets and worlds, war by war</span></a>
+        </div>
+    </section>
+
+    <!-- Buy Me a Coffee（英語トップだけ）：コーヒーの絵と枠で目立たせる（2026-12-19） -->
+    <div class="coffee" style="margin:0 0 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:14px 18px;background:#fff4d6;border:3px solid #c8902e;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.15);">
+        <svg width="84" height="84" viewBox="0 0 64 64" aria-hidden="true" style="flex:none">
+            <path d="M22 6c-3 4 3 6 0 10M32 4c-3 4 3 6 0 10M42 6c-3 4 3 6 0 10" fill="none" stroke="#a0785a" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M12 22h38v18c0 9-7 16-16 16h-6c-9 0-16-7-16-16z" fill="#ffffff" stroke="#6b3e1e" stroke-width="3"/>
+            <path d="M50 27h4a7 7 0 0 1 0 14h-5" fill="none" stroke="#6b3e1e" stroke-width="3"/>
+            <path d="M15 25h32v6H15z" fill="#7a4520"/>
+            <path d="M8 58h48" stroke="#6b3e1e" stroke-width="3" stroke-linecap="round"/>
+            <path d="M27 38c-3-3 0-7 4-4 4-3 7 1 4 4l-4 4z" fill="#e0533d"/>
+        </svg>
+        <div style="flex:1;min-width:220px;">
+            <div style="font-weight:bold;font-size:1.15em;color:#5a3412;margin-bottom:4px;">All games here are free.</div>
+            <div style="color:#5a3412;">If you enjoy them, a coffee helps me keep making more. Thank you!</div>
+        </div>
+        <a href="https://buymeacoffee.com/aiwargame" target="_blank" rel="noopener" data-umami-event="buymeacoffee-click"
+           style="display:inline-block;padding:12px 22px;background:#ffdd00;color:#000;border:2px solid #000;border-radius:10px;font-weight:bold;font-size:1.1em;text-decoration:none;">☕ Buy me a coffee</a>
+    </div>
+
+
+    <div class="btn-group">
         <!-- ゲリラ AI対戦の予告（2026-12-19） -->
         <img class="teaser-video" src="guerilla-coming-soon.jpg" alt="Guerilla vs AI: game screen" loading="lazy" style="margin-bottom:8px;">
         <div class="theater-btn soon" aria-disabled="true">Guerilla<span>Coming soon · Avalon Hill's game of revolution, you against AI players</span></div>
-        <!-- サン・ナゼール強襲の動画（2026-12-16 差し替え） -->
-        <video class="teaser-video" src="../ライドオンナゼール/マイムービー%206.mp4" controls autoplay loop muted playsinline preload="auto" aria-label="Raid on St Nazaire gameplay video"></video>
-        <p class="site-note" style="margin:8px 0 12px;">I'm currently developing an AI that operates VASSAL. If it works, then in theory any game could have an AI added and be played solo. You can set up the AI yourself, and you can make it stronger yourself.</p>
         <a href="../ライドオンナゼール/RaidOnStNazaire/index.html?lang=en" class="theater-btn" target="_blank" rel="noopener" data-umami-event="game-st-nazaire">
             Raid on St Nazaire
             <span>Solitaire · Lead the British Commando raid on St Nazaire, 28 March 1942</span>
@@ -529,6 +514,21 @@
         <a href="reports-and-manuals.html" class="theater-btn" data-umami-event="reports-and-manuals">Reports &amp; Manuals</a>
     </div>
 
+    <section class="peasant-intro" aria-label="Pe@sant">
+        <a href="https://peasant-homepage.web.app/?lang=en" data-umami-event="peasant-banner-click">
+            <img src="./peasant-banner-1200.jpg"
+                 srcset="./peasant-banner-720.jpg 720w, ./peasant-banner-1200.jpg 1200w"
+                 sizes="(max-width: 600px) calc(100vw - 66px), (max-width: 1000px) 90vw, 900px"
+                 alt="Pe@sant — Classic board wargames in your browser" width="1200" height="400" fetchpriority="high">
+        </a>
+        <p>I’ve made a new app called Pe@sant. Think of it as a VASSAL-like tabletop that runs in your browser, even on a smartphone.</p>
+    </section>
+    <div style="margin:0 0 24px;">
+        <!-- 1812年戦争 VASSAL AI対戦の動画（2026-12-19） -->
+        <video class="teaser-video" src="../ライドオンナゼール/マイムービー%206.mp4" controls autoplay loop muted playsinline preload="auto" aria-label="War of 1812 VASSAL AI video"></video>
+        <p class="site-note" style="margin:8px 0 12px;">I'm currently developing an AI that operates VASSAL. If it works, then in theory any game could have an AI added and be played solo. You can set up the AI yourself, and you can make it stronger yourself.</p>
+    </div>
+
     <!-- VASSAL 用の道具（2026-12-11） -->
     <div class="btn-group" style="margin-top:20px;">
         <a href="../scrollstop/index.html?lang=en" class="theater-btn vassal-tool" target="_blank" rel="noopener" data-umami-event="tool-scroll-stop">
@@ -569,8 +569,83 @@
         </a>
     </div>
 
+    <!-- 掲示板：不具合・要望（Firebase Realtime Database の bbsV1。ルールは online-lobby/firebase-rules.json） -->
+    <section class="bbs" id="bbs" aria-label="Bug reports and requests">
+        <h2>Bug reports, requests &amp; advice for the Imperium AI</h2>
+        <p class="bbs-lead">Found a bug or have a request? Leave a short note here. Posts are public.</p>
+        <form id="bbs-form">
+            <textarea id="bbs-text" maxlength="1000" placeholder="Which game, what happened, or what you would like" required></textarea>
+            <div class="bbs-row">
+                <input id="bbs-name" maxlength="30" placeholder="Name (optional)">
+                <button type="submit" id="bbs-send">Post</button>
+            </div>
+            <div class="bbs-status" id="bbs-status"></div>
+        </form>
+        <ul id="bbs-list"></ul>
+    </section>
+    <script type="module">
+        const sdk = 'https://www.gstatic.com/firebasejs/13.4.0/';
+        const config = {
+            apiKey: 'AIzaSyC6M8Qv1Nn67jitbwRkdoAVPEI4l8rwsWY',
+            appId: '1:363287683309:web:c6da5f72bc862ea9e36ce4',
+            authDomain: 'wargamerai-online-lobby.firebaseapp.com',
+            projectId: 'wargamerai-online-lobby',
+            databaseURL: 'https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app',
+        };
+        const $ = id => document.getElementById(id);
+        const status = t => { $('bbs-status').textContent = t; };
+        try {
+            const [{ initializeApp }, A, D] = await Promise.all(['app', 'auth', 'database'].map(n => import(sdk + 'firebase-' + n + '.js')));
+            const app = initializeApp(config, 'bbs');
+            const db = D.getDatabase(app), auth = A.getAuth(app);
+            const posts = D.query(D.ref(db, 'bbsV1/posts'), D.orderByChild('at'), D.limitToLast(50));
+            D.onValue(posts, snap => {
+                const list = $('bbs-list'); list.textContent = '';
+                const rows = []; snap.forEach(c => { rows.push(c.val()); });
+                if (!rows.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
+                for (const r of rows.reverse()) {
+                    const li = document.createElement('li');
+                    const meta = document.createElement('div'); meta.className = 'bbs-meta';
+                    meta.textContent = (r.name || 'Anonymous') + ' — ' + new Date(r.at).toLocaleString();
+                    const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
+                    li.append(meta, text); list.appendChild(li);
+                }
+            }, () => status('Could not load posts.'));
+            try { $('bbs-name').value = localStorage.getItem('bbsName') || ''; } catch {}
+            const BBS_MAIL = 'https://formsubmit.co/ajax/gbgty203@yahoo.co.jp'; // 書き込みをメールで知らせる（FormSubmit。最初の1回だけ確認のメールのボタンを押す）
+            $('bbs-form').addEventListener('submit', async e => {
+                e.preventDefault();
+                const text = $('bbs-text').value.trim(), name = $('bbs-name').value.trim().slice(0, 30);
+                if (!text) return;
+                $('bbs-send').disabled = true; status('Posting…');
+                try {
+                    const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
+                    const id = D.push(D.ref(db, 'bbsV1/posts')).key;
+                    await D.update(D.ref(db, 'bbsV1'), {
+                        ['posts/' + id]: { name, text: text.slice(0, 1000), at: D.serverTimestamp(), uid: user.uid },
+                        ['last/' + user.uid]: D.serverTimestamp(),
+                    });
+                    // 書き込みをメールでも知らせる
+                    fetch(BBS_MAIL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'Board post: ' + (name || '(no name)'), name: name || '(no name)', message: text.slice(0, 1000), _template: 'box', _captcha: 'false' }) }).catch(() => {});
+                    $('bbs-text').value = ''; status('Thank you! Your post is up.');
+                    try { localStorage.setItem('bbsName', name); } catch {}
+                } catch (err) {
+                    status('Could not post. Please wait a minute and try again.');
+                } finally { $('bbs-send').disabled = false; }
+            });
+        } catch (err) { status('The board is not available right now.'); }
+    </script>
+
     <div class="news" style="margin-top:20px;">
         <h2>News &amp; Updates</h2>
+        <h3 id="updates-20261217">December 17 — Up Front</h3>
+        <ul>
+            <li><strong>Who sets up first</strong>. Each scenario card says which side sets up first ("Attacker sets up and moves 1st", "Defender …", "German …", "Axis …"). The game now follows it, online and against the AI. The side that sets up second sees the other side's groups first, then sets up. Scenarios A, B and M (decided by RNC) and R (special rules) are unchanged: both sides set up at the same time.</li>
+            <li><strong>Hero cards</strong>. When you choose the man for the Hero, the list shows each man's own firepower, and the group's total firepower is shown below it. Picking a man updates the total. For a machine gun the list says the bracketed firepower is the one that is doubled. The fire result and the log show it as "FOX firepower 4 → 8".</li>
+            <li><strong>Terrain of an emptied group</strong>. When transfers leave a group with no men, its terrain cards now go to the discard pile.</li>
+            <li><strong>Fuller log</strong>. Each fire line shows the group firepower and the firepower needed; each action lists the cards played and the choices you made.</li>
+            <li><strong>Online room</strong>. The Resign and Copy log buttons are shown again in the room.</li>
+        </ul>
         <h3 id="updates-20261216">December 16 — Raid on St Nazaire</h3>
         <ul>
             <li><strong>Korean</strong>. Something very sad happened. It is sad, but I have decided not to support Korean from now on.</li>

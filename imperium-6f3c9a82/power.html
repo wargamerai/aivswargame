@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperium Chronicle — Strength of the powers</title>
+<style>
+  body { margin:0; background:#0b0d14; color:#e6e8ef; font:15px/1.6 system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif; }
+  .page { max-width:1100px; margin:0 auto; padding:20px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .lead { color:#9aa3b8; margin:0 0 14px; }
+  .top { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:0 0 10px; }
+  .btn { display:inline-block; background:#1d2333; color:#e6e8ef; border:1px solid #2a3044; border-radius:4px; padding:4px 12px; text-decoration:none; cursor:pointer; font:inherit; }
+  .wrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; min-width:820px; }
+  th, td { padding:6px 8px; border-bottom:1px solid #222838; text-align:right; white-space:nowrap; }
+  th { color:#9aa3b8; font-weight:600; font-size:13px; }
+  th.T, td.T { color:#7cbcff; } th.I, td.I { color:#ff8a7a; }
+  td.l, th.l { text-align:left; } tr.sep td, tr.sep th { border-left:1px solid #2a3044; }
+  .win { display:inline-block; padding:0 8px; border-radius:3px; font-size:13px; }
+  .win.T { background:#173a63; color:#cfe6ff; } .win.I { background:#5a1d18; color:#ffd8d2; }
+  .gT { border-left:2px solid #2a3044; }
+  .note { color:#9aa3b8; font-size:13px; margin-top:14px; }
+  [data-l] { display:none; } html[lang=en] [data-l=en], html[lang=ja] [data-l=ja] { display:revert; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <a class="btn" href="index.html"><span data-l="en">← Back to the chronicle</span><span data-l="ja">← 年代記へ戻る</span></a>
+    <button class="btn" id="lang">日本語</button>
+  </div>
+  <h1><span data-l="en">Strength of the powers</span><span data-l="ja">国力の一覧</span></h1>
+  <p class="lead" data-l="en">The numbers at the end of each war, after the peace. A new row is added every week.</p>
+  <p class="lead" data-l="ja">戦役が終わり、講和を済ませた時の数字です。毎週1行ずつ増えます。</p>
+  <div class="wrap"><table id="tb"></table></div>
+  <p class="note" data-l="en">Income: RU per turn. Treasury: RU in hand. Fleet: total combat strength (beam + missile + screen of the warships). Glory: the governor's glory at the end of the war (5 at the start).</p>
+  <p class="note" data-l="ja">収入：1ターンのRU。蓄え：手元のRU。艦隊の力：戦闘艦の光線・ミサイル・防御幕の合計。功績：戦争の終わりの総督の功績（始まりは5）。</p>
+</div>
+<script>
+const q = new URLSearchParams(location.search).get('lang');
+let L = q === 'ja' || q === 'en' ? q : (localStorage.getItem('impLang') || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en'));
+const W = {
+  en: { war: 'War', years: 'Years', win: 'Winner', gl: 'Glory', T: 'Terrans', I: 'Imperium', inc: 'Income', ru: 'Treasury', pow: 'Fleet', ships: 'Ships', W: 'Worlds', O: 'Outposts', wT: 'Terran', wI: 'Imperial', none: 'No war has been fought yet.' },
+  ja: { war: '戦争', years: '年', win: '勝者', gl: '功績', T: '地球', I: '帝国', inc: '収入', ru: '蓄え', pow: '艦隊の力', ships: '艦の数', W: '行政星', O: '前哨基地', wT: '地球', wI: '帝国', none: 'まだ戦争がありません。' },
+};
+const cols = ['inc', 'ru', 'pow', 'ships', 'W', 'O'];
+function draw() {
+  const t = W[L], idx = window.IMP_INDEX || [];
+  document.documentElement.lang = L; document.getElementById('lang').textContent = L === 'en' ? '日本語' : 'English';
+  if (!idx.length) { document.getElementById('tb').innerHTML = `<tr><td class="l">${t.none}</td></tr>`; return; }
+  let h = `<tr><th class="l" rowspan="2">${t.war}</th><th class="l" rowspan="2">${t.years}</th><th class="l" rowspan="2">${t.win}</th><th rowspan="2">${t.gl}</th>`
+    + `<th class="T gT" colspan="6" style="text-align:center">${t.T}</th><th class="I gT" colspan="6" style="text-align:center">${t.I}</th></tr><tr>`;
+  for (const s of ['T', 'I']) cols.forEach((c, i) => { h += `<th class="${s}${i ? '' : ' gT'}">${t[c]}</th>`; });
+  h += '</tr>';
+  for (const w of idx) {
+    const a = w.stats;
+    h += `<tr><td class="l"><a class="btn" style="padding:0 8px" href="index.html?war=${w.war}">${w.war}</a></td><td class="l">${w.from}–${w.to}</td><td class="l"><span class="win ${w.winner}">${w.winner === 'T' ? t.wT : t.wI}</span></td><td>${w.glory}</td>`;
+    for (const s of ['T', 'I']) cols.forEach((c, i) => { h += `<td class="${s}${i ? '' : ' gT'}">${a ? a[s][c] : '–'}</td>`; });
+    h += '</tr>';
+  }
+  document.getElementById('tb').innerHTML = h;
+}
+document.getElementById('lang').onclick = () => { L = L === 'en' ? 'ja' : 'en'; localStorage.setItem('impLang', L); draw(); };
+const sc = document.createElement('script'); sc.src = 'wars/index.js?v=' + Date.now(); sc.onload = draw; sc.onerror = draw; document.head.appendChild(sc);
+</script>
+</body>
+</html>

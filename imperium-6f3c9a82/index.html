@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperium Chronicle — AI vs AI</title>
+<style>
+  :root { --bg:#0b0d14; --panel:#141824; --line:#2a3044; --ink:#e6e8ef; --muted:#9aa3b8; --T:#4aa3ff; --I:#ff5a48; --gold:#f2c14e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:10px 16px; border-bottom:1px solid var(--line); background:#0f121b; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.04em; }
+  header h1 small { color:var(--muted); font-weight:normal; font-size:13px; margin-left:8px; }
+  .ctl { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  button, select { font:inherit; background:#1d2333; color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:4px 10px; cursor:pointer; }
+  button:hover { background:#262e44; }
+  button.on { background:#33405e; border-color:#5a6a95; }
+  .wrap { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr); gap:0; height:calc(100vh - 54px); min-height:560px; }
+  @media (max-width:900px) { .wrap { grid-template-columns:1fr; height:auto; } }
+  .mapbox { position:relative; overflow:hidden; border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  .status { display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; padding:8px 14px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .status .year { font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .status .phase { color:var(--muted); }
+  .badge { padding:1px 8px; border-radius:10px; font-size:12px; }
+  .badge.war { background:#5a1d1d; color:#ffd2cc; } .badge.peace { background:#1d4a2c; color:#c9f5d6; }
+  .glory { display:flex; align-items:center; gap:6px; }
+  .glory .bar { position:relative; width:160px; height:10px; background:linear-gradient(90deg,var(--T),#555 50%,var(--I)); border-radius:5px; }
+  .glory .pin { position:absolute; top:-4px; width:4px; height:18px; background:#fff; border-radius:2px; transform:translateX(-2px); }
+  .tally span { margin-right:10px; } .tT { color:var(--T); } .tI { color:var(--I); }
+  .stage { position:relative; flex:1; min-height:0; }
+  svg { width:100%; height:100%; display:block; }
+  .chron { display:grid; grid-template-columns:1fr 1fr; min-height:0; }
+  @media (max-width:900px) { .chron { height:70vh; } }
+  /* トップページに載せる時（?embed=1）：年表は出さず、地図だけ */
+  .hlink { display:inline-block; padding:4px 12px; border-radius:4px; text-decoration:none; color:#e6eefc; background:linear-gradient(135deg,#1d2a48,#2a3a63); border:1px solid #3d5288; }
+  .hlink:hover { border-color:#7c9be0; background:linear-gradient(135deg,#25365c,#344a7c); }
+  /* 進み具合のスライドバー */
+  .seek { position:relative; padding:6px 14px 4px; border-bottom:1px solid var(--line); }
+  .seek input { width:100%; margin:0; accent-color:#ffd36a; cursor:pointer; position:relative; z-index:2; background:transparent; }
+  .seek .marks { position:absolute; left:14px; right:14px; top:0; height:8px; pointer-events:none; }
+  .seek .mk { position:absolute; top:1px; width:3px; height:7px; margin-left:-1px; border-radius:1px; }
+  .seek .mk.b { background:#ff9f43; } .seek .mk.c { background:#ff4d6d; height:8px; } .seek .mk.p { background:#7ee0a1; width:4px; height:9px; top:0; }
+  .seek .lab { display:flex; justify-content:space-between; font-size:11px; color:#8b95ad; }
+  /* 開戦・終戦の見出し */
+  .card { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(5,7,12,.72); opacity:0; pointer-events:none; transition:opacity .5s; text-align:center; z-index:5; }
+  .card.on { opacity:1; }
+  .card .t1 { font-size:clamp(26px,4.2vw,52px); font-weight:800; letter-spacing:.06em; color:#fff; text-shadow:0 2px 12px #000; }
+  .card .t2 { font-size:clamp(18px,2.6vw,32px); font-weight:700; margin-top:10px; color:#ffd36a; }
+  .card .t3 { font-size:clamp(14px,1.8vw,22px); margin-top:8px; color:#dfe6f5; }
+  html.embed, html.embed body { overflow:hidden; }
+  html.embed .wrap { grid-template-columns:1fr; height:auto; min-height:0; } html.embed .chron { display:none; }
+  .col { display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); }
+  .col:first-child { border-left:none; }
+  .col h2 { margin:0; padding:8px 12px; font-size:14px; letter-spacing:.05em; border-bottom:1px solid var(--line); }
+  .col.I h2 { color:var(--I); background:#1c1214; } .col.T h2 { color:var(--T); background:#111a26; }
+  .list { overflow-y:auto; padding:6px 12px 40px; flex:1; }
+  .ent { padding:5px 0; border-bottom:1px solid #1e2332; font-size:13px; cursor:pointer; animation:fade .5s; }
+  .ent:hover { background:#181d2b; }
+  .ent .y { color:var(--muted); font-variant-numeric:tabular-nums; margin-right:6px; }
+  .ent.big { font-weight:650; }
+  .ent.big .y { color:var(--gold); }
+  .ent.war { margin-top:10px; padding:6px 8px; border-radius:4px; background:#232a3c; font-weight:700; }
+  @keyframes fade { from { opacity:0; transform:translateY(4px); } to { opacity:1; } }
+  .foot { padding:8px 14px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); background:var(--panel); }
+  .foot a { color:#9cc7ff; }
+  .hist { display:flex; gap:4px; flex-wrap:wrap; }
+  .hist b { display:inline-block; min-width:18px; text-align:center; border-radius:3px; font-size:11px; padding:0 3px; cursor:pointer; }
+  .hist b.T { background:#1b3d63; color:#cfe6ff; } .hist b.I { background:#632019; color:#ffd8d2; } .hist b.cur { outline:2px solid var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">IMPERIUM Chronicle<small id="sub">AI against AI — watch history being made</small></h1>
+  <div class="ctl">
+    <button id="play">▶ Play</button>
+    <button id="step">Step ›</button>
+    <button id="restart">⟲</button>
+    <select id="speed"><option value="2200">Slow</option><option value="1100" selected>Normal</option><option value="450">Fast</option></select>
+    <select id="warSel"></select>
+    <button id="lang">日本語</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="mapbox">
+    <div class="status">
+      <span class="year" id="year">—</span>
+      <span class="badge war" id="state">WAR</span>
+      <span class="phase" id="phase"></span>
+      <span class="glory" title="Imperial glory"><span id="glLab">Glory</span> <span class="bar"><span class="pin" id="pin"></span></span> <b id="gl">5</b></span>
+      <span class="tally" id="tally"></span>
+    </div>
+    <div class="seek"><div class="marks" id="marks"></div><input type="range" id="seek" min="0" max="0" value="0"><div class="lab"><span id="seekA"></span><span id="seekB"></span></div></div>
+    <div class="stage" style="position:relative">
+      <div class="card" id="card"><div class="t1" id="c1"></div><div class="t2" id="c2"></div><div class="t3" id="c3"></div></div>
+      <svg id="map" viewBox="0 0 1796 1392" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="boom"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".35" stop-color="#ffd36b" stop-opacity=".8"/><stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/></radialGradient>
+          <marker id="arT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4aa3ff"/></marker>
+          <marker id="arI" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff5a48"/></marker>
+        </defs>
+        <image href="map.jpg" x="0" y="0" width="1796" height="1392"/>
+        <rect x="0" y="0" width="1796" height="1392" fill="#000" opacity=".25"/>
+        <g id="gHalo"></g><g id="gMove"></g><g id="gPlanet"></g><g id="gFleet"></g><g id="gFx"></g>
+      </svg>
+    </div>
+    <div class="foot"><span id="histLab">Wars so far:</span> <span class="hist" id="hist"></span>
+      <div id="note" style="margin-top:4px"></div></div>
+  </div>
+  <div class="chron">
+    <div class="col I"><h2 id="hI">Chronicle of the Imperium</h2><div class="list" id="lI"></div></div>
+    <div class="col T"><h2 id="hT">Chronicle of the Terrans</h2><div class="list" id="lT"></div></div>
+  </div>
+</div>
+<script src="data.js"></script>
+<script>
+const D = IMP_DATA;
+const SYS = {}; for (const s of D.SYSTEMS) SYS[s.id] = s;
+const PL = {}; for (const s of D.SYSTEMS) for (const p of s.planets) PL[p.id] = { ...p, sys: s.id };
+const T = {
+  en: { title: 'IMPERIUM Chronicle', sub: 'AI against AI — watch history being made', play: '▶ Play', pause: '❚❚ Pause', step: 'Step ›', restart: '⟲ From the start', ai: 'How the AI plays', pow: 'Strength of the powers', war: 'WAR', peace: 'PEACE', glory: 'Glory',
+    hI: 'Chronicle of the Imperium', hT: 'Chronicle of the Terrans', hist: 'Wars so far:', worlds: 'worlds', outposts: 'outposts', lang: '日本語',
+    speed: ['Slow', 'Normal', 'Fast'], warN: n => `War ${n}`, week: 'A new war is computed every week. Ideas for the AI? Leave them on the board at the top page.',
+    ph: { start: 'Outbreak of war', peace: 'Peace', end: 'End of an era', m1: 'first movement', c1: 'first combat', r: 'reaction', c2: 'second combat' }, side: { T: 'Terran', I: 'Imperial' }, turn: 'turn' },
+  ja: { title: 'インペリウム年代記', sub: 'AIどうしの戦い ― 歴史ができていく様子を眺める', play: '▶ 再生', pause: '❚❚ 一時停止', step: '1つ進む ›', restart: '⟲ 最初から', ai: 'AIの動き方', pow: '国力の一覧', war: '戦争', peace: '和平', glory: '功績',
+    hI: '帝国の年表', hT: '地球の年表', hist: 'これまでの戦争：', worlds: '行政星', outposts: '前哨基地', lang: 'English',
+    speed: ['ゆっくり', 'ふつう', '速い'], warN: n => `第${n}次戦争`, week: '戦争は毎週1つずつ計算して載せます。AIの作戦への意見は、トップページの掲示板へどうぞ。',
+    ph: { start: '開戦', peace: '和平', end: '時代の終わり', m1: '第1移動', c1: '第1戦闘', r: '反応', c2: '第2戦闘' }, side: { T: '地球', I: '帝国' }, turn: 'ターン' },
+};
+// 言葉：URL の指定 → 前に選んだもの → ブラウザの言葉（日本語なら日本語）
+const qLang = new URLSearchParams(location.search).get('lang');
+if (new URLSearchParams(location.search).get('embed') === '1') {
+  document.documentElement.classList.add('embed');
+  // 載せた側のページに、画面の高さを知らせる（枠の中で縦に動かないように）
+  const tell = () => parent.postMessage({ impHeight: document.documentElement.scrollHeight }, '*');
+  addEventListener('load', tell); addEventListener('resize', tell);
+  new ResizeObserver(tell).observe(document.documentElement);
+}
+let L = qLang === 'ja' || qLang === 'en' ? qLang : (localStorage.getItem('impLang') || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en'));
+let index = [], war = null, fi = 0, timer = null, playing = false;
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const sname = id => (L === 'ja' ? D.JA[id] : SYS[id].name);
+
+function applyLang() {
+  const t = T[L];
+  document.documentElement.lang = L;
+  $('title').firstChild.nodeValue = t.title; $('sub').textContent = t.sub;
+  $('step').textContent = t.step; $('restart').textContent = t.restart; $('play').textContent = playing ? t.pause : t.play;
+  $('hI').textContent = t.hI; $('hT').textContent = t.hT; $('histLab').textContent = t.hist; $('lang').textContent = t.lang; $('glLab').textContent = t.glory;
+  [...$('speed').options].forEach((o, i) => (o.textContent = t.speed[i]));
+  $('note').textContent = t.week; 
+  fillWarSel();
+  if (war) { rebuildLists(); draw(); }
+}
+function fillWarSel() {
+  const cur = war ? war.war : null;
+  $('warSel').innerHTML = index.map(w => `<option value="${w.file}">${T[L].warN(w.war)} (${w.from}–${w.to})</option>`).join('');
+  if (cur) $('warSel').value = index.find(w => w.war === cur).file;
+  $('hist').innerHTML = index.map(w => `<b class="${w.winner}${war && w.war === war.war ? ' cur' : ''}" data-f="${w.file}" title="${T[L].warN(w.war)} ${w.from}–${w.to}">${w.war}</b>`).join('');
+  for (const b of $('hist').querySelectorAll('b')) b.onclick = () => loadWar(b.dataset.f);
+}
+const loadScript = src => new Promise((ok, ng) => { const s = document.createElement('script'); s.src = src + '?v=' + Date.now(); s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
+async function boot() {
+  await loadScript('wars/index.js');
+  index = window.IMP_INDEX;
+  applyLang();
+  const want = new URLSearchParams(location.search).get('war');
+  const f = want ? index.find(w => String(w.war) === want) : null;
+  await loadWar((f || index[index.length - 1]).file);
+  const fr = +new URLSearchParams(location.search).get('f');
+  if (fr) { fi = Math.min(fr, war.frames.length - 1); rebuildLists(); draw(); }
+  else start(); // 開いたらすぐ再生
+}
+async function loadWar(file) {
+  stop();
+  const n = index.find(w => w.file === file).war;
+  if (!(window.IMP_WAR && window.IMP_WAR[n])) await loadScript('wars/' + file.replace('.json', '.js'));
+  war = window.IMP_WAR[n];
+  fi = 0; introDone = false; fillWarSel(); buildSeek(); rebuildLists(); draw();
+}
+// スライドバー：印は 和平に入る所（緑）・大きな出来事（橙）・星を取った所（赤）
+function buildSeek() {
+  const n = war.frames.length - 1;
+  $('seek').max = n;
+  let h = '';
+  const at = i => `left:${n ? (i / n) * 100 : 0}%`;
+  war.frames.forEach((f, i) => {
+    const p = war.frames[i - 1];
+    if (p && p.war && !f.war) { h += `<span class="mk p" style="${at(i)}"></span>`; return; }
+    if (!p) return;
+    const evs = war.events.slice(p.e, f.e);
+    if (evs.some(e => e.big && /平定|落ちた|解き放った|踏みにじられた|subdued|falls|freed|overrun/.test((e.I || e.T).ja + (e.I || e.T).en))) h += `<span class="mk c" style="${at(i)}"></span>`;
+    else if (evs.some(e => e.big)) h += `<span class="mk b" style="${at(i)}"></span>`;
+  });
+  $('marks').innerHTML = h;
+  $('seekA').textContent = war.frames[0].y; $('seekB').textContent = war.frames[n].y;
+}
+$('seek').oninput = () => { const v = +$('seek').value; const was = playing; stop(); fi = v; rebuildLists(); draw(); if (was) { introDone = true; start(); } };
+// 年表：その frame までの出来事
+function rebuildLists() {
+  for (const s of ['I', 'T']) $('l' + s).innerHTML = '';
+  shown = 0; addEvents(war.frames[fi].e);
+}
+let shown = 0;
+function addEvents(upto) {
+  const evs = war.events;
+  for (; shown < upto; shown++) {
+    const e = evs[shown];
+    for (const s of ['I', 'T']) {
+      if (!e[s]) continue; // この側の年表には出さない出来事
+      const d = document.createElement('div');
+      const first = shown === 0;
+      d.className = 'ent' + (e.big ? ' big' : '') + (first ? ' war' : '');
+      d.innerHTML = `<span class="y">${e.y}</span>${esc(e[s][L])}`;
+      if (e.sys) d.onclick = () => flash(e.sys, true);
+      $('l' + s).appendChild(d);
+      $('l' + s).scrollTop = $('l' + s).scrollHeight;
+    }
+  }
+}
+const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+function draw() {
+  const f = war.frames[fi], t = T[L];
+  $('seek').value = fi;
+  $('year').textContent = f.y;
+  $('state').textContent = f.war ? t.war : t.peace; $('state').className = 'badge ' + (f.war ? 'war' : 'peace');
+  const lab = f.lab;
+  let ph = t.ph[lab] || '';
+  if (!ph && lab.length > 1) ph = `${t.side[lab[0]]} ${t.ph[lab.slice(1)] || ''}`;
+  $('phase').textContent = (f.war && f.wt ? `${t.warN(war.war)} · ${t.turn} ${f.wt} · ` : `${t.warN(war.war)} · `) + ph;
+  $('gl').textContent = f.gl;
+  $('pin').style.left = Math.max(0, Math.min(100, f.gl * 10)) + '%';
+  // 数
+  const c = { T: { W: 0, O: 0 }, I: { W: 0, O: 0 } };
+  for (const id in f.P) { const [o, k, , occ] = f.P[id]; c[occ || o][k]++; }
+  $('tally').innerHTML = `<span class="tT">● ${t.side.T}: ${c.T.W} ${t.worlds}, ${c.T.O} ${t.outposts}</span><span class="tI">● ${t.side.I}: ${c.I.W} ${t.worlds}, ${c.I.O} ${t.outposts}</span>`;
+  // 星系の光：持ち主の色
+  const gH = $('gHalo'); gH.innerHTML = '';
+  for (const s of D.SYSTEMS) {
+    const own = s.planets.map(p => f.P[p.id]).filter(Boolean).map(x => x[3] || x[0]);
+    if (!own.length) continue;
+    const col = own.every(o => o === 'T') ? 'var(--T)' : own.every(o => o === 'I') ? 'var(--I)' : '#c7a3ff';
+    el('circle', { cx: s.x, cy: s.y, r: 44, fill: col, opacity: .3 }, gH);
+    el('circle', { cx: s.x, cy: s.y, r: 44, fill: 'none', stroke: col, 'stroke-width': 2.5, opacity: .75 }, gH);
+  }
+  // 惑星の印
+  const gP = $('gPlanet'); gP.innerHTML = '';
+  for (const id in PL) {
+    const p = PL[id], m = f.P[id];
+    if (!m) continue;
+    const [o, k, ne, occ] = m, col = o === 'T' ? '#4aa3ff' : '#ff5a48';
+    const g = el('g', {}, gP);
+    if (k === 'W') {
+      el('rect', { x: p.x - 17, y: p.y - 17, width: 34, height: 34, rx: 4, fill: 'none', stroke: col, 'stroke-width': 4 }, g);
+      if (occ) el('rect', { x: p.x - 11, y: p.y - 11, width: 22, height: 22, rx: 2, fill: occ === 'T' ? '#4aa3ff' : '#ff5a48', opacity: .85 }, g);
+    } else {
+      el('rect', { x: p.x - 15, y: p.y - 15, width: 30, height: 30, rx: 3, fill: 'none', stroke: col, 'stroke-width': 3, 'stroke-dasharray': '6 3' }, g);
+    }
+    if (ne) el('line', { x1: p.x - 15, y1: p.y + 15, x2: p.x + 15, y2: p.y - 15, stroke: '#fff', 'stroke-width': 3, opacity: .8 }, g);
+  }
+  // 艦隊
+  const gF = $('gFleet'); gF.innerHTML = '';
+  for (const sid in f.F) {
+    const s = SYS[sid], [tn, tp, inn, ip, tnc, inc] = f.F[sid];
+    const badge = (n, side) => {
+      const col = side === 'T' ? '#4aa3ff' : '#ff5a48';
+      const label = n ? '▲' + n : '◇';
+      const w = 16 + label.length * 9, cx = s.x + (side === 'T' ? -36 : 36), cy = s.y - 36;
+      const g = el('g', {}, gF);
+      el('rect', { x: cx - w / 2, y: cy - 12, width: w, height: 24, rx: 12, fill: '#0b0d14', stroke: col, 'stroke-width': 2.5, opacity: .92 }, g);
+      const tx = el('text', { x: cx, y: cy + 5, 'text-anchor': 'middle', fill: col, 'font-size': 15, 'font-weight': 700, 'font-family': 'system-ui' }, g);
+      tx.textContent = label;
+    };
+    if (tn || tnc) badge(tn, 'T');
+    if (inn || inc) badge(inn, 'I');
+  }
+  // 移動の矢印
+  const gM = $('gMove'); gM.innerHTML = '';
+  for (const [trail, side, nc] of f.mv || []) {
+    const pts = trail.map(id => SYS[id]).filter(Boolean);
+    if (pts.length < 2) continue;
+    const off = side === 'T' ? 6 : -6;
+    const P = pts.map((A, i) => {
+      const B = pts[Math.min(i + 1, pts.length - 1)], C = pts[Math.max(i - 1, 0)];
+      const dx = B.x - C.x, dy = B.y - C.y, len = Math.hypot(dx, dy) || 1;
+      return [A.x - dy / len * off, A.y + dx / len * off];
+    });
+    // 終わりは星から少し手前で止める
+    const [x1, y1] = P[P.length - 2], [x2, y2] = P[P.length - 1], ll = Math.hypot(x2 - x1, y2 - y1) || 1;
+    P[P.length - 1] = [x2 - (x2 - x1) / ll * 30, y2 - (y2 - y1) / ll * 30];
+    el('polyline', { points: P.map(p => p.join(',')).join(' '), fill: 'none', stroke: side === 'T' ? '#4aa3ff' : '#ff5a48', 'stroke-width': nc ? 5 : 3, 'stroke-dasharray': nc ? '' : '8 6', 'stroke-linejoin': 'round', 'marker-end': `url(#ar${side})`, opacity: .9 }, gM);
+  }
+  // 戦い
+  $('gFx').innerHTML = '';
+  for (const [s] of f.bt || []) flash(s);
+}
+function flash(sid, keep) {
+  const s = SYS[sid]; if (!s) return;
+  const c = el('circle', { cx: s.x, cy: s.y, r: 10, fill: 'url(#boom)' }, $('gFx'));
+  const a1 = el('animate', { attributeName: 'r', from: 10, to: 70, dur: '0.9s', repeatCount: keep ? '2' : '3', fill: 'freeze' }, c);
+  el('animate', { attributeName: 'opacity', from: 1, to: .15, dur: '0.9s', repeatCount: keep ? '2' : '3', fill: 'freeze' }, c);
+  a1.beginElement && c.querySelectorAll('animate').forEach(a => a.beginElement());
+}
+function next() {
+  if (fi >= war.frames.length - 1) {
+    const k = index.findIndex(w => w.war === war.war);
+    if (k >= 0 && k < index.length - 1) { if (playing) loadWar(index[k + 1].file).then(start); else stop(); return false; }
+    // トップページ（?embed=1）ではループ再生：最後の戦争が終わったら、少し置いて第1次戦争から
+    if (document.documentElement.classList.contains('embed') && playing) { setTimeout(() => { if (playing) loadWar(index[0].file).then(start); }, 3000); return false; }
+    stop(); return false;
+  }
+  fi++; addEvents(war.frames[fi].e); draw();
+  const c = cardFor(fi);
+  if (c && playing) { clearInterval(timer); showCard(c, () => { if (playing) start(); }); return true; }
+  return true;
+}
+// 見出し：その戦争の始まり（開戦）と、和平に入る所（終戦）
+const KAN = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); };
+const ORD = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
+const warTitle = n => L === 'ja' ? `第${KAN(n)}次辺境戦争` : `The ${ORD[n - 1] || n + 'th'} Frontier War`;
+function cardFor(i) {
+  const f = war.frames[i], p = war.frames[i - 1];
+  if (i === 0) return [warTitle(war.war), L === 'ja' ? '開戦' : 'War begins', L === 'ja' ? `${f.y}年` : `${f.y}`];
+  if (p && p.war && !f.war) {
+    const w = war.winner === 'T' ? (L === 'ja' ? '地球の勝利' : 'Terran victory') : (L === 'ja' ? '帝国の勝利' : 'Imperial victory');
+    return [warTitle(war.war), L === 'ja' ? '終戦' : 'War ends', L === 'ja' ? `${f.y}年 — ${w}` : `${f.y} — ${w}`];
+  }
+  return null;
+}
+let cardT = null, introDone = false;
+function showCard(c, then) {
+  $('c1').textContent = c[0]; $('c2').textContent = c[1]; $('c3').textContent = c[2];
+  $('card').classList.add('on'); clearTimeout(cardT);
+  cardT = setTimeout(() => { $('card').classList.remove('on'); if (then) then(); }, 2600);
+}
+function start() {
+  playing = true; $('play').textContent = T[L].pause; clearInterval(timer);
+  if (fi === 0 && !introDone) { introDone = true; showCard(cardFor(0), () => { if (playing) start(); }); return; }
+  timer = setInterval(() => { if (!next()) clearInterval(timer); }, +$('speed').value);
+}
+function stop() { clearTimeout(cardT); $('card').classList.remove('on'); playing = false; $('play').textContent = T[L].play; clearInterval(timer); }
+$('play').onclick = () => (playing ? stop() : start());
+$('step').onclick = () => { stop(); next(); };
+$('restart').onclick = () => { stop(); fi = 0; introDone = false; rebuildLists(); draw(); start(); };
+$('speed').onchange = () => { if (playing) start(); };
+$('warSel').onchange = () => loadWar($('warSel').value);
+$('lang').onclick = () => { L = L === 'en' ? 'ja' : 'en'; localStorage.setItem('impLang', L); applyLang(); };
+boot();
+</script>
+</body>
+</html>
