@@ -3,6 +3,7 @@
 <head>
 <script src="../nobrowserback.js"></script>
 <script src="../nv_i18n.js"></script>
+<script src="nv_save.js"></script>
 <script src="../nv_lang.js"></script>
     <meta charset="UTF-8">
     <title>太平洋艦隊 キャンペーン統括システム</title>
@@ -106,6 +107,10 @@
     <button id="btnCombat" onclick="openBattle()" disabled style="background-color: #cc6600; color:#fff;">2. 戦闘開始</button>
     <button id="btnAutoAI" hidden></button>
     <button id="btnNext" onclick="phaseNextTurn()" disabled>3. ドック修理＆次の海戦へ</button>
+    <button onclick="NV_saveGame()" title="ゲームの状態をファイルに保存します" style="font-size:0.9em;">セーブ</button>
+    <button onclick="NV_loadGame()" title="保存したファイルから再開します" style="font-size:0.9em;">ロード</button>
+    <!-- 遊び方のページ（ユーザーの指示 2026-12-20） -->
+    <button onclick="location.href='howto.html'" style="font-size:0.9em;background-color:#2a6a2a;color:#fff;">遊び方</button>
     <button onclick="resetCampaign()" style="background-color: #cc2200; color:#fff; float:right; font-size:0.9em;">キャンペーンリセット</button>
     <button id="btnFog" onclick="toggleFog()" style="background-color:#1a2a1a; color:#8afa8a; font-size:0.9em;">戦場の霧: OFF</button>
     <button id="btnMoveMode" onclick="toggleMoveMode()" style="font-size:0.9em;">移動: 全艦手動</button>

@@ -3,6 +3,7 @@
 <head>
 <script src="../nobrowserback.js"></script>
 <script src="../nv_i18n.js"></script>
+<script src="nv_save.js"></script>
 <script src="../nv_lang.js"></script>
     <meta charset="UTF-8">
     <title>サボ島沖海戦 - 決戦連合艦隊</title>
@@ -97,6 +98,8 @@
         <div style="margin-bottom:12px;">
             <button type="button" id="btnMoveMode" onclick="toggleMoveMode()" style="padding:8px 16px;font-size:0.95em;border:1px solid #555;border-radius:4px;cursor:pointer;margin:0 4px;"></button>
             <button type="button" id="btnFog" onclick="toggleFog()" style="padding:8px 16px;font-size:0.95em;border:1px solid #555;border-radius:4px;cursor:pointer;margin:0 4px;"></button>
+            <button type="button" onclick="NV_saveGame()" title="ゲームの状態をファイルに保存します" style="padding:8px 16px;font-size:0.95em;border:1px solid #555;border-radius:4px;cursor:pointer;margin:0 4px;">セーブ</button>
+            <button type="button" onclick="NV_loadGame()" title="保存したファイルから再開します" style="padding:8px 16px;font-size:0.95em;border:1px solid #555;border-radius:4px;cursor:pointer;margin:0 4px;">ロード</button>
         </div>
         <button class="btn-start" onclick="startBattle()">戦闘開始</button>
         <a class="btn-back" href="savo_howto.html" onclick="this.href='savo_howto.html?lang='+document.documentElement.lang"><span class="lang-ja">遊び方</span><span class="lang-en">How to play</span></a>
