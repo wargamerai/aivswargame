@@ -1029,6 +1029,7 @@ window.B17Language = (() => {
   function localize(node) {
     if (code !== 'en') return;
     if (node.nodeType === Node.TEXT_NODE) {
+      if (node.parentNode && ['SCRIPT', 'STYLE'].includes(node.parentNode.nodeName)) return; // プログラムの中の文は訳さない
       const translated = translate(node.nodeValue);
       if (node.nodeValue !== translated) node.nodeValue = translated;
       return;
