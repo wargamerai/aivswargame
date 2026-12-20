@@ -38,6 +38,9 @@
   <p class="note" data-l="ja">収入：1ターンのRU。蓄え：手元のRU。艦隊の力：戦闘艦の光線・ミサイル・防御幕の合計。功績：戦争の終わりの総督の功績（始まりは5）。</p>
 </div>
 <script>
+const KAN = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); };
+const ORDW = ['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth'];
+const warTitle = n => L === 'ja' ? `第${KAN(n)}次辺境戦争` : `The ${ORDW[n - 1] || n + 'th'} Frontier War`;
 const q = new URLSearchParams(location.search).get('lang');
 let L = q === 'ja' || q === 'en' ? q : (localStorage.getItem('impLang') || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en'));
 const W = {
@@ -55,7 +58,7 @@ function draw() {
   h += '</tr>';
   for (const w of idx) {
     const a = w.stats;
-    h += `<tr><td class="l"><a class="btn" style="padding:0 8px" href="index.html?war=${w.war}">${w.war}</a></td><td class="l">${w.from}–${w.to}</td><td class="l"><span class="win ${w.winner}">${w.winner === 'T' ? t.wT : t.wI}</span></td><td>${w.glory}</td>`;
+    h += `<tr><td class="l"><a class="btn" style="padding:0 8px" href="index.html?war=${w.war}">${warTitle(w.war)}</a></td><td class="l">${w.from}–${w.to}</td><td class="l"><span class="win ${w.winner}">${w.winner === 'T' ? t.wT : t.wI}</span></td><td>${w.glory}</td>`;
     for (const s of ['T', 'I']) cols.forEach((c, i) => { h += `<td class="${s}${i ? '' : ' gT'}">${a ? a[s][c] : '–'}</td>`; });
     h += '</tr>';
   }

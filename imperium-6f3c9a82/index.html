@@ -119,11 +119,11 @@ const PL = {}; for (const s of D.SYSTEMS) for (const p of s.planets) PL[p.id] = 
 const T = {
   en: { title: 'IMPERIUM Chronicle', sub: 'AI against AI — watch history being made', play: '▶ Play', pause: '❚❚ Pause', step: 'Step ›', restart: '⟲ From the start', ai: 'How the AI plays', pow: 'Strength of the powers', war: 'WAR', peace: 'PEACE', glory: 'Glory',
     hI: 'Chronicle of the Imperium', hT: 'Chronicle of the Terrans', hist: 'Wars so far:', worlds: 'worlds', outposts: 'outposts', lang: '日本語',
-    speed: ['Slow', 'Normal', 'Fast'], warN: n => `War ${n}`, week: 'A new war is computed every week. Ideas for the AI? Leave them on the board at the top page.',
+    speed: ['Slow', 'Normal', 'Fast'], warN: n => warTitle(n), week: 'A new war is computed every week. Ideas for the AI? Leave them on the board at the top page.',
     ph: { start: 'Outbreak of war', peace: 'Peace', end: 'End of an era', m1: 'first movement', c1: 'first combat', r: 'reaction', c2: 'second combat' }, side: { T: 'Terran', I: 'Imperial' }, turn: 'turn' },
   ja: { title: 'インペリウム年代記', sub: 'AIどうしの戦い ― 歴史ができていく様子を眺める', play: '▶ 再生', pause: '❚❚ 一時停止', step: '1つ進む ›', restart: '⟲ 最初から', ai: 'AIの動き方', pow: '国力の一覧', war: '戦争', peace: '和平', glory: '功績',
     hI: '帝国の年表', hT: '地球の年表', hist: 'これまでの戦争：', worlds: '行政星', outposts: '前哨基地', lang: 'English',
-    speed: ['ゆっくり', 'ふつう', '速い'], warN: n => `第${n}次戦争`, week: '戦争は毎週1つずつ計算して載せます。AIの作戦への意見は、トップページの掲示板へどうぞ。',
+    speed: ['ゆっくり', 'ふつう', '速い'], warN: n => warTitle(n), week: '戦争は毎週1つずつ計算して載せます。AIの作戦への意見は、トップページの掲示板へどうぞ。',
     ph: { start: '開戦', peace: '和平', end: '時代の終わり', m1: '第1移動', c1: '第1戦闘', r: '反応', c2: '第2戦闘' }, side: { T: '地球', I: '帝国' }, turn: 'ターン' },
 };
 // 言葉：URL の指定 → 前に選んだもの → ブラウザの言葉（日本語なら日本語）
@@ -306,7 +306,7 @@ function next() {
   if (fi >= war.frames.length - 1) {
     const k = index.findIndex(w => w.war === war.war);
     if (k >= 0 && k < index.length - 1) { if (playing) loadWar(index[k + 1].file).then(start); else stop(); return false; }
-    // トップページ（?embed=1）ではループ再生：最後の戦争が終わったら、少し置いて第1次戦争から
+    // トップページ（?embed=1）ではループ再生：最後の戦争が終わったら、少し置いて第一次辺境戦争から
     if (document.documentElement.classList.contains('embed') && playing) { setTimeout(() => { if (playing) loadWar(index[0].file).then(start); }, 3000); return false; }
     stop(); return false;
   }
