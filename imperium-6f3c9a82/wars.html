@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imperium Chronicle — All the wars</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { margin:0; background:#0b0d14; color:#e6e8ef; font:16px/1.7 system-ui, -apple-system, "Hiragino Sans", "Segoe UI", sans-serif; }
+  .page { max-width:760px; margin:0 auto; padding:20px 18px 60px; }
+  h1 { font-size:24px; margin:8px 0 4px; }
+  .lead { color:#9aa3b8; margin:0 0 20px; font-size:14px; }
+  .top { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .btn { display:inline-block; background:#1d2333; color:#e6e8ef; border:1px solid #2a3044; border-radius:4px; padding:4px 12px; text-decoration:none; cursor:pointer; font:inherit; font-size:14px; }
+  .war { background:#141826; border:1px solid #2a3044; border-left:6px solid #555; border-radius:8px; padding:12px 16px; margin:0 0 12px; }
+  .war.T { border-left-color:#3d7fc4; } .war.I { border-left-color:#c4473d; }
+  .war a { color:#e6e8ef; text-decoration:none; } .war a:hover { color:#e6c98a; }
+  .war a.go b { font-size:18px; } .war a.go span { display:block; color:#9aa3b8; font-size:14px; }
+  .war .st { display:flex; flex-direction:column; font-size:14px; margin-top:4px; }
+  .war .st a { color:#e6c98a; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top"><button class="btn" id="lang">日本語</button></div>
+  <h1 id="h1"></h1>
+  <p class="lead" id="lead"></p>
+  <div id="list"></div>
+</div>
+<script src="wars/index.js"></script>
+<script src="diary.js"></script>
+<script>
+const KAN = n => { const d = '〇一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); if (n < 100) return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); return String(n); };
+const ORDW = ['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth'];
+const q = new URLSearchParams(location.search).get('lang');
+let L = q === 'ja' || q === 'en' ? q : (localStorage.getItem('impLang') || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en'));
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function draw() {
+  document.documentElement.lang = L;
+  document.title = L === 'ja' ? 'インペリウム年代記 ― 戦争の一覧' : 'Imperium Chronicle — All the wars';
+  document.getElementById('lang').textContent = L === 'en' ? '日本語' : 'English';
+  document.getElementById('h1').textContent = L === 'ja' ? 'インペリウム年代記 ― 戦争の一覧' : 'Imperium Chronicle — All the wars';
+  document.getElementById('lead').textContent = L === 'ja'
+    ? 'AIどうしが戦ってきた戦争を、古い順に並べています。戦争の名前を押すとその戦争の画面が、下の行を押すと帝国と地球それぞれの物語が読めます。毎週1つずつ増えます。'
+    : 'Every war the two AIs have fought, oldest first. Click a war to watch it, or the lines below it to read each side\'s story. A new war is added every week.';
+  const D = {}; for (const c of window.IMP_DIARY || []) D[c.war] = c;
+  let h = '';
+  for (const w of window.IMP_INDEX || []) {
+    const name = L === 'ja' ? `第${KAN(w.war)}次辺境戦争` : `The ${ORDW[w.war - 1] || w.war + 'th'} Frontier War`;
+    const win = L === 'ja' ? (w.winner === 'I' ? '帝国の勝ち' : '地球の勝ち') : (w.winner === 'I' ? 'Imperial victory' : 'Terran victory');
+    const c = D[w.war];
+    h += `<div class="war ${w.winner}"><a class="go" href="index.html?war=${w.war}&lang=${L}"><b>${name}</b><span>${w.from}–${w.to} · ${win} · ${L === 'ja' ? '功績' : 'glory'} ${w.glory}</span></a>`
+      + (c ? `<div class="st"><a href="story.html?s=I&lang=${L}#w${w.war}">${L === 'ja' ? '帝国：' : 'Imperium: '}${esc(c.I.title[L] || '')}</a><a href="story.html?s=T&lang=${L}#w${w.war}">${L === 'ja' ? '地球：' : 'Terra: '}${esc(c.T.title[L] || '')}</a></div>` : '')
+      + `</div>`;
+  }
+  document.getElementById('list').innerHTML = h;
+}
+document.getElementById('lang').onclick = () => { L = L === 'en' ? 'ja' : 'en'; localStorage.setItem('impLang', L); draw(); };
+draw();
+</script>
+</body>
+</html>
