@@ -22,12 +22,15 @@ li{margin:.25rem 0}
 .game:hover{border-color:var(--accent)}
 .game b{font-size:1.1rem;color:var(--accent)}
 .game span{display:block;color:var(--sub);font-size:.92rem}
+.top{display:flex;justify-content:space-between}.lang a{margin-left:.6rem}
+html[data-lang=ja] .en,html[data-lang=en] .ja{display:none!important}
 </style>
 </head>
 <body>
 <main>
-<p class="top"><a href="../en/home-6f3c9a82.html">← Back to the top page</a></p>
+<p class="top"><a href="../en/home-6f3c9a82.html"><span class="en">← Back to the top page</span><span class="ja">← トップへ</span></a><span class="lang"><a href="?lang=ja" data-l="ja">日本語</a> <a href="?lang=en" data-l="en">English</a></span></p>
 
+<div lang="en" class="en">
 <h1>About VASSAL AI</h1>
 <p>"VASSAL AI" is the name for apps that read the board in VASSAL and let an AI play the other side, working through an app that sits between you and VASSAL.</p>
 
@@ -52,13 +55,48 @@ li{margin:.25rem 0}
 
 <p>Beyond solo play, these tools can later be turned into play assistants. Tools that shortcut routine moves, or read the board and give advice, have already been made. I hope VASSAL AI will grow, with players freely adding the features they want, to make playing in VASSAL more convenient.</p>
 
-<h2>Games</h2>
+</div>
+<div lang="ja" class="ja">
+<h1>VASSAL AI について</h1>
+<p>Vassal AI とは、アプリを介在することで VASSAL の盤面を認識して、AI が相手陣営を操作するアプリの総称です。</p>
+
+<h2>メリット</h2>
+<ol>
+  <li>過去に作られた VASSAL モジュールを活かすことで、簡単に AI ソロプレイツールに変えられます。</li>
+  <li>アプリには画像などの権利部分が含まれていないので、権利問題が発生しません。</li>
+  <li>ルールの処理を一部制限することで、ゲームとモジュールの双方を持たない人にはプレイできなくします。それゆえ販売会社の商売を邪魔しません。</li>
+  <li>AI ツールを用いることで、誰でも簡単に作れます。</li>
+  <li>ゲーマーの高齢化に向かい、最低限の対戦相手の確保ができます。</li>
+  <li>AI の思考ルーチンは公開するので、自由にだれでも変更できます。自分好みに作り変えられます。</li>
+</ol>
+
+<h2>デメリット</h2>
+<ul>
+  <li>現状、ブラウザはクロムが推奨です。その他のブラウザでの動作は保証していません。</li>
+  <li>クロムの機能拡張に追加する作業が発生します。簡単ではありますが、精神的ハードルは高いです。</li>
+  <li>VASSAL にもパッチを加える必要があります。こちらも簡単ですが、やはり不慣れな人には精神的ハードルが高いと思います。</li>
+  <li>2つのアプリを立ち上げる関係で、画面がとても狭くなります。</li>
+  <li>バージョンアップなど、アプリなら一元管理できるのですが、都度バージョンアップの作業をしていただく必要があります。</li>
+</ul>
+
+<p>ソロプレイツールだけではなく、将来はプレイのアシスタントツールとしても作り変えられます。決まった動きをショートカットしてくれたり、ゲームの盤面を読んでアドバイスをしてくれるようなソフトもすでに作られています。プレイヤーの中で思う機能を自由に追加して、VASSAL でのプレイをより便利にしていく VASSAL AI を、今後広げられたらと思っています。</p>
+</div>
+
+<h2 class="en">Games</h2><h2 class="ja">ゲーム</h2>
 <div class="games">
-  <a class="game" href="../midway-vassal-ai/index.html" target="_blank" rel="noopener" data-umami-event="vassal-ai-midway">
+  <a class="game" href="../midway-vassal-ai/index.html" data-ja="../midway-vassal-ai/ja.html" target="_blank" rel="noopener" data-umami-event="vassal-ai-midway">
     <b>Midway</b>
-    <span>Avalon Hill, 1964 · You play the US, the AI plays Japan</span>
+    <span class="en">Avalon Hill, 1964 · You play the US, the AI plays Japan</span><span class="ja">ミッドウェー（Avalon Hill, 1964）・あなたは米軍、AI は日本軍</span>
   </a>
 </div>
 </main>
+<script>
+const q = new URLSearchParams(location.search).get("lang");
+const L = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+document.documentElement.dataset.lang = L; document.documentElement.lang = L;
+document.title = L === "ja" ? "VASSAL AI について" : "About VASSAL AI";
+for (const a of document.querySelectorAll(".game")) if (L === "ja" && a.dataset.ja) a.href = a.dataset.ja;
+document.querySelectorAll("[data-l]").forEach((a) => { if (a.dataset.l === L) a.style.fontWeight = "700"; });
+</script>
 </body>
 </html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ミッドウェー VASSAL AI対戦 インストールと使い方</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.8; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  code, .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"><a href="index.html">English</a></p>
+<h1>ミッドウェー VASSAL AI対戦 インストールと使い方</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>自己責任：インストールもお使いになるのも、ご自分の責任でお願いします（自己責任）。このアプリ・拡張機能・パッチで何か不具合や損害が起きても、作者は責任を負いません。パッチを当てる前に、元のモジュールの控えを取っておいてください。</b></p>
+
+<p>あなたは米軍、AI は日本軍です。あなたは VASSAL で米軍の駒を動かし、日本軍はこのアプリが受け持ちます。日本軍の駒は、見つけるまであなたには見えません。</p>
+
+<p style="margin:16px 0;"><a href="Midway-VASSAL-AI-0.2.zip" download data-umami-event="midway-ai-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Midway-VASSAL-AI-0.2.zip をダウンロード</a></p>
+<h2>入っているもの</h2>
+<ul>
+  <li><span class="f">Midway-VASSAL-AI.html</span> … AI の画面（Chrome で開きます）</li>
+  <li><span class="f">extension</span> フォルダ … Chrome の拡張機能「VASSAL AI ブリッジ」（AI の画面と VASSAL をつなぎます。江戸幕府の黄昏の AI 対戦と共通です。もう入っていれば、入れ直すだけで両方に使えます）</li>
+  <li><span class="f">Midway-AI-Patch.html</span> … お手持ちの VASSAL のモジュールに、AI とつなぐ窓口を足すページ</li>
+  <li>この説明のページ（日本語・英語）</li>
+</ul>
+
+<h2>いるもの</h2>
+<ul>
+  <li>Windows か Mac のパソコン</li>
+  <li>Google Chrome</li>
+  <li>VASSAL（<a href="https://vassalengine.org/">vassalengine.org</a> から入れてください）</li>
+  <li>VASSAL の「Midway (1964)」のモジュール <span class="f">Midway_2_3.vmod</span>（VASSAL のモジュールの一覧から入手してください）</li>
+</ul>
+
+<h2>インストール（最初の1回だけ）</h2>
+<ol>
+  <li>zip を開き、中のものを好きなフォルダに置きます。</li>
+  <li><b>拡張機能を Chrome に入れる</b>
+    <ol>
+      <li>Chrome のアドレス欄に <span class="f">chrome://extensions</span> と打って開きます。</li>
+      <li>右上の「デベロッパー モード」を入れます。</li>
+      <li>左上の「パッケージ化されていない拡張機能を読み込む」を押し、<span class="f">extension</span> フォルダを選びます。</li>
+      <li>一覧に「VASSAL AI ブリッジ」が出れば、入っています。</li>
+      <li>その拡張機能の「詳細」を押して、「ファイルの URL へのアクセスを許可する」を入れます（パソコンの中の <span class="f">Midway-VASSAL-AI.html</span> を開いて使うため）。</li>
+    </ol>
+  </li>
+  <li><b>モジュールにパッチを当てる</b>：<span class="f">Midway-AI-Patch.html</span> を Chrome で開き、枠に <span class="f">Midway_2_3.vmod</span> を落とします。窓口を足した <span class="f">Midway_2_3_AI-MrT.vmod</span> がダウンロードされます。元のモジュールはそのまま残ります。</li>
+</ol>
+
+<h2>始め方</h2>
+<ol>
+  <li>VASSAL で <span class="f">Midway_2_3_AI-MrT.vmod</span> を開き、トーナメントのゲーム（Tournament Game）を始めて、米軍（USA）の側を選びます。</li>
+  <li><span class="f">Midway-VASSAL-AI.html</span> を Chrome で開きます。上の帯の印が緑になり「VASSAL とつながっています」と出れば、つながっています。</li>
+  <li>使うルールを選んで「始める」を押します。</li>
+</ol>
+<p>右上の「English／日本語」で、画面の言葉を切り替えられます。</p>
+
+<h2>完全版</h2>
+<p>完全版のパスワードをお持ちの方は、始めの画面の「完全版のパスワード」の枠に入れて「完全版にする」を押してください。一度入れれば、同じパソコンの Chrome では次から入れなくてもかまいません。</p>
+
+<h2>毎ターンの進め方</h2>
+<ul>
+  <li><b>移動</b>：VASSAL で米艦（索敵盤の駒）を動かし、飛行機の準備（Unready → Readying → Ready）もしてから「動かした」。最初のターンは、米艦を右端の色のついたゾーンに置きます。攻撃を受けたあとか、ミッドウェー島の耐久力が0になったあとは、米艦を右の端から盤の外へ出せます（戻る時も右の端から入ります）。</li>
+  <li><b>索敵</b>：画面でエリアを選びます。米艦のいるエリア（点線の枠）は、探したい時だけ押します。見つけた日本の艦の印は、アプリが VASSAL の盤に置きます。</li>
+  <li><b>作戦</b>：VASSAL の米空母の盤で、攻撃に出す飛行機を Strike、直衛の戦闘機を CAP へ動かし、「甲板を読む」を押してから、画面で目標のゾーンを書きます。</li>
+  <li><b>戦い</b>（下を見てください）</li>
+  <li><b>着艦</b>：「降ろす」を押すと、帰った飛行機をアプリが降りる空母の Unready へ動かします。降りる空母がいっぱいの時や沈んだ時は、届く所から降りる所を選びます。甲板の飛行機を VASSAL で Sunk Box へ動かして場所を空けた時は、「読み直す」を選びます。</li>
+</ul>
+
+<h2>戦い（VASSAL の戦闘盤でクリックして決める）</h2>
+<ul>
+  <li><b>米艦を並べる</b>：VASSAL の戦闘盤に米艦を並べて「並べた」を押します。2回目からは「前と同じ並べ方にする」も使えます。</li>
+  <li><b>対空（日本の攻撃を受ける時）</b>：日本の飛行機の駒（矢印の元にあります）をクリック → それを撃つ米艦をクリック。米艦を先に選ぶ時は、シフトを押しながら何隻もクリックしてから飛行機をクリック。選んでいる飛行機をもう一度クリックすると、対空に回した戦闘機が1機ずつ付きます。</li>
+  <li><b>米軍の攻撃</b>：右の端の米軍の飛行機の山をクリック（1回で1機、シフトを押しながらで1機ずつ増やす）→ 狙う日本の艦をクリック。艦攻の時は、艦のまわりに出る「上」「下」「艦首」をクリックします。</li>
+  <li><b>水上戦闘</b>：米艦を戦闘盤の右の端（G の列）に並べます。日本の艦は左の端（A の列）です。米艦をクリック（何隻もならシフト）→ 撃つ日本の艦をクリック。</li>
+  <li><b>飛行機を失う時</b>：失う米軍の飛行機がいくつかの空母（や島）から来ている時は、どこの機を何機失うかを選びます。</li>
+  <li>水上戦闘が4ラウンドで終わらなければ、次のターンに続きます。戦っている艦は、そのターンは動けません。</li>
+  <li>どれも「取り消し」で1つ前に戻せます。いまの組み合わせは、アプリの画面と VASSAL の盤の両方に出ます。</li>
+</ul>
+
+<h2>セーブとロード</h2>
+<p>「セーブ」「ロード」で、いつでも保存と再開ができます。セーブのファイルは、Chrome のダウンロードのフォルダに入ります。「ロード」では、そのファイルを選びます。</p>
+<p class="note">ロードした時は、VASSAL の盤も、同じときのセーブを開いてください。</p>
+
+<h2>ほかに</h2>
+<ul>
+  <li>「戦いだけ試す」の3つのボタンで、日本の攻撃隊を受ける・米軍が攻める・水上戦闘の場面から、すぐ試せます。</li>
+  <li>「AI 同士の戦いを見る」で、日本軍と米軍の両方を AI が動かす戦いを見られます。終わると、時間ごとの出来事とレポートが見られます。</li>
+  <li>「最初からやり直す」で、始めの画面に戻ります。</li>
+</ul>
+</body>
+</html>
