@@ -59,7 +59,7 @@ const T = {
     drop: "ログファイル（.vlog）をここに落とすか、押して選んでください（何本でも一度に）", dropNote: "ファイルはこのブラウザの中だけで読みます。どこにも送りません。",
     noteH: "気をつけること",
     note1: "ダイスの行は、ダイスボタンが出す決まった形（「** 2d6 = 3,4 *** <名前>」や「Roll 1D20 - Result = 17」など）で見分けます。作者が形を大きく変えたモジュールでは、拾えないことがあります。",
-    note2: "結果に合計しか出さないボタンは、1個ずつの目がわからないので、合計の集計だけになります。何面のダイスかは、ボタンの名前（2d6 など）か、出た目の一番大きい数から決めます。",
+    note2: "結果に合計しか出さないボタンは、1個ずつの目がわからないので、合計の集計だけになります。何面のダイスかは、ボタンの名前（2d6 など）か、出た目の一番大きい数から決めます。特殊ダイス（面に文字や絵があるダイス）は、面ごとに数えます。同じ文字の面がいくつあるかは、表の中で書きかえられます。",
     note3: "セーブファイル（.vsav）には、ダイスを振った記録が残りません。ログファイル（.vlog）を使ってください。メール対戦では、両方のプレイヤーのログをまとめて落とすと、全体を数えられます。名前の入っていないダイスの行は、ファイルの名前で分けます。",
     note4: "ターンは、ターンカウンターが進んだ時の決まった行（「Turn Updated from … to …」）で区切ります。ちがう形のモジュールでは、上の「ターンの区切り」に、その行に必ず入る文字を書いてください。",
   },
@@ -69,7 +69,7 @@ const T = {
     drop: "Drop log files (.vlog) here, or click to choose them (as many as you like)", dropNote: "Files are read inside this browser. Nothing is uploaded.",
     noteH: "Notes",
     note1: "Dice lines are recognised by the standard dice-button report formats (such as \"** 2d6 = 3,4 *** <name>\" or \"Roll 1D20 - Result = 17\"). Modules whose author heavily changed the format may not be read.",
-    note2: "Buttons that report only the total give no individual dice, so only totals are counted for them. The number of faces comes from the button name (such as 2d6) or from the highest result seen.",
+    note2: "Buttons that report only the total give no individual dice, so only totals are counted for them. The number of faces comes from the button name (such as 2d6) or from the highest result seen. Special dice (dice with words or pictures on their faces) are counted face by face; you can set how many faces show the same thing in the table.",
     note3: "Save files (.vsav) do not keep a record of dice rolls; use log files (.vlog). For PBEM games, drop both players' logs together to count the whole game. Dice lines without a player name are grouped by file name.",
     note4: "Turns are split by the turn counter's standard line (\"Turn Updated from … to …\"). For modules with a different line, type text that always appears in that line in \"Turn marker\" above.",
   },
@@ -245,6 +245,19 @@ function parseDice(line, sides) {
   if (!DICE_WORD.test(line)) return null;
   let name, res, player = null, m;
   if ((m = line.match(/^(.*?)=\s*(-?\d[\d ,]*?)\s*(?:です|でした)?[。.]?\s*(?:\*\*\*|$)/))) { name = m[1]; res = m[2]; }
+  else if ((m = line.match(/^(.*?)=\s*(.+?)\s*(?:です|でした)?[。.]?\s*\*\*\*/)) && m[2].trim()) {
+    // 特殊ダイス：結果が [ ] で囲まれているか、数でない文字（Hit・Miss など）
+    name = m[1];
+    const raw = m[2].trim(), br = [...raw.matchAll(/\[([^\]]*)\]/g)].map((x) => x[1].trim());
+    const items = br.length ? br : raw.split(/\s*[,、]\s*/);
+    const cv = items.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+    if (!cv.length) return null;
+    const pm2 = line.match(/<([^<>]+)>\s*$/) || line.match(/\*\*\*\s*<([^<>]+)>/);
+    name = name.replace(/<[^<>]*>/g, "");
+    for (const sd of sides) if (sd) name = name.split(sd).join("");
+    name = name.replace(/^[\s*~]+/, "").replace(/^の/, "").replace(/[\s=:*-]+$/, "").replace(/\s+/g, " ").trim() || t("特殊ダイス", "Special dice");
+    return { name: name.slice(0, 60), player: pm2 ? pm2[1] : null, cat: true, cvals: cv, vals: [], n: cv.length, sides: null };
+  }
   else if ((m = line.match(/(\d*)[dD](\d+)\b[^=\n]*?(?:=|[Rr]esult\s*[:=]?)\s*(\d[\d ,]*)/))) { name = line.slice(0, m.index + m[0].length - m[3].length); res = m[3]; }
   else return null;
   const pm = line.match(/<([^<>]+)>\s*$/) || line.match(/\*\*\*\s*<([^<>]+)>/);
@@ -361,8 +374,11 @@ function rebuild() {
   }
   // 面の数がわからないボタンは、出た目の一番大きい数から決める
   const maxBy = {};
-  for (const r of ALL) if (!r.sides) maxBy[r.name] = Math.max(maxBy[r.name] || 0, ...r.vals);
+  const odd = new Set(ALL.filter((r) => !r.cat && r.vals.some((v) => v < 1 || !Number.isInteger(v))).map((r) => r.name));
+  for (const r of ALL) if (!r.cat && odd.has(r.name)) { r.cat = true; r.cvals = r.vals.map(String); }
+  for (const r of ALL) if (!r.cat && !r.sides) maxBy[r.name] = Math.max(maxBy[r.name] || 0, ...r.vals);
   for (const r of ALL) {
+    if (r.cat) { r.indiv = null; r.total = null; continue; }
     if (!r.sides) { const m = maxBy[r.name]; r.sides = STD.find((s) => s >= m) || m; r.guess = true; }
     if (!r.n) r.n = r.vals.length;
     r.indiv = r.vals.length === r.n && r.vals.every((v) => v >= 1 && v <= r.sides) ? r.vals : null;
@@ -406,8 +422,10 @@ function report() {
   const ks = [...new Set(rs.filter((r) => r.indiv).map((r) => r.sides))].sort((a, b) => a - b);
   for (const k of ks) h += sideReport(rs, k);
   // 合計の目
-  const specs = [...new Set(rs.filter((r) => r.n >= 2 && r.sides <= 20 && r.n <= 10).map((r) => r.n + "d" + r.sides))];
+  const specs = [...new Set(rs.filter((r) => !r.cat && r.n >= 2 && r.sides <= 20 && r.n <= 10).map((r) => r.n + "d" + r.sides))];
   for (const sp of specs) h += sumReport(rs.filter((r) => r.n + "d" + r.sides === sp), sp);
+  // 特殊ダイス（面の文字ごと）
+  for (const bn of [...new Set(rs.filter((r) => r.cat).map((r) => r.name))]) h += catReport(rs.filter((r) => r.cat && r.name === bn), bn);
   // プレイヤーどうし
   if (!P) h += playerReport(rs);
   // ターンごと
@@ -480,6 +498,40 @@ function sideReport(rs, k) {
   }
   return h;
 }
+
+// 特殊ダイス：面の文字ごとに数える。面ごとの数（同じ文字の面がいくつあるか）は、利用者が入れられる
+const WEIGHTS = {};
+function catReport(rs, bn) {
+  const seq = rs.flatMap((r) => r.cvals), n = seq.length;
+  const faces = [...new Set(seq)].sort((a, b) => (isNaN(a) || isNaN(b) ? a.localeCompare(b) : a - b));
+  const W = (WEIGHTS[bn] = WEIGHTS[bn] || {});
+  const unseen = +(W["\u0000unseen"] || 0);
+  const tot = faces.reduce((a, f) => a + (+(W[f] ?? 1)), 0) + unseen;
+  const c = {}; for (const v of seq) c[v] = (c[v] || 0) + 1;
+  let chi = 0, minE = Infinity;
+  const rows = faces.map((f) => { const w = +(W[f] ?? 1), pr = w / tot, ex = n * pr; minE = Math.min(minE, ex); chi += ex > 0 ? (c[f] - ex) ** 2 / ex : 0; const sh = 100 * c[f] / n;
+    return [esc(f), `<input type="number" min="0" step="1" value="${w}" style="width:4em" data-bn="${esc(bn)}" data-face="${esc(f)}">`, c[f], f1(sh) + "%", f1(100 * pr) + "%", (sh >= 100 * pr ? "+" : "") + f1(sh - 100 * pr)]; });
+  let df = faces.length - 1;
+  if (unseen > 0) { const ex = n * unseen / tot; chi += ex; minE = Math.min(minE, ex); df++; rows.push([t("（出ていない面）", "(faces not seen)"), `<input type="number" min="0" step="1" value="${unseen}" style="width:4em" data-bn="${esc(bn)}" data-face="\u0000unseen">`, 0, "0.0%", f1(100 * unseen / tot) + "%", "-" + f1(100 * unseen / tot)]); }
+  let h = `<h2>${t("特殊ダイス", "Special dice")}「${esc(bn)}」 — ${t(n + " 個", n + " dice")}</h2>`
+    + table([t("面", "Face"), t("その面の数", "Faces like this"), t("回数", "Count"), t("割合", "Share"), t("本来", "Expected"), t("差", "Diff")], rows)
+    + `<p>${t("面の偏り（カイ二乗検定）", "Face bias (chi-square)")}: ${verdict(df >= 1 && minE >= 5 ? pChi(chi, df) : null)}<br>`
+    + `<label>${t("まだ出ていない面の数", "Faces not seen yet")} <input type="number" min="0" step="1" value="${unseen}" style="width:4em" data-bn="${esc(bn)}" data-face="\u0000unseen"></label></p>`
+    + `<p class="note">${t("特殊ダイスは、同じ文字の面がいくつあるかがログからはわかりません。はじめは、出た面がどれも1つずつあるものとして計算します。たとえば「Hit が2面、Miss が4面」なら、「その面の数」を書きかえてください。一度も出ていない面があれば、その数も入れてください。",
+      "The log does not say how many faces of a special die show the same thing. At first, every face seen is counted as one face. If, say, the die has 2 Hit faces and 4 Miss faces, change \"Faces like this\". If some faces never came up, enter how many.")}</p>`;
+  if (n >= 2) {
+    let same = 0, best = 1, bestF = seq[0], run = 1;
+    for (let i = 1; i < n; i++) { if (seq[i] === seq[i - 1]) { same++; run++; } else run = 1; if (run > best) { best = run; bestF = seq[i]; } }
+    const ps = faces.reduce((a, f) => a + ((+(W[f] ?? 1)) / tot) ** 2, 0), m = n - 1, es = m * ps;
+    h += `<p>${t("同じ面が続いた", "Same face as the die before")}: ${same} / ${m}（${f1(100 * same / m)}%、${t("本来", "expected")} ${f1(100 * ps)}%）: ${verdict(es >= 5 && m - es >= 5 ? pZ((same - es) / Math.sqrt(m * ps * (1 - ps))) : null)}<br>`
+      + t(`一番長い連続：「${esc(bestF)}」が ${best} 回。`, `Longest run: "${esc(bestF)}" ${best} times in a row.`) + `</p>`;
+  }
+  return h;
+}
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.dataset && el.dataset.bn !== undefined && el.dataset.face !== undefined) { (WEIGHTS[el.dataset.bn] = WEIGHTS[el.dataset.bn] || {})[el.dataset.face] = Math.max(0, +el.value || 0); report(); }
+});
 
 function luckGraph(seqR, k, mu, sd) {
   const players = [...new Set(seqR.map((r) => r.player))];
