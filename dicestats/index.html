@@ -83,6 +83,126 @@ document.getElementById("home").textContent = T.home;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+// XZ（LZMA2）をほどく。VASSAL 3.8 以降のセーブ・ログ（savedGame）がこの形で圧縮されている
+function xzDecompress(src) {
+  const CHK = [0, 4, 4, 4, 8, 8, 8, 16, 16, 16, 32, 32, 32, 64, 64, 64];
+  if (!(src[0] === 0xfd && src[1] === 0x37 && src[2] === 0x7a && src[3] === 0x58 && src[4] === 0x5a && src[5] === 0)) throw new Error("not xz");
+  const checkSize = CHK[src[7] & 15];
+  let p = 12;
+  let out = new Uint8Array(Math.max(1 << 16, src.length * 8)), op = 0;
+  const grow = (need) => { if (op + need <= out.length) return; let n = out.length * 2; while (n < op + need) n *= 2; const o = new Uint8Array(n); o.set(out.subarray(0, op)); out = o; };
+  const varint = () => { let v = 0, s = 0, b; do { b = src[p++]; v += (b & 0x7f) * Math.pow(2, s); s += 7; } while (b & 0x80); return v; };
+  while (p < src.length) {
+    const bh = src[p];
+    if (bh === 0) break;                         // index：ここで終わり
+    const bstart = p, hsize = (bh + 1) * 4;
+    p = bstart + hsize;                           // ブロックの頭は飛ばす（LZMA2 だけを扱う。辞書の大きさは使わない）
+    // ---- LZMA2 ----
+    let lc = 0, lp = 0, pb = 0, probs = null, state = 0, rep0 = 0, rep1 = 0, rep2 = 0, rep3 = 0;
+    let range = 0, code = 0, ip = 0;
+    const PROB_INIT = 1024;
+    // 確率の表の場所
+    const IS_MATCH = 0, IS_REP = 192, IS_REP_G0 = 204, IS_REP_G1 = 216, IS_REP_G2 = 228, IS_REP0_LONG = 240,
+      POS_SLOT = 432, SPEC_POS = 688, ALIGN = 802, LEN = 818, REP_LEN = 1332, LITERAL = 1846;
+    const newProbs = () => { probs = new Uint16Array(LITERAL + (0x300 << (lc + lp))).fill(PROB_INIT); };
+    const norm = () => { if (range < 0x1000000) { range = (range * 256) >>> 0; code = ((code * 256) + src[ip++]) >>> 0; } };
+    const bit = (i) => {
+      const pr = probs[i], bound = ((range >>> 11) * pr) >>> 0;
+      let b;
+      if (code < bound) { range = bound; probs[i] = pr + ((2048 - pr) >>> 5); b = 0; }
+      else { range = (range - bound) >>> 0; code = (code - bound) >>> 0; probs[i] = pr - (pr >>> 5); b = 1; }
+      norm(); return b;
+    };
+    const tree = (base, n) => { let m = 1; for (let i = 0; i < n; i++) m = (m << 1) + bit(base + m); return m - (1 << n); };
+    const rtree = (base, n) => { let m = 1, s = 0; for (let i = 0; i < n; i++) { const b = bit(base + m); m = (m << 1) + b; s |= b << i; } return s; };
+    const direct = (n) => { let r = 0; for (let i = 0; i < n; i++) { range >>>= 1; let b = 0; if (code >= range) { code = (code - range) >>> 0; b = 1; } r = ((r << 1) | b) >>> 0; norm(); } return r; };
+    const lenDec = (base, ps) => {
+      if (bit(base) === 0) return tree(base + 2 + ps * 8, 3);
+      if (bit(base + 1) === 0) return 8 + tree(base + 130 + ps * 8, 3);
+      return 16 + tree(base + 258, 8);
+    };
+    const resetState = () => { newProbs(); state = 0; rep0 = rep1 = rep2 = rep3 = 0; };
+    for (;;) {
+      const c = src[p++];
+      if (c === 0) break;
+      if (c === 1 || c === 2) {
+        const n = (src[p] << 8 | src[p + 1]) + 1; p += 2;
+        grow(n); out.set(src.subarray(p, p + n), op); op += n; p += n; continue;
+      }
+      if (c < 0x80) throw new Error("xz: bad chunk");
+      const usize = ((c & 0x1f) << 16) + (src[p] << 8 | src[p + 1]) + 1;
+      const csize = (src[p + 2] << 8 | src[p + 3]) + 1; p += 4;
+      const mode = (c >> 5) & 3;
+      if (mode >= 2) { const d = src[p++]; pb = Math.floor(d / 45); lp = Math.floor((d % 45) / 9); lc = d % 9; }
+      if (mode >= 1) resetState();
+      ip = p; range = 0xffffffff; code = 0;
+      for (let i = 0; i < 5; i++) code = ((code * 256) + src[ip++]) >>> 0;
+      grow(usize);
+      const end = op + usize, pbm = (1 << pb) - 1, lpm = (1 << lp) - 1;
+      while (op < end) {
+        const ps = op & pbm;
+        if (bit(IS_MATCH + (state << 4) + ps) === 0) {
+          const prev = op > 0 ? out[op - 1] : 0;
+          const base = LITERAL + 0x300 * (((op & lpm) << lc) + (prev >> (8 - lc)));
+          let sym = 1;
+          if (state >= 7) {
+            let mb = out[op - rep0 - 1];
+            do {
+              const m = (mb >> 7) & 1; mb <<= 1;
+              const b = bit(base + ((1 + m) << 8) + sym);
+              sym = (sym << 1) | b;
+              if (m !== b) break;
+            } while (sym < 0x100);
+          }
+          while (sym < 0x100) sym = (sym << 1) | bit(base + sym);
+          out[op++] = sym & 0xff;
+          state = state < 4 ? 0 : state < 10 ? state - 3 : state - 6;
+          continue;
+        }
+        let len;
+        if (bit(IS_REP + state) === 0) {
+          rep3 = rep2; rep2 = rep1; rep1 = rep0;
+          len = lenDec(LEN, ps);
+          state = state < 7 ? 7 : 10;
+          const ls = len < 3 ? len : 3, slot = tree(POS_SLOT + ls * 64, 6);
+          if (slot < 4) rep0 = slot;
+          else {
+            const nb = (slot >> 1) - 1;
+            let d = ((2 | (slot & 1)) << nb) >>> 0;
+            if (slot < 14) d = (d + rtree(SPEC_POS + d - slot, nb)) >>> 0;
+            else { d = (d + direct(nb - 4) * 16) >>> 0; d = (d + rtree(ALIGN, 4)) >>> 0; }
+            rep0 = d;
+          }
+          if (rep0 === 0xffffffff) break;
+        } else {
+          if (bit(IS_REP_G0 + state) === 0) {
+            if (bit(IS_REP0_LONG + (state << 4) + ps) === 0) {
+              state = state < 7 ? 9 : 11;
+              out[op] = out[op - rep0 - 1]; op++;
+              continue;
+            }
+          } else {
+            let d;
+            if (bit(IS_REP_G1 + state) === 0) d = rep1;
+            else { if (bit(IS_REP_G2 + state) === 0) d = rep2; else { d = rep3; rep3 = rep2; } rep2 = rep1; }
+            rep1 = rep0; rep0 = d;
+          }
+          len = lenDec(REP_LEN, ps);
+          state = state < 7 ? 8 : 11;
+        }
+        let n = len + 2;
+        const from = op - rep0 - 1;
+        for (let i = 0; i < n && op < end; i++) out[op++] = out[from + i];
+      }
+      p += csize;
+    }
+    // ブロックの終わり：4バイトにそろえる詰め物と、チェック
+    while ((p - bstart) % 4) p++;
+    p += checkSize;
+  }
+  return out.subarray(0, op);
+}
+
 // ===== zip（.vlog）を読む =====
 async function unzipEntry(buf, want) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf);
@@ -106,6 +226,7 @@ async function unzipEntry(buf, want) {
   }
   throw new Error("nosave");
 }
+const unxz = (b) => (b[0] === 0xfd && b[1] === 0x37 && b[2] === 0x7a ? xzDecompress(b) : b);
 function deobf(b) {
   const head = new TextDecoder().decode(b.subarray(0, 5));
   if (head !== "!VCSK") return new TextDecoder().decode(b);
@@ -209,7 +330,7 @@ async function load(files) {
   files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   FILES = [];
   for (const f of files) {
-    try { FILES.push({ name: f.name.replace(/\.(vlog|vsav)$/i, ""), text: deobf(await unzipEntry(await f.arrayBuffer(), "savedGame")) }); }
+    try { FILES.push({ name: f.name.replace(/\.(vlog|vsav)$/i, ""), text: deobf(unxz(await unzipEntry(await f.arrayBuffer(), "savedGame"))) }); }
     catch (e) { FILES.push({ name: f.name, err: true }); }
   }
   try { window.umami?.track("dicestats-load"); } catch (e) {}
