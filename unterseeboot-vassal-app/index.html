@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unterseeboot VASSAL Assistant - Installation and Use</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", "Helvetica Neue", Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.8; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  code, .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"><a href="ja.html">日本語</a></p>
+<h1>Unterseeboot VASSAL Assistant — Installation and Use</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>At your own risk: You install and use this at your own risk. The author takes no responsibility for any problem or damage caused by the app, the extension or the patch. Keep a backup of your original module before patching.</b></p>
+
+<p>An assistant for playing the solitaire U-boat game "Unterseeboot" in VASSAL. You play on the VASSAL board. The page tells you what to do in each phase, rolls the dice, makes every table check, and removes or places the tokens in VASSAL. Keep it open beside VASSAL.</p>
+<p style="margin:16px 0;"><a href="Unterseeboot-VASSAL-App-0.3.zip" download data-umami-event="unterseeboot-app-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Download Unterseeboot-VASSAL-App-0.3.zip</a></p>
+
+<h2>What's included</h2>
+<ul>
+<li><span class="f">Unterseeboot-VASSAL-App.html</span> - the assistant page (open it in Chrome; press "English" at the top for English)</li>
+<li>The <span class="f">extension</span> folder - the Chrome extension "VASSAL AI ブリッジ" (VASSAL AI Bridge, shared with the other VASSAL AI apps)</li>
+<li><span class="f">Unterseeboot-App-Patch.html</span> - a page that adds the connector to your own copy of the module</li>
+<li>These instruction pages (Japanese and English)</li>
+</ul>
+
+<h2>Requirements</h2>
+<ul>
+<li>A Windows or Mac computer</li>
+<li>Google Chrome</li>
+<li>VASSAL (get it from <a href="https://vassalengine.org/">vassalengine.org</a>)</li>
+<li>The VASSAL module "Unterseeboot", <span class="f">Unterseeboot_v1.vmod</span> (get it from the VASSAL module library)</li>
+</ul>
+
+<h2>Installation (first time only)</h2>
+<ol>
+<li>Unzip the file and put the contents in any folder.</li>
+<li><b>Add the extension to Chrome</b>
+  <ol>
+  <li>Type <span class="f">chrome://extensions</span> in Chrome's address bar.</li>
+  <li>Turn on "Developer mode" at the top right.</li>
+  <li>Click "Load unpacked" at the top left and choose the <span class="f">extension</span> folder.</li>
+  <li>Click "Details" and turn on "Allow access to file URLs".</li>
+  <li>If you already installed it for another VASSAL AI game, keep using that one (two copies send every command twice).</li>
+  </ol>
+</li>
+<li><b>Patch the module</b>: open <span class="f">Unterseeboot-App-Patch.html</span> in Chrome and drop <span class="f">Unterseeboot_v1.vmod</span> into the box. <span class="f">Unterseeboot_v1_App-MrT.vmod</span>, with the connector added, is downloaded. The original module is left unchanged.</li>
+</ol>
+
+<h2>Starting a patrol</h2>
+<ol>
+<li>In VASSAL, open <span class="f">Unterseeboot_v1_App-MrT.vmod</span> and start a new game.</li>
+<li>Open <span class="f">Unterseeboot-VASSAL-App.html</span> in Chrome. When the dot in the top bar turns green, you are connected.</li>
+<li>Press "Put to sea". The VASSAL board is set up.</li>
+</ol>
+
+<h2>Full version (optional rules)</h2>
+<p>The optional rules (Type VIIC U-boat, Patrol Entry Points, Big Ships, Uncontrolled Dive) are in the full version. Type the password in the "Password" box on the start screen and press "Unlock"; then you can tick them. Once entered, Chrome on the same computer remembers it.</p>
+
+<h2>Each turn</h2>
+<ol>
+<li><b>Start of turn</b>: choose to continue the patrol or return to base (return is allowed only when no token is in the Enemy Destroyer box and the U-boat is one space from the surface).</li>
+<li><b>Maneuver</b>: move the U-boat in VASSAL to an adjacent space (or leave it to stay), then press "Done" in the app. If you put it on a space it cannot reach, the app puts it back.</li>
+<li><b>Batteries</b>: when submerged, choose the main battery or the auxiliary power. On the surface the app recharges automatically.</li>
+<li><b>Identify</b>: the app shows a button for each target you can identify ("Target 3 (surface, 3rd from left)" and so on). Press one: the app rolls the tonnage and turns the target over in VASSAL.</li>
+<li><b>Aircraft</b>: on the surface the app rolls the aircraft search and strafing.</li>
+<li><b>Torpedoes</b>: the app shows a button for each target you can fire at. Press one to fire.</li>
+<li><b>Destroyer</b>: the app rolls the search, the attack and the emergency repairs.</li>
+</ol>
+<p>Every die roll is shown in the app and in the VASSAL chat.</p>
+
+<h2>Log Book and campaign</h2>
+<ul>
+<li>After each patrol the app adds a line to its Log Book (mission, tonnage sunk, torpedoes fired, damage, repairs, survived, optional rules used) and shows the campaign totals and the number of patrols survived (10 to complete a campaign).</li>
+<li>The latest 10 lines and the totals are also written on the VASSAL LOG Sheet.</li>
+<li>"Save Log Book (CSV)" saves it as a file (opens in Excel); "Load Log Book" continues a campaign from that file; "New campaign" clears it.</li>
+</ul>
+
+<h2>Save and Load</h2>
+<p>"Save" and "Load" at the top let you save a patrol in progress to a file and resume it later. On the same computer, Chrome also offers "Continue" when you open the page again.</p>
+<p class="note">When you resume, also open the VASSAL game from the same moment.</p>
+</body>
+</html>

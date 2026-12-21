@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unterseeboot VASSAL 判定アプリ インストールと使い方</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", "Helvetica Neue", Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.8; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  code, .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"><a href="index.html">English</a></p>
+<h1>Unterseeboot VASSAL 判定アプリ　インストールと使い方</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>自己責任：インストールもお使いになるのも、ご自分の責任でお願いします（自己責任）。このアプリ・拡張機能・パッチで何か不具合や損害が起きても、作者は責任を負いません。パッチを当てる前に、元のモジュールの控えを取っておいてください。</b></p>
+
+<p>1人用の U-ボートのゲーム「Unterseeboot」を VASSAL で遊ぶ時の、判定アプリです。遊ぶのは VASSAL の盤です。アプリは、フェイズごとにやることを伝え、サイコロと表の判定をして、VASSAL のコマを取り除いたり置いたりします。VASSAL の横に並べて使ってください。</p>
+<p style="margin:16px 0;"><a href="Unterseeboot-VASSAL-App-0.3.zip" download data-umami-event="unterseeboot-app-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Unterseeboot-VASSAL-App-0.3.zip をダウンロード</a></p>
+
+<h2>入っているもの</h2>
+<ul>
+<li><span class="f">Unterseeboot-VASSAL-App.html</span> … アプリの画面（Chrome で開きます。上の「English」で英語になります）</li>
+<li><span class="f">extension</span> フォルダ … Chrome の拡張機能「VASSAL AI ブリッジ」（ほかの VASSAL AI と共通です）</li>
+<li><span class="f">Unterseeboot-App-Patch.html</span> … お手持ちのモジュールに、アプリとつなぐ窓口を足すページ</li>
+<li>この説明のページ（日本語・英語）</li>
+</ul>
+
+<h2>いるもの</h2>
+<ul>
+<li>Windows か Mac のパソコン</li>
+<li>Google Chrome</li>
+<li>VASSAL（<a href="https://vassalengine.org/">vassalengine.org</a> から入れてください）</li>
+<li>VASSAL の Unterseeboot のモジュール <span class="f">Unterseeboot_v1.vmod</span>（VASSAL のモジュールの一覧から入手してください）</li>
+</ul>
+
+<h2>インストール（最初の1回だけ）</h2>
+<ol>
+<li>zip を開いて、中身を好きなフォルダに置きます。</li>
+<li><b>拡張機能を Chrome に入れる</b>
+  <ol>
+  <li>Chrome のアドレス欄に <span class="f">chrome://extensions</span> と入れます。</li>
+  <li>右上の「デベロッパー モード」を入れます。</li>
+  <li>左上の「パッケージ化されていない拡張機能を読み込む」を押し、<span class="f">extension</span> フォルダを選びます。</li>
+  <li>「詳細」を押し、「ファイルの URL へのアクセスを許可する」を入れます。</li>
+  <li>ほかのゲームの VASSAL AI で入れてある時は、そのままで使えます（2つ入れると、命令が2回届きます）。</li>
+  </ol>
+</li>
+<li><b>モジュールにパッチを当てる：</b><span class="f">Unterseeboot-App-Patch.html</span> を Chrome で開き、枠に <span class="f">Unterseeboot_v1.vmod</span> を落とします。窓口を足した <span class="f">Unterseeboot_v1_App-MrT.vmod</span> がダウンロードされます。元のモジュールはそのまま残ります。</li>
+</ol>
+
+<h2>始め方</h2>
+<ol>
+<li>VASSAL で <span class="f">Unterseeboot_v1_App-MrT.vmod</span> を開き、新しいゲームを始めます。</li>
+<li><span class="f">Unterseeboot-VASSAL-App.html</span> を Chrome で開きます。上の帯の印が緑になれば、つながっています。</li>
+<li>「出港する」を押します。VASSAL の盤が最初の並べ方になります。</li>
+</ol>
+
+<h2>完全版（選択ルール）</h2>
+<p>選択ルール（VIIC 型 U-ボート・哨戒の進入地点・大型船・制御不能の潜航）は完全版です。始める画面の「パスワード」の欄にパスワードを入れ、「使えるようにする」を押すと、印を付けられるようになります。一度入れれば、同じパソコンの Chrome では覚えています。</p>
+
+<h2>毎ターンの進め方</h2>
+<ol>
+<li><b>ターンの開始：</b>哨戒を続けるか、基地へ帰還するかを選びます（帰還は「敵駆逐艦」欄にコマがなく、海面まで1マスの時だけ選べます）。</li>
+<li><b>機動：</b>VASSAL で U-ボートを隣のマスへ動かし（とどまる時は動かさない）、アプリの「動かした」を押します。動けないマスに置いた時は、アプリが元の位置に戻します。</li>
+<li><b>蓄電池：</b>潜航中は、主蓄電池と予備電源のどちらを使うかを選びます。海面では自動で充電します。</li>
+<li><b>目標識別：</b>アプリに、識別できる目標のボタンが出ます（「目標 3（海面の左から3番目）」など）。押すと、サイコロを振ってトン数を決め、VASSAL の目標コマを表にします。</li>
+<li><b>航空機：</b>海面にいると、敵機の捜索と機銃掃射をアプリが振ります。</li>
+<li><b>魚雷：</b>アプリに、撃てる目標のボタンが出ます。押すと魚雷を撃ちます。</li>
+<li><b>駆逐艦：</b>捜索・攻撃・応急修理をアプリが振ります。</li>
+</ol>
+<p>サイコロの目は、画面と VASSAL のチャットの両方に出ます。</p>
+
+<h2>航海日誌とキャンペーン</h2>
+<ul>
+<li>哨戒が終わるたびに、アプリの「航海日誌」に1行（任務・撃沈トン数・発射した魚雷・損傷・修理・生還・使った選択ルール）を書き、全部の哨戒の合計と、生還した回数（10回でキャンペーン達成）を出します。</li>
+<li>VASSAL の LOG Sheet にも、新しい10回分と合計を書きます。</li>
+<li>「日誌を保存（CSV、Excel で開けます）」でいつでもファイルに残せ、「日誌を読み込む」でそのファイルから続けられます。「新しいキャンペーン」で日誌を空にします。</li>
+</ul>
+
+<h2>保存と読み込み</h2>
+<p>上の「保存」「読み込み」で、哨戒の途中をファイルに残し、あとで続けられます。同じパソコンの Chrome なら、開き直すと「続きから」でも再開できます。</p>
+<p class="note">再開する時は、VASSAL でも同じ時のゲームを開いておいてください。</p>
+</body>
+</html>
