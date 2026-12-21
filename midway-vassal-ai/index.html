@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Midway VASSAL AI Opponent - Installation and Use</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.7; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"></p>
+<h1>Midway VASSAL AI Opponent - Installation and Use</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>At your own risk: You install and use this at your own risk. The author takes no responsibility for any problem or damage caused by the app, the extension or the patch. Keep a backup of your original module before patching.</b></p>
+
+<p>You play the US; the AI plays Japan. You move the US pieces in VASSAL, and this app handles Japan. Japanese pieces stay hidden from you until they are found.</p>
+
+<p style="margin:16px 0;"><a href="Midway-VASSAL-AI-0.2.zip" download data-umami-event="midway-ai-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Download Midway-VASSAL-AI-0.2.zip</a></p>
+<h2>What's included</h2>
+<ul>
+  <li><span class="f">ミッドウェー AI対戦.html</span> - the AI page (open it in Chrome)</li>
+  <li>The <span class="f">extension</span> folder - the Chrome extension "VASSAL AI ブリッジ" (VASSAL AI Bridge, shared with the Twilight of the Shogunate AI), which connects the AI page to VASSAL</li>
+  <li><span class="f">Midway-AIパッチ.html</span> - a page that adds the AI connector to your own copy of the VASSAL module</li>
+  <li>These instruction pages (Japanese and English)</li>
+</ul>
+
+<h2>Requirements</h2>
+<ul>
+  <li>A Windows or Mac computer</li>
+  <li>Google Chrome</li>
+  <li>VASSAL (get it from <a href="https://vassalengine.org/">vassalengine.org</a>)</li>
+  <li>The VASSAL module "Midway (1964)", <span class="f">Midway_2_3.vmod</span> (get it from the VASSAL module library)</li>
+</ul>
+
+<h2>Installation (first time only)</h2>
+<ol>
+  <li>Unzip the file and put the contents in any folder.</li>
+  <li><b>Add the extension to Chrome</b>
+    <ol>
+      <li>Type <span class="f">chrome://extensions</span> in Chrome's address bar.</li>
+      <li>Turn on "Developer mode" at the top right.</li>
+      <li>Click "Load unpacked" at the top left and choose the <span class="f">extension</span> folder.</li>
+      <li>If "VASSAL AI ブリッジ" appears in the list, it is installed.</li>
+      <li>Click "Details" for the extension and turn on "Allow access to file URLs" (needed to use <span class="f">ミッドウェー AI対戦.html</span> from your computer).</li>
+    </ol>
+  </li>
+  <li><b>Patch the module</b>: open <span class="f">Midway-AIパッチ.html</span> in Chrome and drop <span class="f">Midway_2_3.vmod</span> into the box. <span class="f">Midway_2_3_AI-MrT.vmod</span>, with the connector added, is downloaded. The original module is left unchanged.</li>
+</ol>
+
+<h2>Starting a game</h2>
+<ol>
+  <li>In VASSAL, open <span class="f">Midway_2_3_AI-MrT.vmod</span>, start the Tournament Game, and choose the US (USA) side.</li>
+  <li>Open <span class="f">ミッドウェー AI対戦.html</span> in Chrome. When the dot in the top bar turns green and it says "Connected to VASSAL", you are connected.</li>
+  <li>Choose the rules to use and press "Start".</li>
+</ol>
+<p>Use the "English / 日本語" buttons at the top right to switch the page's language.</p>
+
+<h2>Full version</h2>
+<p>If you have the full version password, type it in the "Full version password" box on the start screen and press "Unlock full version". Once entered, Chrome on the same computer remembers it.</p>
+
+<h2>Each turn</h2>
+<ul>
+  <li><b>Movement</b>: in VASSAL, move the US ships (search board pieces) and ready aircraft (Unready → Readying → Ready), then press "Done moving". On the first turn, place the US ships in the shaded zones on the right edge. After the US fleet has been attacked or Midway has been reduced to 0, US ships may leave the board off the right edge (they come back in from the right edge too).</li>
+  <li><b>Search</b>: choose areas in the app. Areas with US ships (dotted outline) are searched only if you press them. The app puts marks on the VASSAL board where Japanese ships are found.</li>
+  <li><b>Operations</b>: on the VASSAL US Carriers board, move strike aircraft to Strike and CAP fighters to CAP, press "Read the decks", then write the target zone in the app.</li>
+  <li><b>Battle</b>: see below.</li>
+  <li><b>Landing</b>: press "Land" and the app moves returning aircraft to Unready on their carrier. If the carrier is full or sunk, choose where to land from the bases in reach. If you made room by moving deck aircraft to the Sunk Box in VASSAL, choose the "read again" option.</li>
+</ul>
+
+<h2>Battles (decide by clicking on the VASSAL Battle Board)</h2>
+<ul>
+  <li><b>Placing US ships</b>: place the US ships on the VASSAL Battle Board, then press "Placed". From the second battle on, "Same layout as before" is also available.</li>
+  <li><b>AA fire (Japanese strike on you)</b>: click a Japanese aircraft piece (at the start of each arrow) → click the US ships that fire at it. To pick ships first, Shift-click several ships, then click the aircraft. Clicking the selected aircraft again adds one AA fighter to it each time.</li>
+  <li><b>US strike</b>: click a US aircraft stack at the right edge (one click = 1 aircraft, Shift-click to add 1 more) → click the target Japanese ship. For torpedo bombers, click "Upper", "Lower" or "Bow" shown around the ship.</li>
+  <li><b>Surface combat</b>: place the US ships on the right edge (column G) of the Battle Board. Japanese ships are on the left edge (column A). Click US ships (Shift for several) → click the Japanese ship to fire at.</li>
+  <li><b>Losing aircraft</b>: when the US aircraft to be lost came from more than one carrier (or Midway), choose how many to lose from each.</li>
+  <li>If surface combat is not over after 4 rounds, it continues next turn; the ships in it cannot move that turn.</li>
+  <li>"Undo" steps back one action in each case. The current assignments are shown both in the app and on the VASSAL board.</li>
+</ul>
+
+<h2>Save and Load</h2>
+<p>"Save" and "Load" let you save and resume at any time. Save files go to Chrome’s Downloads folder; "Load" asks you to choose one.</p>
+<p class="note">After loading, also open the VASSAL save from the same moment.</p>
+
+<h2>Other features</h2>
+<ul>
+  <li>The three "Try a battle only" buttons start straight into a Japanese strike on you, a US strike, or a surface combat.</li>
+  <li>"Watch AI vs AI" lets you watch the AI play both Japan and the US. At the end you can see a timeline and a report.</li>
+  <li>"Start over" returns to the start screen.</li>
+</ul>
+</body>
+</html>
