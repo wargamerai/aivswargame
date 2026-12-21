@@ -349,23 +349,23 @@
             addEventListener('message', e => { const h = e.data && e.data.impHeight; const f = document.getElementById('impFrame'); if (h && f && e.source === f.contentWindow) f.style.height = h + 'px'; });
         </script>
         <style>
-            .imp-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; margin:12px 0 0; }
+            .imp-links { display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:10px; margin:12px 0 0; }
+            @media (max-width:560px) { .imp-links { grid-template-columns:repeat(2,1fr); } }
             .imp-links a { display:flex; flex-direction:column; gap:2px; padding:12px 16px; border-radius:8px; text-decoration:none;
                 background:linear-gradient(135deg,#141a2b,#1f2a44); border:1px solid #34446a; color:#eef2fb; box-shadow:0 2px 8px rgba(0,0,0,.25);
                 transition:transform .15s, box-shadow .15s, border-color .15s; }
             .imp-links a:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.35); border-color:#6c8cd0; }
             .imp-links b { font-size:1.05em; letter-spacing:.02em; }
             .imp-links span { font-size:.85em; color:#aab6d3; }
-            .imp-links .imp-about { display:flex; flex-direction:column; gap:2px; padding:12px 16px; border-radius:8px; border:1px dashed #4a5a80; background:transparent; color:#dbe3f5; }
-            .imp-links a.main { background:linear-gradient(135deg,#3a1414,#1a2c55); border-color:#7a5a8a; }
+            .imp-links .imp-about { display:flex; flex-direction:column; gap:2px; padding:12px 16px; border-radius:8px; background:linear-gradient(135deg,#141a2b,#1f2a44); border:1px solid #34446a; color:#eef2fb; box-shadow:0 2px 8px rgba(0,0,0,.25); }
         </style>
         <div class="imp-links">
-            <a class="main" href="../imperium-6f3c9a82/wars.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-chronicle"><b>▶ All the wars</b><span>Every war so far, to watch one by one</span></a>
-            <a href="../imperium-6f3c9a82/ai.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-ai"><b>⚙ How the AI plays</b><span>The rules each side follows</span></a>
-            <a href="../imperium-6f3c9a82/power.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-power"><b>📊 Strength of the powers</b><span>Income, fleets and worlds, war by war</span></a>
-            <a href="../imperium-6f3c9a82/story.html?s=I&amp;lang=en" target="_blank" rel="noopener" data-umami-event="imperium-story-imperium"><b>📜 The Governor's Diary</b><span>The Imperial side: a middle manager's woes</span></a>
-            <a href="../imperium-6f3c9a82/story.html?s=T&amp;lang=en" target="_blank" rel="noopener" data-umami-event="imperium-story-terra"><b>🗞 The President's Reports</b><span>The Terran side: always the last one's fault</span></a>
-            <div class="imp-about"><b>Imperium Chronicle</b><span>Two AIs fight the long war between the Imperium and the Terrans, one war a week, for centuries. Watch the map change and history pile up.</span></div>
+            <a href="../imperium-6f3c9a82/wars.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-chronicle"><b>▶ All the wars</b><span>Watch every war</span></a>
+            <a href="../imperium-6f3c9a82/ai.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-ai"><b>⚙ How the AI plays</b><span>Each side's rules</span></a>
+            <a href="../imperium-6f3c9a82/power.html?lang=en" target="_blank" rel="noopener" data-umami-event="imperium-power"><b>📊 Strength</b><span>Income, fleets, worlds</span></a>
+            <a href="../imperium-6f3c9a82/story.html?s=I&amp;lang=en" target="_blank" rel="noopener" data-umami-event="imperium-story-imperium"><b>📜 Governor's Diary</b><span>A middle manager's woes</span></a>
+            <a href="../imperium-6f3c9a82/story.html?s=T&amp;lang=en" target="_blank" rel="noopener" data-umami-event="imperium-story-terra"><b>🗞 President's Reports</b><span>Always the last one's fault</span></a>
+            <div class="imp-about"><b>Imperium Chronicle</b><span>Two AIs at war, one war a week</span></div>
         </div>
     </section>
 
