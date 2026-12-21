@@ -239,25 +239,27 @@ function deobf(b) {
 // ===== ログからダイスの行を拾う =====
 const TURN_RE = /(?:Turn Updated from|Tur opdateret fra|回合从)\s*(.+?)\s*(?:to|til|更新为)\s*(.+?)\s*$/;
 const ENT = (s) => s.replace(/<\/?(b|i|u|em|strong|font|span|br|p|div|html|body)\b[^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
-function parseDice(line) {
-  let m = line.match(/\*\*\s*(.+?)\s*=\s*(-?\d[\d ,]*?)\s*\*\*\*\s*(?:<([^>]+)>)?/);
-  let name, res, player = null;
-  if (m) { name = m[1]; res = m[2]; player = m[3] || null; }
-  else {
-    m = line.match(/(\d*)[dD](\d+)\b[^=\n]*?(?:=|[Rr]esult\s*[:=]?)\s*(\d[\d ,]*)/);
-    if (!m) return null;
-    name = line.slice(0, m.index + m[0].length - m[3].length).replace(/^[\s*]+/, "").replace(/[\s=:-]+$/, "").replace(/[Rr]esult$/, "").trim() || (m[1] || "1") + "d" + m[2];
-    res = m[3];
-    const pm = line.match(/<([^>]+)>/); if (pm) player = pm[1];
-  }
+const DICE_WORD = /\*\*\*|\d*[dD]\d+\b|[Rr]oll|[Rr]esult|ダイス|サイコロ|[Dd]ice|\b[Dd]ie\b/;
+// ダイスの行を見分ける。name＝ボタンの名前（陣営や名前を除いた形）、player＝行の最後の <名前>
+function parseDice(line, sides) {
+  if (!DICE_WORD.test(line)) return null;
+  let name, res, player = null, m;
+  if ((m = line.match(/^(.*?)=\s*(-?\d[\d ,]*?)\s*(?:です|でした)?[。.]?\s*(?:\*\*\*|$)/))) { name = m[1]; res = m[2]; }
+  else if ((m = line.match(/(\d*)[dD](\d+)\b[^=\n]*?(?:=|[Rr]esult\s*[:=]?)\s*(\d[\d ,]*)/))) { name = line.slice(0, m.index + m[0].length - m[3].length); res = m[3]; }
+  else return null;
+  const pm = line.match(/<([^<>]+)>\s*$/) || line.match(/\*\*\*\s*<([^<>]+)>/);
+  if (pm) player = pm[1];
   const vals = res.split(/[ ,]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x));
   if (!vals.length) return null;
   const sm = name.match(/(\d*)[dD](\d+)/);
-  name = name.replace(/^[\s*]+/, "").replace(/\s*[-:]?\s*[Rr]esult\s*$/, "").replace(/[\s:-]+$/, "") || name;
-  return { name: name.replace(/\s+/g, " ").slice(0, 60), player, vals, n: sm ? +(sm[1] || 1) : null, sides: sm ? +sm[2] : null };
+  name = name.replace(/<[^<>]*>/g, "");
+  for (const sd of sides) if (sd) name = name.split(sd).join("");
+  name = name.replace(/^[\s*~]+/, "").replace(/^の/, "").replace(/\s*[-:]?\s*[Rr]esult\s*$/, "").replace(/[\s=:*-]+$/, "").replace(/\s+/g, " ").trim() || (sm ? sm[0] : t("ダイス", "Dice"));
+  return { name: name.slice(0, 60), player, vals, n: sm ? +(sm[1] || 1) : null, sides: sm ? +sm[2] : null };
 }
+const SWITCH_RE = /^[\s*]*~?(.+?) (?:switched sides from|changed sides from|が陣営を)\s*<?([^<>]*?)>?\s*(?:to|から)\s*<?([^<>]*?)>?\s*(?:に変更しました)?\.?\s*$/;
 function extract(text, fileLabel, turnMark) {
-  const rolls = [], turns = [];
+  const rolls = [], turns = [], sideOf = {}, sides = new Set();
   let turn = "", prevHadDice = null, undone = 0;
   const top = text.split("\x1b");
   for (const item of top) {
@@ -269,11 +271,24 @@ function extract(text, fileLabel, turnMark) {
     while ((m = re.exec(item))) {
       const line = ENT(m[1]).trim();
       if (!line) continue;
+      const sw = line.match(SWITCH_RE);
+      if (sw) {
+        const who = sw[1].trim(), from = sw[2].trim();
+        // 初めて陣営を変えた人：それまでの名前だけのダイスは、変える前の陣営のもの
+        if (!(who in sideOf) && from) for (const r of rolls) if (r._who === who && !r._side) { r.player = from; r._side = from; }
+        sideOf[who] = sw[3].trim(); sides.add(from); sides.add(sw[3].trim()); continue;
+      }
       const tm = turnMark ? (line.includes(turnMark) ? [null, null, line.replace(/^[\s*]+/, "").slice(0, 40)] : null) : line.match(TURN_RE);
       if (tm) { turn = tm[2]; if (!turns.includes(turn)) turns.push(turn); continue; }
       if (isUndo) continue;
-      const d = parseDice(line);
-      if (d) { d.player = d.player || fileLabel; d.turn = turn; d.file = fileLabel; d.line = line; d.undone = false; rolls.push(d); got.push(d); }
+      const d = parseDice(line, [...sides].sort((a, b) => b.length - a.length));
+      if (d) {
+        // だれ：陣営がわかれば陣営、わからなければ名前、なければファイル名
+        const side = d.player && sideOf[d.player];
+        d._who = d.player; d._side = side || null;
+        d.player = side || d.player || fileLabel;
+        d.turn = turn; d.file = fileLabel; d.line = line; d.undone = false; rolls.push(d); got.push(d);
+      }
     }
     if (!isUndo) prevHadDice = got.length ? got : (item.startsWith("LOG\t") ? null : prevHadDice);
   }
