@@ -92,7 +92,7 @@ html[data-lang=ja] .en,html[data-lang=en] .ja{display:none!important}
 </main>
 <script>
 const q = new URLSearchParams(location.search).get("lang");
-const L = q === "ja" || q === "en" ? q : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const L = q === "ja" || q === "en" ? q : "en";
 document.documentElement.dataset.lang = L; document.documentElement.lang = L;
 document.title = L === "ja" ? "VASSAL AI について" : "About VASSAL AI";
 for (const a of document.querySelectorAll(".game")) if (L === "ja" && a.dataset.ja) a.href = a.dataset.ja;
