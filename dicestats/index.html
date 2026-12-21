@@ -1,312 +1,402 @@
-<!doctype html>
-<html lang="ja">
+<!DOCTYPE html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dice Stats Patch | Operations HQ</title>
+<title>VASSAL Dice Stats | Operations HQ</title>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
 <style>
-:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--btn:#e7b866;--bad:#a3261b}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--btn:#e7b866;--bad:#ff8f80}}
+:root{--bg:#fbf4df;--ink:#35261e;--sub:#7a6450;--line:#d9c49c;--paper:#fffaf0;--accent:#743913;--navy:#2f4660;--bad:#b3261e;--warn:#a15c00;--ok:#1f6f3d;--hl:#fff3c4}
+@media (prefers-color-scheme:dark){:root{--bg:#2b1f18;--ink:#f3e7d2;--sub:#c7b294;--line:#5a4433;--paper:#35271e;--accent:#f0c27a;--navy:#9fb8d6;--bad:#ff8f80;--warn:#f0b060;--ok:#8fd6a5;--hl:#4a3d1a}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.75 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
-main{max-width:44rem;margin:auto;padding:2rem 1rem 3rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.7 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:60rem;margin:auto;padding:1.2rem 1rem 4rem}
 a{color:var(--accent)}
 .top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.9rem}
 .top nav a{margin-left:.6rem}.top nav a[aria-current=true]{font-weight:700;text-decoration:none;color:var(--ink)}
-h1{font:800 1.8rem/1.3 "Shippori Mincho B1","Hiragino Mincho ProN",serif;margin:1.2rem 0 .4rem}
-#drop{display:block;margin:1.4rem 0;padding:2rem 1rem;border:2px dashed var(--line);border-radius:12px;background:var(--paper);text-align:center;cursor:pointer}
+h1{font:800 1.7rem/1.35 "Hiragino Mincho ProN",Georgia,serif;margin:1rem 0 .5rem}
+h2{font-size:1.3rem;margin:2.2rem 0 .5rem;padding-bottom:.25rem;border-bottom:2px solid var(--line)}
+h3{font-size:1.05rem;margin:1.4rem 0 .3rem}
+#drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:1.4rem;text-align:center;background:var(--paper);cursor:pointer;margin:1rem 0}
 #drop.over{border-color:var(--accent)}
-#drop b{display:block;font-size:1.1rem}
-#status{min-height:1.75rem}
-#status.bad{color:var(--bad);font-weight:700}
-#dl{display:inline-block;margin-top:.6rem;padding:.6rem 1.2rem;border-radius:8px;background:var(--btn);color:#35261e;font-weight:700;text-decoration:none}
-#dl[hidden]{display:none}
-ol{padding-left:1.3rem}
-small{color:var(--sub)}
+#drop small{display:block;color:var(--sub)}
+.files{font-size:.9rem;color:var(--sub)}
+.ctl{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.6rem .9rem;margin:1rem 0;position:sticky;top:0;z-index:2}
+select,input[type=text]{font:inherit;padding:.15rem .3rem}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;margin:.4rem 0;background:var(--paper)}
+th,td{border:1px solid var(--line);padding:.2rem .5rem;text-align:right;white-space:nowrap}
+th{background:rgba(127,100,60,.12)}
+td.l,th.l{text-align:left}
+td.d{background:var(--hl)}
+.v{font-weight:700}.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+.note{color:var(--sub);font-size:.9rem}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:.2rem 1rem .8rem;margin:1rem 0}
+svg{max-width:100%;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+ul.ex{font-size:.85rem;color:var(--sub);margin:.2rem 0}
 </style>
 </head>
 <body>
 <main>
-<div class="top"><a href="../" id="home"></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
+<div class="top"><a href="../en/home-6f3c9a82.html" id="home"></a><nav><a href="?lang=ja" data-l="ja">日本語</a><a href="?lang=en" data-l="en">English</a></nav></div>
 <h1 data-t="title"></h1>
 <p data-t="lead"></p>
-<label id="drop"><input id="file" type="file" accept=".vmod" hidden><b data-t="drop"></b><small data-t="dropNote"></small></label>
-<p id="status" role="status"></p>
-<a id="dl" hidden></a>
-<h2 data-t="howH"></h2>
-<ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+<label id="drop"><input id="file" type="file" accept=".vlog,.vsav" multiple hidden><b data-t="drop"></b><small data-t="dropNote"></small></label>
+<div class="files" id="files"></div>
+<div id="out"></div>
 <h2 data-t="noteH"></h2>
-<ul><li data-t="note1"></li><li data-t="note2"></li><li data-t="note3"></li></ul>
-<p><a id="guide"></a></p>
+<ul><li data-t="note1"></li><li data-t="note2"></li><li data-t="note3"></li><li data-t="note4"></li></ul>
 </main>
 <script>
-// ズルズル防止パッチ（ブラウザ版）の中身。Mac 版と同じ書き換えをする：
-//   buildFile(.xml) の <VASSAL.build.module.Map> を <vassaladdons.scrollstop.StableDragMap> に替え、
-//   vassaladdons/scrollstop/StableDragMap.class を足す。ほかのファイルは圧縮されたまま写す（大きなモジュールでも軽い）。
-const SS_CLASS_PATH = "vassaladdons/scrollstop/StableDragMap.class";
-const SS_NEW = "vassaladdons.scrollstop.StableDragMap";
-const SS_OLD_NAMES = ["vassaladdons.scrollstop.StableDragMap", "gj73.StableDragMap"];
-
-class PatchError extends Error { constructor(code, detail) { super(code); this.code = code; this.detail = detail; } }
-
-const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
-
-async function inflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
-async function deflateRaw(u8) { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); }
-
-// zip の目次（セントラルディレクトリ）を読む
-async function readCentral(file) {
-  const tailLen = Math.min(file.size, 65557);
-  const tail = new Uint8Array(await file.slice(file.size - tailLen).arrayBuffer());
-  const dv = new DataView(tail.buffer);
-  let e = -1;
-  for (let i = tail.length - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
-  if (e < 0) throw new PatchError("notZip");
-  const count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
-  if (count === 0xffff || cdOff === 0xffffffff) throw new PatchError("zip64");
-  const cd = new Uint8Array(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
-  const cv = new DataView(cd.buffer);
-  const entries = [];
-  for (let p = 0, k = 0; k < count; k++) {
-    if (cv.getUint32(p, true) !== 0x02014b50) throw new PatchError("badZip");
-    const nlen = cv.getUint16(p + 28, true), xlen = cv.getUint16(p + 30, true), clen = cv.getUint16(p + 32, true);
-    entries.push({
-      vMade: cv.getUint16(p + 4, true), vNeed: cv.getUint16(p + 6, true), flags: cv.getUint16(p + 8, true),
-      method: cv.getUint16(p + 10, true), time: cv.getUint16(p + 12, true), date: cv.getUint16(p + 14, true),
-      crc: cv.getUint32(p + 16, true), csize: cv.getUint32(p + 20, true), usize: cv.getUint32(p + 24, true),
-      intAttr: cv.getUint16(p + 36, true), extAttr: cv.getUint32(p + 38, true), off: cv.getUint32(p + 42, true),
-      nameBytes: cd.slice(p + 46, p + 46 + nlen), extra: cd.slice(p + 46 + nlen, p + 46 + nlen + xlen),
-      comment: cd.slice(p + 46 + nlen + xlen, p + 46 + nlen + xlen + clen),
-    });
-    entries[entries.length - 1].name = new TextDecoder().decode(entries[entries.length - 1].nameBytes);
-    p += 46 + nlen + xlen + clen;
-  }
-  return entries;
-}
-
-async function dataStart(file, ent) {
-  const h = new DataView(await file.slice(ent.off, ent.off + 30).arrayBuffer());
-  if (h.getUint32(0, true) !== 0x04034b50) throw new PatchError("badZip");
-  return ent.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
-}
-
-async function readEntry(file, ent) {
-  const s = await dataStart(file, ent);
-  const raw = new Uint8Array(await file.slice(s, s + ent.csize).arrayBuffer());
-  if (ent.method === 0) return raw;
-  if (ent.method === 8) return inflateRaw(raw);
-  throw new PatchError("badZip");
-}
-
-// コメント・CDATA・処理命令の外にある Map のタグだけを替える（Mac 版と同じ）
-function rewriteBuild(xml) {
-  const re = /(?:<!--[\s\S]*?-->)|(?:<!\[CDATA\[[\s\S]*?\]\]>)|(?:<\?[\s\S]*?\?>)|(<\/?)(VASSAL\.build\.module\.Map)(?=[\s\/>])/g;
-  let n = 0;
-  const out = xml.replace(re, (m, open, tag) => { if (!tag) return m; n++; return open + SS_NEW; });
-  return { out, n };
-}
-
-function localHeader(ent, nameBytes, extra) {
-  const b = new Uint8Array(30 + nameBytes.length + extra.length), v = new DataView(b.buffer);
-  v.setUint32(0, 0x04034b50, true); v.setUint16(4, ent.vNeed, true); v.setUint16(6, ent.flags & ~0x0008, true);
-  v.setUint16(8, ent.method, true); v.setUint16(10, ent.time, true); v.setUint16(12, ent.date, true);
-  v.setUint32(14, ent.crc, true); v.setUint32(18, ent.csize, true); v.setUint32(22, ent.usize, true);
-  v.setUint16(26, nameBytes.length, true); v.setUint16(28, extra.length, true);
-  b.set(nameBytes, 30); b.set(extra, 30 + nameBytes.length);
-  return b;
-}
-function centralHeader(ent, off) {
-  const b = new Uint8Array(46 + ent.nameBytes.length + ent.extra.length + ent.comment.length), v = new DataView(b.buffer);
-  v.setUint32(0, 0x02014b50, true); v.setUint16(4, ent.vMade, true); v.setUint16(6, ent.vNeed, true);
-  v.setUint16(8, ent.flags & ~0x0008, true); v.setUint16(10, ent.method, true); v.setUint16(12, ent.time, true);
-  v.setUint16(14, ent.date, true); v.setUint32(16, ent.crc, true); v.setUint32(20, ent.csize, true); v.setUint32(24, ent.usize, true);
-  v.setUint16(28, ent.nameBytes.length, true); v.setUint16(30, ent.extra.length, true); v.setUint16(32, ent.comment.length, true);
-  v.setUint16(36, ent.intAttr, true); v.setUint32(38, ent.extAttr, true); v.setUint32(42, off, true);
-  b.set(ent.nameBytes, 46); b.set(ent.extra, 46 + ent.nameBytes.length); b.set(ent.comment, 46 + ent.nameBytes.length + ent.extra.length);
-  return b;
-}
-function dosTime(d) {
-  return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() };
-}
-
-// file（.vmod）→ { blob, maps }
-//   opts.scroll = StableDragMap.class の中身（ズルズル防止を当てるとき）
-//   opts.dice   = { "wargamerai/dicelog/….class": 中身, … }（記録つきダイスを組み込むとき）
-//   opts.quick  = { "wargamerai/quickstart/….class": 中身, … }（すぐ始めるを入れるとき）
-// 互換のため、2つめの引数に Uint8Array を渡したらズルズル防止だけを当てる
-async function patchVmod(file, opts) {
-  if (opts instanceof Uint8Array) opts = { scroll: opts };
-  const entries = await readCentral(file);
-  const build = entries.find((e) => e.name === "buildFile.xml") || entries.find((e) => e.name === "buildFile");
-  if (!build) throw new PatchError("invalidBuildFile");
-  let xml = new TextDecoder("utf-8", { fatal: false }).decode(await readEntry(file, build));
-  // 古いモジュールは一番外側が VASSAL.launch.BasicModule
-  if (!/<VASSAL\.(build\.GameModule|launch\.BasicModule)[\s>]/.test(xml)) throw new PatchError("invalidBuildFile");
-  const rootEnd = () => Math.max(xml.lastIndexOf("</VASSAL.build.GameModule>"), xml.lastIndexOf("</VASSAL.launch.BasicModule>"));
-  const add = [];   // [パス, 中身]
-  let maps = 0;
-  if (opts.scroll) {
-    if (SS_OLD_NAMES.some((n) => new RegExp("<" + n.replace(/\./g, "\\.") + "[\\s/>]").test(xml))) throw new PatchError("alreadyPatched");
-    const r = rewriteBuild(xml);
-    if (!r.n) throw new PatchError("noStandardMap");
-    xml = r.out; maps = r.n;
-    add.push([SS_CLASS_PATH, opts.scroll]);
-  }
-  if (opts.dice) {
-    if (/<wargamerai\.dicelog\.DiceLogger[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
-    const i = rootEnd();
-    if (i < 0) throw new PatchError("invalidBuildFile");
-    xml = xml.slice(0, i) + "<wargamerai.dicelog.DiceLogger/>" + xml.slice(i);
-    for (const [path, bytes] of Object.entries(opts.dice)) add.push([path, bytes]);
-  }
-  if (opts.dpane) {
-    if (/<wargamerai\.dicepane\.DiceChatter[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
-    const open = xml.match(/<VASSAL\.build\.module\.Chatter(?=[\s\/>])/g) || [];
-    if (open.length !== 1) throw new PatchError("noChatter");
-    xml = xml.replace(/<VASSAL\.build\.module\.Chatter(?=[\s\/>])/, "<wargamerai.dicepane.DiceChatter").replace("</VASSAL.build.module.Chatter>", "</wargamerai.dicepane.DiceChatter>");
-    for (const [path, bytes] of Object.entries(opts.dpane)) add.push([path, bytes]);
-  }
-  if (opts.dstats) {
-    if (/<wargamerai\.dicestats\.DiceStats[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
-    const i = rootEnd();
-    if (i < 0) throw new PatchError("invalidBuildFile");
-    xml = xml.slice(0, i) + "<wargamerai.dicestats.DiceStats/>" + xml.slice(i);
-    for (const [path, bytes] of Object.entries(opts.dstats)) add.push([path, bytes]);
-  }
-  if (opts.quick) {
-    if (/<wargamerai\.quickstart\.QuickStart[\s\/>]/.test(xml)) throw new PatchError("alreadyPatched");
-    const i = rootEnd();
-    if (i < 0) throw new PatchError("invalidBuildFile");
-    xml = xml.slice(0, i) + "<wargamerai.quickstart.QuickStart/>" + xml.slice(i);
-    for (const [path, bytes] of Object.entries(opts.quick)) add.push([path, bytes]);
-  }
-  // どのパッチを当てたか、モジュールの説明（ディスクリプション）の後ろに書き足す。モジュール一覧で元の版と見分けるため
-  const label = [opts.scroll && "[Scroll Stop]", opts.dice && "[Logged Dice]", opts.quick && "[Quick Start]", opts.dpane && "[Dice Pane]", opts.dstats && "[Dice Stats]"].filter(Boolean).join(" ");
-  const addLabel = (d) => (d.includes(label) ? d : (d ? d + " " : "") + label);
-  xml = xml.replace(/<VASSAL\.(?:build\.GameModule|launch\.BasicModule)(?=[\s>])[^>]*>/, (tag) =>
-    /\sdescription="/.test(tag) ? tag.replace(/(\sdescription=")([^"]*)"/, (m, a, d) => a + addLabel(d) + '"') : tag.replace(/^(<[^\s>]+)/, '$1 description="' + label + '"'));
-  const mdEnt = entries.find((e) => e.name === "moduledata");
-  let mdText = null;
-  if (mdEnt) {
-    const t = new TextDecoder().decode(await readEntry(file, mdEnt));
-    mdText = /<description\/>/.test(t) ? t.replace(/<description\/>/, "<description>" + label + "</description>")
-      : t.replace(/<description>([^<]*)<\/description>/, (m, d) => "<description>" + addLabel(d) + "</description>");
-  }
-  const replaced = new Set();
-  for (const [path, bytes] of add) {
-    const ex = entries.find((e) => e.name === path);
-    if (!ex) continue;
-    const cur = await readEntry(file, ex);
-    if (cur.length !== bytes.length || cur.some((b, i) => b !== bytes[i])) throw new PatchError("classConflict");
-    replaced.add(ex);
-  }
-
-  const now = dosTime(new Date());
-  const parts = [], central = [];
-  let off = 0;
-  const push = (x) => { parts.push(x); off += x.size ?? x.length; };
-  for (const ent of entries) {
-    const start = off;
-    if (ent === build || (ent === mdEnt && mdText != null)) {
-      const u = new TextEncoder().encode(ent === build ? xml : mdText), c = await deflateRaw(u);
-      const e2 = { ...ent, method: 8, crc: crc32(u), csize: c.length, usize: u.length, flags: (ent.flags & ~0x0008) | 0x0800, ...now };
-      push(localHeader(e2, ent.nameBytes, new Uint8Array(0))); push(c);
-      central.push(centralHeader({ ...e2, extra: new Uint8Array(0) }, start));
-    } else if (replaced.has(ent)) {
-      continue;
-    } else {
-      const s = await dataStart(file, ent);
-      push(localHeader(ent, ent.nameBytes, new Uint8Array(0))); push(file.slice(s, s + ent.csize));
-      central.push(centralHeader({ ...ent, extra: new Uint8Array(0) }, start));
-    }
-  }
-  for (const [path, bytes] of add) {
-    const start = off, nb = new TextEncoder().encode(path), c = await deflateRaw(bytes);
-    const e2 = { vMade: 20, vNeed: 20, flags: 0x0800, method: 8, crc: crc32(bytes), csize: c.length, usize: bytes.length, intAttr: 0, extAttr: 0, nameBytes: nb, extra: new Uint8Array(0), comment: new Uint8Array(0), ...now };
-    push(localHeader(e2, nb, new Uint8Array(0))); push(c);
-    central.push(centralHeader(e2, start));
-  }
-  const cdStart = off;
-  let cdSize = 0;
-  for (const c of central) { parts.push(c); cdSize += c.length; }
-  const end = new Uint8Array(22), ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
-  ev.setUint32(12, cdSize, true); ev.setUint32(16, cdStart, true);
-  parts.push(end);
-  if (cdStart + cdSize > 0xffffffff) throw new PatchError("zip64");
-  return { blob: new Blob(parts, { type: "application/zip" }), maps };
-}
-
-
-const DSTATS = Object.fromEntries(Object.entries({"wargamerai/dicestats/DiceStats$Rec.class": "yv66vgAAAD0ATwoAAgADBwAEDAAFAAYBABBqYXZhL3V0aWwvUmFuZG9tAQAGPGluaXQ+AQAEKEopVgcACAEAE2phdmEvdXRpbC9BcnJheUxpc3QKAAcACgwABQALAQADKClWCQANAA4HAA8MABAAEQEAIndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSZWMBAAVzaWRlcwEAEExqYXZhL3V0aWwvTGlzdDsJAA0AEwwAFAARAQAEdmFscwkADQAWDAAXABgBAARiYXNlAQASTGphdmEvdXRpbC9SYW5kb207CgACABoMABsAHAEAB25leHRJbnQBAAQoSSlJCgAeAB8HACAMACEAIgEAEWphdmEvbGFuZy9JbnRlZ2VyAQAHdmFsdWVPZgEAFihJKUxqYXZhL2xhbmcvSW50ZWdlcjsLACQAJQcAJgwAJwAoAQAOamF2YS91dGlsL0xpc3QBAANhZGQBABUoTGphdmEvbGFuZy9PYmplY3Q7KVoKAAIAKgwAGwArAQADKClJCgACAC0MAC4ALwEACG5leHRMb25nAQADKClKCgACADEMADIAMwEACm5leHREb3VibGUBAAMoKUQKAAIANQwANgA3AQAJbmV4dEZsb2F0AQADKClGCgACADkMADoAOwEAC25leHRCb29sZWFuAQADKClaCgACAD0MAD4APwEACW5leHRCeXRlcwEABShbQilWCgACAEEMAEIAMwEADG5leHRHYXVzc2lhbgEACVNpZ25hdHVyZQEAJUxqYXZhL3V0aWwvTGlzdDxMamF2YS9sYW5nL0ludGVnZXI7PjsBABUoTGphdmEvdXRpbC9SYW5kb207KVYBAARDb2RlAQAPTGluZU51bWJlclRhYmxlAQAKU291cmNlRmlsZQEADkRpY2VTdGF0cy5qYXZhAQAITmVzdEhvc3QHAEwBAB53YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMBAAxJbm5lckNsYXNzZXMBAANSZWMAIAANAAIAAAADABAAFwAYAAAAEAAQABEAAQBDAAAAAgBEABAAFAARAAEAQwAAAAIARAAJAAAABQBFAAEARgAAAEEAAwACAAAAISoJtwABKrsAB1m3AAm1AAwquwAHWbcACbUAEiortQAVsQAAAAEARwAAAA4AAwAAALIABQCxABsAsgABABsAHAABAEYAAABNAAMAAwAAACkqtAAVG7YAGT0qtAAMG7gAHbkAIwIAVyq0ABIcBGC4AB25ACMCAFccrAAAAAEARwAAABIABAAAALQACQC1ABcAtgAnALcAAQAbACsAAQBGAAAAIAABAAEAAAAIKrQAFbYAKawAAAABAEcAAAAGAAEAAAC5AAEALgAvAAEARgAAACAAAgABAAAACCq0ABW2ACytAAAAAQBHAAAABgABAAAAugABADIAMwABAEYAAAAgAAIAAQAAAAgqtAAVtgAwrwAAAAEARwAAAAYAAQAAALsAAQA2ADcAAQBGAAAAIAABAAEAAAAIKrQAFbYANK4AAAABAEcAAAAGAAEAAAC8AAEAOgA7AAEARgAAACAAAQABAAAACCq0ABW2ADisAAAAAQBHAAAABgABAAAAvQABAD4APwABAEYAAAAhAAIAAgAAAAkqtAAVK7YAPLEAAAABAEcAAAAGAAEAAAC+AAEAQgAzAAEARgAAACAAAgABAAAACCq0ABW2AECvAAAAAQBHAAAABgABAAAAvwADAEgAAAACAEkASgAAAAIASwBNAAAACgABAA0ASwBOAAg=", "wargamerai/dicestats/DiceStats$Roll.class": "yv66vgAAAD0AJwoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWCQAIAAkHAAoMAAsADAEAI3dhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSb2xsAQACaWQBABJMamF2YS9sYW5nL1N0cmluZzsJAAgADgwADwAMAQAGcGxheWVyCQAIABEMABIADAEABHR1cm4JAAgAFAwAFQAMAQAGYnV0dG9uCQAIABcMABgAGQEABXNpZGVzAQACW0kJAAgAGwwAHAAZAQAEdmFscwEATyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztbSVtJKVYBAARDb2RlAQAPTGluZU51bWJlclRhYmxlAQAKU291cmNlRmlsZQEADkRpY2VTdGF0cy5qYXZhAQAITmVzdEhvc3QHACQBAB53YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMBAAxJbm5lckNsYXNzZXMBAARSb2xsACAACAACAAAABgAQAAsADAAAABAADwAMAAAAEAASAAwAAAAQABUADAAAABAAGAAZAAAAEAAcABkAAAABAAAABQAdAAEAHgAAAEYAAgAHAAAAJiq3AAEqK7UAByostQANKi21ABAqGQS1ABMqGQW1ABYqGQa1ABqxAAAAAQAfAAAADgADAAAATAAEAE0AJQBOAAMAIAAAAAIAIQAiAAAAAgAjACUAAAAKAAEACAAjACYACA==", "wargamerai/dicestats/DiceStats$RollCmd.class": "yv66vgAAAD0AMwoAAgADBwAEDAAFAAYBABZWQVNTQUwvY29tbWFuZC9Db21tYW5kAQAGPGluaXQ+AQADKClWCQAIAAkHAAoMAAsADAEAJndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSb2xsQ21kAQABcgEAJUx3YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMkUm9sbDsJAA4ADwcAEAwAEQASAQAed2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzAQADSURTAQAPTGphdmEvdXRpbC9TZXQ7CQAUABUHABYMABcAGAEAI3dhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSb2xsAQACaWQBABJMamF2YS9sYW5nL1N0cmluZzsLABoAGwcAHAwAHQAeAQANamF2YS91dGlsL1NldAEAA2FkZAEAFShMamF2YS9sYW5nL09iamVjdDspWgkADgAgDAAhACIBAAVST0xMUwEAEExqYXZhL3V0aWwvTGlzdDsLACQAGwcAJQEADmphdmEvdXRpbC9MaXN0AQAoKEx3YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMkUm9sbDspVgEABENvZGUBAA9MaW5lTnVtYmVyVGFibGUBAA5leGVjdXRlQ29tbWFuZAEADVN0YWNrTWFwVGFibGUBAA1teVVuZG9Db21tYW5kAQAaKClMVkFTU0FML2NvbW1hbmQvQ29tbWFuZDsBAApTb3VyY2VGaWxlAQAORGljZVN0YXRzLmphdmEBAAhOZXN0SG9zdAEADElubmVyQ2xhc3NlcwEAB1JvbGxDbWQBAARSb2xsACAACAACAAAAAQAQAAsADAAAAAMAAAAFACYAAQAnAAAAIgACAAIAAAAKKrcAASortQAHsQAAAAEAKAAAAAYAAQAAAOAABAApAAYAAQAnAAAARQACAAEAAAAgsgANKrQAB7QAE7kAGQIAmQAQsgAfKrQAB7kAIwIAV7EAAAACACgAAAAKAAIAAADiAB8A4wAqAAAAAwABHwAEACsALAABACcAAAAaAAEAAQAAAAIBsAAAAAEAKAAAAAYAAQAAAOQAAwAtAAAAAgAuAC8AAAACAA4AMAAAABIAAgAIAA4AMQAIABQADgAyAAg=", "wargamerai/dicestats/DiceStats$Wrapper.class": "yv66vgAAAD0ApAoAAgADBwAEDAAFAAYBABBqYXZhL2xhbmcvT2JqZWN0AQAGPGluaXQ+AQADKClWCQAIAAkHAAoMAAsADAEAJndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRXcmFwcGVyAQABYgEAIkxWQVNTQUwvYnVpbGQvQWJzdHJhY3RUb29sYmFySXRlbTsJAAgADgwADwAQAQAEb3JpZwEAH0xqYXZhL2F3dC9ldmVudC9BY3Rpb25MaXN0ZW5lcjsHABIBACVWQVNTQUwvYnVpbGQvbW9kdWxlL1NwZWNpYWxEaWNlQnV0dG9uBwAUAQAeVkFTU0FML2J1aWxkL21vZHVsZS9EaWNlQnV0dG9uCAAWAQADcmFuCgAYABkHABoMABsAHAEAD2phdmEvbGFuZy9DbGFzcwEAEGdldERlY2xhcmVkRmllbGQBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvcmVmbGVjdC9GaWVsZDsKAB4AHwcAIAwAIQAiAQAXamF2YS9sYW5nL3JlZmxlY3QvRmllbGQBAA1zZXRBY2Nlc3NpYmxlAQAEKFopVgcAJAEAE2phdmEvbGFuZy9FeGNlcHRpb24LACYAJwcAKAwAKQAqAQAdamF2YS9hd3QvZXZlbnQvQWN0aW9uTGlzdGVuZXIBAA9hY3Rpb25QZXJmb3JtZWQBAB8oTGphdmEvYXd0L2V2ZW50L0FjdGlvbkV2ZW50OylWCgAeACwMAC0ALgEAA2dldAEAJihMamF2YS9sYW5nL09iamVjdDspTGphdmEvbGFuZy9PYmplY3Q7BwAwAQAQamF2YS91dGlsL1JhbmRvbQcAMgEAIndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSZWMKADEANAwABQA1AQAVKExqYXZhL3V0aWwvUmFuZG9tOylWCgAeADcMADgAOQEAA3NldAEAJyhMamF2YS9sYW5nL09iamVjdDtMamF2YS9sYW5nL09iamVjdDspVgkAMQA7DAA8AD0BAAVzaWRlcwEAEExqYXZhL3V0aWwvTGlzdDsLAD8AQAcAQQwAQgBDAQAOamF2YS91dGlsL0xpc3QBAAdpc0VtcHR5AQADKClaCwA/AEUMAEYARwEABHNpemUBAAMoKUkLAD8ASQwALQBKAQAVKEkpTGphdmEvbGFuZy9PYmplY3Q7BwBMAQARamF2YS9sYW5nL0ludGVnZXIKAEsATgwATwBHAQAIaW50VmFsdWUJADEAUQwAUgA9AQAEdmFscwcAVAEAJndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSb2xsQ21kBwBWAQAjd2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzJFJvbGwJAFgAWQcAWgwAWwBcAQAed2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzAQADSURSAQASTGphdmEvdXRpbC9SYW5kb207CgAvAF4MAF8AYAEACG5leHRMb25nAQADKClKBwBiAQAOamF2YS9sYW5nL0xvbmcFf/////////8KAGEAZgwAZwBoAQAIdG9TdHJpbmcBABYoSkkpTGphdmEvbGFuZy9TdHJpbmc7CgBYAGoMAGsAbAEAAm1lAQAUKClMamF2YS9sYW5nL1N0cmluZzsKAFgAbgwAbwBsAQAEdHVybgoAcQByBwBzDAB0AGwBACBWQVNTQUwvYnVpbGQvQWJzdHJhY3RUb29sYmFySXRlbQEAEGdldENvbmZpZ3VyZU5hbWUKAHYAdwcAeAwAeQB6AQAQamF2YS9sYW5nL1N0cmluZwEAB3ZhbHVlT2YBACYoTGphdmEvbGFuZy9PYmplY3Q7KUxqYXZhL2xhbmcvU3RyaW5nOwoAWAB8DAB9AH4BAAVjbGVhbgEAJihMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9TdHJpbmc7CgBVAIAMAAUAgQEATyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztbSVtJKVYKAFMAgwwABQCEAQAoKEx3YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMkUm9sbDspVgoAUwCGDACHAAYBAAdleGVjdXRlCgCJAIoHAIsMAIwAjQEAF1ZBU1NBTC9idWlsZC9HYW1lTW9kdWxlAQANZ2V0R2FtZU1vZHVsZQEAGygpTFZBU1NBTC9idWlsZC9HYW1lTW9kdWxlOwoAiQCPDACQAJEBAApzZW5kQW5kTG9nAQAbKExWQVNTQUwvY29tbWFuZC9Db21tYW5kOylWAQBEKExWQVNTQUwvYnVpbGQvQWJzdHJhY3RUb29sYmFySXRlbTtMamF2YS9hd3QvZXZlbnQvQWN0aW9uTGlzdGVuZXI7KVYBAARDb2RlAQAPTGluZU51bWJlclRhYmxlAQANU3RhY2tNYXBUYWJsZQcAlwEAE2phdmEvbGFuZy9UaHJvd2FibGUHAJkBABpqYXZhL2F3dC9ldmVudC9BY3Rpb25FdmVudAcAmwEAAltJAQAKU291cmNlRmlsZQEADkRpY2VTdGF0cy5qYXZhAQAITmVzdEhvc3QBAAxJbm5lckNsYXNzZXMBAAdXcmFwcGVyAQADUmVjAQAHUm9sbENtZAEABFJvbGwAIAAIAAIAAQAmAAIAEAALAAwAAAAQAA8AEAAAAAIAAAAFAJIAAQCTAAAAJwACAAMAAAAPKrcAASortQAHKiy1AA2xAAAAAQCUAAAABgABAAAAhwABACkAKgABAJMAAAKAAAoACQAAAUwqtAAHwQARmQAIEhGnAAUSExIVtgAXTSwEtgAdpwAPTiq0AA0ruQAlAgCxLCq0AAe2ACvAAC86BLsAMVkZBLcAM04sKrQABy22ADanABA6BSq0AA0ruQAlAgCxKrQADSu5ACUCACwqtAAHtgArLaYADSwqtAAHGQS2ADanACg6BacAIzoGLCq0AAe2ACstpgANLCq0AAcZBLYANqcABToHGQa/LbQAOrkAPgEAmQAEsS20ADq5AEQBADYFFQW8CjoGFQW8CjoHAzYIFQgVBaIANRkGFQgttAA6FQi5AEgCAMAAS7YATU8ZBxUILbQAUBUIuQBIAgDAAEu2AE1PhAgBp//KuwBTWbsAVVmyAFe2AF0UAGN/ECS4AGW4AGm4AG0qtAAHtgBwuAB1uAB7GQYZB7cAf7cAgjoIGQi2AIW4AIgZCLYAjqcABToFsQAHAAAAHAAfACMAKwBLAE4AIwBlAHsAfgAjAFsAZQCDAAAAhQCbAJ4AIwCDAIUAgwAAALABRgFJACMAAgCUAAAAcgAcAAAAjQAXAI4AHACSAB8AjwAgAJAAKgCRACsAlgA4AJcAQgCYAEsAnABOAJkAUACaAFoAmwBbAJ4AZQCgAIAAoQCDAKAAoAChAKMAogCwAKQAuwClAMcApgEDAKcBJACoATkAqQE+AKoBRgCrAUsArACVAAAAcgASD0EHABhNBwAj/AALBwAeYgcAI/0ADAcAMQcALx9CBwAjRAcAlv0AFwAHAJZCBwAjAfkAAgz/ABkACQcACAcAmAcAHgcAMQcALwEHAJoHAJoBAAD6ADj/AEUABQcACAcAmAcAHgcAMQcALwABBwAjAQADAJwAAAACAJ0AngAAAAIAWACfAAAAIgAEAAgAWACgAAgAMQBYAKEACABTAFgAogAIAFUAWACjAAg=", "wargamerai/dicestats/DiceStats.class": "yv66vgAAAD0EYAoAAgADBwAEDAAFAAYBAB5WQVNTQUwvYnVpbGQvQWJzdHJhY3RCdWlsZGFibGUBAAY8aW5pdD4BAAMoKVYIAAgBAAJqYQoACgALBwAMDAANAA4BABVWQVNTQUwvaTE4bi9SZXNvdXJjZXMBAAlnZXRMb2NhbGUBABQoKUxqYXZhL3V0aWwvTG9jYWxlOwoAEAARBwASDAATABQBABBqYXZhL3V0aWwvTG9jYWxlAQALZ2V0TGFuZ3VhZ2UBABQoKUxqYXZhL2xhbmcvU3RyaW5nOwoAFgAXBwAYDAAZABoBABBqYXZhL2xhbmcvU3RyaW5nAQAGZXF1YWxzAQAVKExqYXZhL2xhbmcvT2JqZWN0OylaBwAcAQATamF2YS9sYW5nL1Rocm93YWJsZQoAHgAfBwAgDAAhACIBABdWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZQEADWdldEdhbWVNb2R1bGUBABsoKUxWQVNTQUwvYnVpbGQvR2FtZU1vZHVsZTsKAB4AJAwAJQAmAQAMZ2V0R2FtZVN0YXRlAQAhKClMVkFTU0FML2J1aWxkL21vZHVsZS9HYW1lU3RhdGU7CgAoACkHACoMACsALAEAHVZBU1NBTC9idWlsZC9tb2R1bGUvR2FtZVN0YXRlAQAQYWRkR2FtZUNvbXBvbmVudAEAJihMVkFTU0FML2J1aWxkL21vZHVsZS9HYW1lQ29tcG9uZW50OylWCgAeAC4MAC8AMAEAEWFkZENvbW1hbmRFbmNvZGVyAQAiKExWQVNTQUwvY29tbWFuZC9Db21tYW5kRW5jb2RlcjspVgcAMgEAE2phdmF4L3N3aW5nL0pCdXR0b24IADQBABbtoLztvrIg44OA44Kk44K56ZuG6KiICAA2AQAR7aC87b6yIERpY2UgU3RhdHMKADgAOQcAOgwAOwA8AQAed2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzAQABdAEAOChMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9TdHJpbmc7CgAxAD4MAAUAPwEAFShMamF2YS9sYW5nL1N0cmluZzspVggAQQEAP+OBk+OBruWvvuaIpuOBp+aMr+OBo+OBn+ODgOOCpOOCueOBrumbhuioiOOBqOOAgeWBj+OCiuOBruWIpOWumggAQwEAPFRvdGFscyBvZiB0aGUgZGljZSByb2xsZWQgaW4gdGhpcyBnYW1lLCBhbmQgYSBjaGVjayBmb3IgYmlhcwoAMQBFDABGAD8BAA5zZXRUb29sVGlwVGV4dBIAAABIDABJAEoBAA9hY3Rpb25QZXJmb3JtZWQBACEoKUxqYXZhL2F3dC9ldmVudC9BY3Rpb25MaXN0ZW5lcjsKADEATAwATQBOAQARYWRkQWN0aW9uTGlzdGVuZXIBACIoTGphdmEvYXd0L2V2ZW50L0FjdGlvbkxpc3RlbmVyOylWCgAeAFAMAFEAUgEACmdldFRvb2xCYXIBABgoKUxqYXZheC9zd2luZy9KVG9vbEJhcjsKAFQAVQcAVgwAVwBYAQAUamF2YXgvc3dpbmcvSlRvb2xCYXIBAANhZGQBACooTGphdmEvYXd0L0NvbXBvbmVudDspTGphdmEvYXd0L0NvbXBvbmVudDsKADgAWgwAWwAGAQAHaG9va0FsbAcAXQEAE2phdmEvdXRpbC9BcnJheUxpc3QKAFwAAwcAYAEAHlZBU1NBTC9idWlsZC9tb2R1bGUvRGljZUJ1dHRvbgoAHgBiDABjAGQBABxnZXRBbGxEZXNjZW5kYW50Q29tcG9uZW50c09mAQAjKExqYXZhL2xhbmcvQ2xhc3M7KUxqYXZhL3V0aWwvTGlzdDsLAGYAZwcAaAwAaQBqAQAOamF2YS91dGlsL0xpc3QBAAZhZGRBbGwBABkoTGphdmEvdXRpbC9Db2xsZWN0aW9uOylaBwBsAQAlVkFTU0FML2J1aWxkL21vZHVsZS9TcGVjaWFsRGljZUJ1dHRvbgsAZgBuDABvAHABAAhpdGVyYXRvcgEAFigpTGphdmEvdXRpbC9JdGVyYXRvcjsLAHIAcwcAdAwAdQB2AQASamF2YS91dGlsL0l0ZXJhdG9yAQAHaGFzTmV4dAEAAygpWgsAcgB4DAB5AHoBAARuZXh0AQAUKClMamF2YS9sYW5nL09iamVjdDsHAHwBACBWQVNTQUwvYnVpbGQvQWJzdHJhY3RUb29sYmFySXRlbQoAOAB+DAB/AIABAARob29rAQAlKExWQVNTQUwvYnVpbGQvQWJzdHJhY3RUb29sYmFySXRlbTspVgkAOACCDACDAIQBAAZIT09LRUQBAA9MamF2YS91dGlsL1NldDsLAIYAhwcAiAwAVwAaAQANamF2YS91dGlsL1NldAoAewCKDACLAIwBAA9nZXRMYXVuY2hCdXR0b24BAB0oKUxWQVNTQUwvdG9vbHMvTGF1bmNoQnV0dG9uOwoAjgCPBwCQDACRAJIBABlWQVNTQUwvdG9vbHMvTGF1bmNoQnV0dG9uAQASZ2V0QWN0aW9uTGlzdGVuZXJzAQAiKClbTGphdmEvYXd0L2V2ZW50L0FjdGlvbkxpc3RlbmVyOwcAlAEAJndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRXcmFwcGVyCgCTAJYMAAUAlwEARChMVkFTU0FML2J1aWxkL0Fic3RyYWN0VG9vbGJhckl0ZW07TGphdmEvYXd0L2V2ZW50L0FjdGlvbkxpc3RlbmVyOylWCgCOAJkMAJoATgEAFHJlbW92ZUFjdGlvbkxpc3RlbmVyCgCOAEwIAJ0BAAtrZXlMaXN0ZW5lcgoAnwCgBwChDACiAKMBAA9qYXZhL2xhbmcvQ2xhc3MBABBnZXREZWNsYXJlZEZpZWxkAQAtKExqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL3JlZmxlY3QvRmllbGQ7CgClAKYHAKcMAKgAqQEAF2phdmEvbGFuZy9yZWZsZWN0L0ZpZWxkAQANc2V0QWNjZXNzaWJsZQEABChaKVYKAKUAqwwArACtAQADZ2V0AQAmKExqYXZhL2xhbmcvT2JqZWN0OylMamF2YS9sYW5nL09iamVjdDsHAK8BACNWQVNTQUwvdG9vbHMvTmFtZWRLZXlTdHJva2VMaXN0ZW5lcgoArgCxDACyALMBABFnZXROYW1lZEtleVN0cm9rZQEAHygpTFZBU1NBTC90b29scy9OYW1lZEtleVN0cm9rZTsHALUBABtWQVNTQUwvdG9vbHMvTmFtZWRLZXlTdHJva2UKAK4AtwwAuAC5AQAMc2V0S2V5U3Ryb2tlAQAgKExWQVNTQUwvdG9vbHMvTmFtZWRLZXlTdHJva2U7KVYHALsBAB5WQVNTQUwvdG9vbHMvS2V5U3Ryb2tlTGlzdGVuZXIIAL0BAAFsCgClAL8MAMAAwQEAA3NldAEAJyhMamF2YS9sYW5nL09iamVjdDtMamF2YS9sYW5nL09iamVjdDspVgcAwwEAE2phdmEvbGFuZy9FeGNlcHRpb24IAMUBAAAKAMcAyAcAyQwAygAUAQAgVkFTU0FML2J1aWxkL21vZHVsZS9QbGF5ZXJSb3N0ZXIBAAlnZXRNeVNpZGUKABYAzAwAzQDOAQAHdmFsdWVPZgEAJihMamF2YS9sYW5nL09iamVjdDspTGphdmEvbGFuZy9TdHJpbmc7CADQAQAEbnVsbAoAHgDSDADTANQBAAhnZXRQcmVmcwEAHCgpTFZBU1NBTC9wcmVmZXJlbmNlcy9QcmVmczsIANYBAAhSZWFsTmFtZQoA2ADZBwDaDADbANwBABhWQVNTQUwvcHJlZmVyZW5jZXMvUHJlZnMBAAhnZXRWYWx1ZQEAJihMamF2YS9sYW5nL1N0cmluZzspTGphdmEvbGFuZy9PYmplY3Q7CgAWAN4MAN8AdgEAB2lzRW1wdHkIAOEBAAE/CgA4AOMMAOQA5QEABWNsZWFuAQAmKExqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsHAOcBACRWQVNTQUwvYnVpbGQvbW9kdWxlL3R1cm4vVHVyblRyYWNrZXIIAOkBAA1nZXRUdXJuU3RyaW5nCgCfAOsMAOwA7QEAEWdldERlY2xhcmVkTWV0aG9kAQBAKExqYXZhL2xhbmcvU3RyaW5nO1tMamF2YS9sYW5nL0NsYXNzOylMamF2YS9sYW5nL3JlZmxlY3QvTWV0aG9kOwoA7wCmBwDwAQAYamF2YS9sYW5nL3JlZmxlY3QvTWV0aG9kBwDyAQAQamF2YS9sYW5nL09iamVjdAoA7wD0DAD1APYBAAZpbnZva2UBADkoTGphdmEvbGFuZy9PYmplY3Q7W0xqYXZhL2xhbmcvT2JqZWN0OylMamF2YS9sYW5nL09iamVjdDsKAPEA+AwA+QAUAQAIdG9TdHJpbmcKABYA+wwA/AAUAQAEdHJpbQoAFgD+DAD/AQABAAdyZXBsYWNlAQAWKENDKUxqYXZhL2xhbmcvU3RyaW5nOwkAOAECDAEDAQQBAAVST0xMUwEAEExqYXZhL3V0aWwvTGlzdDsLAGYBBgwBBwAGAQAFY2xlYXIJADgBCQwBCgCEAQADSURTCwCGAQYHAQ0BACN3YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMkUm9sbAcBDwEAJndhcmdhbWVyYWkvZGljZXN0YXRzL0RpY2VTdGF0cyRSb2xsQ21kCgEOAREMAAUBEgEAKChMd2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzJFJvbGw7KVYKARQBFQcBFgwBFwEYAQAWVkFTU0FML2NvbW1hbmQvQ29tbWFuZAEABmFwcGVuZAEAMihMVkFTU0FML2NvbW1hbmQvQ29tbWFuZDspTFZBU1NBTC9jb21tYW5kL0NvbW1hbmQ7CQEOARoMARsBHAEAAXIBACVMd2FyZ2FtZXJhaS9kaWNlc3RhdHMvRGljZVN0YXRzJFJvbGw7BwEeAQAXamF2YS9sYW5nL1N0cmluZ0J1aWxkZXIKAR0AAwkBDAEhDAEiASMBAAVzaWRlcwEAAltJCAElAQABLAoBHQEnDAEXASgBAC0oTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL2xhbmcvU3RyaW5nQnVpbGRlcjsKAR0BKgwBFwErAQAcKEkpTGphdmEvbGFuZy9TdHJpbmdCdWlsZGVyOwoBHQEtDAEXAS4BABwoQylMamF2YS9sYW5nL1N0cmluZ0J1aWxkZXI7CQEMATAMATEBIwEABHZhbHMJAQwBMwwBNAE1AQACaWQBABJMamF2YS9sYW5nL1N0cmluZzsJAQwBNwwBOAE1AQAGcGxheWVyCQEMAToMATsBNQEABHR1cm4JAQwBPQwBPgE1AQAGYnV0dG9uEgABAUAMAUEBQgEAF21ha2VDb25jYXRXaXRoQ29uc3RhbnRzAQBuKExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvU3RyaW5nOylMamF2YS9sYW5nL1N0cmluZzsIAUQBAAlESUNFU1RBVAkKABYBRgwBRwFIAQAKc3RhcnRzV2l0aAEAFShMamF2YS9sYW5nL1N0cmluZzspWgoAFgFKDAFLAUwBAAZsZW5ndGgBAAMoKUkKABYBTgwBTwFQAQAJc3Vic3RyaW5nAQAVKEkpTGphdmEvbGFuZy9TdHJpbmc7CAFSAQABCQoAFgFUDAFVAVYBAAVzcGxpdAEAKChMamF2YS9sYW5nL1N0cmluZztJKVtMamF2YS9sYW5nL1N0cmluZzsKABYBWAwBVQFZAQAnKExqYXZhL2xhbmcvU3RyaW5nOylbTGphdmEvbGFuZy9TdHJpbmc7CAFbAQABOgoBXQFeBwFfDAFgAWEBABFqYXZhL2xhbmcvSW50ZWdlcgEACHBhcnNlSW50AQAVKExqYXZhL2xhbmcvU3RyaW5nOylJCgEMAWMMAAUBZAEATyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZztbSVtJKVYHAWYBABNqYXZheC9zd2luZy9KRGlhbG9nCgAeAWgMAWkBagEAD2dldFBsYXllcldpbmRvdwEAHigpTFZBU1NBTC9sYXVuY2gvUGxheWVyV2luZG93OwgBbAEAD+ODgOOCpOOCuembhuioiAgBbgEACkRpY2UgU3RhdHMKAWUBcAwABQFxAQAmKExqYXZhL2F3dC9GcmFtZTtMamF2YS9sYW5nL1N0cmluZztaKVYHAXMBABdqYXZhL3V0aWwvTGlua2VkSGFzaFNldAoBcgADCgFyAIcIAXcBAAblhajlk6EIAXkBAAhFdmVyeW9uZQgBewEADOWFqOOCv+ODvOODswgBfQEACUFsbCB0dXJucwcBfwEAFWphdmF4L3N3aW5nL0pDb21ib0JveAoBfgADCgF+AYIMAYMBhAEAB2FkZEl0ZW0BABUoTGphdmEvbGFuZy9PYmplY3Q7KVYKAXIAbgcBhwEAF2phdmF4L3N3aW5nL0pFZGl0b3JQYW5lCAGJAQAJdGV4dC9odG1sCgGGAYsMAAUBjAEAJyhMamF2YS9sYW5nL1N0cmluZztMamF2YS9sYW5nL1N0cmluZzspVgoBhgGODAGPAKkBAAtzZXRFZGl0YWJsZRIAAgGRDAGSAZMBAANydW4BAF0oTGphdmF4L3N3aW5nL0pDb21ib0JveDtMamF2YXgvc3dpbmcvSkNvbWJvQm94O0xqYXZheC9zd2luZy9KRWRpdG9yUGFuZTspTGphdmEvbGFuZy9SdW5uYWJsZTsSAAMBlQwASQGWAQA1KExqYXZhL2xhbmcvUnVubmFibGU7KUxqYXZhL2F3dC9ldmVudC9BY3Rpb25MaXN0ZW5lcjsKAX4ATBIABAGVCAGaAQAP5pyA5paw44Gr44GZ44KLCAGcAQAHUmVmcmVzaBIABQGeDABJAZ8BADYoTGphdmF4L3N3aW5nL0pEaWFsb2c7KUxqYXZhL2F3dC9ldmVudC9BY3Rpb25MaXN0ZW5lcjsHAaEBABJqYXZheC9zd2luZy9KUGFuZWwHAaMBABNqYXZhL2F3dC9GbG93TGF5b3V0CgGiAaUMAAUBpgEABChJKVYKAaABqAwABQGpAQAbKExqYXZhL2F3dC9MYXlvdXRNYW5hZ2VyOylWBwGrAQASamF2YXgvc3dpbmcvSkxhYmVsCAGtAQAM44Gg44KM44Gu77yaCAGvAQAEV2hvOgoBqgA+CgGgAFUKAXIA3ggBtAEADOOCv+ODvOODs++8mggBtgEABVR1cm46CgFlAbgMAbkBugEADmdldENvbnRlbnRQYW5lAQAWKClMamF2YS9hd3QvQ29udGFpbmVyOwcBvAEAFWphdmEvYXd0L0JvcmRlckxheW91dAgBvgEABU5vcnRoCgHAAcEHAcIMAFcBwwEAEmphdmEvYXd0L0NvbnRhaW5lcgEAKShMamF2YS9hd3QvQ29tcG9uZW50O0xqYXZhL2xhbmcvT2JqZWN0OylWBwHFAQAXamF2YXgvc3dpbmcvSlNjcm9sbFBhbmUKAcQBxwwABQHIAQAXKExqYXZhL2F3dC9Db21wb25lbnQ7KVYIAcoBAAZDZW50ZXIHAcwBABJqYXZhL2F3dC9EaW1lbnNpb24KAcsBzgwABQHPAQAFKElJKVYKAWUB0QwB0gHTAQAHc2V0U2l6ZQEAFyhMamF2YS9hd3QvRGltZW5zaW9uOylWCgFlAdUMAdYByAEAFXNldExvY2F0aW9uUmVsYXRpdmVUbwsB2AHZBwHaDAGSAAYBABJqYXZhL2xhbmcvUnVubmFibGUKAWUB3AwB3QCpAQAKc2V0VmlzaWJsZQgB3wEAASYIAeEBAAUmYW1wOwoAFgHjDAD/AeQBAEQoTGphdmEvbGFuZy9DaGFyU2VxdWVuY2U7TGphdmEvbGFuZy9DaGFyU2VxdWVuY2U7KUxqYXZhL2xhbmcvU3RyaW5nOwgB5gEAATwIAegBAAQmbHQ7CAHqAQABPggB7AEABCZndDsJABAB7gwB7wHwAQAEUk9PVAEAEkxqYXZhL3V0aWwvTG9jYWxlOwgB8gEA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bmUgb2YgdGhlbSBmYWxsaW5nIGJlbG93IDUlIGJ5IGx1Y2sgYWxvbmUgaXMgY29tbW9uLggDbAEAEjwvcD48L2JvZHk+PC9odG1sPgoDbgNvBwNwDANxA3IBABBqYXZhL2xhbmcvU3lzdGVtAQAJYXJyYXljb3B5AQAqKExqYXZhL2xhbmcvT2JqZWN0O0lMamF2YS9sYW5nL09iamVjdDtJSSlWBkBTC4afdhcKBsBVoFcrFDZWBkA4A5vxO0zGBr/ztTSNzcyMBj9TzXMZ7BLYBr7WoRgcDpiIBkAWAAAAAAAACgIPA4IMA4MCswEAA2xvZwY/8AAAAA0OxwZABA2TH/YnBgY9BoSbhqErmwoAOAOLDAOMArMBAAdsbkdhbW1hCgIPA44MA48CvQEAA21heAZ+N+Q8iAB1mwYBpW4fwvjzWQoBZQOVDAOWAAYBAAdkaXNwb3NlCgA4A5gMA5kABgEABHNob3cKAX4DmwwDnAFMAQAQZ2V0U2VsZWN0ZWRJbmRleAoBfgOeDAOfAHoBAA9nZXRTZWxlY3RlZEl0ZW0KADgDoQwDogA8AQAGcmVwb3J0CgGGA6QMA6UAPwEAB3NldFRleHQKAYYDpwwDqAGmAQAQc2V0Q2FyZXRQb3NpdGlvbgcDqgEAEWphdmEvdXRpbC9IYXNoU2V0CgOpAAMHA60BABVqYXZhL3V0aWwvV2Vha0hhc2hNYXAKA6wAAwoDsAOxBwOyDAOzA7QBABVqYXZhL3V0aWwvQ29sbGVjdGlvbnMBAA1uZXdTZXRGcm9tTWFwAQAgKExqYXZhL3V0aWwvTWFwOylMamF2YS91dGlsL1NldDsHA7YBABBqYXZhL3V0aWwvUmFuZG9tCgO1AAMJADgDuQwDugO7AQADSURSAQASTGphdmEvdXRpbC9SYW5kb207BwO9AQAhVkFTU0FML2J1aWxkL21vZHVsZS9HYW1lQ29tcG9uZW50BwO/AQAdVkFTU0FML2NvbW1hbmQvQ29tbWFuZEVuY29kZXIBAAZQUkVGSVgBAA1Db25zdGFudFZhbHVlAQAJU2lnbmF0dXJlAQA3TGphdmEvdXRpbC9MaXN0PEx3YXJnYW1lcmFpL2RpY2VzdGF0cy9EaWNlU3RhdHMkUm9sbDs+OwEAI0xqYXZhL3V0aWwvU2V0PExqYXZhL2xhbmcvU3RyaW5nOz47AQAjTGphdmEvdXRpbC9TZXQ8TGphdmEvbGFuZy9PYmplY3Q7PjsBAARDb2RlAQAPTGluZU51bWJlclRhYmxlAQANU3RhY2tNYXBUYWJsZQEAEWdldEF0dHJpYnV0ZU5hbWVzAQAVKClbTGphdmEvbGFuZy9TdHJpbmc7AQAMc2V0QXR0cmlidXRlAQAnKExqYXZhL2xhbmcvU3RyaW5nO0xqYXZhL2xhbmcvT2JqZWN0OylWAQAXZ2V0QXR0cmlidXRlVmFsdWVTdHJpbmcBAAVhZGRUbwEAGyhMVkFTU0FML2J1aWxkL0J1aWxkYWJsZTspVgcD0QEAIFtMamF2YS9hd3QvZXZlbnQvQWN0aW9uTGlzdGVuZXI7BwPTAQAdamF2YS9hd3QvZXZlbnQvQWN0aW9uTGlzdGVuZXIBAAJtZQEABXNldHVwAQARZ2V0UmVzdG9yZUNvbW1hbmQBABooKUxWQVNTQUwvY29tbWFuZC9Db21tYW5kOwEABmVuY29kZQEALChMVkFTU0FML2NvbW1hbmQvQ29tbWFuZDspTGphdmEvbGFuZy9TdHJpbmc7AQAGZGVjb2RlAQAsKExqYXZhL2xhbmcvU3RyaW5nOylMVkFTU0FML2NvbW1hbmQvQ29tbWFuZDsHA90BABNbTGphdmEvbGFuZy9TdHJpbmc7BwPfAQACW0QBAA9sYW1iZGEkcmVwb3J0JDIBACQoTGphdmEvbGFuZy9TdHJpbmc7KUxqYXZhL3V0aWwvTGlzdDsBAA9sYW1iZGEkcmVwb3J0JDEBAA9sYW1iZGEkcmVwb3J0JDABACUoTGphdmEvbGFuZy9JbnRlZ2VyOylMamF2YS91dGlsL0xpc3Q7AQANbGFtYmRhJHNob3ckMwEANChMamF2YXgvc3dpbmcvSkRpYWxvZztMamF2YS9hd3QvZXZlbnQvQWN0aW9uRXZlbnQ7KVYBAA1sYW1iZGEkc2hvdyQyAQAzKExqYXZhL2xhbmcvUnVubmFibGU7TGphdmEvYXd0L2V2ZW50L0FjdGlvbkV2ZW50OylWAQANbGFtYmRhJHNob3ckMQEADWxhbWJkYSRzaG93JDABAEooTGphdmF4L3N3aW5nL0pDb21ib0JveDtMamF2YXgvc3dpbmcvSkNvbWJvQm94O0xqYXZheC9zd2luZy9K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"}).map(([k, v]) => [k, Uint8Array.from(atob(v), (c) => c.charCodeAt(0))]));
+"use strict";
 const qs = new URLSearchParams(location.search).get("lang");
-const LANG = qs === "ja" || qs === "en" ? qs : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const L = qs === "ja" || qs === "en" ? qs : (navigator.language || "").toLowerCase().startsWith("ja") ? "ja" : "en";
+const J = L === "ja";
 const T = {
   ja: {
-    home: "Operations HQ へ", title: "VASSAL ダイス集計パッチ",
-    lead: "対戦中に振ったダイスを全部数えて、出目の割合・本来の確率・偏りの判定を一覧にするボタン「🎲 ダイス集計」を、VASSAL のツールバーに足します。「ダイスの目が偏っている」と感じた時に、本当に偏っているのかを数字で確かめられます。VASSAL のモジュール（.vmod）を選ぶと、パッチ済みのコピーをダウンロードできます。",
-    drop: "モジュール（.vmod）をここに落とすか、押して選んでください", dropNote: "モジュールはこのブラウザの中だけで書き換えます。どこにも送りません。",
-    working: "パッチを当てています…", done: (name) => `できました。「${name}」をダウンロードしてください。`,
-    dl: (name) => `${name} をダウンロード`, suffix: "_ダイス集計",
-    err: { notZip: "VASSALのモジュール（.vmod）ではありません。", badZip: "モジュールのファイルが壊れているか、読めない形式です。", zip64: "モジュールが大きすぎて（4GB以上）書き換えられません。",
-      invalidBuildFile: "モジュールの設定ファイル（buildFile）が見つからないか、読めません。", noStandardMap: "", noChatter: "",
-      alreadyPatched: "このモジュールには、もうこのパッチが当たっています。", classConflict: "このモジュールには、同じ名前の別のファイルが入っていて、当てられません。", other: "当てられませんでした：" },
-    howH: "使い方", how1: "上の枠に、モジュール（.vmod）を落とします。",
-    how2: "「…_ダイス集計.vmod」をダウンロードします。元のモジュールはそのまま残ります。",
-    how3: "VASSAL で開いて遊ぶと、ダイスボタンで振った目が全部記録されます。ツールバーの「🎲 ダイス集計」を押すと一覧が出ます。全員まとめて／プレイヤー（サイド）ごと、全ターン／ターンごとに切りかえられます。出目ごとの回数・割合・本来の確率、偏りの判定（カイ二乗検定）、同じ目が続く偏り、一番長い連続、次に出た目の表、2個以上振った時の合計の目、ターンごとの表が出ます。",
-    noteH: "気をつけること", note1: "数えるのは、モジュールのダイスボタン（特殊ダイスを含む）で振った目です。駒のメニューの中で振るダイスなど、ダイスボタン以外の目は数えません。",
-    note2: "記録はセーブとログ（.vlog）に入るので、保存したゲームを開き直しても、相手から届いたログを再生しても続きから数えます。相手の振った目を数えるには、相手もこのパッチを当てたモジュールを使ってください。ターンごとの分け方は、モジュールにターンカウンターがある時だけ出ます。",
-    note3: "ほかのパッチと一緒に使えます。できたモジュールを、もう一方のページにもう一度落としてください。",
+    home: "Operations HQ へ", title: "VASSAL ダイス集計",
+    lead: "VASSAL のログファイル（.vlog）を読みこんで、対戦中に振られたダイスを全部数え、本当に偏っているのかを確かめます。パッチもインストールもいりません。相手が何も入れていなくても、ログがあれば数えられます。",
+    drop: "ログファイル（.vlog）をここに落とすか、押して選んでください（何本でも一度に）", dropNote: "ファイルはこのブラウザの中だけで読みます。どこにも送りません。",
+    noteH: "気をつけること",
+    note1: "ダイスの行は、ダイスボタンが出す決まった形（「** 2d6 = 3,4 *** <名前>」や「Roll 1D20 - Result = 17」など）で見分けます。作者が形を大きく変えたモジュールでは、拾えないことがあります。",
+    note2: "結果に合計しか出さないボタンは、1個ずつの目がわからないので、合計の集計だけになります。何面のダイスかは、ボタンの名前（2d6 など）か、出た目の一番大きい数から決めます。",
+    note3: "セーブファイル（.vsav）には、ダイスを振った記録が残りません。ログファイル（.vlog）を使ってください。メール対戦では、両方のプレイヤーのログをまとめて落とすと、全体を数えられます。名前の入っていないダイスの行は、ファイルの名前で分けます。",
+    note4: "ターンは、ターンカウンターが進んだ時の決まった行（「Turn Updated from … to …」）で区切ります。ちがう形のモジュールでは、上の「ターンの区切り」に、その行に必ず入る文字を書いてください。",
   },
   en: {
-    home: "Back to Operations HQ", title: "VASSAL Dice Stats Patch",
-    lead: "Adds a \"🎲 Dice Stats\" button to VASSAL's toolbar. It counts every die rolled in the game and lists the share of each face, the expected odds and a check for bias, so when someone says \"the dice are rigged\" you can see in numbers whether they really are. Choose a VASSAL module (.vmod) and download a patched copy.",
-    drop: "Drop a module (.vmod) here, or click to choose one", dropNote: "The module is changed inside this browser. Nothing is uploaded.",
-    working: "Patching…", done: (name) => `Done. Download "${name}".`,
-    dl: (name) => `Download ${name}`, suffix: "_dicestats",
-    err: { notZip: "This is not a VASSAL module (.vmod).", badZip: "The module file is damaged or in a format that cannot be read.", zip64: "The module is too large (4 GB or more) to change.",
-      invalidBuildFile: "The module's build file is missing or cannot be read.", noStandardMap: "", noChatter: "",
-      alreadyPatched: "This module is already patched.", classConflict: "This module already contains a different file with the same name, so it cannot be patched.", other: "Could not patch it: " },
-    howH: "How to use", how1: "Drop the module (.vmod) into the box above.",
-    how2: "Download \"…_dicestats.vmod\". The original module is left unchanged.",
-    how3: "Open it in VASSAL and play: every die rolled with the dice buttons is recorded. Press \"🎲 Dice Stats\" on the toolbar to see the list, for everyone or for each player (side), for all turns or a single turn. It shows the count, share and expected odds of each face, a bias check (chi-square test), same-face-in-a-row bias, the longest run, a table of what came next, the totals when two or more dice are rolled together, and a table by turn.",
-    noteH: "Notes", note1: "Only dice rolled with the module's dice buttons (including special dice) are counted. Dice rolled in other ways, such as from a piece's menu, are not.",
-    note2: "The record is kept in saves and logs (.vlog), so it carries on when you reload a save or replay your opponent's log. To count your opponent's rolls, your opponent must use a module with this patch too. The by-turn view appears only when the module has a turn counter.",
-    note3: "It combines with the other patches: drop the patched module onto the other page as well.",
+    home: "Back to Operations HQ", title: "VASSAL Dice Stats",
+    lead: "Load VASSAL log files (.vlog) to count every die rolled in a game and check whether the dice were really biased. No patch, nothing to install. Your opponent does not need anything either: if you have the logs, you can count.",
+    drop: "Drop log files (.vlog) here, or click to choose them (as many as you like)", dropNote: "Files are read inside this browser. Nothing is uploaded.",
+    noteH: "Notes",
+    note1: "Dice lines are recognised by the standard dice-button report formats (such as \"** 2d6 = 3,4 *** <name>\" or \"Roll 1D20 - Result = 17\"). Modules whose author heavily changed the format may not be read.",
+    note2: "Buttons that report only the total give no individual dice, so only totals are counted for them. The number of faces comes from the button name (such as 2d6) or from the highest result seen.",
+    note3: "Save files (.vsav) do not keep a record of dice rolls; use log files (.vlog). For PBEM games, drop both players' logs together to count the whole game. Dice lines without a player name are grouped by file name.",
+    note4: "Turns are split by the turn counter's standard line (\"Turn Updated from … to …\"). For modules with a different line, type text that always appears in that line in \"Turn marker\" above.",
   },
-}[LANG];
-document.documentElement.lang = LANG;
+}[L];
+const t = (ja, en) => (J ? ja : en);
+document.documentElement.lang = L;
 document.title = T.title + " | Operations HQ";
 document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
-document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === LANG)));
-const guide = document.getElementById("guide"); guide.textContent = LANG === "ja" ? "くわしい説明（VASSAL の道具の説明）" : "Full guide (VASSAL tools guide)"; guide.remove();
-const home = document.getElementById("home"); home.textContent = T.home; home.href = "../en/home-6f3c9a82.html";
+document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === L)));
+document.getElementById("home").textContent = T.home;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const status = document.getElementById("status"), dl = document.getElementById("dl");
-let lastUrl = null;
-async function run(file) {
-  status.className = ""; status.textContent = T.working; dl.hidden = true;
-  if (lastUrl) URL.revokeObjectURL(lastUrl);
-  try {
-    const { blob } = await patchVmod(file, { dstats: DSTATS });
-    const name = file.name.replace(/\.vmod$/i, "") + T.suffix + ".vmod";
-    lastUrl = URL.createObjectURL(blob);
-    dl.href = lastUrl; dl.download = name; dl.textContent = T.dl(name); dl.hidden = false;
-    status.textContent = T.done(name);
-    dl.click();
-    try { window.umami?.track("dicestats-patched"); } catch (e) {}
-  } catch (e) {
-    status.className = "bad";
-    status.textContent = e instanceof PatchError ? T.err[e.code] || T.err.other + e.code : T.err.other + (e.message || e);
+// ===== zip（.vlog）を読む =====
+async function unzipEntry(buf, want) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65600); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("zip");
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  for (let k = 0; k < n; k++) {
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    if (name === want) {
+      const ln = dv.getUint16(off + 26, true), lx = dv.getUint16(off + 28, true);
+      const data = u8.subarray(off + 30 + ln + lx, off + 30 + ln + lx + csize);
+      if (method === 0) return data;
+      const ds = new DecompressionStream("deflate-raw");
+      return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer());
+    }
+    p += 46 + nl + xl + cl;
   }
+  throw new Error("nosave");
 }
-document.getElementById("file").addEventListener("change", (e) => e.target.files[0] && run(e.target.files[0]));
-const drop = document.getElementById("drop");
-drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
-drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) run(f); });
+function deobf(b) {
+  const head = new TextDecoder().decode(b.subarray(0, 5));
+  if (head !== "!VCSK") return new TextDecoder().decode(b);
+  const hx = (i) => parseInt(String.fromCharCode(b[i], b[i + 1]), 16);
+  const key = hx(5), out = new Uint8Array((b.length - 7) >> 1);
+  for (let i = 7, j = 0; i + 1 < b.length; i += 2, j++) out[j] = hx(i) ^ key;
+  return new TextDecoder().decode(out);
+}
+
+// ===== ログからダイスの行を拾う =====
+const TURN_RE = /(?:Turn Updated from|Tur opdateret fra|回合从)\s*(.+?)\s*(?:to|til|更新为)\s*(.+?)\s*$/;
+const ENT = (s) => s.replace(/<\/?(b|i|u|em|strong|font|span|br|p|div|html|body)\b[^>]*>/gi, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+function parseDice(line) {
+  let m = line.match(/\*\*\s*(.+?)\s*=\s*(-?\d[\d ,]*?)\s*\*\*\*\s*(?:<([^>]+)>)?/);
+  let name, res, player = null;
+  if (m) { name = m[1]; res = m[2]; player = m[3] || null; }
+  else {
+    m = line.match(/(\d*)[dD](\d+)\b[^=\n]*?(?:=|[Rr]esult\s*[:=]?)\s*(\d[\d ,]*)/);
+    if (!m) return null;
+    name = line.slice(0, m.index + m[0].length - m[3].length).replace(/^[\s*]+/, "").replace(/[\s=:-]+$/, "").replace(/[Rr]esult$/, "").trim() || (m[1] || "1") + "d" + m[2];
+    res = m[3];
+    const pm = line.match(/<([^>]+)>/); if (pm) player = pm[1];
+  }
+  const vals = res.split(/[ ,]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x));
+  if (!vals.length) return null;
+  const sm = name.match(/(\d*)[dD](\d+)/);
+  name = name.replace(/^[\s*]+/, "").replace(/\s*[-:]?\s*[Rr]esult\s*$/, "").replace(/[\s:-]+$/, "") || name;
+  return { name: name.replace(/\s+/g, " ").slice(0, 60), player, vals, n: sm ? +(sm[1] || 1) : null, sides: sm ? +sm[2] : null };
+}
+function extract(text, fileLabel, turnMark) {
+  const rolls = [], turns = [];
+  let turn = "", prevHadDice = null, undone = 0;
+  const top = text.split("\x1b");
+  for (const item of top) {
+    const isUndo = item.startsWith("UNDO\t");
+    if (isUndo && prevHadDice) { for (const r of prevHadDice) r.undone = true; undone++; }
+    const got = [];
+    const re = /CHAT([^\\\x1b]*)/g;
+    let m;
+    while ((m = re.exec(item))) {
+      const line = ENT(m[1]).trim();
+      if (!line) continue;
+      const tm = turnMark ? (line.includes(turnMark) ? [null, null, line.replace(/^[\s*]+/, "").slice(0, 40)] : null) : line.match(TURN_RE);
+      if (tm) { turn = tm[2]; if (!turns.includes(turn)) turns.push(turn); continue; }
+      if (isUndo) continue;
+      const d = parseDice(line);
+      if (d) { d.player = d.player || fileLabel; d.turn = turn; d.file = fileLabel; d.line = line; d.undone = false; rolls.push(d); got.push(d); }
+    }
+    if (!isUndo) prevHadDice = got.length ? got : (item.startsWith("LOG\t") ? null : prevHadDice);
+  }
+  return { rolls, turns, undone };
+}
+
+// ===== 確率の計算 =====
+function lnGamma(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+  let ser = 1.000000000190015; for (const cj of c) ser += cj / ++y;
+  return -tmp + Math.log(2.5066282746310005 * ser / x);
+}
+function gammaQ(a, x) {
+  if (x <= 0) return 1;
+  if (x < a + 1) {
+    let ap = a, sum = 1 / a, del = sum;
+    for (let n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-14) break; }
+    return Math.max(0, 1 - sum * Math.exp(-x + a * Math.log(x) - lnGamma(a)));
+  }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 1000; i++) {
+    const an = -i * (i - a); b += 2;
+    d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300;
+    d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return Math.min(1, Math.exp(-x + a * Math.log(x) - lnGamma(a)) * h);
+}
+const pChi = (chi, df) => gammaQ(df / 2, chi / 2);
+const pZ = (z) => gammaQ(0.5, z * z / 2);   // 両側
+const f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2);
+const pct = (p) => { const x = p * 100; return x < 0.1 ? t("0.1%未満", "under 0.1%") : (x < 10 ? x.toFixed(1) : Math.round(x)) + "%"; };
+function verdict(p) {
+  if (p == null) return `<span class="v">${t("数が少なくて、まだ判定できません", "Too few to judge yet")}</span>`;
+  if (p < 0.01) return `<span class="v bad">${t("偏りが大きすぎます（偶然では " + pct(p) + " しか起きない）", "Too biased (by chance only " + pct(p) + ")")}</span>`;
+  if (p < 0.05) return `<span class="v warn">${t("やや偏っています（偶然では " + pct(p) + " くらい）", "Somewhat biased (by chance about " + pct(p) + ")")}</span>`;
+  return `<span class="v ok">${t("偶然の範囲です（偶然で " + pct(p) + " くらい起きる差）", "Within chance (a difference like this happens " + pct(p) + " of the time)")}</span>`;
+}
+function conv(nd, k) {
+  let p = [1];
+  for (let i = 0; i < nd; i++) { const q = new Array(p.length + k).fill(0); p.forEach((v, a) => { for (let f = 1; f <= k; f++) q[a + f] += v / k; }); p = q; }
+  return p;
+}
+const STD = [2, 3, 4, 6, 8, 10, 12, 20, 30, 100];
+
+// ===== 画面 =====
+let ALL = [], TURNS = [], UNDONE = 0, FILES = [], turnMark = "";
+$("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); load([...e.dataTransfer.files]); });
+$("file").addEventListener("change", (e) => load([...e.target.files]));
+async function load(files) {
+  files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  FILES = [];
+  for (const f of files) {
+    try { FILES.push({ name: f.name.replace(/\.(vlog|vsav)$/i, ""), text: deobf(await unzipEntry(await f.arrayBuffer(), "savedGame")) }); }
+    catch (e) { FILES.push({ name: f.name, err: true }); }
+  }
+  try { window.umami?.track("dicestats-load"); } catch (e) {}
+  rebuild();
+}
+function rebuild() {
+  ALL = []; TURNS = []; UNDONE = 0;
+  for (const f of FILES) {
+    if (f.err) continue;
+    const r = extract(f.text, f.name, turnMark);
+    ALL.push(...r.rolls); UNDONE += r.undone;
+    for (const x of r.turns) if (!TURNS.includes(x)) TURNS.push(x);
+  }
+  // 面の数がわからないボタンは、出た目の一番大きい数から決める
+  const maxBy = {};
+  for (const r of ALL) if (!r.sides) maxBy[r.name] = Math.max(maxBy[r.name] || 0, ...r.vals);
+  for (const r of ALL) {
+    if (!r.sides) { const m = maxBy[r.name]; r.sides = STD.find((s) => s >= m) || m; r.guess = true; }
+    if (!r.n) r.n = r.vals.length;
+    r.indiv = r.vals.length === r.n && r.vals.every((v) => v >= 1 && v <= r.sides) ? r.vals : null;
+    r.total = r.vals.length === 1 && r.n > 1 ? r.vals[0] : r.vals.reduce((a, b) => a + b, 0);
+  }
+  $("files").innerHTML = FILES.map((f) => esc(f.name) + (f.err ? t("（読めませんでした）", " (could not be read)") : "")).join(" · ");
+  drawCtl();
+}
+function drawCtl() {
+  const players = [...new Set(ALL.map((r) => r.player))], buttons = [...new Set(ALL.map((r) => r.name))];
+  const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+  $("out").innerHTML = `<div class="ctl">
+    <label>${t("だれ", "Who")} <select id="sP">${opt("", t("全員", "Everyone"))}${players.map((p) => opt(p, p)).join("")}</select></label>
+    <label>${t("ボタン", "Button")} <select id="sB">${opt("", t("全部", "All"))}${buttons.map((p) => opt(p, p)).join("")}</select></label>
+    <label>${t("ターン", "Turn")} <select id="sT">${opt("", t("全部", "All"))}${TURNS.map((p) => opt(p, p)).join("")}</select></label>
+    <label><input type="checkbox" id="sU"> ${t("元に戻したダイスも数える", "Include undone rolls")}</label>
+    <label>${t("ターンの区切り", "Turn marker")} <input type="text" id="sM" size="12" value="${esc(turnMark)}" placeholder="${t("自動", "auto")}"></label>
+  </div><div id="rep"></div>`;
+  for (const id of ["sP", "sB", "sT", "sU"]) $(id).addEventListener("change", report);
+  $("sM").addEventListener("change", (e) => { turnMark = e.target.value.trim(); rebuild(); });
+  report();
+}
+
+function table(head, rows, hl) {
+  return `<div class="wrap"><table><tr>${head.map((h, i) => `<th${i ? "" : ' class="l"'}>${h}</th>`).join("")}</tr>${rows.map((r, ri) => `<tr>${r.map((c, i) => `<td${i ? (hl && hl(ri, i) ? ' class="d"' : "") : ' class="l"'}>${c}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+
+function report() {
+  const P = $("sP").value, B = $("sB").value, TU = $("sT").value, U = $("sU").checked;
+  const rs = ALL.filter((r) => (!P || r.player === P) && (!B || r.name === B) && (!TU || r.turn === TU) && (U || !r.undone));
+  let h = "";
+  const nd = rs.reduce((a, r) => a + (r.indiv ? r.indiv.length : 0), 0);
+  h += `<div class="card"><h3>${t("あらまし", "Summary")}</h3><p>${t("振った回数", "Rolls")}: <b>${rs.length}</b> · ${t("1個ずつわかるダイス", "Individual dice")}: <b>${nd}</b> · ${t("プレイヤー", "Players")}: ${[...new Set(rs.map((r) => r.player))].map(esc).join(", ") || "-"}</p>`;
+  if (!ALL.length && FILES.length) h += `<p>${t("ダイスの行が見つかりませんでした。セーブファイル（.vsav）ではなく、ログファイル（.vlog）を使ってください。", "No dice lines were found. Use log files (.vlog), not save files (.vsav).")}</p>`;
+  const ex = [...new Set(ALL.map((r) => r.line))].slice(0, 4);
+  if (ex.length) h += `<p class="note">${t("見つけたダイスの行の例：", "Examples of dice lines found:")}</p><ul class="ex">${ex.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
+  h += `</div>`;
+  if (!rs.length) { $("rep").innerHTML = h; return; }
+
+  // 面の数ごと
+  const ks = [...new Set(rs.filter((r) => r.indiv).map((r) => r.sides))].sort((a, b) => a - b);
+  for (const k of ks) h += sideReport(rs, k);
+  // 合計の目
+  const specs = [...new Set(rs.filter((r) => r.n >= 2 && r.sides <= 20 && r.n <= 10).map((r) => r.n + "d" + r.sides))];
+  for (const sp of specs) h += sumReport(rs.filter((r) => r.n + "d" + r.sides === sp), sp);
+  // プレイヤーどうし
+  if (!P) h += playerReport(rs);
+  // ターンごと
+  if (!TU && TURNS.length) h += turnReport(rs);
+  // 元に戻した
+  h += undoReport(U ? rs : ALL.filter((r) => (!P || r.player === P) && (!B || r.name === B) && (!TU || r.turn === TU)));
+  h += `<p class="note">${t("判定の読み方：「偶然で何%くらい起きるか」が小さいほど、偶然とは考えにくい偏りです。5%より小さいと「やや偏っている」、1%より小さいと「偏りが大きすぎる」としています。たくさんの表を見ると、どれかが偶然で5%を下回ることはよくあります。",
+    "How to read the checks: the smaller the chance, the less likely it is luck. Below 5% is \"somewhat biased\", below 1% \"too biased\". When you look at many tables, one of them falling below 5% by luck alone is common.")}</p>`;
+  $("rep").innerHTML = h;
+}
+
+function sideReport(rs, k) {
+  const seqR = rs.filter((r) => r.indiv && r.sides === k);
+  const seq = seqR.flatMap((r) => r.indiv), n = seq.length, mu = (k + 1) / 2, sd = Math.sqrt((k * k - 1) / 12);
+  let h = `<h2>${t(k + "面ダイス", "d" + k)} — ${t(n + " 個", n + " dice")}${seqR.some((r) => r.guess) ? `<span class="note"> ${t("（面の数は出た目から推定）", "(faces estimated from results)")}</span>` : ""}</h2>`;
+  // 出目
+  const c = new Array(k + 1).fill(0); for (const v of seq) c[v]++;
+  const e = n / k; let chi = 0; for (let f = 1; f <= k; f++) chi += (c[f] - e) ** 2 / e;
+  const mean = seq.reduce((a, b) => a + b, 0) / n;
+  if (k <= 20) h += `<h3>${t("出目", "Faces")}</h3>` + table([t("目", "Face"), t("回数", "Count"), t("割合", "Share"), t("本来", "Expected"), t("差", "Diff")],
+    Array.from({ length: k }, (_, i) => { const f = i + 1, sh = 100 * c[f] / n, ex = 100 / k; return [f, c[f], f1(sh) + "%", f1(ex) + "%", (sh >= ex ? "+" : "") + f1(sh - ex)]; }));
+  h += `<p>${t("出目の偏り（カイ二乗検定）", "Face bias (chi-square)")}: ${verdict(e >= 5 ? pChi(chi, k - 1) : null)}<br>`;
+  h += `${t("平均", "Average")} ${f2(mean)}（${t("本来", "expected")} ${f2(mu)}）: ${verdict(n >= 10 ? pZ((mean - mu) / (sd / Math.sqrt(n))) : null)}</p>`;
+  // 並び方
+  if (n >= 2) {
+    let same = 0, best = 1, bestF = seq[0], run = 1;
+    for (let i = 1; i < n; i++) { if (seq[i] === seq[i - 1]) { same++; run++; } else run = 1; if (run > best) { best = run; bestF = seq[i]; } }
+    const m = n - 1, p = 1 / k, es = m * p;
+    const lam = Math.pow(p, best - 1) * (1 + (n - best) * (1 - p)), pr = best <= 1 ? 1 : Math.min(1, 1 - Math.exp(-lam));
+    h += `<h3>${t("並び方", "Order")}</h3><p>${t("同じ目が続いた", "Same face as the die before")}: ${same} / ${m}（${f1(100 * same / m)}%、${t("本来", "expected")} ${f1(100 * p)}%）: ${verdict(es >= 5 ? pZ((same - es) / Math.sqrt(m * p * (1 - p))) : null)}<br>`;
+    h += t(`一番長い連続：「${bestF}」が ${best} 回。${n} 個でこれだけ以上続くことは、偶然でも ${pct(pr)} くらい起きます。`, `Longest run: ${bestF} came up ${best} times in a row. In ${n} dice, a run this long happens by chance about ${pct(pr)} of the time.`) + "<br>";
+    // 高い目・低い目の固まり（連の検定）
+    const hl = seq.filter((v) => v !== mu).map((v) => v > mu);
+    const n1 = hl.filter(Boolean).length, n2 = hl.length - n1;
+    if (n1 >= 5 && n2 >= 5) {
+      let R = 1; for (let i = 1; i < hl.length; i++) if (hl[i] !== hl[i - 1]) R++;
+      const N = n1 + n2, ER = 2 * n1 * n2 / N + 1, VR = 2 * n1 * n2 * (2 * n1 * n2 - N) / (N * N * (N - 1));
+      h += `${t("高い目・低い目が固まって出ていないか（連の検定）", "High and low results bunching together (runs test)")}: ${verdict(pZ((R - ER) / Math.sqrt(VR)))}<br>`;
+    }
+    // 前の目と次の目の関係
+    if (n >= 20) {
+      let num = 0, den = 0; for (let i = 0; i < n; i++) { den += (seq[i] - mean) ** 2; if (i) num += (seq[i] - mean) * (seq[i - 1] - mean); }
+      const r = den ? num / den : 0;
+      h += `${t("前の目と次の目の関係（高い目のあとに高い目が出やすい、など）", "Link between one result and the next (e.g. high after high)")}: r = ${f2(r)} ${verdict(pZ(r * Math.sqrt(n)))}<br>`;
+    }
+    h += `</p>`;
+    if (k <= 12) {
+      const tr = Array.from({ length: k + 1 }, () => new Array(k + 1).fill(0));
+      for (let i = 1; i < n; i++) tr[seq[i - 1]][seq[i]]++;
+      h += `<h3>${t("次に出た目（縦：前の目、横：次の目）", "What came next (rows: previous, columns: next)")}</h3>` + table(["", ...Array.from({ length: k }, (_, i) => i + 1), t("同じ目が続いた割合", "Same next")],
+        Array.from({ length: k }, (_, i) => { const a = i + 1, row = tr[a].reduce((x, y) => x + y, 0); return [a, ...tr[a].slice(1), row ? f1(100 * tr[a][a] / row) + "%" : "-"]; }), (ri, ci) => ci === ri + 1);
+    }
+    // 序盤・中盤・終盤
+    if (n >= 30) {
+      const parts = [0, 1, 2].map((i) => seq.slice(Math.floor(i * n / 3), Math.floor((i + 1) * n / 3)));
+      h += `<h3>${t("序盤・中盤・終盤", "Early, middle and late")}</h3>` + table([t("区切り", "Part"), t("個数", "Dice"), t("平均", "Average"), t("判定", "Check")],
+        parts.map((q, i) => { const mm = q.reduce((a, b) => a + b, 0) / q.length; return [[t("序盤", "Early"), t("中盤", "Middle"), t("終盤", "Late")][i], q.length, f2(mm), verdict(q.length >= 10 ? pZ((mm - mu) / (sd / Math.sqrt(q.length))) : null)]; }));
+    }
+    h += luckGraph(seqR, k, mu, sd);
+  }
+  // ボタンの何個目か
+  const multi = seqR.filter((r) => r.indiv.length >= 2);
+  if (multi.length >= 10) {
+    const maxN = Math.min(4, Math.max(...multi.map((r) => r.indiv.length)));
+    const rows = []; let dbl = 0, dblE = 0;
+    for (let pos = 0; pos < maxN; pos++) { const v = multi.filter((r) => r.indiv.length > pos).map((r) => r.indiv[pos]); const mm = v.reduce((a, b) => a + b, 0) / v.length; rows.push([t(pos + 1 + "個目", "Die " + (pos + 1)), v.length, f2(mm), verdict(v.length >= 10 ? pZ((mm - mu) / (sd / Math.sqrt(v.length))) : null)]); }
+    for (const r of multi) { if (r.indiv.every((v) => v === r.indiv[0])) dbl++; dblE += Math.pow(1 / k, r.indiv.length - 1); }
+    h += `<h3>${t("一度に何個も振った時", "Several dice rolled together")}</h3>` + table([t("何個目", "Position"), t("個数", "Dice"), t("平均", "Average"), t("判定", "Check")], rows);
+    h += `<p>${t("ゾロ目（全部同じ目）", "All the same (doubles)")}: ${dbl} / ${multi.length}（${t("本来", "expected")} ${f1(dblE)}）: ${verdict(dblE >= 5 ? pZ((dbl - dblE) / Math.sqrt(dblE * (1 - dblE / multi.length))) : null)}</p>`;
+  }
+  return h;
+}
+
+function luckGraph(seqR, k, mu, sd) {
+  const players = [...new Set(seqR.map((r) => r.player))];
+  const series = players.map((p) => { let s = 0; const pts = [0]; for (const r of seqR.filter((x) => x.player === p)) for (const v of r.indiv) { s += (v - mu) / sd; pts.push(s); } return { p, pts }; });
+  const len = Math.max(...series.map((s) => s.pts.length)); if (len < 10) return "";
+  const lim = Math.max(3, ...series.flatMap((s) => s.pts.map(Math.abs)), 2 * Math.sqrt(len));
+  const W = 760, H = 220, x = (i) => 40 + i * (W - 50) / (len - 1), y = (v) => H / 2 - v * (H / 2 - 12) / lim;
+  const col = ["#b3261e", "#2f5d8a", "#1f6f3d", "#a15c00", "#6b3fa0", "#555"];
+  let band = ""; for (let i = 1; i < len; i += Math.max(1, Math.floor(len / 100))) band += `${x(i)},${y(2 * Math.sqrt(i))} `;
+  let band2 = ""; for (let i = 1; i < len; i += Math.max(1, Math.floor(len / 100))) band2 += `${x(i)},${y(-2 * Math.sqrt(i))} `;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}"><line x1="40" x2="${W - 10}" y1="${y(0)}" y2="${y(0)}" stroke="#999"/><polyline points="${band}" fill="none" stroke="#bbb" stroke-dasharray="4 4"/><polyline points="${band2}" fill="none" stroke="#bbb" stroke-dasharray="4 4"/>`;
+  series.forEach((s, i) => { svg += `<polyline fill="none" stroke-width="2" stroke="${col[i % col.length]}" points="${s.pts.map((v, j) => x(j) + "," + y(v)).join(" ")}"/>`; });
+  svg += `<text x="4" y="14" font-size="11" fill="currentColor">${t("運が良い", "lucky")}</text><text x="4" y="${H - 4}" font-size="11" fill="currentColor">${t("運が悪い", "unlucky")}</text></svg>`;
+  return `<h3>${t("運のグラフ", "Luck graph")}</h3>${svg}<p class="note">${series.map((s, i) => `<b style="color:${col[i % col.length]}">— ${esc(s.p)}</b>`).join(" ")}<br>${t("振った順に、本来の平均からのずれを積み上げた線です。上に行くほど運が良く、下に行くほど運が悪い。点線の内側なら、たいてい偶然の範囲です。", "Running total of how far each result was from the average, in the order rolled. Up is lucky, down is unlucky. Inside the dotted lines is usually within chance.")}</p>`;
+}
+
+function sumReport(rs, sp) {
+  const [nd, k] = sp.split("d").map(Number), pr = conv(nd, k), n = rs.length;
+  const c = {}; for (const r of rs) c[r.total] = (c[r.total] || 0) + 1;
+  let chi = 0, minE = Infinity, s = 0; const rows = [];
+  for (let v = nd; v <= nd * k; v++) { const ex = n * pr[v], cv = c[v] || 0; minE = Math.min(minE, ex); chi += (cv - ex) ** 2 / ex; s += v * cv; rows.push([v, cv, f1(100 * cv / n) + "%", f1(100 * pr[v]) + "%"]); }
+  const mu = nd * (k + 1) / 2, sd = Math.sqrt(nd * (k * k - 1) / 12), mean = s / n;
+  return `<h2>${t("合計の目", "Totals")} ${sp} — ${t(n + " 回", n + " rolls")}</h2>` + table([t("合計", "Total"), t("回数", "Count"), t("割合", "Share"), t("本来", "Expected")], rows)
+    + `<p>${t("合計の偏り（カイ二乗検定）", "Total bias (chi-square)")}: ${verdict(minE >= 5 ? pChi(chi, nd * k - nd) : null)}<br>${t("平均", "Average")} ${f2(mean)}（${t("本来", "expected")} ${f2(mu)}）: ${verdict(n >= 10 ? pZ((mean - mu) / (sd / Math.sqrt(n))) : null)}</p>`;
+}
+
+function zs(rs) { const z = []; for (const r of rs) if (r.indiv) for (const v of r.indiv) { const mu = (r.sides + 1) / 2, sd = Math.sqrt((r.sides ** 2 - 1) / 12); z.push((v - mu) / sd); } return z; }
+function playerReport(rs) {
+  const players = [...new Set(rs.map((r) => r.player))]; if (players.length < 2) return "";
+  const st = players.map((p) => { const z = zs(rs.filter((r) => r.player === p)); const m = z.length ? z.reduce((a, b) => a + b, 0) / z.length : 0; return { p, n: z.length, m }; });
+  let h = `<h2>${t("プレイヤーどうしの運", "Luck by player")}</h2>` + table([t("プレイヤー", "Player"), t("個数", "Dice"), t("運（本来の平均を0とした高さ）", "Luck (0 = average)"), t("判定", "Check")],
+    st.map((s) => [esc(s.p), s.n, (s.m >= 0 ? "+" : "") + f2(s.m), verdict(s.n >= 10 ? pZ(s.m * Math.sqrt(s.n)) : null)]));
+  if (st.length === 2 && st[0].n >= 10 && st[1].n >= 10) {
+    const d = st[0].m - st[1].m, z = d / Math.sqrt(1 / st[0].n + 1 / st[1].n);
+    h += `<p>${esc(st[0].p)} − ${esc(st[1].p)}: ${(d >= 0 ? "+" : "") + f2(d)} ${verdict(pZ(z))}</p>`;
+  }
+  return h + `<p class="note">${t("面の数のちがうダイスも比べられるように、目を「本来の平均からどれだけ高いか」に直して平均しています。+0.2 なら、平均より少し高い目が出ていたということです。", "To compare dice with different numbers of faces, each result is turned into how far above the average it was. +0.2 means slightly better than average results.")}</p>`;
+}
+
+function turnReport(rs) {
+  const rows = [];
+  for (const tu of TURNS) { const q = rs.filter((r) => r.turn === tu); if (!q.length) continue; const z = zs(q); const m = z.length ? z.reduce((a, b) => a + b, 0) / z.length : 0; rows.push([esc(tu), q.length, z.length, z.length ? (m >= 0 ? "+" : "") + f2(m) : "-", verdict(z.length >= 10 ? pZ(m * Math.sqrt(z.length)) : null)]); }
+  if (!rows.length) return "";
+  return `<h2>${t("ターンごと", "By turn")}</h2>` + table([t("ターン", "Turn"), t("回数", "Rolls"), t("個数", "Dice"), t("運", "Luck"), t("判定", "Check")], rows);
+}
+
+function undoReport(rs) {
+  const u = rs.filter((r) => r.undone);
+  let h = `<h2>${t("ダイスを振ったあとの「元に戻す」", "Undo right after a roll")}</h2>`;
+  if (!u.length) return h + `<p>${t("見つかりませんでした。", "None found.")}</p>`;
+  return h + `<p>${t(u.length + " 回、ダイスを振った直後に「元に戻す」がありました。振り直しかもしれません（単なる操作のやり直しのこともあります）。", u.length + " rolls were followed straight away by an Undo. These may be rerolls (or simply corrected mistakes).")}</p>`
+    + table([t("ファイル", "File"), t("ターン", "Turn"), t("だれ", "Who"), t("ダイスの行", "Dice line")], u.slice(0, 50).map((r) => [esc(r.file), esc(r.turn || "-"), esc(r.player), esc(r.line)]));
+}
 </script>
 </body>
 </html>
