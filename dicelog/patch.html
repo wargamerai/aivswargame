@@ -36,6 +36,7 @@ small{color:var(--sub)}
 <a id="dl" hidden></a>
 <h2 data-t="howH"></h2>
 <ol><li data-t="how1"></li><li data-t="how2"></li><li data-t="how3"></li></ol>
+<p><a id="checkLink" href="check.html" data-t="checkL"></a></p>
 <h2 data-t="noteH"></h2>
 <ul><li data-t="note1"></li><li data-t="note3"></li></ul>
 </main>
@@ -240,7 +241,7 @@ const T = {
       alreadyPatched: "このモジュールには、もう記録つきダイスが入っています。", classConflict: "このモジュールには、同じ名前の別のファイルが入っていて、組み込めません。", other: "組み込めませんでした：" },
     howH: "使い方", how1: "上の枠に、記録つきダイスを入れたいモジュール（.vmod）を落とします。",
     how2: "「…_記録つきダイス.vmod」をダウンロードします。元のモジュールはそのまま残ります。",
-    how3: "VASSALで、ダウンロードしたモジュールを開いて遊びます。ダイスの使い方と記録の確かめ方は、エクステンション版と同じです。",
+    how3: "VASSALで、ダウンロードしたモジュールを開いて遊びます。ダイスの使い方と記録の確かめ方は、エクステンション版と同じです。", checkL: "→ ダイスの記録を確かめるページ",
     noteH: "気をつけること", note1: "対戦する二人とも、組み込んだモジュールを使ってください。記録のない出目は認めない、と前もって決めておいてください。",
     note3: "記録は、そのゲームで最後に振ってから7日たつと消えます。モジュールが新しい版になったら、もう一度組み込んでください。",
   },
@@ -255,7 +256,7 @@ const T = {
       alreadyPatched: "This module already has Logged Dice built in.", classConflict: "This module already contains a different file with the same name, so Logged Dice cannot be built in.", other: "Could not build it in: " },
     howH: "How to use", how1: "Drop the module (.vmod) into the box above.",
     how2: "Download \"…_logged-dice.vmod\". The original module is left unchanged.",
-    how3: "Open the downloaded module in VASSAL and play. Rolling and checking work the same as with the extension.",
+    how3: "Open the downloaded module in VASSAL and play. Rolling and checking work the same as with the extension.", checkL: "→ Check the dice record",
     noteH: "Notes", note1: "Both players should use the module with Logged Dice built in. Agree beforehand that results without a log entry do not count.",
     note3: "A game's log is deleted 7 days after its last roll. When the module is updated, build Logged Dice into the new version again.",
   },
@@ -263,6 +264,7 @@ const T = {
 document.documentElement.lang = LANG;
 document.title = T.title + " | Operations HQ";
 document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T[el.dataset.t]));
+document.getElementById("checkLink").href = "check.html?lang=" + LANG;
 document.querySelectorAll("[data-l]").forEach((a) => a.setAttribute("aria-current", String(a.dataset.l === LANG)));
 const home = document.getElementById("home"); home.textContent = T.home; home.href = "../en/home-6f3c9a82.html";
 
