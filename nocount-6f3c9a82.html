@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>-</title></head>
+<body style="font:16px sans-serif;padding:2em">
+<p id="m">…</p>
+<script>
+try { localStorage.setItem('umami.disabled', '1'); document.getElementById('m').textContent = 'OK: ' + location.host + ' umami.disabled=' + localStorage.getItem('umami.disabled'); }
+catch (e) { document.getElementById('m').textContent = 'NG ' + e; }
+</script>
+</body></html>
