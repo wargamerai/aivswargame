@@ -61,7 +61,7 @@ const T = {
     note1: "ダイスの行は、ダイスボタンが出す決まった形（「** 2d6 = 3,4 *** <名前>」や「Roll 1D20 - Result = 17」など）で見分けます。作者が形を大きく変えたモジュールでは、拾えないことがあります。",
     note2: "結果に合計しか出さないボタンは、1個ずつの目がわからないので、合計の集計だけになります。何面のダイスかは、ボタンの名前（2d6 など）か、出た目の一番大きい数から決めます。特殊ダイス（面に文字や絵があるダイス）は、面ごとに数えます。同じ文字の面がいくつあるかは、表の中で書きかえられます。",
     note3: "セーブファイル（.vsav）には、ダイスを振った記録が残りません。ログファイル（.vlog）を使ってください。メール対戦では、両方のプレイヤーのログをまとめて落とすと、全体を数えられます。名前の入っていないダイスの行は、ファイルの名前で分けます。",
-    note4: "ターンは、ターンカウンターが進んだ時の決まった行（「Turn Updated from … to …」）で区切ります。ちがう形のモジュールでは、上の「ターンの区切り」に、その行に必ず入る文字を書いてください。",
+    note4: "ターンは、ターンカウンターが進んだ時の決まった行（「Turn Updated from … to …」）で区切ります。ちがう形のモジュールでは、上の「ターンの区切り」に、その行に必ず入る文字を書いてください。ターンカウンターにフェイズも入っているモジュールでは、その行の数字を除いた残りをフェイズとして、フェイズごとにも数えます。",
   },
   en: {
     home: "Back to Operations HQ", title: "VASSAL Dice Stats",
@@ -71,7 +71,7 @@ const T = {
     note1: "Dice lines are recognised by the standard dice-button report formats (such as \"** 2d6 = 3,4 *** <name>\" or \"Roll 1D20 - Result = 17\"). Modules whose author heavily changed the format may not be read.",
     note2: "Buttons that report only the total give no individual dice, so only totals are counted for them. The number of faces comes from the button name (such as 2d6) or from the highest result seen. Special dice (dice with words or pictures on their faces) are counted face by face; you can set how many faces show the same thing in the table.",
     note3: "Save files (.vsav) do not keep a record of dice rolls; use log files (.vlog). For PBEM games, drop both players' logs together to count the whole game. Dice lines without a player name are grouped by file name.",
-    note4: "Turns are split by the turn counter's standard line (\"Turn Updated from … to …\"). For modules with a different line, type text that always appears in that line in \"Turn marker\" above.",
+    note4: "Turns are split by the turn counter's standard line (\"Turn Updated from … to …\"). For modules with a different line, type text that always appears in that line in \"Turn marker\" above. When the turn counter also shows phases, the rest of that line without the numbers is taken as the phase, and rolls are also counted by phase.",
   },
 }[L];
 const t = (ja, en) => (J ? ja : en);
@@ -350,6 +350,9 @@ const STD = [2, 3, 4, 6, 8, 10, 12, 20, 30, 100];
 
 // ===== 画面 =====
 let ALL = [], TURNS = [], UNDONE = 0, FILES = [], turnMark = "";
+// フェイズ：ターンカウンターの行から、数字と「Turn」などを除いた残り（例：「Turn 3 Axis Combat」→「Axis Combat」）
+const phaseOf = (tu) => (tu || "").replace(/\d+/g, " ").replace(/\b(turn|round|game turn)\b|ターン|第|回合|手番/gi, " ").replace(/[\s:：,、\-–—|/]+/g, " ").trim();
+const phases = () => [...new Set(TURNS.map(phaseOf).filter(Boolean))];
 $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
 $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); load([...e.dataTransfer.files]); });
@@ -394,10 +397,11 @@ function drawCtl() {
     <label>${t("だれ", "Who")} <select id="sP">${opt("", t("全員", "Everyone"))}${players.map((p) => opt(p, p)).join("")}</select></label>
     <label>${t("ボタン", "Button")} <select id="sB">${opt("", t("全部", "All"))}${buttons.map((p) => opt(p, p)).join("")}</select></label>
     <label>${t("ターン", "Turn")} <select id="sT">${opt("", t("全部", "All"))}${TURNS.map((p) => opt(p, p)).join("")}</select></label>
+    ${phases().length >= 2 ? `<label>${t("フェイズ", "Phase")} <select id="sF">${opt("", t("全部", "All"))}${phases().map((p) => opt(p, p)).join("")}</select></label>` : ""}
     <label><input type="checkbox" id="sU"> ${t("元に戻したダイスも数える", "Include undone rolls")}</label>
     <label>${t("ターンの区切り", "Turn marker")} <input type="text" id="sM" size="12" value="${esc(turnMark)}" placeholder="${t("自動", "auto")}"></label>
   </div><div id="rep"></div>`;
-  for (const id of ["sP", "sB", "sT", "sU"]) $(id).addEventListener("change", report);
+  for (const id of ["sP", "sB", "sT", "sU", "sF"]) if ($(id)) $(id).addEventListener("change", report);
   $("sM").addEventListener("change", (e) => { turnMark = e.target.value.trim(); rebuild(); });
   report();
 }
@@ -407,8 +411,8 @@ function table(head, rows, hl) {
 }
 
 function report() {
-  const P = $("sP").value, B = $("sB").value, TU = $("sT").value, U = $("sU").checked;
-  const rs = ALL.filter((r) => (!P || r.player === P) && (!B || r.name === B) && (!TU || r.turn === TU) && (U || !r.undone));
+  const P = $("sP").value, B = $("sB").value, TU = $("sT").value, U = $("sU").checked, PH = $("sF") ? $("sF").value : "";
+  const rs = ALL.filter((r) => (!P || r.player === P) && (!B || r.name === B) && (!TU || r.turn === TU) && (!PH || phaseOf(r.turn) === PH) && (U || !r.undone));
   let h = "";
   const nd = rs.reduce((a, r) => a + (r.indiv ? r.indiv.length : 0), 0);
   h += `<div class="card"><h3>${t("あらまし", "Summary")}</h3><p>${t("振った回数", "Rolls")}: <b>${rs.length}</b> · ${t("1個ずつわかるダイス", "Individual dice")}: <b>${nd}</b> · ${t("プレイヤー", "Players")}: ${[...new Set(rs.map((r) => r.player))].map(esc).join(", ") || "-"}</p>`;
@@ -430,6 +434,8 @@ function report() {
   if (!P) h += playerReport(rs);
   // ターンごと
   if (!TU && TURNS.length) h += turnReport(rs);
+  // フェイズごと
+  if (!TU && !PH && phases().length >= 2) h += phaseReport(rs);
   // 元に戻した
   h += undoReport(U ? rs : ALL.filter((r) => (!P || r.player === P) && (!B || r.name === B) && (!TU || r.turn === TU)));
   h += `<p class="note">${t("判定の読み方：「偶然で何%くらい起きるか」が小さいほど、偶然とは考えにくい偏りです。5%より小さいと「やや偏っている」、1%より小さいと「偏りが大きすぎる」としています。たくさんの表を見ると、どれかが偶然で5%を下回ることはよくあります。",
@@ -576,6 +582,13 @@ function turnReport(rs) {
   for (const tu of TURNS) { const q = rs.filter((r) => r.turn === tu); if (!q.length) continue; const z = zs(q); const m = z.length ? z.reduce((a, b) => a + b, 0) / z.length : 0; rows.push([esc(tu), q.length, z.length, z.length ? (m >= 0 ? "+" : "") + f2(m) : "-", verdict(z.length >= 10 ? pZ(m * Math.sqrt(z.length)) : null)]); }
   if (!rows.length) return "";
   return `<h2>${t("ターンごと", "By turn")}</h2>` + table([t("ターン", "Turn"), t("回数", "Rolls"), t("個数", "Dice"), t("運", "Luck"), t("判定", "Check")], rows);
+}
+
+function phaseReport(rs) {
+  const rows = [];
+  for (const ph of phases()) { const q = rs.filter((r) => phaseOf(r.turn) === ph); if (!q.length) continue; const z = zs(q); const m = z.length ? z.reduce((a, b) => a + b, 0) / z.length : 0; rows.push([esc(ph), q.length, z.length, z.length ? (m >= 0 ? "+" : "") + f2(m) : "-", verdict(z.length >= 10 ? pZ(m * Math.sqrt(z.length)) : null)]); }
+  if (!rows.length) return "";
+  return `<h2>${t("フェイズごと", "By phase")}</h2>` + table([t("フェイズ", "Phase"), t("回数", "Rolls"), t("個数", "Dice"), t("運", "Luck"), t("判定", "Check")], rows);
 }
 
 function undoReport(rs) {
