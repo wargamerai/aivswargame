@@ -1792,23 +1792,22 @@ function Game(userSettings) {
       { const parts = []; if (left > 0) parts.push(`兵${left}が残って戦う`); if (hole) parts.push(`兵${hole}が城にこもる`); if (free - left - hole > 0) parts.push(`兵${free - left - hole}が退く`); if (!free) parts.push("武将だけで、こもるか退く"); log(`${pn(q)}は${PROV[p].ja}で、${parts.join("・")}`); }
       return;
     }
-    // 攻めこまれたら、3つからランダムに選ぶ：0 城に立てこもる／1 外で戦う／2 外で戦い、相手の何割（1〜9割をランダム）より少なくなったら退く
-    const how = free > 0 ? Math.floor(rnd() * 3) : 0;
-    if (free > 0 && how === 1) { u.decided = G.seg; u.retFrac = 0; log(`${pn(q)}は${PROV[p].ja}で、兵${free}が外で戦う`); return; }
-    if (free > 0 && how === 2) { u.decided = G.seg; u.retFrac = (1 + Math.floor(rnd() * 9)) / 10; log(`${pn(q)}は${PROV[p].ja}で、兵${free}が外で戦う（相手の${Math.round(u.retFrac * 10)}割より少なくなったら退く）`); return; }
-    // 城に立てこもる：城の大きさの分だけ城にこもり、こもりきれない兵は武将といっしょに退く（退く兵には武将が要る 13-4-7）
-    if (free > 0) { u.retFrac = 0;
+    // 攻めこまれたら（ユーザーの決まり）：
+    //  敵より兵が多い → 外で戦う
+    //  敵以下で、城に入りきる → 全員こもる
+    //  敵以下で、城に入りきらない → 入れない兵が半分より多ければ外で戦う、半分以下なら城の分だけこもり残りは見捨てる
+    if (free > 0) {
+      const foe = playersIn(p).filter(r => r !== q && !allied(r, q)).reduce((t, r) => t + freeCv(p, r), 0);
       const room = fort > 0 && gs.length ? Math.max(0, fort - u.holed) : 0;
-      const h = Math.min(free, room); if (h > 0) u.holed += h;
-      const rest = free - h;
-      const goers = rest > 0 && retreatTo.length ? (h > 0 ? gs.slice(0, Math.max(1, gs.length - 1)) : gs) : [];
-      const stay = gs.filter(g => !goers.includes(g));
-      if (h > 0) for (const g of stay) g.holed = true;
-      if (rest > 0) {
-        if (goers.length) { const to = retreatTo.sort((a, b) => cvAt(b, q) - cvAt(a, q))[0]; moveUnits(q, p, to, rest, goers); }
-        else u.decided = G.seg;
-      }
-      { const parts = []; if (h) parts.push(`兵${h}が城にこもる`); if (rest && goers.length) parts.push(`兵${rest}が退く`); if (rest && !goers.length) parts.push(`兵${rest}が残って戦う`); log(`${pn(q)}は${PROV[p].ja}で、${parts.join("・")}`); }
+      let fight;
+      if (free > foe) fight = true;
+      else if (free <= room) fight = false;
+      else if (room <= 0) fight = true;
+      else fight = (free - room) / free > 0.5;
+      if (fight) { u.decided = G.seg; log(`${pn(q)}は${PROV[p].ja}で、兵${free}が外で戦う`); return; }
+      const h = Math.min(free, room); u.holed += h; for (const g of gs) g.holed = true;
+      const rest = free - h; if (rest > 0) u.decided = G.seg;
+      log(`${pn(q)}は${PROV[p].ja}で、兵${h}が城にこもる${rest > 0 ? "・兵" + rest + "は外に残す（見捨てる）" : ""}`);
       return;
     }
     // 兵のいない武将
@@ -2022,9 +2021,9 @@ function Game(userSettings) {
         const to = PROV[p].adj.filter(a => !from.includes(a) && (inZoc(a, q) || inAllyZoc(a, q)) && enemyFreeIn(a, q).length === 0);
         return { type: "round", pj: PROV[p].ja, round, my, foe, free, fort, room: Math.max(0, fort - (u ? u.holed : 0)), gens: gensAt(q, p).filter(g => !g.holed).map(g => ({ gid: g.id, name: gname(g) })), dests: to.map(t => ({ t, tj: PROV[t].ja })) }; };
       { const hA = D.some(isH) ? (yield askR(D, A, cvD, cvA)) : null;
-        if (D.some(isH) ? !!hA : cvD < cvA * D.reduce((m, r) => Math.max(m, (G.prov[p].units[r] && G.prov[p].units[r].retFrac) || 0), 0)) { if (yield* withdraw(p, D, A, true, hA)) { result = "D退却"; break; } } }
+        if (D.some(isH) ? !!hA : D.some(r => { const ur = G.prov[p].units[r], f = fortAt(p, r); if (!ur || ur.cv - ur.holed <= 0) return false; return f > 0 ? (cvD < startD && ur.cv - ur.holed <= f - ur.holed) : cvD < cvA; })) { if (yield* withdraw(p, D, A, true, hA)) { result = "D退却"; break; } } }
       { const hA = A.some(isH) ? (yield askR(A, D, cvA, cvD)) : null;
-        if (A.some(isH) ? !!hA : cvA < cvD * ((1 + Math.floor(rnd() * 9)) / 10)) { if (yield* withdraw(p, A, D, false, hA)) { result = "A退却"; break; } } }
+        if (A.some(isH) ? !!hA : cvA < cvD) { if (yield* withdraw(p, A, D, false, hA)) { result = "A退却"; break; } } }
     }
     if (result === "D全滅" || result === "D退却") for (const g of joukiD) if (G.gens[g.id]) killGeneral(g, `${PROV[p].ja}の戦に守って敗れ、討ち死にした`, false);
     const fa = sideCv(p, A), fd = sideCv(p, D);
