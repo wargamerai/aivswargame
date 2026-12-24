@@ -1281,6 +1281,9 @@ function Game(userSettings) {
       for (const w of keep.concat(proj, rest, comp)) {
         if (w.need > budget) continue;
         G.prov[w.p].scheme[pid] = (G.prov[w.p].scheme[pid] || 0) + w.need; budget -= w.need; pl.funds -= w.need;
+        { const vv = G.prov[w.p], hu = HU() && (vv.owner === S.human || hasPower(w.p, S.human) || vv.scheme[S.human]);
+          const t = `${pl.name}が${PROV[w.p].ja}${vv.owner !== null && vv.owner !== pid ? "（" + pn(vv.owner) + "の国）" : ""}に調略で軍資金${w.need}を置いた`;
+          if (hu) hj(true, t); else log(t, "money"); }
         if (!G.prov[w.p].checked) firstTime.add(w.p);
       }
     }
