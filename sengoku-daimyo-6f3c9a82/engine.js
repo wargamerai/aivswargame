@@ -1319,7 +1319,7 @@ function Game(userSettings) {
         const o = neu + pls.filter(r => r !== q && !allied(r, q)).reduce((s, r) => s + pw[r], 0);
         if (pw[q] > o) { ctrl = q; opp = o; break; }
       }
-      const prevOwner = v.owner, prevC = v.ctl === "C" && v.owner === ctrl;
+      const prevOwner = v.owner, prevC = v.ctl === "C" && v.owner === ctrl, prevCtl = v.ctl;
       if (ctrl !== null) {
         const allOpp = opp + v.neutrals.filter(n => n.iso).reduce((s, n) => s + n.cv, 0) * 0; // 孤立した中立は数えない
         const complete = pw[ctrl] >= 5 * allOpp && (pw[ctrl] >= 2 * PROV[p].w || prevC);
@@ -1338,6 +1338,11 @@ function Game(userSettings) {
         } else { v.iso = {}; for (const n of v.neutrals) n.iso = false; }
       } else { v.owner = null; v.ctl = null; v.iso = {}; for (const n of v.neutrals) n.iso = false; }
       if (prevOwner !== v.owner && v.owner !== null) v.changed = G.year;
+      if (prevOwner !== v.owner || prevCtl !== v.ctl) {
+        const CJ = { C: "完全支配", P: "部分支配" }, who = o => o === null || o === undefined ? "なし" : pn(o) + "の" + (o === v.owner ? CJ[v.ctl] : CJ[prevCtl] || "支配");
+        const t = `${PROV[p].ja}の支配が変わった：${who(prevOwner)} → ${v.owner === null ? "支配なし" : pn(v.owner) + "の" + CJ[v.ctl]}（勢力 ${pls.map(q => pn(q) + pw[q]).join("・") || "なし"}${neu ? "・中立" + neu : ""}）`;
+        if (HU() && (prevOwner === S.human || v.owner === S.human || pls.includes(S.human))) hj(true, t); else log(t, "minor");
+      }
     }
     // 海
     for (const s in G.sea) {
@@ -1345,8 +1350,10 @@ function Game(userSettings) {
       if (!ent.length) { sea.owner = null; sea.funds = {}; continue; }
       ent.sort((a, b) => b[1] - a[1]);
       const tot = ent.reduce((t, e) => t + e[1], 0);
+      const prevSea = sea.owner;
       if (ent[0][1] > tot - ent[0][1]) { sea.owner = ent[0][0]; sea.funds = { [ent[0][0]]: ent[0][1] - (tot - ent[0][1]) }; }
       else { sea.owner = null; sea.funds = {}; }
+      if (prevSea !== sea.owner) { const t = `${SEAS[s] ? SEAS[s].ja : s}の支配が変わった：${prevSea === null || prevSea === undefined ? "なし" : pn(prevSea)} → ${sea.owner === null ? "なし" : pn(sea.owner)}（${ent.map(e => pn(e[0]) + e[1]).join("・")}）`; if (HU() && (prevSea === S.human || sea.owner === S.human || ent.some(e => e[0] === S.human))) hj(true, t); else log(t, "minor"); }
     }
     // 国の外にいるひとりぼっちの武将
     for (const g of Object.values(G.gens)) if (!lonelyOk(g)) killGeneral(g, "敵地でひとり取り残され討たれた");
