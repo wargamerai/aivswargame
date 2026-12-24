@@ -225,8 +225,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261224i"></script>
-<script src="engine.js?v=20261224i"></script>
+<script src="data.js?v=20261225a"></script>
+<script src="engine.js?v=20261225a"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -870,6 +870,8 @@
     while (answers && k < answers.length) {
       if (!LIVE.q) { if (g.G.over || !g.view().alive) break; LIVE.q = g.startYear(); continue; }
       if (LIVE.q.type === "judge" && LIVE.q.now) { if (answers[k] && answers[k].__j) k++; LIVE.answers.push({ __j: 1 }); LIVE.q = g.answer(true); continue; }
+      // 前の版では出ていた「見せるだけの画面」の印は、今の版で出なければ飛ばす
+      if (answers[k] && answers[k].__j) { k++; continue; }
       const a = answers[k++]; LIVE.answers.push(a);
       if (a && a.__d) { g.diploNow(a.__d); continue; }
       LIVE.q = g.answer(a);
@@ -881,12 +883,12 @@
     stop();
     if (settings.human !== null && settings.human !== undefined) {
       const s = JSON.parse(JSON.stringify(settings));
-      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9);
+      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true;
       liveStart(s, null); return;
     }
     LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
     const s = JSON.parse(JSON.stringify(settings));
-    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9);
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true;
     const game = FL.Game(s);
     $("newBtn").disabled = true;
     const step = () => {

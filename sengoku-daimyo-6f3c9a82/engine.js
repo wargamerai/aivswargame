@@ -33,6 +33,7 @@ const DEFAULTS = {
   fortunePerYear: 8,       // 全員に配るとき、戦以外のカードが年にこれくらい出るよう、戦のカードの枚数を大名の数に合わせて毎年変える（元のゲームの8人分）
   goodCardTimes: 1,        // 困らないカード40枚（豊作は除く）を何倍にするか（カードごとの枚数は deck で上書きできる）
   deckSets: 14,            // カードを何セット入れるか（0 なら前のやり方：3倍・一向一揆は1倍・豊作は1回・飢饉は10年あける）
+  sameName: false,        // 名字が同じ家を見分ける（新しく始めたゲームは true。前の版のセーブは false のまま、同じに進め直せるように）
   ikkoHalf: true,          // 一向一揆のカード（2種類）は、セット数の半分だけ入れる
   setsPerPlayers: 8,       // 大名がこの数だけ減るごとに、1セット減らす（山札にある分だけ抜く）
   deck: null,              // 例 {"1-1":1, "25":15, ...}。null なら元の枚数×goodCardTimes
@@ -214,8 +215,19 @@ function Game(userSettings) {
   for (const s in SEAS) G.sea[s] = { funds: {}, owner: null };
 
   // あなたの家・家臣・支配している国の名前が出てくる行は、あなたに起きたこと
-  function aboutHuman(t){
+  // ほかの家の名前・武将の名前の中にある文字（「平知盛」「松平」の「平」など）を、あなたの家と取り違えないように伏せる
+  function hideOthers(t){
+    const pl = G.players[S.human], keep = [], hide = [];
+    if (!S.sameName) return { t, back: x => x };
+    for (const q of G.players) if (q !== pl) { if (q.name && q.name !== pl.name && q.name.includes(pl.name)) hide.push(q.name); if (q.full && q.full !== pl.full && q.full.includes(pl.name)) hide.push(q.full); }
+    for (const g of Object.values(G.gens)) if (g.owner !== S.human) { const n = g.ja.replace(" ", ""); if (n.includes(pl.name)) hide.push(n); }
+    hide.sort((a, b) => b.length - a.length);
+    for (const n of hide) t = t.split(n).join(`\u0001${keep.push(n) - 1}\u0002`);
+    return { t, back: x => x.replace(/\u0001(\d+)\u0002/g, (m, i) => keep[+i]) };
+  }
+  function aboutHuman(t0){
     const pl = G.players[S.human]; if (!pl) return false;
+    const t = hideOthers(t0).t;
     if (t.includes(pl.name) || (pl.full && t.includes(pl.full))) return true;
     for (const id of pl.gens) { const g = G.gens[id]; if (g && t.includes(g.ja.replace(" ", ""))) return true; }
     for (const p of PIDS) if (G.prov[p].owner === S.human && t.includes(PROV[p].ja)) return true;
@@ -227,8 +239,8 @@ function Game(userSettings) {
     if (kind !== "judge" && kind !== "order" && kind !== "year" && S.human !== null && S.human !== undefined && G.players[S.human] && aboutHuman(t)
       && !/サイコロ/.test(t) && !(kind === "card" && /(を引いた|手札に加えた)/.test(t))) {
       // ほかの家がしたこと・あなたに起きたことは「されたこと」として、あなたの家の名前は「あなた」と書いて出す
-      const nm = G.players[S.human].name, mine = t.startsWith(nm);
-      const s2 = t.split(nm).join(`あなた（${nm}）`);
+      const nm = G.players[S.human].name, hd = hideOthers(t), mine = hd.t.startsWith(nm);
+      const s2 = hd.back(hd.t.split(nm).join(`あなた（${nm.replace("（", "・").replace("）", "")}）`));
       (G.hres || (G.hres = [])).push((mine ? "【あなたがしたこと】" : "【あなたがされたこと】") + s2);
     }   // サイコロの結果とカードを引いた行は、別の画面で1回だけ見せる
   }
@@ -320,7 +332,12 @@ function Game(userSettings) {
   const gensAt = (pid, p) => gensOf(pid).filter(g => g.loc === p);
   const daimyo = pid => gensOf(pid).find(g => g.role === "daimyo");
   // 勢力の名前は、いまの大名の名前
-  function setName(pid){ const d = daimyo(pid); if (d) { const pl = G.players[pid]; pl.name = surname(d); pl.full = gname(d); (pl.line || (pl.line = [])).push({ y: G.year, name: gname(d) }); rec(d).daimyoY = G.year; } }
+  // 名字が同じ家が2つ以上あるときは、本国の名前をつけて見分ける（平（薩摩）・平（下総））
+  function fixNames(){
+    const cnt = {}; for (const q of G.players) if (q.base) cnt[q.base] = (cnt[q.base] || 0) + 1;
+    for (const q of G.players) if (q.base) q.name = S.sameName && cnt[q.base] > 1 ? `${q.base}（${PROV[q.home].ja}）` : q.base;
+  }
+  function setName(pid){ const d = daimyo(pid); if (d) { const pl = G.players[pid]; pl.base = surname(d); fixNames(); pl.full = gname(d); (pl.line || (pl.line = [])).push({ y: G.year, name: gname(d) }); rec(d).daimyoY = G.year; } }
   function prestige(pid){
     const pl = G.players[pid], dm = daimyo(pid); if (!dm) return 0;
     let v = dm.p + dm.pmod + pl.penalty;
