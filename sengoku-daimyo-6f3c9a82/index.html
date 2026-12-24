@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戦国大名 観戦</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2a241c; --line:#b9ab90; --panel:#fffaf0; --accent:#8a2b1d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif; font-size:15px; }
+  header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:18px; margin:0 12px 0 0; letter-spacing:.1em; }
+  button { font:inherit; padding:4px 10px; border:1px solid var(--line); background:#fff; border-radius:4px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.main { background:var(--accent); color:#fff; border-color:var(--accent); }
+  #yearBox { font-size:20px; font-weight:bold; min-width:6em; text-align:center; }
+  #slider { flex:1; min-width:200px; }
+  main { padding:6px 8px; display:flex; flex-direction:column; gap:6px; }
+  #topBar { display:flex; gap:8px; align-items:stretch; flex:none; max-height:40vh; }
+  #topBar:empty { display:none; }
+  main.dicing #turnBox { display:none !important; }
+  #rankBox { margin:0 8px 16px; }
+  #provList { max-height:60vh; overflow:auto; }
+  .evbox { margin:4px 0 8px; }
+  .provFlash { animation: pflash .8s ease-in-out infinite alternate; }
+  @keyframes pflash { from { stroke:#ff0000; stroke-width:6; } to { stroke:#ff0000; stroke-width:22; } }
+  .evt { font-weight:bold; font-size:15px; color:var(--accent); margin-bottom:4px; }
+  .ev { font-size:16px; line-height:1.5; background:#fff; border:1px solid #e0d3b5; border-left:7px solid #999; border-radius:6px; padding:5px 8px; margin:4px 0; }
+  .ev .evi { font-size:18px; margin-right:6px; }
+  .ev .evk { color:#fff; font-size:12px; font-weight:bold; border-radius:4px; padding:1px 6px; margin-right:8px; vertical-align:2px; }
+  #yearEv { margin-top:8px; max-height:30vh; overflow:auto; }
+  #myProv { max-height:30vh; overflow:auto; }
+  #orderBar { margin:4px 8px 6px; font-size:13px; line-height:1.9; }
+  #orderBar .oh { font-weight:bold; margin-right:6px; }
+  #orderBar .oc { display:inline-block; padding:0 6px; margin:1px 2px; border:1px solid #c9b993; border-radius:4px; background:#fff; white-space:nowrap; }
+  #orderBar .oc.done { background:#ddd6c6; color:#8c8577; border-color:#ddd6c6; text-decoration:line-through; }
+  #orderBar .oc.now { background:#2a241c; color:#fff; border-color:#2a241c; font-weight:bold; }
+  #orderBar .oc.me { outline:2px solid #ffd400; }
+  #myProv table { width:100%; border-collapse:collapse; font-size:14px; }
+  #myProv th { background:#efe5cf; padding:4px 6px; text-align:left; white-space:nowrap; position:sticky; top:0; }
+  #myProv td { padding:3px 6px; border-bottom:1px solid #e5dcc8; vertical-align:top; }
+  #myProv td.n { text-align:right; }
+  #provList table { width:100%; border-collapse:collapse; font-size:14px; }
+  #provList th { position:sticky; top:0; background:#efe5cf; cursor:pointer; padding:4px 6px; text-align:left; white-space:nowrap; }
+  #provList td { padding:3px 6px; border-bottom:1px solid #e5dcc8; vertical-align:top; }
+  #provList td.n { text-align:right; }
+  #provList tr.mine td { background:#fff4b8; }
+  .bar-row { display:grid; grid-template-columns: 28px 330px 1fr 150px; align-items:center; gap:6px; padding:2px 0; border-bottom:1px solid #eee3cf; font-size:13px; }
+  .bar-row .no { text-align:right; color:#7b7262; }
+  .bar-row .nm { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { display:flex; height:16px; }
+  .bar .w { height:100%; }
+  .bar .s { height:100%; opacity:.45; }
+  .bar-row .ab { font-size:12px; color:#5b5040; margin-left:6px; }
+  .bar-row.out { color:#9a907e; }
+  .bar-row .num { font-size:12px; color:#5b5040; white-space:nowrap; }
+  .legend { font-size:12px; color:#5b5040; margin-bottom:6px; }
+  @keyframes clash { 0% { opacity:1; transform:scale(.6); } 50% { opacity:1; transform:scale(1.25); } 100% { opacity:.2; transform:scale(.6); } }
+  @keyframes march { to { stroke-dashoffset: -74; } }
+  .warArrow { stroke-width:22; stroke-dasharray:44 30; fill:none; stroke-linecap:round; }
+  .warMark { }
+  #mapWrap { background:#dcebf5; border:1px solid var(--line); border-radius:6px; overflow:hidden; position:relative; }
+  #map { height:100%; }
+  #map > svg { width:100%; height:100%; display:block; }
+  #side { display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; min-height:0; }
+  .box h2 { font-size:14px; margin:0 0 6px; }
+  #rank { overflow:auto; max-height:34vh; }
+  #rank table { width:100%; border-collapse:collapse; font-size:13px; }
+  #rank td, #rank th { padding:2px 4px; border-bottom:1px solid #e5dcc8; text-align:right; }
+  #rank td:nth-child(2), #rank th:nth-child(2) { text-align:left; }
+  .sw { display:inline-block; width:12px; height:12px; border:1px solid #0004; vertical-align:-1px; margin-right:4px; }
+  #chron { overflow:auto; flex:1; font-size:13px; line-height:1.55; }
+  #chron .year { font-weight:bold; color:var(--accent); margin-top:4px; }
+  #chron .fall { color:#8a2b1d; font-weight:bold; }
+  #chron .battle, #chron .siege { color:#5b3a12; }
+  #chron .minor, #chron .money { color:#7b7262; }
+  #chron .judge {color:#7a3b00}
+  .judge {font-size:.92em; line-height:1.6; max-height:300px; overflow:auto; background:#fff8ec; border:1px solid #e0c9a0; padding:6px 8px; margin-bottom:6px}
+  #chron .hire { color:#1d5c8a; font-weight:bold; }
+  #filters label { margin-right:8px; font-size:12px; white-space:nowrap; }
+  #info { position:absolute; left:8px; bottom:8px; background:#fffaf0ee; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:13px; max-width:340px; display:none; }
+  #progress { font-size:13px; color:#6b5f4d; }
+  dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); max-width:720px; width:90vw; }
+  dialog textarea { width:100%; height:55vh; font-family:Menlo,monospace; font-size:12px; }
+  .ov { position:absolute; z-index:5; box-shadow:0 6px 24px #0004; }
+  #turnBox { border:3px solid var(--accent); display:none; flex:1 1 0; min-width:0; overflow:auto; background:#fffaf0; padding:8px 14px; }
+  #turnBox.min .tbBody { display:none; }
+  #turnBox .tbHead { display:flex; align-items:center; gap:8px; }
+  #turnBox .tbHead h2 { flex:1; font-size:19px; margin:0 0 6px; }
+  #houseBar { flex:0 1 auto; max-width:46%; overflow:auto; background:#fffaf0; border-radius:10px; padding:8px 10px; display:none; border:3px solid #999; }
+  #houseBar .hn { font-size:18px; font-weight:bold; padding:2px 10px; border-radius:6px; color:#fff; text-shadow:0 1px 2px #0008; display:inline-block; margin-bottom:6px; }
+  #houseBar .yr { font-size:14px; margin-left:8px; color:#5b5040; }
+  .tiles { display:flex; flex-wrap:wrap; gap:6px; }
+  .tile { background:#fff; border:1px solid #d8c9a8; border-radius:8px; padding:3px 8px; text-align:center; min-width:62px; }
+  .tile .ic { font-size:18px; }
+  .tile b { font-size:20px; display:block; line-height:1.1; }
+  .tile small { font-size:11px; color:#7b7262; }
+  .hb2 { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+  .mcard { display:inline-block; padding:5px 10px; border-radius:6px; color:#fff; font-size:14px; font-weight:bold; border:2px solid #fff; box-shadow:0 1px 4px #0006; cursor:help; white-space:nowrap; }
+  .k-event { background:linear-gradient(#b3261e,#6e140e); } .k-secret { background:linear-gradient(#6b2a8a,#3a1150); } .k-combat { background:linear-gradient(#1d4f8a,#0e2a4e); } .k-tax { background:linear-gradient(#b8860b,#7a5600); }
+  .gcards { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .gcard { background:#fff; border:2px solid #c9b68e; border-radius:8px; padding:4px 8px; min-width:118px; }
+  .gcard.daimyo { border-color:#b8860b; background:#fff6d8; }
+  .gcard .gn { font-weight:bold; font-size:15px; }
+  .gcard .gv span { display:inline-block; min-width:30px; text-align:center; border-radius:4px; color:#fff; font-size:12px; font-weight:bold; margin-right:2px; padding:0 3px; }
+  .gv .c { background:#b3261e; } .gv .d { background:#2e7d32; } .gv .p { background:#b8860b; }
+  .gcard .gl { font-size:11px; color:#7b7262; }
+  #mapRow { display:grid; grid-template-columns: 1fr 360px; gap:8px; height:calc((100vw - 390px) * 0.52); min-height:420px; }
+  #chronPanel { display:flex; flex-direction:column; min-height:0; }
+  .fcard { float:left; width:150px; min-height:210px; margin:2px 14px 6px 0; border-radius:14px; border:5px solid #fff; box-shadow:0 6px 20px #0006; color:#fff; padding:12px; display:flex; flex-direction:column; align-items:center; animation:flip .6s ease-out; }
+  .fcard .fk { font-size:13px; background:#fff3; border-radius:10px; padding:1px 10px; }
+  .fcard .fn { font-size:22px; font-weight:bold; margin:14px 0; text-align:center; line-height:1.3; text-shadow:0 2px 4px #0008; flex:1; }
+  .fcard .fd { font-size:13px; line-height:1.5; background:#0003; border-radius:8px; padding:6px; }
+  @keyframes flip { 0% { transform:perspective(600px) rotateY(90deg) scale(.6); } 100% { transform:perspective(600px) rotateY(0) scale(1); } }
+  #diceOv { flex:1 1 0; min-width:0; display:none; align-items:center; justify-content:center; }
+  #diceOv.on { display:flex; }
+  .dbox { background:#fffaf0; border:3px solid var(--accent); border-radius:10px; padding:8px 20px; width:100%; max-height:40vh; overflow:auto; text-align:center; }
+  .dbox .dt { font-size:22px; font-weight:bold; color:var(--accent); }
+  .dbox .dc { font-size:17px; margin:8px 0; }
+  .dbox .dp { font-size:20px; font-weight:bold; }
+  .dbox .dp .bar2 { height:14px; background:#e5dcc8; border-radius:7px; overflow:hidden; margin:6px auto 0; width:70%; }
+  .dbox .dp .bar2 div { height:100%; background:#2e7d32; }
+  .dbox .dd { margin:14px 0 6px; display:flex; justify-content:center; gap:18px; min-height:80px; align-items:center; }
+  .dbox .die { width:72px; height:72px; filter:drop-shadow(0 4px 6px #0005); }
+  .dbox .die.roll { animation:tumble .16s linear infinite; }
+  @keyframes tumble { 0% { transform:rotate(0) translateY(0); } 50% { transform:rotate(180deg) translateY(-14px); } 100% { transform:rotate(360deg) translateY(0); } }
+  .dbox .dr { font-size:26px; font-weight:bold; min-height:36px; animation:pop .4s ease-out; }
+  @keyframes pop { 0% { transform:scale(.3); opacity:0; } 70% { transform:scale(1.2); opacity:1; } 100% { transform:scale(1); } }
+  .dbox .dn { font-size:13px; color:#7b7262; margin-top:6px; }
+  .dbox .btns { justify-content:center; }
+  .dbox button { font-size:18px; padding:8px 22px; }
+  .dlist { text-align:left; }
+  .dlist .dl { display:flex; align-items:center; gap:8px; border-bottom:1px solid #e5dcc8; padding:4px 0; font-size:15px; }
+  .dlist .die { width:32px; height:32px; flex:none; }
+  #yearFlash { position:absolute; inset:0; z-index:15; display:none; align-items:center; justify-content:center; pointer-events:none; }
+  #yearFlash div { font-size:72px; font-weight:bold; color:#fff; background:#8a2b1dd8; padding:10px 50px; border-radius:16px; letter-spacing:.15em; animation:yf 1.6s ease-out forwards; }
+  @keyframes yf { 0% { opacity:0; transform:scale(.5); } 25% { opacity:1; transform:scale(1.08); } 75% { opacity:1; transform:scale(1); } 100% { opacity:0; transform:scale(1.1); } }
+  .warArrow { animation: march 1.2s linear infinite; }
+  #turnBox .gtab { border-collapse:collapse; margin:2px 0 0 1em; font-size:.92em; }
+  #turnBox .gtab th { font-weight:normal; color:#7b7262; padding:0 6px; text-align:center; }
+  #turnBox .gtab td { padding:0 6px; text-align:center; }
+  #turnBox .gtab td:first-child, #turnBox .gtab th:first-child, #turnBox .gtab td:last-child { text-align:left; }
+  #turnBox h2 { color:var(--accent); }
+  #turnBox .st { font-size:12px; color:#5b5040; margin-bottom:6px; line-height:1.5; }
+  #turnBox .q { font-size:15px; line-height:1.65; }
+  #turnBox .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0; }
+  #turnBox select, #turnBox input[type=number] { font:inherit; font-size:15px; }
+  #turnBox button { font-size:15px; padding:6px 14px; }
+  #turnBox input[type=number] { width:60px; }
+  #turnBox .btns { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+  #turnBox .hint { font-size:13px; color:#7b7262; }
+  #banner { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#8a2b1dee; color:#fff; padding:8px 18px; border-radius:6px; font-size:18px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>戦国大名 観戦</h1>
+  <button class="main" id="newBtn">新しく始める</button>
+  <label style="font-size:13px">受け持つ家 <select id="humanSel"></select></label>
+  <label style="font-size:13px"><input type="checkbox" id="odaChk"> 織田信長で始める</label>
+  <span id="progress"></span>
+  <button id="playBtn">▶ 再生</button>
+  <button id="prevBtn">◀</button>
+  <span id="yearBox">—</span>
+  <button id="nextBtn">▶</button>
+  <input type="range" id="slider" min="1" max="1" value="1">
+  <select id="speed"><option value="1500">ゆっくり</option><option value="700" selected>ふつう</option><option value="250">はやい</option></select>
+  <button id="saveBtn">保存</button>
+  <button id="resignBtn">投了</button>
+  <button id="loadBtn">読み込み</button>
+  <input type="file" id="loadFile" accept=".json" hidden>
+  <label style="font-size:13px">サイコロ <select id="diceMode"><option value="careful">丁寧（1回ずつ）</option><option value="brief">簡潔（結果だけ）</option></select></label>
+  <button id="setBtn">設定</button>
+  <button id="videoBtn">動画</button>
+</header>
+<main>
+  <div id="orderBar"></div>
+  <div id="topBar">
+    <div id="houseBar"></div>
+    <div class="box" id="turnBox"><div class="tbHead"><h2 id="turnTitle">あなたの番</h2><button id="tbMin">たたむ</button></div><div class="tbBody"><div class="st" id="turnSt"></div><div class="q" id="turnQ"></div></div></div>
+    <div id="diceOv"></div>
+  </div>
+  <div class="box" id="myProvBox" style="display:none"><h2>あなたの国</h2><div id="myProv"></div></div>
+  <div id="mapRow">
+  <div id="mapWrap"><div id="map"></div><div id="info"></div><div id="banner"></div><div id="yearFlash"></div></div>
+  <div class="box" id="chronPanel">
+      <h2>年代記</h2>
+      <div id="filters">
+        <label><input type="checkbox" data-k="minor"> こまかいこと</label>
+        <label><input type="checkbox" data-k="money" checked> お金</label>
+        <label><input type="checkbox" data-k="card" checked> カード</label>
+        <label><input type="checkbox" data-k="ally" checked> 同盟</label>
+        <label><input type="checkbox" data-k="hire" checked> 武将の札</label>
+      </div>
+      <div id="chron"></div>
+  </div>
+  </div>
+</main>
+<div class="box" id="provBox" style="margin:0 8px 16px">
+  <h2>国の一覧</h2>
+  <div class="legend">あなたの国（黄色の行）はいつも上に出します。見出しを押すと並べかえます。</div>
+  <div id="provList"></div>
+</div>
+<div class="box" id="rankBox">
+  <h2>勢力の順位</h2>
+  <div class="legend">棒の長さ＝国力（石高）＋兵。濃い部分が国力、うすい部分が兵。<span id="rankNote"></span></div>
+  <div id="rank"></div>
+</div>
+<div class="box" id="graphBox" style="margin:0 8px 16px">
+  <h2>支配した国の数</h2>
+  <div class="legend">横は年、縦は支配している国の数。線は大名家ごとの色。名前は今の上位5家。</div>
+  <svg id="graph" width="100%" height="280" style="display:block"></svg>
+</div>
+<div class="box" id="chronBox" style="margin:0 8px 16px;display:none">
+  <h2 id="chronTitle">統一の年表</h2>
+  <div id="chronBody" style="font-size:13px;line-height:1.7"></div>
+</div>
+<dialog id="setDlg">
+  <h3 style="margin-top:0">設定（次に「新しく始める」ときに使います）</h3>
+  <p style="font-size:12px;margin:0 0 6px">数字を書きかえて「決める」。seed を同じにすると同じ歴史になります。</p>
+  <textarea id="setText"></textarea>
+  <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end">
+    <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
+  </div>
+</dialog>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const PROV = DATA.prov;
+  let RUN = null;          // { meta, history }
+  let cur = 1, timer = null;
+  let settings = JSON.parse(JSON.stringify(FL.DEFAULTS));
+  try { const s = localStorage.getItem("fl-settings"); if (s) settings = deepMerge(settings, JSON.parse(s)); } catch(e) {}
+  // カードの配り方は、保存された古い設定を使わず、いつもファイルの決まりで
+  for (const k of ["startCards", "cardStartYear", "cardsPerYear", "discardBad"]) settings[k] = FL.DEFAULTS[k];
+
+  function deepMerge(a, b){ for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
+
+  // ---- 地図 ----
+  $("map").innerHTML = MAPSVG;
+  const svg = $("map").querySelector("svg");
+  svg.removeAttribute("width"); svg.removeAttribute("height");
+  svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  const NS = "http://www.w3.org/2000/svg";
+  const over = document.createElementNS(NS, "g"); svg.appendChild(over);
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || over).appendChild(e); return e; };
+  // 一向宗・本願寺・海賊（白地図に無い記号）
+  for (const p in DATA.ikkoPos) { const [x, y] = DATA.ikkoPos[p]; mk("circle", { cx:x, cy:y, r:20, fill:"#fff", stroke:"#6b2a8a", "stroke-width":4 }); mk("text", { x, y, "font-size":24, fill:"#6b2a8a", "font-weight":"bold" }).textContent = "一"; }
+  for (const p in DATA.honganPos) { const [x, y] = DATA.honganPos[p]; mk("rect", { x:x-20, y:y-20, width:40, height:40, fill:"#6b2a8a", rx:4 }); mk("text", { x, y, "font-size":24, fill:"#fff", "font-weight":"bold" }).textContent = "本"; }
+  for (const [x, y] of DATA.shipPos) { mk("text", { x, y, "font-size":40 }).textContent = "⛵"; }
+  const marks = document.createElementNS(NS, "g"); svg.appendChild(marks);
+  // 海はうすい青
+  const bg = svg.querySelector("#background"); if (bg) bg.setAttribute("fill", "#dcebf5");
+  // 国名は出さない
+  const namesG = svg.querySelector("#names"); if (namesG) namesG.style.display = "none";
+  const pathOf = {}; for (const id in PROV) { const el = svg.getElementById ? svg.getElementById(id) : svg.querySelector("#" + id); if (el) pathOf[id] = el; }
+
+  // 一部支配は、同じ色をうすくする
+  function lighten(c, t){
+    const m = /hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/.exec(c);
+    if (m) return `hsl(${m[1]},${m[2]}%,${Math.round(+m[3] + (100 - m[3]) * t)}%)`;
+    const n = parseInt(c.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r + (255 - r) * t); g = Math.round(g + (255 - g) * t); b = Math.round(b + (255 - b) * t); return `rgb(${r},${g},${b})`;
+  }
+
+  function draw(){
+    if (!RUN) return;
+    const h = RUN.history[cur]; if (!h) return;
+    const P = RUN.meta.players;
+    $("yearBox").textContent = `${h.y}年目`;
+    $("slider").value = cur;
+    marks.innerHTML = "";
+    for (const id in PROV) {
+      const el = pathOf[id]; if (!el) continue;
+      const v = h.prov[id]; let fill = "#fff";
+      if (v && v.o !== null && v.o !== undefined) fill = v.c === "C" ? P[v.o].color : lighten(P[v.o].color, 0.3);
+      el.style.fill = fill;
+      const mine = LIVE && v && v.o === LIVE.s.human;
+      el.style.stroke = mine ? "#ffd400" : ""; el.style.strokeWidth = mine ? "10" : "";
+      if (v) {
+        const [x, y] = PROV[id].lab;
+        const neu = (v.n || []).reduce((s, n) => s + n[1], 0);
+        // 支配している大名の名字
+        if (v.o !== null && v.o !== undefined) { const nm = (h.players[v.o] && h.players[v.o].nm) || ""; mk("text", { x, y: y - 10, "font-size": 40, "font-weight": "bold", fill: "#000", stroke: "#fff", "stroke-width": 9, "paint-order": "stroke", "stroke-linejoin": "round" }, marks).textContent = nm; }
+        // 城・兵・中立勢力を駒で出す（国名の下に1列）
+        const items = [];
+        const fsum = (v.f || []).reduce((t, f) => t + f[1], 0);
+        if (fsum > 0) items.push({ k: "f", n: fsum });
+        for (const sv of (v.s || [])) if (sv[1] > 0) items.push({ k: "s", n: sv[1], col: P[sv[0]] ? P[sv[0]].color : "#888" });
+        if (neu > 0) items.push({ k: "n", n: neu });
+        const IW = 84; let ix = x - (items.length * IW) / 2 + IW / 2;
+        for (const it of items) {
+          const g = document.createElementNS(NS, "g"); marks.appendChild(g);
+          if (it.k === "f") { mk("text", { x: ix - 14, y: y + 62, "font-size": 46 }, g).textContent = "🏯"; mk("text", { x: ix + 24, y: y + 62, "font-size": 34, "font-weight": "bold", fill: "#000", stroke: "#fff", "stroke-width": 7, "paint-order": "stroke" }, g).textContent = it.n; }
+          else if (it.k === "s") { mk("rect", { x: ix - 38, y: y + 26, width: 76, height: 50, rx: 12, fill: it.col, stroke: "#fff", "stroke-width": 5 }, g); mk("text", { x: ix, y: y + 52, "font-size": 34, "font-weight": "bold", fill: "#fff", stroke: "#0008", "stroke-width": 4, "paint-order": "stroke" }, g).textContent = it.n; }
+          else { mk("rect", { x: ix - 36, y: y + 26, width: 72, height: 50, rx: 8, fill: "#fff", stroke: "#000", "stroke-width": 3 }, g); mk("text", { x: ix, y: y + 52, "font-size": 34, "font-weight": "bold" }, g).textContent = it.n; }
+          ix += IW;
+        }
+      }
+    }
+    // 順位：国力＋兵の棒グラフ、縦1列。滅んだ大名も下に残す
+    const all = h.players.map((p, i) => ({ i, ...p }));
+    const rows = all.filter(p => p.a).sort((a, b) => (b.w + b.s) - (a.w + a.s) || b.n - a.n);
+    const outs = all.filter(p => !p.a).sort((a, b) => (b.oy || 0) - (a.oy || 0));
+    const maxV = Math.max(1, ...rows.map(p => p.w + p.s));
+    const abTxt = p => p.ab ? `戦闘${p.ab[0]}・内政${p.ab[1]}・威信${p.ab[2]}` : "";
+    let t = "";
+    rows.forEach((p, k) => {
+      const col = P[p.i].color, ww = p.w / maxV * 100, sw = p.s / maxV * 100;
+      t += `<div class="bar-row"><span class="no">${k+1}</span><span class="nm"><span class="sw" style="background:${col}"></span>${esc(p.fn || p.nm || P[p.i].name)}<span class="ab">${abTxt(p)}</span></span>`
+        + `<div class="bar"><div class="w" style="width:${ww}%;background:${col}"></div><div class="s" style="width:${sw}%;background:${col}"></div></div>`
+        + `<span class="num">国力${p.w}＋兵${p.s}　${p.n}か国</span></div>`;
+    });
+    outs.forEach(p => {
+      const col = P[p.i].color;
+      t += `<div class="bar-row out"><span class="no">—</span><span class="nm"><span class="sw" style="background:${col};opacity:.5"></span>${esc(p.fn || p.nm || P[p.i].name)}<span class="ab">${abTxt(p)}</span></span>`
+        + `<div class="num">${p.oy}年目　${esc(p.ow || "滅亡")}</div><span></span></div>`;
+    });
+    $("rank").innerHTML = t;
+    drawGraph();
+    drawProvList(h, P);
+    $("rankNote").textContent = `　残り ${rows.length}家（滅亡・降伏 ${outs.length}家）`;
+    // 攻め込んだときの矢印（攻めた側の色）
+    for (const w of (h.wars || [])) {
+      if (!PROV[w.p] || !w.from || !PROV[w.from]) continue;
+      const [x2, y2] = PROV[w.p].lab, [x1, y1] = PROV[w.from].lab;
+      const col = P[w.a] ? P[w.a].color : "#c00";
+      const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+      const ex = x2 - ux * 30, ey = y2 - uy * 30;           // 矢の先
+      const bx = ex - ux * 70, by = ey - uy * 70;           // 矢じりの根元
+      mk("line", { x1, y1, x2: bx, y2: by, stroke: col, "stroke-width": 22, "stroke-linecap": "round", "class": "warArrow" }, marks);
+      mk("polygon", { points: `${ex},${ey} ${bx - uy * 45},${by + ux * 45} ${bx + uy * 45},${by - ux * 45}`, fill: col, stroke: "#fff", "stroke-width": 5 }, marks);
+    }
+    // 年代記
+    const show = {}; document.querySelectorAll("#filters input").forEach(c => show[c.dataset.k] = c.checked);
+    let html = "";
+    for (const l of h.log) {
+      if (l.k in show && !show[l.k]) continue;
+      html += `<div class="${l.k}">${esc(l.t)}</div>`;
+    }
+    $("chron").innerHTML = html; $("chron").scrollTop = 0;
+    // 統一
+    const last = RUN.history.length - 1;
+    if (cur === last && RUN.meta.winner !== null && RUN.meta.winner !== undefined) { $("banner").textContent = `${last}年目、${(h.players[RUN.meta.winner].nm) || P[RUN.meta.winner].name}が天下を統一した`; $("banner").style.display = "block"; }
+    else $("banner").style.display = "none";
+  }
+  // 統一した大名家の年表と三傑
+  // 支配した国の数の折れ線グラフ（1年目から今の年まで）
+  function drawGraph(){
+    const gs = $("graph"); if (!gs || !RUN) return;
+    const W = gs.clientWidth || 1000, H = 280, L = 34, R = 70, T = 10, B = 24;
+    const hs = RUN.history, last = hs.length - 1;
+    const maxY = Math.max(5, ...hs.map(h => Math.max(0, ...h.players.map(p => p.n || 0))));
+    const X = i => L + (W - L - R) * (i - 1) / Math.max(1, last - 1), Y = n => T + (H - T - B) * (1 - n / maxY);
+    let o = "";
+    const step = maxY > 40 ? 10 : 5;
+    for (let n = 0; n <= maxY; n += step) o += `<line x1="${L}" x2="${W - R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#e5dcc8"/><text x="${L - 4}" y="${Y(n) + 4}" font-size="11" text-anchor="end" fill="#7b7262">${n}</text>`;
+    const ystep = last > 150 ? 50 : last > 60 ? 20 : 10;
+    for (let i = ystep; i <= last; i += ystep) o += `<text x="${X(i)}" y="${H - 6}" font-size="11" text-anchor="middle" fill="#7b7262">${hs[i].y}年</text>`;
+    const P = RUN.meta.players, now = hs[cur];
+    const top = now.players.map((p, i) => ({ i, n: p.n || 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n).slice(0, 5).map(x => x.i);
+    const lines = P.map((_, i) => i).sort((a, b) => top.includes(a) - top.includes(b));
+    for (const i of lines) {
+      let pts = "", any = false;
+      for (let k = 1; k <= cur; k++) { const n = hs[k].players[i].n || 0; if (n > 0) any = true; pts += `${X(k).toFixed(1)},${Y(n).toFixed(1)} `; }
+      if (!any) continue;
+      const hi = top.includes(i);
+      o += `<polyline points="${pts}" fill="none" stroke="${P[i].color}" stroke-width="${hi ? 2.5 : 1}" opacity="${hi ? 1 : .55}"/>`;
+    }
+    top.forEach((i, r) => { const n = now.players[i].n; o += `<text x="${X(cur) + 4}" y="${Y(n) + 4 + r * 0}" font-size="12" font-weight="bold" fill="${P[i].color}" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(now.players[i].nm || "")}${n}</text>`; });
+    o += `<line x1="${X(cur)}" x2="${X(cur)}" y1="${T}" y2="${H - B}" stroke="#8a2b1d" stroke-dasharray="3 3"/>`;
+    gs.innerHTML = o;
+  }
+  window.addEventListener("resize", () => drawGraph());
+  // 国の一覧：支配・国力・勢力（城と中立勢力）・武将・兵力
+  let provSort = { k: "w", d: -1 };
+  function drawProvList(h, P){
+    const nm = i => (h.players[i] && (h.players[i].nm)) || (P[i] && P[i].name) || "";
+    const sw = i => `<span class="sw" style="background:${P[i] ? P[i].color : "#888"}"></span>`;
+    const NT = { N: "小勢力", P: "土一揆", R: "国一揆", I: "一向一揆" };
+    const rows = Object.keys(PROV).filter(id => h.prov[id] && PROV[id].w > 0).map(id => {
+      const v = h.prov[id];
+      const own = v.o !== null && v.o !== undefined ? v.o : null;
+      const sol = (v.s || []).reduce((t, x) => t + x[1], 0);
+      const pw = (v.f || []).reduce((t, x) => t + x[1], 0) + (v.n || []).reduce((t, x) => t + x[1], 0);
+      return { id, pj: PROV[id].ja, own, ctl: v.c, w: PROV[id].w, pw, sol, gn: (v.gs || []).length, v };
+    });
+    const key = { pj: r => r.pj, own: r => r.own === null ? "" : nm(r.own), w: r => r.w, pw: r => r.pw, gn: r => r.gn, sol: r => r.sol };
+    const me = LIVE ? LIVE.s.human : null;
+    // あなたの国はいつも上にまとめる
+    rows.sort((a, b) => ((b.own === me) - (a.own === me)) || (() => { const x = key[provSort.k](a), y = key[provSort.k](b); return (x < y ? -1 : x > y ? 1 : 0) * provSort.d || b.w - a.w; })());
+    const th = (k, t) => `<th data-k="${k}">${t}${provSort.k === k ? (provSort.d < 0 ? " ▼" : " ▲") : ""}</th>`;
+    const rowHTML = r => {
+      const v = r.v;
+      const ownTxt = r.own === null ? "なし" : `${sw(r.own)}${esc(nm(r.own))}（${r.ctl === "C" ? "完全" : "一部"}）`;
+      const pwTxt = [].concat((v.f || []).map(f => `${f[0] === null ? "中立" : esc(nm(f[0]))}の城${f[1]}`), (v.n || []).map(n => `${NT[n[0]] || "中立"}${n[1]}`)).join("・") || "−";
+      const gTxt = (v.gs || []).map(g => `${esc(g[1])}（${esc(nm(g[0]))}${g[2] ? "・大名" : ""}）`).join("、") || "−";
+      const sTxt = (v.s || []).map(x => `${sw(x[0])}${esc(nm(x[0]))}${x[1]}`).join("　") || "−";
+      return `<td>${esc(r.pj)}</td><td>${ownTxt}</td><td class="n">${r.w}</td><td>${pwTxt}</td><td>${gTxt}</td><td>${sTxt}</td>`;
+    };
+    const mineRows = me === null ? [] : rows.filter(r => r.own === me);
+    $("myProvBox").style.display = me === null ? "none" : "block";
+    if (me !== null) $("myProv").innerHTML = mineRows.length ? `<table><tr><th>国</th><th>支配</th><th>国力</th><th>勢力（城・中立）</th><th>武将</th><th>兵力</th></tr>${mineRows.map(r => `<tr>${rowHTML(r)}</tr>`).join("")}</table>` : `<span class="hint">支配している国はありません。</span>`;
+    let t = `<table><tr>${th("pj", "国")}${th("own", "支配")}${th("w", "国力")}${th("pw", "勢力（城・中立）")}${th("gn", "武将")}${th("sol", "兵力")}</tr>`;
+    for (const r of rows) {
+      const v = r.v;
+      const ownTxt = r.own === null ? "なし" : `${sw(r.own)}${esc(nm(r.own))}（${r.ctl === "C" ? "完全" : "一部"}）`;
+      const pwTxt = [].concat((v.f || []).map(f => `${f[0] === null ? "中立" : esc(nm(f[0]))}の城${f[1]}`), (v.n || []).map(n => `${NT[n[0]] || "中立"}${n[1]}`)).join("・") || "−";
+      const gTxt = (v.gs || []).map(g => `${esc(g[1])}（${esc(nm(g[0]))}${g[2] ? "・大名" : ""}）`).join("、") || "−";
+      const sTxt = (v.s || []).map(x => `${sw(x[0])}${esc(nm(x[0]))}${x[1]}`).join("　") || "−";
+      t += `<tr class="${me !== null && r.own === me ? "mine" : ""}"><td>${esc(r.pj)}</td><td>${ownTxt}</td><td class="n">${r.w}</td><td>${pwTxt}</td><td>${gTxt}</td><td>${sTxt}</td></tr>`;
+    }
+    t += "</table>";
+    const box = $("provList"), top = box.scrollTop; box.innerHTML = t; box.scrollTop = top;
+    box.querySelectorAll("th[data-k]").forEach(e => e.onclick = () => { const k = e.dataset.k; provSort = { k, d: provSort.k === k ? -provSort.d : (k === "pj" || k === "own" ? 1 : -1) }; drawProvList(h, P); });
+  }
+  function drawChron(){
+    const c = RUN && RUN.meta.chron;
+    if (!c) { $("chronBox").style.display = "none"; return; }
+    $("chronBox").style.display = "block";
+    $("chronTitle").textContent = `${c.house}の天下統一（${c.year}年目）`;
+    let t = "<h3 style='font-size:14px;margin:6px 0'>三傑</h3>";
+    c.three.forEach((v, i) => { t += `<div style="margin-bottom:6px"><b>${i + 1}. ${esc(v.name)}</b>（戦闘${v.ab[0]}・内政${v.ab[1]}・威信${v.ab[2]}）<br>${esc(v.text)}</div>`; });
+    t += "<h3 style='font-size:14px;margin:10px 0 6px'>歴代の大名</h3>" + c.line.map(l => `${l.y === 0 ? "はじめ" : l.y + "年目"}　${esc(l.name)}`).join("<br>");
+    t += "<h3 style='font-size:14px;margin:10px 0 6px'>歩み</h3>";
+    const ev = c.steps.map(x => ({ y: x.y, t: `${x.n}か国を治めた` })).concat(c.events).sort((a, b) => a.y - b.y);
+    t += ev.map(e => `${e.y}年目　${esc(e.t)}`).join("<br>") + `<br>${c.year}年目　天下を統一した`;
+    t += "<h3 style='font-size:14px;margin:10px 0 6px'>家臣（働きの大きい順）</h3>";
+    t += c.vassals.filter(v => !v.daimyo).slice(0, 30).map(v => `${esc(v.name)}：${v.join === 0 ? "はじめ" : v.join + "年目"}に${esc(v.how.replace(/^はじめから仕えた$/, "仕えた"))}。従わせた${v.obey}・落とした城${v.forts}・戦${v.battles}（勝${v.wins}）。${esc(v.end)}`).join("<br>");
+    $("chronBody").innerHTML = t;
+  }
+  function esc(s){ return String(s).replace(/[&<>]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" })[c]); }
+
+  // 国にマウス
+  svg.addEventListener("mousemove", e => {
+    // 国の上の名前・城・兵の印などに乗っていても、その下の国を見る
+    const el = document.elementsFromPoint(e.clientX, e.clientY).find(x => PROV[x.id]); const id = el ? el.id : "";
+    if (!RUN || !PROV[id]) { $("info").style.display = "none"; return; }
+    const H = RUN.history[cur], v = H.prov[id], P = RUN.meta.players.map((m, i) => ({ ...m, name: (H.players[i] && (H.players[i].fn || H.players[i].nm)) || m.name })), pr = PROV[id];
+    let s = `<b>${pr.ja}</b>（石高${pr.w}${pr.gold ? "・金山" + pr.gold : ""}）<br>`;
+    s += v.o !== null && v.o !== undefined ? `支配：${P[v.o].name}（${v.c === "C" ? "完全" : "一部"}）<br>` : "支配：なし<br>";
+    if (v.f && v.f.length) s += "城：" + v.f.map(f => (f[0] === null ? "中立" : P[f[0]].name) + f[1]).join("、") + "<br>";
+    if (v.s && v.s.length) s += "兵：" + v.s.map(f => P[f[0]].name + f[1] + (f[2] ? "（うち城にこもる" + f[2] + "）" : "")).join("、") + "<br>";
+    if (v.n && v.n.length) s += "中立勢力：" + v.n.map(n => ({ N:"小勢力", P:"土一揆", R:"国一揆", I:"一向一揆" })[n[0]] + n[1]).join("、") + "<br>";
+    if (v.gs && v.gs.length) s += "武将：<br>" + v.gs.map(g => "　" + (g[2] ? "👑" : "") + esc(g[1]) + "（" + (P[g[0]] ? esc(P[g[0]].name) : "") + "）"
+      + (g[3] !== undefined ? "　戦" + g[3] + "・政" + g[4] + "・威" + g[5] + (g[2] ? "" : "・忠誠" + g[6] + "・給料" + g[7]) + (g[8] ? "・城にこもる" : "") + (g[9] ? "・将軍" : "") + (g[10] ? "・キリシタン" : "") : "")).join("<br>") + "<br>";
+    if (v.u) s += "不穏<br>";
+    $("info").innerHTML = s; $("info").style.display = "block";
+  });
+  svg.addEventListener("mouseleave", () => $("info").style.display = "none");
+
+  // ---- 動かす ----
+  function setRun(run){ RUN = run; $("slider").max = RUN.history.length - 1; cur = 1; draw(); drawChron(); }
+  // ---- 人が1家を受け持つ ----
+  const LANDP = Object.keys(PROV).filter(p => PROV[p].w > 0);
+  $("humanSel").innerHTML = `<option value="">なし（観戦）</option>` + LANDP.map((p, i) => `<option value="${i}">${PROV[p].ja}勢</option>`).join("");
+  $("humanSel").value = settings.human === null || settings.human === undefined ? "" : String(settings.human);
+  const OWARI = LANDP.indexOf("Owari");
+  $("odaChk").checked = !!settings.oda;
+  $("odaChk").onchange = () => {
+    settings.oda = $("odaChk").checked;
+    if (settings.oda) { settings.human = OWARI; $("humanSel").value = String(OWARI); }
+    localStorage.setItem("fl-settings", JSON.stringify(settings));
+  };
+  $("humanSel").onchange = () => { settings.human = $("humanSel").value === "" ? null : +$("humanSel").value; if (settings.human !== OWARI && settings.oda) { settings.oda = false; $("odaChk").checked = false; } localStorage.setItem("fl-settings", JSON.stringify(settings)); };
+  let LIVE = null;   // { game, s, answers:[], q }
+  function liveMeta(g){ const m = g.meta(); m.winner = g.G.winner; m.seed = LIVE.s.seed; m.chron = g.G.chron || null; return m; }
+  function liveShow(){
+    const g = LIVE.game, snap = g.snapshotNow();
+    RUN = { meta: liveMeta(g), history: g.G.history.concat([snap]) };
+    $("slider").max = RUN.history.length - 1; cur = RUN.history.length - 1; draw(); drawChron();
+  }
+  function liveAnswer(a){ LIVE.answers.push(LIVE.q && LIVE.q.type === "judge" && LIVE.q.now ? { __j: 1 } : (a === undefined ? null : a)); LIVE.q = LIVE.game.answer(a); liveNext(); }
+  function liveNext(){
+    const g = LIVE.game;
+    while (!LIVE.q) {
+      if (g.G.over || !g.view().alive) { liveEnd(); return; }
+      // 1年が終わったら止まる（勝手に次の年に入らない）
+      if (g.G.year > 0 && LIVE.yearDone !== g.G.year) { LIVE.yearDone = g.G.year; LIVE.q = { type: "yearEnd", y: g.G.year }; break; }
+      LIVE.q = g.startYear();
+    }
+    liveShow(); showQ();
+  }
+  function liveEnd(){
+    const g = LIVE.game;
+    $("turnBox").style.display = "block";
+    $("turnTitle").textContent = g.G.over ? "終わり" : "滅亡";
+    $("turnSt").textContent = "";
+    const won = g.G.over && g.G.winner === LIVE.s.human;
+    $("turnQ").innerHTML = (won ? "天下を統一しました！" : g.view().alive ? "" : "あなたの家は滅びました。") + (g.G.over ? "" : `<div class="btns"><button class="main" id="qRest">残りを観戦する</button></div>`);
+    if (g.G.over) { setRun({ meta: liveMeta(g), history: g.G.history }); cur = RUN.history.length - 1; draw(); return; }
+    $("qRest").onclick = () => {
+      $("qRest").disabled = true;
+      const step = () => {
+        const done = g.run(5); $("progress").textContent = `${g.G.year}年目まで進めています…`;
+        if (!done && g.G.year < LIVE.s.maxYears) { setTimeout(step, 0); return; }
+        setRun({ meta: liveMeta(g), history: g.G.history }); $("turnBox").style.display = "none";
+        $("progress").textContent = g.G.winner !== null && g.G.winner !== undefined ? `${g.G.year}年目に統一` : `${g.G.year}年で打ち切り`; LIVE = null;
+      };
+      setTimeout(step, 0);
+    };
+  }
+  const pname = i => { const h = RUN && RUN.history[RUN.history.length - 1]; return (h && h.players[i] && (h.players[i].fn || h.players[i].nm)) || ""; };
+
+  // ---- 自分の家の札（地図の左上）----
+  const KIND = { event: "事件", secret: "秘密", combat: "戦", tax: "年貢" };
+  let showGens = false;
+  // 今年の順番：行動の終わった家は灰色・線、いま行動している家は黒地に白
+  function renderOrder(v){
+    const el = $("orderBar"); if (!el || !v || !v.turn) return;
+    const T = v.turn; if (!T.list.length) { el.innerHTML = ""; return; }
+    el.innerHTML = `<span class="oh">今年の順番${T.stage ? "・いまは「" + esc(T.stage) + "」" : ""}</span>`
+      + T.list.map((x, i) => `<span class="oc${T.at >= 0 && i < T.at ? " done" : ""}${i === T.at ? " now" : ""}${x.me ? " me" : ""}">${i + 1}.${esc(x.name)}${T.at >= 0 && i < T.at ? " 済" : ""}</span>`).join("");
+  }
+  function renderHouse(v, G, me){
+    const hb = $("houseBar"); hb.style.display = "block"; hb.style.borderColor = me.color;
+    const tile = (ic, n, lab) => `<div class="tile"><span class="ic">${ic}</span><b>${n}</b><small>${lab}</small></div>`;
+    const cards = (v.handCards || []).concat(v.taxCards || []);
+    hb.innerHTML = `<span class="hn" style="background:${me.color}">${esc(me.full || me.name)}</span><span class="yr">${G.year}年目・今年は${v.order}番目（${v.orderN}家）</span>`
+      + `<div class="tiles">${tile("💰", v.funds, "軍資金")}${tile("🌾", v.wealth, "石高")}${tile("⚔️", v.soldiers, "兵")}${tile("⭐", v.prestige, "威信")}${tile("📥", v.income, "去年の収入")}${tile("📤", v.salary, "給料")}</div>`
+      + `<div class="hb2">${cards.length ? cards.map(c => `<span class="mcard k-${c.kind}" title="${esc(KIND[c.kind] + "：" + c.name + "　" + c.desc)}">${esc(c.name)}</span>`).join("") : `<span class="hint">手札なし</span>`}`
+      + `<button id="genBtn">武将 ${v.gens.length}人 ${showGens ? "▲" : "▼"}</button>${v.allies.length ? `<span class="hint">同盟：${esc(v.allies.join("、"))}</span>` : ""}</div>`
+      + (showGens ? `<div class="gcards">${v.gens.map(g => `<div class="gcard${g.daimyo ? " daimyo" : ""}"><div class="gn">${g.daimyo ? "👑" : ""}${esc(g.name)}</div><div class="gv"><span class="c">戦${g.c}</span><span class="d">政${g.d}</span><span class="p">威${g.p}</span></div><div class="gl">📍${esc(g.loc)}${g.daimyo ? "" : `・給料${g.s}・忠誠${g.l}`}</div></div>`).join("")}</div>` : "");
+    $("genBtn").onclick = () => { showGens = !showGens; renderHouse(v, G, me); }; renderYearEv();
+  }
+  // ---- あなたに起きたこと：大きな字で、種類ごとに色と印をつけて1行ずつ ----
+  let yearEv = [];
+  const allEv = [];   // ゲーム全体の記録（年ごと）
+  function dumpRecord(label, lines){
+    const txt = `${label}の記録\n` + lines.map(t => t.replace(/^【あなたが(され|し)たこと】/, (m, k) => k === "され" ? "［された］" : "［した］")).join("\n") + "\n";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" })); a.download = `sengoku-record-${label}.txt`; a.click();
+  }
+  const EVK = [
+    [/謀反|寝返|去った|独立|追われ|下剋上/, "🔥", "#b3261e", "裏切り"],
+    [/死|討たれ|討ち死に|処刑|釜ゆで|滅/, "⚰️", "#2a241c", "死・滅亡"],
+    [/一揆|不穏|反対勢力|小勢力|騒乱/, "⚠️", "#c46a00", "一揆・不穏"],
+    [/同盟|約束|包囲網|降伏/, "🤝", "#1d5c8a", "外交"],
+    [/攻め|野戦|戦い|戦った|包囲|落とした|強襲|退い|退く|追い打ち/, "⚔️", "#8a2b1d", "戦"],
+    [/カード|「/, "🃏", "#6b2a8a", "カード"],
+    [/税|収入|払|破産|費用|お金|軍資金|朝廷/, "💰", "#7a5600", "お金"],
+    [/家臣|武将|雇|登用|加増|処罰|大名/, "👤", "#2e7d32", "家臣"],
+  ];
+  function evKind(t){ for (const k of EVK) if (k[0].test(t)) return k; return [null, "📜", "#5b5040", "出来事"]; }
+  function evHTML(lines, title){
+    if (!lines || !lines.length) return "";
+    const WHO = t => t.startsWith("【あなたがされたこと】") ? `<span style="display:inline-block;background:#b3261e;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px;margin-right:6px">あなたがされたこと</span>` : t.startsWith("【あなたがしたこと】") ? `<span style="display:inline-block;background:#1f5fa8;color:#fff;font-weight:bold;padding:2px 8px;border-radius:4px;margin-right:6px">あなたがしたこと</span>` : "";
+    return `<div class="evbox">${title ? `<div class="evt">${esc(title)}</div>` : ""}${lines.map(t0 => { const who = WHO(t0), t = t0.replace(/^【あなたが(され|し)たこと】/, ""); const k = evKind(t); return `<div class="ev" style="border-left-color:${k[2]}"><span class="evi">${k[1]}</span><span class="evk" style="background:${k[2]}">${k[3]}</span>${esc(t)}</div>`; }).join("")}</div>`;
+  }
+  function flashProv(lines){
+    document.querySelectorAll(".provFlash").forEach(e => e.classList.remove("provFlash"));
+    const txt = lines.join(" ");
+    for (const id in PROV) if (pathOf[id] && PROV[id].w > 0 && txt.includes(PROV[id].ja)) pathOf[id].classList.add("provFlash");
+  }
+  function renderYearEv(){
+    const hb = $("houseBar"); if (!hb || hb.style.display === "none") return;
+    let el = $("yearEv"); if (!el) { el = document.createElement("div"); el.id = "yearEv"; hb.appendChild(el); }
+    el.innerHTML = yearEv.length ? evHTML(yearEv, `今年あなたに起きたこと（${yearEv.length}）`) : "";
+  }
+  function cardHTML(c){ return c ? `<div class="fcard k-${c.kind}"><div class="fk">${KIND[c.kind] || ""}のカード</div><div class="fn">${esc(c.name)}</div><div class="fd">${esc(c.desc)}</div></div>` : ""; }
+
+  // ---- サイコロ（丁寧：1回ずつ見こみ→サイコロ→結果／簡潔：結果だけ）----
+  const PIPS = { 1: [[50,50]], 2: [[28,28],[72,72]], 3: [[28,28],[50,50],[72,72]], 4: [[28,28],[72,28],[28,72],[72,72]], 5: [[28,28],[72,28],[50,50],[28,72],[72,72]], 6: [[28,25],[72,25],[28,50],[72,50],[28,75],[72,75]] };
+  const dieSVG = (n, cls, sz) => `<svg viewBox="0 0 100 100" width="${sz || 72}" height="${sz || 72}" class="die ${cls || ""}"><rect x="4" y="4" width="92" height="92" rx="18" fill="#fff" stroke="#2a241c" stroke-width="4"/>${(PIPS[n] || []).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 1 ? 13 : 9}" fill="${n === 1 ? "#b3261e" : "#2a241c"}"/>`).join("")}${PIPS[n] ? "" : `<text x="50" y="66" font-size="50" text-anchor="middle" fill="#b9ab90">?</text>`}</svg>`;
+  function parseJudge(t){
+    const i = t.indexOf("："); const title = i > 0 ? t.slice(0, i) : "判定"; const body = i > 0 ? t.slice(i + 1) : t;
+    const ar = body.lastIndexOf("→"); const result = ar >= 0 ? body.slice(ar + 1).trim() : ""; const pre = ar >= 0 ? body.slice(0, ar) : body;
+    const m = /サイコロ([1-6])(?:\+([1-6]))?(、修正して)?/.exec(pre);
+    const dice = m ? (m[3] && m[2] ? [+m[1], +m[2]] : [+m[1]]) : [];
+    const cm = /（([^（）]*)）\s*$/.exec(pre.trim()); const cond = cm && m && pre.indexOf(cm[0]) > pre.indexOf(m[0]) ? cm[1] : "";
+    let p = null, what = "";
+    if (dice.length === 1) {
+      let k;
+      if ((k = /(\d+)以下で、?([^、）]*)/.exec(cond))) { p = +k[1] / 6; what = k[2]; }
+      else if ((k = /(\d+)以上で、?([^、）]*)/.exec(cond))) { p = (7 - +k[1]) / 6; what = k[2]; }
+      else if ((k = /(\d+)より大きければ([^、）]*)/.exec(cond))) { p = (6 - +k[1]) / 6; what = k[2]; }
+      else if ((k = /^(\d+)で、?([^）]*)/.exec(cond))) { p = 1 / 6; what = k[2]; }
+      else if (/重税|しずめる/.test(title) && (k = /内政(-?\d+)/.exec(title))) { p = +k[1] / 6; what = "成功"; }
+      else if (/服従工作/.test(title) && (k = /威信(-?\d+)/.exec(title))) { p = +k[1] / 6; what = "成功"; }
+      if (p !== null) p = Math.max(0, Math.min(1, p));
+    }
+    const rest = m ? pre.slice(0, pre.indexOf(m[0])).trim() : pre.trim();
+    return { title, rest, cond, dice, p, what, result, raw: t };
+  }
+  const diceMode = () => localStorage.getItem("fl-dice") || "careful";
+  $("diceMode").value = diceMode();
+  $("diceMode").onchange = () => localStorage.setItem("fl-dice", $("diceMode").value);
+  function playDice(lines, done){
+    const ov = $("diceOv"); const J = lines.map(parseJudge);
+    const close = () => { ov.classList.remove("on"); ov.innerHTML = ""; document.querySelector("main").classList.remove("dicing"); done(); };
+    ov.classList.add("on"); document.querySelector("main").classList.add("dicing");
+    if (diceMode() === "brief") {
+      ov.innerHTML = `<div class="dbox"><div class="dt">🎲 サイコロの判定（${J.length}回）</div><div class="dlist">${J.map(j => `<div class="dl">${j.dice.map(n => dieSVG(n, "", 32)).join("")}<div><b>${esc(j.title)}</b>${j.rest ? "　" + esc(j.rest) : ""}${j.cond ? `<br><span class="hint">${esc(j.cond)}</span>` : ""}<br>→ <b>${esc(j.result)}</b></div></div>`).join("")}</div><div class="btns"><button class="main" id="dOk">次へ</button></div></div>`;
+      $("dOk").onclick = close; return;
+    }
+    // サイコロの無い行（出来事）は、続けて1枚にまとめて見せる
+    const S2 = [];
+    for (const j of J) { if (j.dice.length) S2.push(j); else if (S2.length && S2[S2.length - 1].group) S2[S2.length - 1].group.push(j); else S2.push({ group: [j] }); }
+    let k = 0;
+    const show = () => {
+      const j = S2[k];
+      if (j.group) {
+        ov.innerHTML = `<div class="dbox"><div class="dt">📜 出来事</div><div class="dlist">${j.group.map(x => `<div class="dl"><div>${esc(x.raw)}</div></div>`).join("")}</div><div class="btns"><button class="main" id="dBtn">${k + 1 < S2.length ? "次へ" : "閉じる"}</button></div><div class="dn">${k + 1} / ${S2.length}</div></div>`;
+        $("dBtn").onclick = () => { k++; if (k < S2.length) show(); else close(); };
+        return;
+      }
+      const pct = j.p !== null ? Math.round(j.p * 100) : null;
+      ov.innerHTML = `<div class="dbox"><div class="dt">🎲 ${esc(j.title)}</div>${j.rest ? `<div class="dc">${esc(j.rest)}</div>` : ""}${j.cond ? `<div class="dc">${esc(j.cond)}</div>` : ""}`
+        + (pct !== null ? `<div class="dp">${esc(j.what || "成功")}の見こみ ${pct}%<div class="bar2"><div style="width:${pct}%"></div></div></div>` : "")
+        + `<div class="dd" id="dDice">${j.dice.map(() => dieSVG(0)).join("")}</div><div class="dr" id="dRes" style="visibility:hidden"></div>`
+        + `<div class="btns"><button class="main" id="dBtn">${j.dice.length ? "サイコロを振る" : "結果を見る"}</button></div><div class="dn">${k + 1} / ${S2.length}</div></div>`;
+      $("dBtn").onclick = () => {
+        $("dBtn").disabled = true;
+        let t = 0;
+        const fin = () => {
+          $("dDice").innerHTML = j.dice.map(n => dieSVG(n)).join("");
+          $("dRes").style.visibility = "visible"; $("dRes").textContent = j.result ? "→ " + j.result : j.raw;
+          const b = $("dBtn"); b.disabled = false; b.textContent = "次へ";
+          b.onclick = () => { k++; if (k < S2.length) show(); else close(); };
+        };
+        if (!j.dice.length) { fin(); return; }
+        const iv = setInterval(() => { $("dDice").innerHTML = j.dice.map(() => dieSVG(1 + Math.floor(Math.random() * 6), "roll")).join(""); if ((t += 80) >= 900) { clearInterval(iv); fin(); } }, 80);
+      };
+    };
+    show();
+  }
+  function flashYear(t){ const f = $("yearFlash"); f.innerHTML = `<div>${esc(t)}</div>`; f.style.display = "flex"; setTimeout(() => { f.style.display = "none"; }, 1650); }
+  function showQ(){
+    const q0 = LIVE.side || LIVE.q;
+    const lines = q0 && (q0.type === "judge" ? q0.lines : q0.judge);
+    // 初期配置（0年目）のサイコロは見せない
+    if (LIVE.game.G.year === 0 && lines && lines.length) { q0._shown = 1; if (q0.type === "judge") { liveAnswer(true); return; } }
+    // サイコロの行だけを、サイコロの画面で見せる。ほかの出来事は、聞かれる画面の上に小さく出す（閉じるを何度も押さない）
+    if (lines && lines.length && !q0._shown) {
+      q0._shown = 1;
+      const dl = lines.filter(t => /サイコロ[1-6]/.test(t)), other = lines.filter(t => !/サイコロ[1-6]/.test(t));
+      if (q0.type === "judge") q0.lines = other; else q0.judge = other;
+      if (dl.length) { playDice(dl, () => { if (q0.type === "judge" && !other.length) liveAnswer(true); else showQ(); }); return; }
+      if (q0.type === "judge" && !other.length) { liveAnswer(true); return; }
+    }
+    showQ0();
+    const q = LIVE.side || LIVE.q;
+    if (q && q.type !== "judge" && q.judge && q.judge.length && !q._ev) { q._ev = 1; yearEv.push(...q.judge); }
+    if (q && q.type !== "judge" && q.judge && q.judge.length) $("turnQ").insertAdjacentHTML("afterbegin", evHTML(q.judge, "いま、あなたに起きたこと"));
+    renderYearEv();
+    if (q && q.card) $("turnQ").insertAdjacentHTML("afterbegin", cardHTML(q.card));
+  }
+  function showQ0(){
+    const q = LIVE.side || LIVE.q, v = LIVE.game.view(), G = LIVE.game.G;
+    $("turnBox").style.display = "block";
+    const me = G.players[LIVE.s.human];
+    renderHouse(v, G, me); renderOrder(v);
+    $("turnSt").innerHTML = "";
+    const Q = $("turnQ"); let h = "";
+
+    if (!LIVE.side && G.year > 0 && v.allies.length && q.type !== "start" && q.type !== "diplo") $("turnSt").insertAdjacentHTML("beforeend", `<div class="btns"><button id="qDip">同盟を破る（いつでもできる）</button></div>`);
+    if ($("qDip")) $("qDip").onclick = () => { LIVE.side = Object.assign(LIVE.game.diploReq(), { anytime: 1, targets: [] }); showQ(); };
+    if (q.type === "judge") {
+      $("turnTitle").textContent = q.turnEnd ? "あなたの出陣の番が終わりました" : "あなたに起きたこと";
+      if (!q._ev && !q.turnEnd) { q._ev = 1; yearEv.push(...q.lines); renderYearEv(); }
+      Q.innerHTML = evHTML(q.lines, "") + `<div class="btns"><button class="main" id="qOk">次へ</button></div>`;
+      flashProv(q.lines);
+      $("qOk").onclick = () => liveAnswer(true); return;
+    }
+    if (q.type === "resigned") {
+      $("turnTitle").textContent = "投了しました";
+      const rec = allEv.concat(yearEv.length ? [`── ${q.y}年目 ──`, ...yearEv] : []);
+      Q.innerHTML = `${q.y}年目に投了しました。ゲームはここで終わりです。` + (rec.length ? evHTML(rec, `これまでにあなたに起きたこと（${rec.filter(t => !t.startsWith("── ")).length}）`) : "")
+        + `<div class="btns"><button class="main" id="qDumpAll">これまでの記録を書き出す</button></div>`;
+      $("qDumpAll").onclick = () => dumpRecord("投了まで", rec); return;
+    }
+    if (q.type === "yearEnd") {
+      $("turnTitle").textContent = `${q.y}年目が終わりました`;
+      Q.innerHTML = `${q.y}年目が終わりました。` + (yearEv.length ? evHTML(yearEv, `${q.y}年目にあなたに起きたこと（${yearEv.length}）`) : "<div>今年、あなたに起きたことはありませんでした。</div>")
+        + `<div class="btns"><button id="qDump">今年の記録を書き出す</button><button class="main" id="qNextYear">${q.y + 1}年目を始める</button></div>`;
+      $("qDump").onclick = () => dumpRecord(`${q.y}年目`, yearEv);
+      $("qNextYear").onclick = () => { flashYear(`${q.y + 1}年目`); allEv.push(`── ${q.y}年目 ──`, ...yearEv); yearEv = []; LIVE.q = null; liveNext(); }; return;
+    }
+    if (q.type === "start") {
+      $("turnTitle").textContent = "はじまり";
+      Q.innerHTML = `${esc(PROV[G.players[LIVE.s.human].home].ja)}から始めます。年代記と地図で、はじめの様子を見てください。<br>となりの家：${esc(v.neighbors.join("、")) || "なし"}`
+        + `<div class="btns"><button class="main" id="qGoYear">1年目を始める</button></div>`;
+      $("qGoYear").onclick = () => { flashYear("1年目"); liveAnswer(true); }; return;
+    }
+    if (q.type === "surrender") {
+      $("turnTitle").textContent = "降伏の勧め";
+      h = `${esc(q.fromName)}が降伏を勧めてきました（勢力 あなた${q.mine}・相手${q.theirs}）。受けると、あなたの家は${esc(q.fromName)}の家臣になり、ゲームはそこで終わります。<div class="btns"><button class="main" id="qNo">断る</button><button id="qYes">受ける</button></div>`;
+      Q.innerHTML = h; $("qNo").onclick = () => liveAnswer(false); $("qYes").onclick = () => liveAnswer(true); return;
+    }
+    if (q.type === "obey") {
+      $("turnTitle").textContent = "服従工作";
+      const tn = { N: "中立勢力", P: "土一揆", R: "国一揆" };
+      h = `自分の国の中立勢力を、武将に従わせます。サイコロが武将の威信以下なら成功（5減る）、6なら反発して新しい勢力が出ます。武将ごとに、向ける相手を選んでください。<br>`
+        + q.opts.map((o, i) => `<div class="row">${esc(o.name)}（威信${o.pr}）・${esc(o.pj)}：<select data-i="${i}"><option value="-1">しない</option>${o.neu.map((n, k) => `<option value="${k}" ${k === 0 && o.pr >= 2 ? "selected" : ""}>${esc(n.label || ((tn[n.type] || "中立勢力") + "（" + n.cv + "）"))}</option>`).join("")}</select></div>`).join("")
+        + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      $("qOk").onclick = () => liveAnswer([...Q.querySelectorAll("select[data-i]")].filter(x => +x.value >= 0).map(x => ({ gid: q.opts[+x.dataset.i].gid, t: +x.value }))); return;
+    }
+    if (q.type === "march") {
+      $("turnTitle").textContent = `あなたの番：出陣（${q.round}回目）`;
+      h = `軍資金${q.funds}。出す国・行き先・兵・率いる武将を選んで「出陣」。出し終えたら「出陣を終える」。<br><span class="hint">費用は兵10ごとに、自分の国の中なら1、外で止まるなら5、海を渡ると上乗せ。外にとどまる兵は、さらに10ごとに3かかります。</span>`
+        + `<div class="row">出す国 <select id="qFrom">${q.opts.map((o, i) => `<option value="${i}">${esc(o.fj)}（兵${o.avail}）</option>`).join("")}</select></div>`
+        + `<div class="row">行き先 <select id="qTo"></select></div><div class="row">兵 <input type="number" id="qCv" min="1"> 率いる武将 <select id="qLead"></select></div>`
+        + `<div class="row" id="qTag"></div><div id="qDrop"></div><div class="hint" id="qCost"></div>`
+        + `<div class="btns"><button class="main" id="qGo">出陣</button><button id="qDone">出陣を終える</button></div>`;
+      Q.innerHTML = h;
+      const cur = () => { const o = q.opts[+$("qFrom").value]; return { o, d: o.dests.find(x => x.t === $("qTo").value), g: o.leaders.find(x => x.gid === +$("qLead").value) }; };
+      const cost = () => {
+        const { o, d, g } = cur(); if (!d || !g) return;
+        const cv0 = Math.max(1, Math.min(o.avail, +$("qCv").value || 0));
+        const drops = [...Q.querySelectorAll("#qDrop input")].map(x => +x.value || 0).filter(n => n > 0);
+        const dn = Math.min(cv0 - 1, drops.reduce((t, n) => t + n, 0)), cv = cv0 - dn;
+        const per = (d.outside ? 5 : 1) + (d.sea ? (g.naval ? 1 : d.seaCost) : 0);
+        const c = Math.min(Math.ceil(cv / 10) * per + drops.reduce((t, n) => t + Math.ceil(n / 10), 0), Math.ceil(cv0 / 10) * per);
+        $("qCost").textContent = `費用 ${c}（軍資金${q.funds}）`;
+      };
+      const fillD = () => {
+        const { o, d } = cur(); const mid = d ? d.path.slice(0, -1) : [];
+        $("qDrop").innerHTML = mid.length ? `<div>途中の国に兵を残す（自分の国だけ）：</div>` + mid.map(p => `<span class="row">${esc(PROV[p].ja)} <input type="number" min="0" value="0" data-p="${p}" style="width:4em"></span>`).join("") : "";
+        Q.querySelectorAll("#qDrop input").forEach(x => x.oninput = cost); cost();
+      };
+      const fillT = () => { const { o } = cur(); const ot = o.others.filter(x => x.gid !== +$("qLead").value); $("qTag").innerHTML = ot.length ? "いっしょに行く武将：" + ot.map(x => `<label><input type="checkbox" data-g="${x.gid}"> ${esc(x.name)}</label>`).join(" ") : ""; };
+      const fill = () => {
+        const o = q.opts[+$("qFrom").value];
+        $("qTo").innerHTML = o.dests.slice().sort((a, b) => a.steps - b.steps || b.w - a.w).map(d => `<option value="${d.t}">${esc(d.tj)}（${d.steps}国先${d.sea ? "・海" : ""}・守り${d.def}${d.owner !== null && d.owner !== undefined ? "・" + esc(pname(d.owner)) : ""}${d.ally ? "・同盟を破る" : ""}${d.outside ? "" : "・自分の国"}）</option>`).join("");
+        $("qLead").innerHTML = o.leaders.map(g => `<option value="${g.gid}">${esc(g.name)}（戦闘${g.c}${g.naval ? "・水軍" : ""}）</option>`).join("");
+        $("qCv").max = o.avail; $("qCv").value = o.avail; fillT(); fillD();
+      };
+      $("qFrom").onchange = fill; $("qTo").onchange = fillD; $("qLead").onchange = () => { fillT(); cost(); }; $("qCv").oninput = cost; fill();
+      $("qGo").onclick = () => { const o = q.opts[+$("qFrom").value]; liveAnswer({ from: o.from, to: $("qTo").value, cv: +$("qCv").value, gid: +$("qLead").value,
+        tag: [...Q.querySelectorAll("#qTag input:checked")].map(x => +x.dataset.g), drops: [...Q.querySelectorAll("#qDrop input")].filter(x => +x.value > 0).map(x => ({ p: x.dataset.p, n: +x.value })) }); };
+      $("qDone").onclick = () => liveAnswer(null); return;
+    }
+    if (q.type === "fort") {
+      $("turnTitle").textContent = "築城";
+      h = `軍資金${q.funds}。城を築く武将を選びます（1人1か所、1つの国に1回、城+5。費用は10−武将の内政）。<br>` + q.opts.map(o => `<label class="row"><input type="checkbox" data-g="${o.gid}" data-p="${o.p}"> ${esc(o.pj)}（今の城${o.fort}）：${esc(o.name)}・費用${o.cost}</label>`).join("")
+        + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      Q.querySelectorAll("input[data-g]").forEach(x => x.onchange = () => { if (x.checked) Q.querySelectorAll(`input[data-p="${x.dataset.p}"]`).forEach(y => { if (y !== x) y.checked = false; }); });
+      $("qOk").onclick = () => liveAnswer([...Q.querySelectorAll("input[data-g]")].filter(x => x.checked).map(x => +x.dataset.g)); return;
+    }
+    if (q.type === "hire") {
+      $("turnTitle").textContent = "武将の登用";
+      const c = q.chit;
+      h = `武将の札を1枚引きました：<b>${esc(c.name)}</b>（戦闘${c.c}・内政${c.d}・威信${c.p}・忠誠${c.l}・給料${c.s}${c.sp ? "・特殊能力あり" : ""}）<br>軍資金${q.funds}。雇うと、すぐに給料${Math.max(0, c.s)}を払います。`
+        + `<div class="row">置く国 <select id="qAt">${q.where.map(w => `<option value="${w.p}">${esc(w.pj)}</option>`).join("")}</select></div>`
+        + `<div class="btns"><button class="main" id="qYes">雇う</button><button id="qNo">雇わない</button></div>`;
+      Q.innerHTML = h; $("qYes").onclick = () => liveAnswer({ hire: true, at: $("qAt").value }); $("qNo").onclick = () => liveAnswer({ hire: false }); return;
+    }
+    if (q.type === "arm") {
+      $("turnTitle").textContent = "軍備";
+      h = `軍資金${q.funds}・石高${q.wealth}・兵${q.soldiers}・給料${q.salary}。<br><span class="hint">兵は1につき${q.cost}（石高をこえる分は${q.cost * 2}）。石高をこえる兵は、1につき毎年1の維持費がかかります（払えないと兵が逃げ、破産で威信−3）。</span>`
+        + (q.stage === 1 ? `<div>配置換え：</div><label class="row"><input type="checkbox" id="qAuto"> 兵と武将の配置換えを AI にまかせる（しないと、このあと自分で動かします）</label>`
+        : `<div>徴兵（維持費を払ったあと）。兵を雇う国：</div>` + q.places.map(p => `<div class="row">${esc(p.pj)}（兵${p.cv}・城${p.fort}${p.threat ? "・となりの敵" + p.threat : ""}） <input type="number" min="0" value="0" data-p="${p.p}"></div>`).join(""))
+        + `<div class="hint" id="qSum"></div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const sum = () => { if (q.stage === 1) return; const n = [...Q.querySelectorAll("input[data-p]")].reduce((t, x) => t + (+x.value || 0), 0); let c = 0; for (let i = 0; i < n; i++) c += q.soldiers + i < q.wealth ? q.cost : q.cost * 2; $("qSum").textContent = `雇う兵 ${n}（費用${c}、残り${q.funds - c}）`; };
+      Q.querySelectorAll("input[data-p]").forEach(x => x.oninput = sum); sum();
+      $("qOk").onclick = () => liveAnswer(q.stage === 1 ? { auto: $("qAuto").checked } : { buys: [...Q.querySelectorAll("input[data-p]")].filter(x => +x.value > 0).map(x => ({ p: x.dataset.p, n: +x.value })) }); return;
+    }
+    if (q.type === "yn") {
+      $("turnTitle").textContent = q.title;
+      Q.innerHTML = `${esc(q.text)}<div class="btns"><button class="main" id="qYes">${esc(q.yes)}</button><button id="qNo">${esc(q.no)}</button></div>`;
+      $("qYes").onclick = () => liveAnswer(true); $("qNo").onclick = () => liveAnswer(false); return;
+    }
+    if (q.type === "pick") {
+      $("turnTitle").textContent = q.title;
+      const qt = q.card && /^(カードを引いた|事件のカード|年貢のカード)$/.test(q.title) ? ({ event: "すぐに実行します。結果は年代記に出ます。", tax: "年貢の段階で開きます。", secret: "手札に入れます。", combat: "手札に入れます。" })[q.card.kind] : q.text;
+      Q.innerHTML = `${esc(qt)}<div class="btns" style="flex-direction:column;align-items:stretch">` + q.opts.map((o, i) => `<button data-i="${i}" ${i === 0 ? 'class="main"' : ""}>${esc(o)}</button>`).join("") + (q.none ? `<button data-i="-1">${esc(q.none)}</button>` : "") + `</div>`;
+      Q.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => liveAnswer(+b.dataset.i)); return;
+    }
+    if (q.type === "diplo") {
+      $("turnTitle").textContent = "外交";
+      h = (q.allies.length ? (q.canBreak ? `<div>破る同盟に印を付けてください${q.breakPenalty ? "（破ると威信−1）" : ""}：</div>` + q.allies.map((a, i) => `<label class="row"><input type="checkbox" data-b="${i}"> ${esc(a)}</label>`).join("") : `<div>今の同盟：${q.allies.map(esc).join("、")}（戦いの段階の途中なので、破れません）</div>`) : "<div>今、同盟はありません。</div>")
+        + (q.anytime ? `<input type="hidden" id="qTo" value="-1"><input type="hidden" id="qTy" value="mil">` : `<div class="row">同盟を申し込む相手 <select id="qTo"><option value="-1">申し込まない</option>${q.targets.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select></div>`
+        + `<div class="row">種類 <select id="qTy"><option value="mil">共同攻撃の同盟</option><option value="nap">不戦の約束</option></select></div>`)
+        + `<div class="hint">あなたの勢力${q.mine}。受けるかどうかは相手が決めます。</div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const dv = () => ({ brk: [...Q.querySelectorAll("input[data-b]")].filter(x => x.checked).map(x => +x.dataset.b), to: +$("qTo").value, type: $("qTy").value });
+      if (q.anytime) { $("qOk").onclick = () => { const a = dv(); LIVE.answers.push({ __d: a }); LIVE.game.diploNow(a); LIVE.side = null; liveShow(); showQ(); };
+        Q.querySelector(".btns").insertAdjacentHTML("beforeend", `<button id="qBack">やめて戻る</button>`); $("qBack").onclick = () => { LIVE.side = null; showQ(); }; return; }
+      $("qOk").onclick = () => liveAnswer(dv()); return;
+    }
+    if (q.type === "scheme") {
+      $("turnTitle").textContent = "謀略（調略のお金）";
+      h = `軍資金${q.funds}・給料${q.salary}。国にお金を乗せると、その国での力になります（支配や服従工作に効きます）。<br><span class="hint">自分の力／相手の力。まだ調べていない国は、はじめに中立勢力が出るか調べます。</span>`
+        + q.opts.map((o, i) => `<div class="row">${esc(o.pj)}（石高${o.w}・${esc(o.owner)}・力 ${o.mine}／${o.opp}${o.checked ? "" : "・未調査"}） <input type="number" min="0" value="0" data-i="${i}"></div>`).join("")
+        + `<div class="hint" id="qSum"></div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const ins = [...Q.querySelectorAll("input[data-i]")];
+      const sum = () => { const n = ins.reduce((t, x) => t + (+x.value || 0), 0); $("qSum").textContent = `使うお金 ${n}（残り${q.funds - n}）`; };
+      ins.forEach(x => x.oninput = sum); sum();
+      $("qOk").onclick = () => liveAnswer(ins.map(x => +x.value || 0)); return;
+    }
+    if (q.type === "tax") {
+      $("turnTitle").textContent = "年貢";
+      h = `軍資金${q.funds}・給料${q.salary}。<br><span class="hint">不穏をしずめる：サイコロが武将の内政以下ならしずまる。しずめないか失敗すると、一揆の判定をします。<br>重税：サイコロが武将の内政以下なら税が2倍（豊作なら3倍、凶作なら普通、飢饉なら0）。失敗するとその国が不穏になり、一揆の判定をします。<br>しずめる・重税をする武将は、この年の出陣ができません。</span>`
+        + `<table style="width:100%;font-size:.9em"><tr><th>国</th><th>石高</th><th>様子</th><th>不穏をしずめる</th><th>重税</th>${q.unrestCard ? "<th>税を取る</th>" : ""}</tr>`
+        + q.rows.map(r => { const gs = r.gens.map(g => `<option value="${g.gid}">${esc(g.name)}（内政${g.d}）</option>`).join("");
+            return `<tr><td>${esc(r.pj)}</td><td>${r.w}${r.ctl === "P" ? "（半分）" : ""}</td><td>${[r.unrest ? "不穏" : "", r.famine ? "飢饉" : "", r.harvest ? "豊作" : "", r.crop ? "凶作" : ""].filter(Boolean).join("・")}</td>`
+            + `<td>${r.unrest && r.gens.length ? `<select data-s="${r.p}"><option value="-1">しない</option>${gs}</select>` : ""}</td>`
+            + `<td>${r.gens.length ? `<select data-h="${r.p}"><option value="-1">しない</option>${gs}</select>` : ""}</td>`
+            + (q.unrestCard ? `<td><input type="checkbox" data-t="${r.p}"></td>` : "") + `</tr>`; }).join("") + `</table>`
+        + (q.unrestCard ? `<div class="hint">「国内不穏」：税を取る国では、必ず不穏になり一揆の判定をします。</div>` : "")
+        + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      Q.querySelectorAll("select[data-s]").forEach(x => { if (x.options.length > 1) x.selectedIndex = 1; });
+      $("qOk").onclick = () => { const sup = {}, heavy = {};
+        Q.querySelectorAll("select[data-s]").forEach(x => { if (+x.value >= 0) sup[x.dataset.s] = +x.value; });
+        Q.querySelectorAll("select[data-h]").forEach(x => { if (+x.value >= 0) heavy[x.dataset.h] = +x.value; });
+        liveAnswer({ sup, heavy, take: [...Q.querySelectorAll("input[data-t]")].filter(x => x.checked).map(x => x.dataset.t) }); }; return;
+    }
+    if (q.type === "retain") {
+      $("turnTitle").textContent = "家臣（加増・処罰・給料）";
+      h = `軍資金${q.funds}・給料${q.salary}・石高${q.wealth}。<br><span class="hint">加増：給料+1、謀反しにくくなります。処罰：サイコロが大名の戦闘以下なら成功（理由がなければ威信−1）、失敗すると謀反されます。給料を払わない家臣は謀反し、破産になります（威信−3）。謀反の値が小さい家臣ほど裏切りやすい。</span>`
+        + `<table style="width:100%;font-size:.9em"><tr><th>家臣</th><th>戦闘</th><th>内政</th><th>威信</th><th>給料</th><th>忠誠</th><th>謀反の値</th><th>加増</th><th>処罰</th><th>払わない</th></tr>`
+        + q.rows.map((r, i) => `<tr><td>${esc(r.name)}${r.shogun ? "（将軍）" : ""}${r.reason ? "・理由あり" : ""}</td><td>${r.c}</td><td>${r.d}</td><td>${r.p}</td><td>${r.s}</td><td>${r.l}</td><td>${r.tv}</td><td><input type="checkbox" data-r="${i}"></td><td>${r.shogun ? "" : `<input type="checkbox" data-u="${i}">`}</td><td><input type="checkbox" data-n="${i}"></td></tr>`).join("") + `</table>`
+        + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const pk = k => [...Q.querySelectorAll(`input[data-${k}]`)].filter(x => x.checked).map(x => +x.dataset[k]);
+      $("qOk").onclick = () => liveAnswer({ raise: pk("r"), punish: pk("u"), nopay: pk("n") }); return;
+    }
+    if (q.type === "defend" || q.type === "round") {
+      const def = q.type === "defend";
+      $("turnTitle").textContent = def ? `いまは${q.atk}の番：${q.atk}が攻めてきた` : `戦いの途中（${q.round}回目が終わった）`;
+      h = (def ? `<div class="ev" style="border-left-color:#8a2b1d">いまは${esc(q.atk)}が出陣する番です（あなたの番ではありません。出陣は、今年の順番どおり1家ずつ行います）。</div>${esc(q.atk)}の兵${q.atkCv}が${esc(q.pj)}に入ってきました。ここにいるあなたの兵${q.free}・城${q.fort}。<br><span class="hint">兵を、ここで戦う・城にこもる・退くに分けられます。こもるには武将が要ります（入れるのは城の数まで）。退く兵には武将がいなくてもよい。</span>`
+                : `${esc(q.pj)}の戦い：あなたの兵${q.my}・相手${q.foe}。続けて戦うか、全部の兵を城にこもらせるか退かせます（一部だけ残ることはできません）。<br><span class="hint">こもるのは兵だけでもよい（城の数まで）。退く兵には、いっしょに行く武将が要ります。退くと、相手は追い打ちをかけられます。</span>`)
+        + (q.room ? `<div class="row">城にこもる兵 <input type="number" min="0" max="${Math.min(q.free, q.room)}" value="0" id="qHole">（${Math.min(q.free, q.room)}まで）</div>` : "")
+        + q.dests.map(d => `<div class="row">${esc(d.tj)}へ退く兵 <input type="number" min="0" value="0" data-t="${d.t}"></div>`).join("")
+        + (q.gens.length ? `<div>武将：</div>` + q.gens.map(g => `<div class="row">${esc(g.name)} <select data-g="${g.gid}"><option value="">${def ? "ここに残る" : "兵といっしょ（下で決まる）"}</option>${q.fort ? `<option value="hole">城にこもる</option>` : ""}${q.dests.map(d => `<option value="${d.t}">${esc(d.tj)}へ退く</option>`).join("")}</select></div>`).join("") : "")
+        + `<div class="hint" id="qLeft"></div><div class="btns">` + (def ? `<button class="main" id="qOk">決める</button>` : `<button class="main" id="qCont">戦い続ける</button><button id="qOk">こもる・退く</button>`) + `</div>`;
+      Q.innerHTML = h;
+      const val = () => { const ret = {}; Q.querySelectorAll("input[data-t]").forEach(x => { if (+x.value > 0) ret[x.dataset.t] = +x.value; }); const gen = {}; Q.querySelectorAll("select[data-g]").forEach(x => { if (x.value) gen[x.dataset.g] = x.value; });
+        return { hole: $("qHole") ? +$("qHole").value || 0 : 0, ret, gen }; };
+      const left = () => { const v = val(); const n = q.free - v.hole - Object.values(v.ret).reduce((t, x) => t + x, 0); $("qLeft").textContent = def ? `ここで戦う兵 ${Math.max(0, n)}` : (n > 0 ? `まだ決まっていない兵 ${n}（武将のいる退き先か城へ回します）` : ""); };
+      Q.querySelectorAll("input").forEach(x => x.oninput = left); left();
+      $("qOk").onclick = () => liveAnswer(val());
+      if ($("qCont")) $("qCont").onclick = () => liveAnswer(null);
+      return;
+    }
+    if (q.type === "move") {
+      $("turnTitle").textContent = "配置換え";
+      h = `兵と武将を、自分か同盟の国を通って動かせます（海は1つまで。自分の海でなければ兵10ごとに1）。動かし終えたら「配置換えを終える」。<br>`
+        + `<div class="row">動かす国 <select id="qFrom">${q.opts.map((o, i) => `<option value="${i}">${esc(o.fj)}（兵${o.cv}・武将${o.gens.length}）</option>`).join("")}</select></div>`
+        + `<div class="row">行き先 <select id="qTo"></select></div><div class="row">兵 <input type="number" id="qCv" min="0"></div><div class="row" id="qGs"></div>`
+        + `<div class="btns"><button class="main" id="qGo">動かす</button><button id="qDone">配置換えを終える</button></div>`;
+      Q.innerHTML = h;
+      const fill = () => { const o = q.opts[+$("qFrom").value];
+        $("qTo").innerHTML = o.dests.map(d => `<option value="${d.t}">${esc(d.tj)}（兵${d.cv}・城${d.fort}${d.threat ? "・となりの敵" + d.threat : ""}${d.zoc ? "" : "・国の外"}${d.sea ? "・海" : ""}）</option>`).join("");
+        $("qCv").max = o.cv; $("qCv").value = o.cv;
+        $("qGs").innerHTML = o.gens.length ? "武将：" + o.gens.map(g => `<label><input type="checkbox" data-g="${g.gid}"> ${esc(g.name)}</label>`).join(" ") : ""; };
+      $("qFrom").onchange = fill; fill();
+      $("qGo").onclick = () => { const o = q.opts[+$("qFrom").value]; liveAnswer({ from: o.from, to: $("qTo").value, cv: +$("qCv").value || 0, gens: [...Q.querySelectorAll("#qGs input:checked")].map(x => +x.dataset.g) }); };
+      $("qDone").onclick = () => liveAnswer(null); return;
+    }
+    liveAnswer(null);
+  }
+  function liveStart(s, answers){
+    stop();
+    LIVE = { game: FL.Game(s), s, answers: [], q: null, side: null };
+    // 読み込み：同じ seed と同じ答えで、同じところまで進め直す
+    const g = LIVE.game; let k = 0;
+    LIVE.q = g.firstQ();
+    while (answers && k < answers.length) {
+      if (!LIVE.q) { if (g.G.over || !g.view().alive) break; LIVE.q = g.startYear(); continue; }
+      if (LIVE.q.type === "judge" && LIVE.q.now) { if (answers[k] && answers[k].__j) k++; LIVE.answers.push({ __j: 1 }); LIVE.q = g.answer(true); continue; }
+      const a = answers[k++]; LIVE.answers.push(a);
+      if (a && a.__d) { g.diploNow(a.__d); continue; }
+      LIVE.q = g.answer(a);
+    }
+    $("progress").textContent = `${PROV[LANDP[s.human]].ja}勢を受け持っています（seed ${s.seed}）`;
+    liveNext();
+  }
+  $("newBtn").onclick = () => {
+    stop();
+    if (settings.human !== null && settings.human !== undefined) {
+      const s = JSON.parse(JSON.stringify(settings));
+      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9);
+      liveStart(s, null); return;
+    }
+    LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
+    const s = JSON.parse(JSON.stringify(settings));
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9);
+    const game = FL.Game(s);
+    $("newBtn").disabled = true;
+    const step = () => {
+      const done = game.run(5);
+      $("progress").textContent = `${game.G.year}年目まで進めています…`;
+      if (!done && game.G.year < s.maxYears) { setTimeout(step, 0); return; }
+      const m = game.meta(); m.winner = game.G.winner; m.seed = s.seed; m.chron = game.G.chron || null;
+      setRun({ meta: m, history: game.G.history });
+      $("progress").textContent = game.G.winner !== null && game.G.winner !== undefined ? `${game.G.year}年目に統一（seed ${s.seed}）` : `${game.G.year}年で打ち切り（seed ${s.seed}）`;
+      $("newBtn").disabled = false;
+    };
+    setTimeout(step, 0);
+  };
+  function stop(){ if (timer) { clearInterval(timer); timer = null; } $("playBtn").textContent = "▶ 再生"; }
+  $("playBtn").onclick = () => {
+    if (!RUN) return;
+    if (timer) { stop(); return; }
+    if (cur >= RUN.history.length - 1) cur = 1;
+    $("playBtn").textContent = "■ 止める";
+    timer = setInterval(() => { if (cur >= RUN.history.length - 1) { stop(); return; } cur++; draw(); }, +$("speed").value);
+  };
+  $("speed").onchange = () => { if (timer) { stop(); $("playBtn").click(); } };
+  $("prevBtn").onclick = () => { if (RUN && cur > 1) { cur--; draw(); } };
+  $("nextBtn").onclick = () => { if (RUN && cur < RUN.history.length - 1) { cur++; draw(); } };
+  $("slider").oninput = () => { cur = +$("slider").value; draw(); };
+  document.querySelectorAll("#filters input").forEach(c => c.onchange = draw);
+
+  // ---- 保存・読み込み ----
+  $("resignBtn").onclick = () => {
+    if (!LIVE || !LIVE.game) return;
+    if (!confirm("投了しますか。ゲームはここで終わります。")) return;
+    const y = LIVE.game.G.year;
+    LIVE.over = 1; LIVE.side = null; LIVE.q = { type: "resigned", y }; showQ();
+  };
+  $("saveBtn").onclick = () => {
+    if (LIVE) {
+      const blob = new Blob([JSON.stringify({ live: 1, settings: LIVE.s, answers: LIVE.answers })], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `sengoku-play-${LIVE.s.seed}-${LIVE.game.G.year}.json`; a.click(); return;
+    }
+    if (!RUN) return;
+    const blob = new Blob([JSON.stringify(RUN)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `sengoku-${RUN.meta.seed}.json`; a.click();
+  };
+  $("loadBtn").onclick = () => $("loadFile").click();
+  $("loadFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { stop(); const d = JSON.parse(t); if (d.live) { liveStart(d.settings, d.answers); return; } LIVE = null; $("turnBox").style.display = "none"; setRun(d); $("progress").textContent = `読み込みました（seed ${RUN.meta.seed}）`; }); e.target.value = ""; };
+
+  // ---- 動画（地図だけ、低画質の WebM）----
+  $("videoBtn").onclick = async () => {
+    if (!RUN) return;
+    if (typeof MediaRecorder === "undefined") { alert("このブラウザでは動画を作れません"); return; }
+    stop();
+    const btn = $("videoBtn"); btn.disabled = true;
+    const vb = (svg.getAttribute("viewBox") || "0 0 800 800").split(/[ ,]+/).map(Number);
+    const W = 400, H = Math.round(W * vb[3] / vb[2]) & ~1;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const cx = cv.getContext("2d");
+    const stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+    const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+    const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 150000 } : { videoBitsPerSecond: 150000 });
+    const chunks = []; rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    const finished = new Promise(r => rec.onstop = r);
+    const frameMs = Math.min(+$("speed").value, 400);
+    const snap = () => new Promise(res => {
+      const c = svg.cloneNode(true); c.setAttribute("width", W); c.setAttribute("height", H); c.setAttribute("xmlns", NS);
+      const img = new Image();
+      img.onload = () => { cx.fillStyle = "#dcebf5"; cx.fillRect(0, 0, W, H); cx.drawImage(img, 0, 0, W, H);
+        cx.font = "bold 15px sans-serif"; cx.fillStyle = "rgba(255,255,255,.85)"; cx.fillRect(4, 4, 80, 22); cx.fillStyle = "#222"; cx.fillText($("yearBox").textContent, 9, 20); res(); };
+      img.onerror = () => res();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    });
+    const keep = cur;
+    rec.start();
+    for (let i = 1; i < RUN.history.length; i++) {
+      cur = i; draw(); await snap(); if (track.requestFrame) track.requestFrame();
+      $("progress").textContent = `動画を作っています… ${RUN.history[i].y}年目`;
+      await new Promise(r => setTimeout(r, frameMs));
+    }
+    await snap(); if (track.requestFrame) track.requestFrame(); await new Promise(r => setTimeout(r, 1500));
+    rec.stop(); await finished;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" })); a.download = `sengoku-${RUN.meta.seed}.webm`; a.click();
+    cur = keep; draw(); btn.disabled = false; $("progress").textContent = "動画を書き出しました";
+  };
+
+  // ---- 設定 ----
+  $("setBtn").onclick = () => { $("setText").value = JSON.stringify(settings, null, 2); $("setDlg").showModal(); };
+  $("setCancel").onclick = () => $("setDlg").close();
+  $("setReset").onclick = () => { $("setText").value = JSON.stringify(FL.DEFAULTS, null, 2); };
+  $("setOk").onclick = () => {
+    try { settings = deepMerge(JSON.parse(JSON.stringify(FL.DEFAULTS)), JSON.parse($("setText").value)); localStorage.setItem("fl-settings", JSON.stringify(settings)); $("setDlg").close(); }
+    catch(e) { alert("書き方がまちがっています：" + e.message); }
+  };
+
+  $("tbMin").onclick = () => { const b = $("turnBox"); b.classList.toggle("min"); $("tbMin").textContent = b.classList.contains("min") ? "ひらく" : "たたむ"; };
+  window.FLUI = { live: () => LIVE, liveStart };
+  $("newBtn").click();
+})();
+</script>
+</body>
+</html>
