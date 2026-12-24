@@ -33,6 +33,7 @@ const DEFAULTS = {
   fortunePerYear: 8,       // 全員に配るとき、戦以外のカードが年にこれくらい出るよう、戦のカードの枚数を大名の数に合わせて毎年変える（元のゲームの8人分）
   goodCardTimes: 1,        // 困らないカード40枚（豊作は除く）を何倍にするか（カードごとの枚数は deck で上書きできる）
   deckSets: 14,            // カードを何セット入れるか（0 なら前のやり方：3倍・一向一揆は1倍・豊作は1回・飢饉は10年あける）
+  ikkoHalf: true,          // 一向一揆のカード（2種類）は、セット数の半分だけ入れる
   setsPerPlayers: 8,       // 大名がこの数だけ減るごとに、1セット減らす（山札にある分だけ抜く）
   deck: null,              // 例 {"1-1":1, "25":15, ...}。null なら元の枚数×goodCardTimes
   chinaTrade: true,        // 明との貿易：筑前を支配する大名に毎年10
@@ -254,7 +255,7 @@ function Game(userSettings) {
 
   function deckCounts(){
     if (S.deck) return S.deck;
-    if (S.deckSets > 0) { const o = {}; for (const c in DECK_COUNTS) { if (!S.optionalCards && parseInt(c) >= 35) continue; o[c] = DECK_COUNTS[c] * S.deckSets; } return o; }
+    if (S.deckSets > 0) { const o = {}; for (const c in DECK_COUNTS) { if (!S.optionalCards && parseInt(c) >= 35) continue; o[c] = DECK_COUNTS[c] * S.deckSets; if (S.ikkoHalf && /^1-/.test(c)) o[c] = c === "1-1" ? Math.ceil(S.deckSets / 2) : Math.floor(S.deckSets / 2); } return o; }
     const o = {}; for (const c in DECK_COUNTS) { if (!S.optionalCards && parseInt(c) >= 35) continue; o[c] = (/^1-/.test(c) ? 1 : 3) * DECK_COUNTS[c] * (GOOD_CARDS.includes(c) ? S.goodCardTimes : 1); } return o;   // カードはすべて3倍（一向一揆はもとの2枚）
   }
   // ----- 武将の袋 -----
@@ -1048,7 +1049,7 @@ function Game(userSettings) {
     const alive = G.players.filter(x => x.alive).length;
     const target = Math.max(1, S.deckSets - Math.floor((G.startAlive - alive) / (S.setsPerPlayers || 8)));
     while (G.setsNow > target) {
-      let n = 0; for (const c in DECK_COUNTS) { const i = G.deck.indexOf(c); if (i >= 0) { G.deck.splice(i, 1); n++; } }
+      let n = 0; for (const c in DECK_COUNTS) { if (S.ikkoHalf && /^1-/.test(c) && c !== (G.setsNow % 2 ? "1-1" : "1-2")) continue; const i = G.deck.indexOf(c); if (i >= 0) { G.deck.splice(i, 1); n++; } }
       G.setsNow--; log(`大名が${G.startAlive - alive}家減ったので、カードを1セット減らした（${G.setsNow}セット・山札から${n}枚抜いた）`, "card");
     }
   }
