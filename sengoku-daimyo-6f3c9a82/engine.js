@@ -32,6 +32,8 @@ const DEFAULTS = {
   cardsPerYear: 0,         // 1年に配る枚数（0なら生き残っている大名全員に1枚ずつ）
   fortunePerYear: 8,       // 全員に配るとき、戦以外のカードが年にこれくらい出るよう、戦のカードの枚数を大名の数に合わせて毎年変える（元のゲームの8人分）
   goodCardTimes: 1,        // 困らないカード40枚（豊作は除く）を何倍にするか（カードごとの枚数は deck で上書きできる）
+  deckSets: 14,            // カードを何セット入れるか（0 なら前のやり方：3倍・一向一揆は1倍・豊作は1回・飢饉は10年あける）
+  setsPerPlayers: 8,       // 大名がこの数だけ減るごとに、1セット減らす（山札にある分だけ抜く）
   deck: null,              // 例 {"1-1":1, "25":15, ...}。null なら元の枚数×goodCardTimes
   chinaTrade: true,        // 明との貿易：筑前を支配する大名に毎年10
   goldAtStart: true,       // はじめから金山を掘っているか（廃坑で止まり、金山の発見でまた掘れる）
@@ -252,6 +254,7 @@ function Game(userSettings) {
 
   function deckCounts(){
     if (S.deck) return S.deck;
+    if (S.deckSets > 0) { const o = {}; for (const c in DECK_COUNTS) { if (!S.optionalCards && parseInt(c) >= 35) continue; o[c] = DECK_COUNTS[c] * S.deckSets; } return o; }
     const o = {}; for (const c in DECK_COUNTS) { if (!S.optionalCards && parseInt(c) >= 35) continue; o[c] = (/^1-/.test(c) ? 1 : 3) * DECK_COUNTS[c] * (GOOD_CARDS.includes(c) ? S.goodCardTimes : 1); } return o;   // カードはすべて3倍（一向一揆はもとの2枚）
   }
   // ----- 武将の袋 -----
@@ -1008,8 +1011,10 @@ function Game(userSettings) {
   function drawCard(){
     if (!G.deck.length) { G.deck = shuffle(G.discard.splice(0)); }
     const c = G.deck.pop(); if (!c) return null;
+    if (!(S.deckSets > 0)) {
     if (isHarvest(c) && G.harvestYear != null) { G.discard.push(c); return null; }
     if (c === "8" && G.famineYear != null && G.year - G.famineYear < 10) { G.discard.push(c); return null; }
+    }
     if (isHarvest(c)) G.harvestYear = G.year;
     if (c === "8") G.famineYear = G.year;
     return c;
@@ -1027,12 +1032,24 @@ function Game(userSettings) {
   }
   function* fortunePhase(order){
     if (G.year < S.cardStartYear) return;
+    shrinkDeck();
     if (!S.cardsPerYear) { const alive = order.filter(p => G.players[p].alive); for (const pid of alive) yield* dealCard(pid); return; }
     const who = shuffle(order.slice()).slice(0, S.cardsPerYear);
     G.stage = "カードを引く"; G.actor = null;
     for (const pid of order) { G.actor = pid; yield* showNow();
       if (!who.includes(pid) || !G.players[pid].alive) continue;
       yield* dealCard(pid);
+    }
+  }
+  // 大名が setsPerPlayers 減るごとに、各カードを山札から1枚ずつ抜く（山札にないものは抜かない）
+  function shrinkDeck(){
+    if (!(S.deckSets > 0) || S.deck) return;
+    if (G.setsNow === undefined) { G.setsNow = S.deckSets; G.startAlive = G.players.length; }
+    const alive = G.players.filter(x => x.alive).length;
+    const target = Math.max(1, S.deckSets - Math.floor((G.startAlive - alive) / (S.setsPerPlayers || 8)));
+    while (G.setsNow > target) {
+      let n = 0; for (const c in DECK_COUNTS) { const i = G.deck.indexOf(c); if (i >= 0) { G.deck.splice(i, 1); n++; } }
+      G.setsNow--; log(`大名が${G.startAlive - alive}家減ったので、カードを1セット減らした（${G.setsNow}セット・山札から${n}枚抜いた）`, "card");
     }
   }
   function* dealCard(pid, first){

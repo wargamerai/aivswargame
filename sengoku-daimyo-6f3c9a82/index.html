@@ -225,8 +225,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261224c"></script>
-<script src="engine.js?v=20261224c"></script>
+<script src="data.js?v=20261224d"></script>
+<script src="engine.js?v=20261224d"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -236,7 +236,7 @@
   let settings = JSON.parse(JSON.stringify(FL.DEFAULTS));
   try { const s = localStorage.getItem("fl-settings"); if (s) settings = deepMerge(settings, JSON.parse(s)); } catch(e) {}
   // カードの配り方は、保存された古い設定を使わず、いつもファイルの決まりで
-  for (const k of ["startCards", "cardStartYear", "cardsPerYear", "discardBad"]) settings[k] = FL.DEFAULTS[k];
+  for (const k of ["startCards", "cardStartYear", "cardsPerYear", "discardBad", "deckSets", "setsPerPlayers"]) settings[k] = FL.DEFAULTS[k];
   // 同盟を阻む判定は外した（保存された古い設定でも使わない）
   if (settings.alliance) settings.alliance.blockOn = FL.DEFAULTS.alliance.blockOn;
   // 開くたびに、尾張勢・織田信長で始める
