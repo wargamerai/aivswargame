@@ -10,8 +10,8 @@ const NAMELESS_SURNAMES = ["岩城","赤松","小寺","三村","菊池","阿蘇"
 const DEFAULTS = {
   seed: 0,                 // 0 なら毎回ちがう
   maxYears: 300,           // ここまで来たら打ち切り
-  human: null,             // 人が受け持つ大名家（番号）。null なら全部 AI
-  oda: false,              // 尾張を織田信長（大名）・明智光秀（家臣）で始める
+  human: 46,               // 人が受け持つ大名家（番号）。null なら全部 AI
+  oda: true,               // 尾張を織田信長（大名）・明智光秀（家臣）で始める
   maxGens: 12,             // 武将（大名をふくむ）の上限。ルールは6
   surrender: true,         // 国を持たない大名に降伏を勧める
   surrenderAccept: 0.8,    // 弱い大名（勢力が相手の半分以下）が受け入れる確率

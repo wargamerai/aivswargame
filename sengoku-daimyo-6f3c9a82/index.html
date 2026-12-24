@@ -237,6 +237,8 @@
   try { const s = localStorage.getItem("fl-settings"); if (s) settings = deepMerge(settings, JSON.parse(s)); } catch(e) {}
   // カードの配り方は、保存された古い設定を使わず、いつもファイルの決まりで
   for (const k of ["startCards", "cardStartYear", "cardsPerYear", "discardBad"]) settings[k] = FL.DEFAULTS[k];
+  // 同盟を阻む判定は外した（保存された古い設定でも使わない）
+  if (settings.alliance) settings.alliance.blockOn = FL.DEFAULTS.alliance.blockOn;
 
   function deepMerge(a, b){ for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
