@@ -225,8 +225,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261224b"></script>
-<script src="engine.js?v=20261224b"></script>
+<script src="data.js?v=20261224c"></script>
+<script src="engine.js?v=20261224c"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -239,6 +239,8 @@
   for (const k of ["startCards", "cardStartYear", "cardsPerYear", "discardBad"]) settings[k] = FL.DEFAULTS[k];
   // 同盟を阻む判定は外した（保存された古い設定でも使わない）
   if (settings.alliance) settings.alliance.blockOn = FL.DEFAULTS.alliance.blockOn;
+  // 開くたびに、尾張勢・織田信長で始める
+  settings.human = FL.DEFAULTS.human; settings.oda = FL.DEFAULTS.oda;
 
   function deepMerge(a, b){ for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") deepMerge(a[k], b[k]); else a[k] = b[k]; } return a; }
 
