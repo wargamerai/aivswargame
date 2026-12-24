@@ -140,6 +140,9 @@
   #turnBox .gtab { border-collapse:collapse; margin:2px 0 0 1em; font-size:.92em; }
   #turnBox .gtab th { font-weight:normal; color:#7b7262; padding:0 6px; text-align:center; }
   #turnBox .gtab td { padding:0 6px; text-align:center; }
+  #turnBox table.qt th, #turnBox table.qt td { padding:2px 6px; text-align:center; vertical-align:middle; }
+  #turnBox table.qt th:first-child, #turnBox table.qt td:first-child { text-align:left; }
+  #turnBox table.qt input[type=checkbox] { margin:0; vertical-align:middle; }
   #turnBox .gtab td:first-child, #turnBox .gtab th:first-child, #turnBox .gtab td:last-child { text-align:left; }
   #turnBox h2 { color:var(--accent); }
   #turnBox .st { font-size:12px; color:#5b5040; margin-bottom:6px; line-height:1.5; }
@@ -225,8 +228,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261225a"></script>
-<script src="engine.js?v=20261225a"></script>
+<script src="data.js?v=20261225o"></script>
+<script src="engine.js?v=20261225o"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -384,7 +387,7 @@
   function drawProvList(h, P){
     const nm = i => (h.players[i] && (h.players[i].nm)) || (P[i] && P[i].name) || "";
     const sw = i => `<span class="sw" style="background:${P[i] ? P[i].color : "#888"}"></span>`;
-    const NT = { N: "小勢力", P: "土一揆", R: "国一揆", I: "一向一揆" };
+    const NT = { N: "小勢力", P: "土一揆", R: "国一揆", I: "一向一揆", XN: "キリシタンの小勢力", XP: "キリシタンの土一揆", XR: "キリシタンの国一揆" };
     const rows = Object.keys(PROV).filter(id => h.prov[id] && PROV[id].w > 0).map(id => {
       const v = h.prov[id];
       const own = v.o !== null && v.o !== undefined ? v.o : null;
@@ -660,6 +663,8 @@
     const Q = $("turnQ"); let h = "";
 
     if (!LIVE.side && G.year > 0 && v.allies.length && q.type !== "start" && q.type !== "diplo") $("turnSt").insertAdjacentHTML("beforeend", `<div class="btns"><button id="qDip">同盟を破る（いつでもできる）</button></div>`);
+    if (!LIVE.side && q.type !== "start" && LIVE.game.canConvert && LIVE.game.canConvert()) $("turnSt").insertAdjacentHTML("beforeend", `<div class="btns"><button id="qXian">キリシタン大名になる（大名がキリスト教の国にいるので、いつでもできる。威信−2）</button></div>`);
+    if ($("qXian")) $("qXian").onclick = () => { LIVE.answers.push({ __c: 1 }); LIVE.game.convertNow(); liveShow(); showQ(); };
     if ($("qDip")) $("qDip").onclick = () => { LIVE.side = Object.assign(LIVE.game.diploReq(), { anytime: 1, targets: [] }); showQ(); };
     if (q.type === "judge") {
       $("turnTitle").textContent = q.turnEnd ? "あなたの出陣の番が終わりました" : "あなたに起きたこと";
@@ -687,6 +692,25 @@
       Q.innerHTML = `${esc(PROV[G.players[LIVE.s.human].home].ja)}から始めます。年代記と地図で、はじめの様子を見てください。<br>となりの家：${esc(v.neighbors.join("、")) || "なし"}`
         + `<div class="btns"><button class="main" id="qGoYear">1年目を始める</button></div>`;
       $("qGoYear").onclick = () => { flashYear("1年目"); liveAnswer(true); }; return;
+    }
+    if (q.type === "sp4") {
+      $("turnTitle").textContent = "はじめの家臣（別枠）";
+      h = `本願寺・天草・商人・剣豪からは、好きな武将を選べます（4人まで）。選んだ人数を引いた残りを、袋から引きます。選ばなくてもかまいません。`
+        + `<table class="qt" style="font-size:.9em;margin-top:4px"><tr><th>武将</th><th>種類</th><th>戦闘</th><th>内政</th><th>威信</th><th>忠誠</th><th>給料（札）</th><th>選ぶ</th></tr>`
+        + q.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.kind)}</td><td>${r.cv}</td><td>${r.d}</td><td>${r.p}</td><td>${r.l}</td><td>${r.s}</td><td><input type="checkbox" data-c="${r.c}"></td></tr>`).join("") + `</table>`
+        + `<div class="hint" id="qCnt">選んだ人数 0／4</div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const cbs = [...Q.querySelectorAll("input[data-c]")];
+      const upd = () => { const n = cbs.filter(x => x.checked).length; $("qCnt").textContent = `選んだ人数 ${n}／4`; cbs.forEach(x => { x.disabled = !x.checked && n >= 4; }); };
+      cbs.forEach(x => x.onchange = upd); upd();
+      $("qOk").onclick = () => liveAnswer(cbs.filter(x => x.checked).map(x => +x.dataset.c)); return;
+    }
+    if (q.type === "napAsk") {
+      $("turnTitle").textContent = "不戦の約束の申し込み";
+      h = `${esc(q.fromName)}（勢力${q.theirs}・威信${q.prestige}・軍資金${q.funds}）が不戦の約束を申し込んできました（あなたの勢力${q.mine}）。<br>受けるときに、毎年のお金を求められます（0なら求めない）。払えなくなると約束は終わります。`
+        + `<div class="row">毎年求めるお金 <input type="number" id="qFee" min="0" value="10" style="width:5em"></div>`
+        + `<div class="btns"><button class="main" id="qYes">受ける</button><button id="qNo">断る</button></div>`;
+      Q.innerHTML = h; $("qYes").onclick = () => liveAnswer({ ok: 1, fee: Math.max(0, Math.floor(+$("qFee").value) || 0) }); $("qNo").onclick = () => liveAnswer({ ok: 0 }); return;
     }
     if (q.type === "surrender") {
       $("turnTitle").textContent = "降伏の勧め";
@@ -772,7 +796,7 @@
     if (q.type === "pick") {
       $("turnTitle").textContent = q.title;
       const qt = q.card && /^(カードを引いた|事件のカード|年貢のカード)$/.test(q.title) ? ({ event: "すぐに実行します。結果は年代記に出ます。", tax: "年貢の段階で開きます。", secret: "手札に入れます。", combat: "手札に入れます。" })[q.card.kind] : q.text;
-      Q.innerHTML = `${esc(qt)}<div class="btns" style="flex-direction:column;align-items:stretch">` + q.opts.map((o, i) => `<button data-i="${i}" ${i === 0 ? 'class="main"' : ""}>${esc(o)}</button>`).join("") + (q.none ? `<button data-i="-1">${esc(q.none)}</button>` : "") + `</div>`;
+      Q.innerHTML = `${esc(qt).replace(/\n/g, "<br>")}${q.tab ? `<table class="qt" style="font-size:.9em;margin-top:4px"><tr>${q.tab.head.map(x => `<th>${esc(x)}</th>`).join("")}</tr>${q.tab.rows.map(r => `<tr>${r.map(x => `<td>${esc(String(x))}</td>`).join("")}</tr>`).join("")}</table>` : ""}<div class="btns" style="flex-direction:column;align-items:stretch">` + q.opts.map((o, i) => `<button data-i="${i}" ${i === 0 ? 'class="main"' : ""}>${esc(o)}</button>`).join("") + (q.none ? `<button data-i="-1">${esc(q.none)}</button>` : "") + `</div>`;
       Q.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => liveAnswer(+b.dataset.i)); return;
     }
     if (q.type === "diplo") {
@@ -801,25 +825,26 @@
     if (q.type === "tax") {
       $("turnTitle").textContent = "年貢";
       h = `軍資金${q.funds}・給料${q.salary}。<br><span class="hint">不穏をしずめる：サイコロが武将の内政以下ならしずまる。しずめないか失敗すると、一揆の判定をします。<br>重税：サイコロが武将の内政以下なら税が2倍（豊作なら3倍、凶作なら普通、飢饉なら0）。失敗するとその国が不穏になり、一揆の判定をします。<br>しずめる・重税をする武将は、この年の出陣ができません。</span>`
-        + `<table style="width:100%;font-size:.9em"><tr><th>国</th><th>石高</th><th>様子</th><th>不穏をしずめる</th><th>重税</th>${q.unrestCard ? "<th>税を取る</th>" : ""}</tr>`
+        + `<table class="qt" style="width:100%;font-size:.9em"><tr><th>国</th><th>石高</th><th>様子</th><th>不穏をしずめる</th><th>重税</th>${q.taxSkip ? "<th>税を取らない</th>" : q.unrestCard ? "<th>税を取る</th>" : ""}</tr>`
         + q.rows.map(r => { const gs = r.gens.map(g => `<option value="${g.gid}">${esc(g.name)}（内政${g.d}）</option>`).join("");
             return `<tr><td>${esc(r.pj)}</td><td>${r.w}${r.ctl === "P" ? "（半分）" : ""}</td><td>${[r.unrest ? "不穏" : "", r.famine ? "飢饉" : "", r.harvest ? "豊作" : "", r.crop ? "凶作" : ""].filter(Boolean).join("・")}</td>`
             + `<td>${r.unrest && r.gens.length ? `<select data-s="${r.p}"><option value="-1">しない</option>${gs}</select>` : ""}</td>`
-            + `<td>${r.gens.length ? `<select data-h="${r.p}"><option value="-1">しない</option>${gs}</select>` : ""}</td>`
-            + (q.unrestCard ? `<td><input type="checkbox" data-t="${r.p}"></td>` : "") + `</tr>`; }).join("") + `</table>`
-        + (q.unrestCard ? `<div class="hint">「国内不穏」：税を取る国では、必ず不穏になり一揆の判定をします。</div>` : "")
+            + `<td>${(r.xchk ? r.gens.filter(g => !g.x) : r.gens).length ? `<select data-h="${r.p}"><option value="-1">しない</option>${r.xchk ? r.gens.filter(g => !g.x).map(g => `<option value="${g.gid}">${esc(g.name)}（内政${g.d}）</option>`).join("") : gs}</select>${r.xchk ? `<br><span class="hint">キリスト教の国：税の判定</span>` : ""}` : (r.xchk ? `<span class="hint">キリスト教の国：判定できる武将がいないので税は取れない</span>` : "")}</td>`
+            + (q.taxSkip ? `<td><input type="checkbox" data-x="${r.p}"${q.unrestCard ? " checked" : ""}></td>` : q.unrestCard ? `<td><input type="checkbox" data-t="${r.p}"></td>` : "") + `</tr>`; }).join("") + `</table>`
+        + (q.taxSkip ? `<div class="hint">税を取らない：その国からは、この年の年貢が入りません。${q.unrestCard ? "「国内不穏」のある年なので、はじめから全部「取らない」にしてあります。税を取る国では、必ず不穏になり一揆の判定をします。" : ""}</div>` : q.unrestCard ? `<div class="hint">「国内不穏」：税を取る国では、必ず不穏になり一揆の判定をします。</div>` : "")
+        + (q.rows.some(r => r.xchk) ? `<div class="hint">キリスト教の国：キリシタン大名でないので、そのままでは税が入りません。重税の欄で選んだ武将（キリシタンでない武将）が判定し、サイコロが内政以下なら普通の税を取れます（この年だけ）。失敗すると不穏になり、一揆の判定をします。</div>` : "")
         + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
       Q.querySelectorAll("select[data-s]").forEach(x => { if (x.options.length > 1) x.selectedIndex = 1; });
       $("qOk").onclick = () => { const sup = {}, heavy = {};
         Q.querySelectorAll("select[data-s]").forEach(x => { if (+x.value >= 0) sup[x.dataset.s] = +x.value; });
         Q.querySelectorAll("select[data-h]").forEach(x => { if (+x.value >= 0) heavy[x.dataset.h] = +x.value; });
-        liveAnswer({ sup, heavy, take: [...Q.querySelectorAll("input[data-t]")].filter(x => x.checked).map(x => x.dataset.t) }); }; return;
+        liveAnswer({ sup, heavy, take: q.taxSkip ? [...Q.querySelectorAll("input[data-x]")].filter(x => !x.checked).map(x => x.dataset.x) : [...Q.querySelectorAll("input[data-t]")].filter(x => x.checked).map(x => x.dataset.t) }); }; return;
     }
     if (q.type === "retain") {
       $("turnTitle").textContent = "家臣（加増・処罰・給料）";
       h = `軍資金${q.funds}・給料${q.salary}・石高${q.wealth}。<br><span class="hint">加増：好きな額だけ給料を上げます（上げた分は、毎年払います）。上げた分だけ謀反しにくくなります。処罰：サイコロが大名の戦闘以下なら成功（理由がなければ威信−1）、失敗すると謀反されます。給料を払わない家臣は謀反し、破産になります（威信−3）。謀反の値が小さい家臣ほど裏切りやすい。</span>`
-        + `<table style="width:100%;font-size:.9em"><tr><th>家臣</th><th>戦闘</th><th>内政</th><th>威信</th><th>給料</th><th>忠誠</th><th>謀反の値</th><th>加増</th><th>処罰</th><th>払わない</th></tr>`
+        + `<table class="qt" style="width:100%;font-size:.9em"><tr><th>家臣</th><th>戦闘</th><th>内政</th><th>威信</th><th>給料</th><th>忠誠</th><th>謀反の値</th><th>加増</th><th>処罰</th><th>払わない</th></tr>`
         + q.rows.map((r, i) => `<tr><td>${esc(r.name)}${r.shogun ? "（将軍）" : ""}${r.reason ? "・理由あり" : ""}</td><td>${r.c}</td><td>${r.d}</td><td>${r.p}</td><td>${r.s}</td><td>${r.l}</td><td>${r.tv}</td><td><input type="number" min="0" value="0" style="width:4em" data-r="${i}"></td><td>${r.shogun ? "" : `<input type="checkbox" data-u="${i}">`}</td><td><input type="checkbox" data-n="${i}"></td></tr>`).join("") + `</table>`
         + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
@@ -874,6 +899,7 @@
       if (answers[k] && answers[k].__j) { k++; continue; }
       const a = answers[k++]; LIVE.answers.push(a);
       if (a && a.__d) { g.diploNow(a.__d); continue; }
+      if (a && a.__c) { g.convertNow(); continue; }
       LIVE.q = g.answer(a);
     }
     $("progress").textContent = `${PROV[LANDP[s.human]].ja}勢を受け持っています（seed ${s.seed}）`;
@@ -883,12 +909,12 @@
     stop();
     if (settings.human !== null && settings.human !== undefined) {
       const s = JSON.parse(JSON.stringify(settings));
-      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true;
+      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.growthSum = true;
       liveStart(s, null); return;
     }
     LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
     const s = JSON.parse(JSON.stringify(settings));
-    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true;
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.growthSum = true;
     const game = FL.Game(s);
     $("newBtn").disabled = true;
     const step = () => {
