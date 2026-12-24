@@ -152,6 +152,7 @@
   #turnBox .hint { font-size:13px; color:#7b7262; }
   #banner { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#8a2b1dee; color:#fff; padding:8px 18px; border-radius:6px; font-size:18px; display:none; }
 </style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
 </head>
 <body>
 <header>
@@ -813,13 +814,13 @@
     }
     if (q.type === "retain") {
       $("turnTitle").textContent = "家臣（加増・処罰・給料）";
-      h = `軍資金${q.funds}・給料${q.salary}・石高${q.wealth}。<br><span class="hint">加増：給料+1、謀反しにくくなります。処罰：サイコロが大名の戦闘以下なら成功（理由がなければ威信−1）、失敗すると謀反されます。給料を払わない家臣は謀反し、破産になります（威信−3）。謀反の値が小さい家臣ほど裏切りやすい。</span>`
+      h = `軍資金${q.funds}・給料${q.salary}・石高${q.wealth}。<br><span class="hint">加増：好きな額だけ給料を上げます（上げた分は、毎年払います）。上げた分だけ謀反しにくくなります。処罰：サイコロが大名の戦闘以下なら成功（理由がなければ威信−1）、失敗すると謀反されます。給料を払わない家臣は謀反し、破産になります（威信−3）。謀反の値が小さい家臣ほど裏切りやすい。</span>`
         + `<table style="width:100%;font-size:.9em"><tr><th>家臣</th><th>戦闘</th><th>内政</th><th>威信</th><th>給料</th><th>忠誠</th><th>謀反の値</th><th>加増</th><th>処罰</th><th>払わない</th></tr>`
-        + q.rows.map((r, i) => `<tr><td>${esc(r.name)}${r.shogun ? "（将軍）" : ""}${r.reason ? "・理由あり" : ""}</td><td>${r.c}</td><td>${r.d}</td><td>${r.p}</td><td>${r.s}</td><td>${r.l}</td><td>${r.tv}</td><td><input type="checkbox" data-r="${i}"></td><td>${r.shogun ? "" : `<input type="checkbox" data-u="${i}">`}</td><td><input type="checkbox" data-n="${i}"></td></tr>`).join("") + `</table>`
+        + q.rows.map((r, i) => `<tr><td>${esc(r.name)}${r.shogun ? "（将軍）" : ""}${r.reason ? "・理由あり" : ""}</td><td>${r.c}</td><td>${r.d}</td><td>${r.p}</td><td>${r.s}</td><td>${r.l}</td><td>${r.tv}</td><td><input type="number" min="0" value="0" style="width:4em" data-r="${i}"></td><td>${r.shogun ? "" : `<input type="checkbox" data-u="${i}">`}</td><td><input type="checkbox" data-n="${i}"></td></tr>`).join("") + `</table>`
         + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
       const pk = k => [...Q.querySelectorAll(`input[data-${k}]`)].filter(x => x.checked).map(x => +x.dataset[k]);
-      $("qOk").onclick = () => liveAnswer({ raise: pk("r"), punish: pk("u"), nopay: pk("n") }); return;
+      $("qOk").onclick = () => { const raiseAmt = {}; for (const x of Q.querySelectorAll("input[data-r]")) { const n = Math.floor(+x.value) || 0; if (n > 0) raiseAmt[x.dataset.r] = n; } liveAnswer({ raiseAmt, punish: pk("u"), nopay: pk("n") }); }; return;
     }
     if (q.type === "defend" || q.type === "round") {
       const def = q.type === "defend";

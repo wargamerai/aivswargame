@@ -333,7 +333,7 @@ function Game(userSettings) {
     return best.c + strats.reduce((s,x)=>s+x.c,0);
   }
   function loyalty(g){ const pl = G.players[g.owner]; return (g.sp === "junkei" ? (d6() <= 3 ? 3 : -3) : g.l) + g.lmod + g.raise + (g.christian && pl.christian ? 2 : 0); }
-  function salary(g){ if (g.shogun && g.id !== G.shogun) return 0; return g.role === "vassal" && !g.free ? g.s + g.raise : 0; }
+  function salary(g){ if (g.shogun && g.id !== G.shogun) return 0; return g.role === "vassal" ? (g.free ? 0 : g.s) + g.raise : 0; }
   // 兵を率いられない武将（将軍・五右衛門・利休・商人・教如）。内政は角倉了以だけ、服従工作は教如もできる
   const canLead = g => !g.nolead;
   const canDomestic = g => !g.nolead || g.domestic;
@@ -1062,7 +1062,7 @@ function Game(userSettings) {
     if (bad.includes(c) && (yield* useAdmonish(pid, CARD_NAME[c]))) return;
     if (c === "1-1" || c === "1-2") return yield* ikko(pid, c);
     if (c === "2") { const re = d6(); const p = EURO_TABLE[re - 1]; hj(isH(pid), `南蛮船の来る国の判定：サイコロ${re} → ${PROV[p].ja}`); G.prov[p].euro = true; log(`南蛮船が${PROV[p].ja}に来て交易がはじまった`, "event"); return; }
-    if (c === "3") return christianity();
+    if (c === "3") return christianity(pid);
     if (c === "4") { const dm = daimyo(pid); if (dm) killGeneral(dm, "病で死んだ", false); return; }
     if (c === "5") { const vs = gensOf(pid).filter(g => g.role === "vassal"); if (vs.length) killGeneral(pick(vs), "死んだ", false); return; }
     if (c === "6-1") return treacheryChecks(pid, gensOf(pid).filter(g => g.role === "vassal"), null, `${pn(pid)}が「謀反」のカードを引いたため`);
@@ -1094,12 +1094,12 @@ function Game(userSettings) {
   }
   function* ikko(pid, c){
     const r = d6(); const first = IKKO_TABLE[c][r - 1] === "H" ? ["Ise", "Settsu"] : [IKKO_TABLE[c][r - 1]];
-    hj(isH(pid), `一向一揆の起きる国の判定：サイコロ${r} → ${first.map(p => PROV[p].ja).join("・")}`);
+    hj(isH(pid), `一向一揆の起きる国の判定（${pn(pid)}が引いた「一向一揆」のため）：サイコロ${r} → ${first.map(p => PROV[p].ja).join("・")}`);
     const hit = new Set(first), checked = new Set(first);
     for (const p of first) for (const a of PROV[p].adj) {
       if (checked.has(a)) continue; checked.add(a);
       const ri = d6(), ni = PROV[a].ikko || PROV[a].hongan ? 4 : 5; if (ri >= ni) hit.add(a);
-      hj(isH(pid) || humanHere(a), `一向一揆が${PROV[a].ja}に広がるかの判定：サイコロ${ri}（${ni}以上で広がる） → ${ri >= ni ? "広がる" : "広がらない"}`);
+      hj(isH(pid) || humanHere(a), `一向一揆が${PROV[a].ja}に広がるかの判定（${pn(pid)}が引いた「一向一揆」のため）：サイコロ${ri}（${ni}以上で広がる） → ${ri >= ni ? "広がる" : "広がらない"}`);
     }
     log(`一向一揆が${[...hit].map(p => PROV[p].ja).join("・")}で起きた`, "event");
     for (const p of hit) {
@@ -1109,7 +1109,7 @@ function Game(userSettings) {
       neutralCheck(p, 2, "I", null, true, `「一向一揆」のカードで${PROV[p].ja}に一揆が起きたため`);
     }
   }
-  function christianity(){
+  function christianity(by){
     const start = PIDS.filter(p => G.prov[p].euro);
     if (!start.length) { log("キリスト教が広まる国がなかった", "event"); return; }
     const hit = new Set(start), checked = new Set(start);
@@ -1123,7 +1123,7 @@ function Game(userSettings) {
     if (!hit.size) return;
     for (const p of hit) G.prov[p].christian = true;
     log(`キリスト教が${[...hit].map(p => PROV[p].ja).join("・")}で広まった`, "event");
-    for (const g of Object.values(G.gens)) if (g.role === "vassal" && hit.has(g.loc) && !g.christian) { const rv = d6(); hj(isH(g.owner), `改宗の判定（「キリスト教の隆盛」で${PROV[g.loc].ja}にキリスト教が広まったため）：${gname(g)}　サイコロ${rv}（5以上で改宗、忠誠−2） → ${rv >= 5 ? "改宗した" : "改宗しない"}`); if (rv >= 5) { g.christian = true; g.lmod -= 2; } }
+    for (const g of Object.values(G.gens)) if (g.role === "vassal" && hit.has(g.loc) && !g.christian) { const rv = d6(); hj(isH(g.owner), `改宗の判定（${by !== undefined ? pn(by) + "が引いた" : ""}「キリスト教の隆盛」で${PROV[g.loc].ja}にキリスト教が広まったため）：${gname(g)}　サイコロ${rv}（5以上で改宗、忠誠−2） → ${rv >= 5 ? "改宗した" : "改宗しない"}`); if (rv >= 5) { g.christian = true; g.lmod -= 2; } }
   }
   function* assassin(pid){
     const pl = G.players[pid]; if (pl.funds < 10) return;
@@ -1135,7 +1135,7 @@ function Game(userSettings) {
     } else { pl.funds -= 10; q = ns.sort((a, b) => wealthOf(b) - wealthOf(a))[0]; }
     const t = daimyo(q); if (!t) return;
     if (yield* useAdmonish(q, "刺客")) return;
-    const rk = d6(); hj(hIn(pid, q), `刺客の判定：${pn(q)}の大名${gname(t)}に　サイコロ${rk}（2以下で討つ） → ${rk <= 2 ? "討った" : "失敗"}`);
+    const rk = d6(); hj(hIn(pid, q), `刺客の判定：${pn(pid)}の刺客が${pn(q)}の大名${gname(t)}に　サイコロ${rk}（2以下で討つ） → ${rk <= 2 ? "討った" : "失敗"}`);
     if (rk <= 2) { log(`${pl.name}の刺客が${pn(q)}の大名${gname(t)}を討った`, "card"); killGeneral(t, "刺客に討たれた"); }
     else log(`${pl.name}の刺客は${pn(q)}の大名${gname(t)}を討ちそこねた`, "card");
   }
@@ -1153,7 +1153,7 @@ function Game(userSettings) {
       promise = (yield* yn("加増の約束", `${gname(t)}に加増（給料+1）を約束すれば、成功しやすくなります（忠誠−1として判定）。約束しますか。`, "約束する", "しない")) ? 1 : 0;
     }
     const need = loyalty(t) - promise;
-    const rs = d6(); hj(hIn(pid, t.owner), `調略の判定：${pn(t.owner)}の${gname(t)}（忠誠${loyalty(t)}${promise ? "−加増の約束1" : ""}）に　サイコロ${rs}（${need}より大きければ成功） → ${rs > need ? "成功" : "失敗"}`);
+    const rs = d6(); hj(hIn(pid, t.owner), `調略の判定：${pn(pid)}が${pn(t.owner)}の${gname(t)}（忠誠${loyalty(t)}${promise ? "−加増の約束1" : ""}）に　サイコロ${rs}（${need}より大きければ成功） → ${rs > need ? "成功" : "失敗"}`);
     if (rs > need) {
       const q = t.owner; const others = gensAt(q, t.loc).filter(x => x !== t);
       if (others.length) { const ex = others.find(x => x.sword) || others.reduce((a, b) => a.c >= b.c ? a : b); if (execCheck(ex, t)) { log(`${pl.name}の調略で${pn(q)}の${gname(t)}が寝返ろうとしたが、${gname(ex)}に討たれた`, "treach"); removeGen(t, "寝返ろうとして討たれた"); return; } }
@@ -1345,7 +1345,7 @@ function Game(userSettings) {
       log(`${pn(pid)}の「${CARD_NAME[c]}」が開かれた`, "card");
       if (c === "8") {
         const start = PIDS.filter(p => PROV[p].r === 1), hit = new Set(start), checked = new Set(start); let front = start;
-        for (let r = 0; r < 2; r++) { const nf = []; for (const p of front) for (const a of PROV[p].adj) { if (checked.has(a)) continue; checked.add(a); const rf = d6(); hj(isH(pid) || humanHere(a), `飢饉が${PROV[a].ja}に広がるかの判定：サイコロ${rf}（5以上で広がる） → ${rf >= 5 ? "広がる" : "広がらない"}`); if (rf >= 5) { hit.add(a); nf.push(a); } } front = nf; }
+        for (let r = 0; r < 2; r++) { const nf = []; for (const p of front) for (const a of PROV[p].adj) { if (checked.has(a)) continue; checked.add(a); const rf = d6(); hj(isH(pid) || humanHere(a), `飢饉が${PROV[a].ja}に広がるかの判定（${pn(pid)}の「飢饉」のため）：サイコロ${rf}（5以上で広がる） → ${rf >= 5 ? "広がる" : "広がらない"}`); if (rf >= 5) { hit.add(a); nf.push(a); } } front = nf; }
         for (const p of hit) G.prov[p].famine = true;
         log(`飢饉：${[...hit].map(p => PROV[p].ja).join("・")}`, "event");
       } else if (CROP_TABLE[c]) { const rr = d6(); const rs = CROP_TABLE[c][rr - 1]; hj(isH(pid), `凶作の地方の判定：サイコロ${rr} → 第${rs.join("・")}地方`); for (const p of PIDS) if (rs.includes(PROV[p].r)) G.prov[p].crop = 1; log(`凶作：第${rs.join("・")}地方`, "event");
@@ -2327,6 +2327,7 @@ function Game(userSettings) {
     const a = (yield { type: "retain", funds: pl.funds, salary: salTotal(pid), wealth: wealthOf(pid), rows: vs.map(g => ({ name: gname(g), c: g.c, d: g.d, p: g.p, s: salary(g), l: loyalty(g), tv: treacheryValue(g), reason: g.reason ? 1 : 0, shogun: g.id === G.shogun ? 1 : 0 })) }) || {};
     G.noPay = (a.nopay || []).map(i => vs[i] && vs[i].id).filter(x => x !== undefined);
     for (const i of (a.raise || [])) { const g = vs[i]; if (g && G.gens[g.id]) { g.raise += 1; log(`${pl.name}が${gname(g)}に加増した（給料${salary(g)}）`); } }
+    for (const k in (a.raiseAmt || {})) { const g = vs[+k], n = Math.floor(a.raiseAmt[k]) || 0; if (g && G.gens[g.id] && n > 0) { g.raise += n; log(`${pl.name}が${gname(g)}に加増した（+${n}、給料${salary(g)}）`); } }
     for (const i of (a.punish || [])) { const g = vs[i]; if (g && G.gens[g.id] && g.owner === pid && pl.alive && g.id !== G.shogun) punish(pid, g); }
   }
   function punishOver(pid, income){
