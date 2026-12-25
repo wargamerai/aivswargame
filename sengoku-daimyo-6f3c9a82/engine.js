@@ -40,6 +40,7 @@ const DEFAULTS = {
   ikko6: false,           // 一向一揆がとなりへ広がるのは、サイコロ6のときだけ（新しく始めたゲームは true）
   early5: false,          // 最初の5年は、一向一揆（2種）と反対勢力（4種）のカードを引いたら捨て札にする。代わりは引かない（新しく始めたゲームは true）
   growthSum: false,       // 反対勢力のカード：国ごとのサイコロをまとめて振り、1行で知らせる（新しく始めたゲームは true）
+  start22: false,         // はじめの家臣：袋からランダムに4人（特別な武将はのぞく）並べて2人選び、ほかに本願寺・天草・商人・剣豪から選んで合計4人（新しく始めたゲームは true）
   pick4: false,           // はじめの家臣4人のうち、本願寺・天草・商人・剣豪は別枠で好きに選べる（残りは袋から引く。新しく始めたゲームは true）
   start4: false,          // あなたのはじめの家臣：4人をそのまま雇う（引き直しできる）。給料0で、けっして裏切らない（新しく始めたゲームは true）
   xian: false,            // キリスト教のルールをルールブックどおりにする（18-6・カード3。新しく始めたゲームは true）
@@ -805,6 +806,24 @@ function Game(userSettings) {
       if (S.start4) {
         const lab = c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}・忠誠${t.l}・給料${t.s}）`; };
         let draws, chosen = [];
+        if (S.start22) {
+          const kind = t => t.sp === "kyouno" || t.sp === "kennyo" ? "本願寺" : t.sp === "amakusa" ? "天草" : t.sp === "merchant" ? "商人" : (t.sword && t.sp !== "shogun") ? "剣豪" : "";
+          const pool = [...new Set(G.cup)].filter(c => kind(DATA.gens[c]));
+          const aside = []; const rand = [];
+          for (let k = 0; rand.length < 4 && k < 200; k++) { const c = drawChit(); if (c === null) break; if (kind(DATA.gens[c])) aside.push(c); else rand.push(c); }
+          aside.forEach(returnChit);
+          const row = c => { const t = DATA.gens[c]; return { c, name: t.ja.replace(" ", ""), kind: kind(t), cv: t.c, d: t.d, p: t.p, l: t.l, s: t.s }; };
+          const nR = Math.min(2, rand.length), nS = Math.min(4 - nR, pool.length);
+          const a = yield { type: "start22", rand: rand.map(row), sp: pool.map(row), nR, nS };
+          let pr = (a && Array.isArray(a.r) ? a.r : []).filter(c => rand.includes(c)); pr = [...new Set(pr)].slice(0, nR);
+          for (const c of rand) if (pr.length < nR && !pr.includes(c)) pr.push(c);
+          let ps = (a && Array.isArray(a.s) ? a.s : []).filter(c => pool.includes(c)); ps = [...new Set(ps)].slice(0, nS);
+          for (const c of pool) if (ps.length < nS && !ps.includes(c)) ps.push(c);
+          for (const c of ps) { const i = G.cup.indexOf(c); if (i >= 0) G.cup.splice(i, 1); }
+          rand.filter(c => !pr.includes(c)).forEach(returnChit);
+          for (const c of pr.concat(ps)) { const v = makeGen(c, pl.id, "vassal"); v.free = DATA.gens[c].sp !== "merchant"; v.loyal = true; pl.gens.push(v.id); v.loc = pl.home; drawLog(pl, DATA.gens[c], "家臣にした（はじめの家臣・給料0・裏切らない）"); }
+          return;
+        }
         // 別枠：本願寺（教如・顕如）・天草四郎・商人・剣豪（足利義輝は入れない）から、袋に残っている武将を好きに選ぶ
         if (S.pick4) {
           const kind = t => t.sp === "kyouno" || t.sp === "kennyo" ? "本願寺" : t.sp === "amakusa" ? "天草" : t.sp === "merchant" ? "商人" : (t.sword && t.sp !== "shogun") ? "剣豪" : "";

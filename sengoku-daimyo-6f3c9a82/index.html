@@ -693,6 +693,25 @@
         + `<div class="btns"><button class="main" id="qGoYear">1年目を始める</button></div>`;
       $("qGoYear").onclick = () => { flashYear("1年目"); liveAnswer(true); }; return;
     }
+    if (q.type === "start22") {
+      $("turnTitle").textContent = "はじめの家臣";
+      const tb = (rows, g) => `<table class="qt" style="font-size:.9em;margin-top:4px"><tr><th>武将</th>${g === "s" ? "<th>種類</th>" : ""}<th>戦闘</th><th>内政</th><th>威信</th><th>忠誠</th><th>給料（札）</th><th>選ぶ</th></tr>`
+        + rows.map(r => `<tr><td>${esc(r.name)}</td>${g === "s" ? `<td>${esc(r.kind)}</td>` : ""}<td>${r.cv}</td><td>${r.d}</td><td>${r.p}</td><td>${r.l}</td><td>${r.s}</td><td><input type="checkbox" data-g="${g}" data-c="${r.c}"></td></tr>`).join("") + `</table>`;
+      h = `はじめの家臣を、あわせて${q.nR + q.nS}人選びます。給料は0（商人は札のとおり）で、けっして裏切りません。`
+        + `<div style="margin-top:6px"><b>袋から引いた武将</b>（ここから${q.nR}人）</div>` + tb(q.rand, "r")
+        + `<div style="margin-top:8px"><b>特別なルールのある武将</b>（本願寺・天草・商人・剣豪、ここから${q.nS}人）</div>` + tb(q.sp, "s")
+        + `<div class="hint" id="qCnt"></div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const cbs = [...Q.querySelectorAll("input[data-c]")];
+      const upd = () => {
+        const nr = cbs.filter(x => x.checked && x.dataset.g === "r").length, ns = cbs.filter(x => x.checked && x.dataset.g === "s").length;
+        $("qCnt").textContent = `袋から ${nr}／${q.nR}・特別 ${ns}／${q.nS}`;
+        cbs.forEach(x => { x.disabled = !x.checked && (x.dataset.g === "r" ? nr >= q.nR : ns >= q.nS); });
+        $("qOk").disabled = !(nr === q.nR && ns === q.nS);
+      };
+      cbs.forEach(x => x.onchange = upd); upd();
+      $("qOk").onclick = () => liveAnswer({ r: cbs.filter(x => x.checked && x.dataset.g === "r").map(x => +x.dataset.c), s: cbs.filter(x => x.checked && x.dataset.g === "s").map(x => +x.dataset.c) }); return;
+    }
     if (q.type === "sp4") {
       $("turnTitle").textContent = "はじめの家臣（別枠）";
       h = `本願寺・天草・商人・剣豪からは、好きな武将を選べます（4人まで）。選んだ人数を引いた残りを、袋から引きます。選ばなくてもかまいません。`
@@ -909,12 +928,12 @@
     stop();
     if (settings.human !== null && settings.human !== undefined) {
       const s = JSON.parse(JSON.stringify(settings));
-      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.growthSum = true;
+      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.start22 = true; s.growthSum = true;
       liveStart(s, null); return;
     }
     LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
     const s = JSON.parse(JSON.stringify(settings));
-    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.growthSum = true;
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.start22 = true; s.growthSum = true;
     const game = FL.Game(s);
     $("newBtn").disabled = true;
     const step = () => {
