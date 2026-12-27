@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>戦国大名 はじめの設定</title>
+<style>
+  :root { --bg:#f4efe4; --ink:#2a241c; --line:#b9ab90; --panel:#fffaf0; --accent:#8a2b1d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif; font-size:15px; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0 12px 0 0; letter-spacing:.1em; }
+  main { max-width:980px; margin:0 auto; padding:12px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:760px) { main { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:10px 14px; }
+  section.wide { grid-column:1 / -1; }
+  h2 { font-size:16px; margin:0 0 8px; color:var(--accent); }
+  label { display:block; margin:4px 0; }
+  .row { margin:6px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .hint { font-size:12px; color:#7b7262; margin:2px 0 4px 22px; }
+  select, input[type=number], input[type=text] { font:inherit; padding:2px 4px; }
+  input[type=number] { width:5em; }
+  button { font:inherit; padding:6px 16px; border:1px solid var(--line); background:#fff; border-radius:4px; cursor:pointer; }
+  button.main { background:var(--accent); color:#fff; border-color:var(--accent); font-size:17px; padding:8px 28px; }
+  table { border-collapse:collapse; }
+  td, th { padding:3px 8px; border-bottom:1px solid #e0d3b5; text-align:left; }
+  .off { opacity:.45; pointer-events:none; }
+  #dmSel { min-width:22em; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+</head>
+<body>
+<header>
+  <h1>戦国大名 はじめの設定</h1>
+  <button class="main" id="goBtn">この条件で始める</button>
+  <button id="loadBtn">保存したゲームを読み込む</button>
+  <input type="file" id="loadFile" accept=".json" hidden>
+  <button id="resetBtn">ふつうの条件に戻す</button>
+</header>
+<main>
+  <section>
+    <h2>受け持つ国</h2>
+    <div class="row"><select id="human"></select></div>
+    <div class="hint" style="margin-left:0">「なし（観戦）」を選ぶと、AI どうしの戦いを見ます。</div>
+  </section>
+
+  <section class="hOnly">
+    <h2>大名</h2>
+    <label><input type="radio" name="dmMode" value="draw"> ほかの家と同じく、袋から札を引いて選ぶ</label>
+    <label><input type="radio" name="dmMode" value="pick"> 好きな武将を大名にする</label>
+    <div class="row" id="dmRow">さがす <input type="text" id="dmFind" size="8" placeholder="名前"> <select id="dmSel"></select></div>
+  </section>
+
+  <section>
+    <h2>ヒストリカル</h2>
+    <label><input type="checkbox" id="histDaimyo"> 史実の大名：各国に、その国の大名（1560年ごろ）を必ず置く</label>
+    <label><input type="checkbox" id="histVassals"> 史実の家臣もつける（6人まで。明智・秀吉・柴田、山県・板垣・秋山など）</label>
+    <label><input type="checkbox" id="histFree"> 史実の家臣は無給（給料0）</label>
+    <div class="hint">あなたの家では、史実の家臣を1人ずつ雇うかことわるか選べます。AI の家は、給料が国力の半分までに収まる分だけ雇います。</div>
+    <div class="hint">尾張は織田信長、甲斐は武田信玄、越後は長尾景虎（上杉謙信）など。武将のデータにいない国は、今までどおり札を引いて決めます。あなたの家で「好きな武将を大名にする」を選んだ時は、そちらが先です。</div>
+  </section>
+
+  <section>
+    <h2>武将の出方</h2>
+    <div class="row">支配している国に関係する武将が <select id="hLocal">
+      <option value="0">ふつう（関係なし）</option>
+      <option value="0.3">少し出やすい</option>
+      <option value="0.6">かなり出やすい</option>
+      <option value="1">いつも先に出る</option>
+    </select></div>
+    <div class="hint" style="margin-left:0">その家が支配している国（はじめは本国）にゆかりの実在の武将が、袋から引かれやすくなります。大名・家臣・跡継ぎを引く時のすべてに効きます。</div>
+    <label><input type="checkbox" id="localAll"> ほかの家（AI）にも同じにする</label>
+    <label><input type="checkbox" id="grayGenerals"> 作り話・時代ちがいの武将（濃い灰色の駒）も袋に入れる</label>
+    <label><input type="checkbox" id="useNameless"> 無名の武将も袋に入れる</label>
+  </section>
+
+  <section class="hOnly">
+    <h2>はじめの家臣（あなたの家）</h2>
+    <div class="row">まとめて選ぶ <select id="stLevel">
+      <option value="0">0 ほかの家と同じ（家臣1人を袋から）</option>
+      <option value="1">1 家臣を選べる（4人引いて2人、給料0）</option>
+      <option value="2">2 家臣4人（給料0・裏切らない・引き直せる）</option>
+      <option value="3">3 家臣4人＋特別な武将を選べる</option>
+    </select></div>
+    <label><input type="checkbox" id="stPick2"> はじめの家臣を、4人引いて2人選ぶ（給料0）</label>
+    <label><input type="checkbox" id="stStart4"> はじめの家臣4人をそのまま雇う（給料0・けっして裏切らない・引き直せる）</label>
+    <label><input type="checkbox" id="stPick4"> 4人のうち、本願寺・天草・商人・剣豪を別枠で選べる</label>
+    <label><input type="checkbox" id="stStart22"> 袋からランダムに4人並べて2人選び、特別な武将から2人選ぶ</label>
+  </section>
+
+  <section class="hOnly">
+    <h2>あなたの家臣</h2>
+    <label><input type="checkbox" id="hLoyalAll"> 家臣はけっして裏切らない（あとから雇った家臣も。謀反・調略・寝返りなし）</label>
+    <label><input type="checkbox" id="hFreeAll"> 家臣の給料はいつも0（無給。雇う時のお金もいらない）</label>
+  </section>
+
+  <section>
+    <h2>はじめの兵・持ち金・城</h2>
+    <table>
+      <tr><th></th><th class="hOnly">あなたの家</th><th>ほかの家</th></tr>
+      <tr><td>兵</td><td class="hOnly"><input type="number" id="hSol" min="0" max="999" placeholder="石高"></td><td><input type="number" id="oSol" min="0" max="999" placeholder="石高"></td></tr>
+      <tr><td>持ち金</td><td class="hOnly"><input type="number" id="hFunds" min="0" max="9999"></td><td><input type="number" id="oFunds" min="0" max="9999"></td></tr>
+      <tr><td>城</td><td class="hOnly"><input type="number" id="hFort" min="0" max="100" step="5"></td><td><input type="number" id="oFort" min="0" max="100" step="5"></td></tr>
+    </table>
+    <div class="hint" style="margin-left:0">兵を空にすると、本国の石高と同じ数です。ふつうは 持ち金30・城5。</div>
+  </section>
+
+  <section>
+    <h2>外交</h2>
+    <label><input type="checkbox" id="allianceOn"> 同盟を結ぶ</label>
+    <label><input type="checkbox" id="ally2"> 同盟の新しいやり方（友好度・不満度・援軍・お金の融通・合理的な裏切り）</label>
+    <label><input type="checkbox" id="breakPenalty"> 同盟を破ったら威信-1</label>
+    <label><input type="checkbox" id="napFee"> AI から不戦の約束を申し込まれたら、毎年のお金を求められる</label>
+    <label><input type="checkbox" id="surrender"> 国を持たない大名に、降伏を勧める</label>
+    <label><input type="checkbox" id="surr10"> 降伏を勧められるのは、勢力が10倍以上ある時だけ（外すと2倍）</label>
+    <label class="hOnly"><input type="checkbox" id="hSurr"> あなたから、となりの弱い家に降伏を勧められる</label>
+  </section>
+
+  <section>
+    <h2>そのほかのルール</h2>
+    <label class="hOnly"><input type="checkbox" id="taxSkip"> 国ごとに「税を取らない」を選べる</label>
+    <label><input type="checkbox" id="xian"> キリスト教のルールをルールブックどおりにする</label>
+    <label><input type="checkbox" id="parts"> 戦に加わるのは、大将1人と軍師だけ</label>
+    <label><input type="checkbox" id="death13"> 追い打ちは兵の多少にかかわらずできる・城にこもる時も戦死の判定</label>
+    <label><input type="checkbox" id="ikko6"> 一向一揆がとなりへ広がるのは、サイコロ6の時だけ</label>
+    <label><input type="checkbox" id="early5"> 最初の5年は、一向一揆と反対勢力のカードを捨てる</label>
+    <label><input type="checkbox" id="growthSum"> 反対勢力のカードのサイコロを、まとめて1行で知らせる</label>
+    <label><input type="checkbox" id="sameName"> 名字が同じ家を見分ける</label>
+    <label><input type="checkbox" id="chinaTrade"> 明との貿易（筑前を支配する家に毎年10）</label>
+    <label><input type="checkbox" id="goldAtStart"> はじめから金山を掘っている</label>
+    <label><input type="checkbox" id="optionalCards"> 追加の運命カード（35〜45）を入れる</label>
+    <div class="row">武将の上限（全員） <input type="number" id="maxGens" min="6" max="30"> 人（ルールは6）</div>
+    <div class="row">はじめに配るカード（全員） <input type="number" id="startCards" min="0" max="3"> 枚</div>
+    <div class="row">打ち切りの年 <input type="number" id="maxYears" min="10" max="999"> 年目</div>
+  </section>
+
+  <section class="wide" style="text-align:center">
+    <button class="main" id="goBtn2">この条件で始める</button>
+  </section>
+</main>
+<script src="data.js?v=20261227a"></script>
+<script src="engine.js?v=20261227a"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const D = FL.DEFAULTS, PROV = DATA.prov;
+  const LANDP = Object.keys(PROV).filter(p => PROV[p].w > 0);
+  const OWARI = LANDP.indexOf("Owari");
+  const ODA = DATA.gens.findIndex(t => t.ja === "織田 信長");
+  const CHECKS = ["histDaimyo", "histVassals", "histFree", "localAll", "grayGenerals", "useNameless", "stPick2", "stStart4", "stPick4", "stStart22", "hLoyalAll", "hFreeAll", "allianceOn", "ally2", "breakPenalty", "napFee", "surrender", "surr10", "hSurr",
+    "taxSkip", "xian", "parts", "death13", "ikko6", "early5", "growthSum", "sameName", "chinaTrade", "goldAtStart", "optionalCards"];
+  // ふつうの条件（今までの「新しく始める」と同じ）
+  const BASE = { human: String(OWARI), dmMode: "pick", dm: ODA, hLocal: "0", stLevel: "0",
+    histDaimyo: false, histVassals: false, histFree: false, localAll: false, grayGenerals: D.grayGenerals, useNameless: D.useNameless, stPick2: false, stStart4: false, stPick4: false, stStart22: false, hLoyalAll: false, hFreeAll: false,
+    allianceOn: D.alliance.on, ally2: true, breakPenalty: D.alliance.breakPenalty, napFee: true, surrender: D.surrender, surr10: true, hSurr: true,
+    taxSkip: false, xian: true, parts: true, death13: true, ikko6: false, early5: false, growthSum: true, sameName: true, chinaTrade: D.chinaTrade, goldAtStart: D.goldAtStart, optionalCards: D.optionalCards,
+    hSol: "", oSol: "", hFunds: D.startFunds, oFunds: D.startFunds, hFort: D.startFort, oFort: D.startFort, maxGens: D.maxGens, startCards: 0, maxYears: D.maxYears };
+
+  $("human").innerHTML = `<option value="">なし（観戦）</option>` + LANDP.map((p, i) => `<option value="${i}">${PROV[p].ja}（石高${PROV[p].w}）</option>`).join("");
+  // 大名にできる実在の武将
+  const GENS = DATA.gens.map((t, i) => ({ i, t })).filter(x => x.t.real && !x.t.nocup && !x.t.nodaimyo).sort((a, b) => a.t.ja.localeCompare(b.t.ja, "ja"));
+  const lab = t => `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}）`;
+  function fillDm(keep){
+    const f = $("dmFind").value.trim();
+    const list = GENS.filter(x => !f || x.t.ja.replace(" ", "").includes(f) || (x.t.en || "").toLowerCase().includes(f.toLowerCase()));
+    $("dmSel").innerHTML = list.map(x => `<option value="${x.i}">${lab(x.t)}</option>`).join("");
+    if (keep !== undefined && list.some(x => x.i === +keep)) $("dmSel").value = String(keep);
+  }
+  $("dmFind").oninput = () => fillDm($("dmSel").value);
+
+  function put(o){
+    $("human").value = o.human;
+    document.querySelectorAll("input[name=dmMode]").forEach(r => r.checked = r.value === o.dmMode);
+    $("dmFind").value = ""; fillDm(o.dm);
+    $("hLocal").value = o.hLocal; $("stLevel").value = o.stLevel;
+    for (const k of CHECKS) $(k).checked = !!o[k];
+    for (const k of ["hSol", "oSol", "hFunds", "oFunds", "hFort", "oFort", "maxGens", "startCards", "maxYears"]) $(k).value = o[k];
+    sync();
+  }
+  function take(){
+    const o = { human: $("human").value, dmMode: (document.querySelector("input[name=dmMode]:checked") || {}).value || "draw", dm: +$("dmSel").value, hLocal: $("hLocal").value, stLevel: $("stLevel").value };
+    for (const k of CHECKS) o[k] = $(k).checked;
+    for (const k of ["hSol", "oSol", "hFunds", "oFunds", "hFort", "oFort", "maxGens", "startCards", "maxYears"]) o[k] = $(k).value;
+    return o;
+  }
+  function sync(){
+    const watch = $("human").value === "";
+    document.querySelectorAll(".hOnly").forEach(e => e.classList.toggle("off", watch));
+    $("dmRow").classList.toggle("off", watch || (document.querySelector("input[name=dmMode]:checked") || {}).value !== "pick");
+  }
+  $("human").onchange = sync;
+  document.querySelectorAll("input[name=dmMode]").forEach(r => r.onchange = sync);
+  const ST_LEVELS = [{ stPick2: 0, stStart4: 0, stPick4: 0, stStart22: 0 }, { stPick2: 1, stStart4: 0, stPick4: 0, stStart22: 0 }, { stPick2: 0, stStart4: 1, stPick4: 0, stStart22: 0 }, { stPick2: 0, stStart4: 1, stPick4: 1, stStart22: 1 }];
+  $("stLevel").onchange = () => { const L = ST_LEVELS[+$("stLevel").value]; for (const k in L) $(k).checked = !!L[k]; };
+
+  let saved = null; try { saved = JSON.parse(localStorage.getItem("fl-start2") || "null"); } catch (e) {}
+  put(Object.assign({}, BASE, saved || {}));
+  $("resetBtn").onclick = () => put(BASE);
+
+  const num = (v, lo, hi, d) => { const n = Math.floor(+v); return v === "" || isNaN(n) ? d : Math.max(lo, Math.min(hi, n)); };
+  function go(){
+    const o = take();
+    localStorage.setItem("fl-start2", JSON.stringify(o));
+    const human = o.human === "" ? null : +o.human;
+    const pick = human !== null && o.dmMode === "pick" && !isNaN(o.dm);
+    const s = { human, oda: pick && human === OWARI && o.dm === ODA, hDaimyo: null,
+      histDaimyo: o.histDaimyo, histVassals: o.histVassals, histFree: o.histFree, hLocal: +o.hLocal || 0, localAll: o.localAll, grayGenerals: o.grayGenerals, useNameless: o.useNameless,
+      hPick2: o.stPick2, start4: o.stStart4 || o.stPick4 || o.stStart22, pick4: o.stPick4, start22: o.stStart22,
+      hLoyalAll: o.hLoyalAll, hFreeAll: o.hFreeAll,
+      ally2: o.ally2, napFee: o.napFee, surrender: o.surrender, surr10: o.surr10, hSurr: o.hSurr, alliance: { on: o.allianceOn, breakPenalty: o.breakPenalty },
+      taxSkip: o.taxSkip, xian: o.xian, parts: o.parts, death13: o.death13, ikko6: o.ikko6, early5: o.early5, growthSum: o.growthSum, sameName: o.sameName,
+      chinaTrade: o.chinaTrade, goldAtStart: o.goldAtStart, optionalCards: o.optionalCards,
+      startSoldiers: o.oSol === "" ? "wealth" : num(o.oSol, 0, 999, 0), startFunds: num(o.oFunds, 0, 9999, D.startFunds), startFort: num(o.oFort, 0, 100, D.startFort),
+      hStartSoldiers: o.hSol === "" ? "wealth" : num(o.hSol, 0, 999, 0), hStartFunds: num(o.hFunds, 0, 9999, D.startFunds), hStartFort: num(o.hFort, 0, 100, D.startFort),
+      maxGens: num(o.maxGens, 6, 30, D.maxGens), startCards: num(o.startCards, 0, 3, 0), maxYears: num(o.maxYears, 10, 999, D.maxYears) };
+    if (pick && !s.oda) s.hDaimyo = o.dm;
+    sessionStorage.setItem("fl-go", JSON.stringify(s));
+    location.href = "index.html";
+  }
+  $("goBtn").onclick = go; $("goBtn2").onclick = go;
+  $("loadBtn").onclick = () => $("loadFile").click();
+  $("loadFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => {
+    try { sessionStorage.setItem("fl-load", t); } catch (err) { alert("ファイルが大きすぎて読み込めませんでした"); return; }
+    location.href = "index.html"; }); };
+})();
+</script>
+</body>
+</html>

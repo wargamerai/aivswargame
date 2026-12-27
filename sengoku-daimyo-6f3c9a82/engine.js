@@ -6,6 +6,41 @@ const DATA = (typeof module !== "undefined") ? require("./data.js").DATA : root.
 const NAMELESS_SURNAMES = ["岩城","赤松","小寺","三村","菊池","阿蘇","土持","西園寺","安東","千葉","仁木","三木","椎名","富樫","斯波","根来","香西","遊佐","波々伯部","赤井","籾井","荒川","益田","冷泉","内海","平岡","久留島","秋元","垪和","狩野","富永","板部岡","本田","不破","日根野","長井","牧野","鵜殿","松井","岡部","由比","久能","庵原","天野","飯尾","堀越","小原","関口","瀬名","中条","新津","安田","鮎川","平賀","熊野","江見","伊丹","塩冶","多賀","逸見"];
 { let k = 0; for (const g of DATA.gens) if (!g.real && /^無名/.test(g.ja)) g.ja = NAMELESS_SURNAMES[k++ % NAMELESS_SURNAMES.length]; }
 
+// 実在の武将の名字と、ゆかりの国（「支配している国に関係する武将が出やすい」に使う）
+const CLAN_PROV = (() => { const t = {
+  Sagami:"北条 大道寺 松田 風魔", Izu:"北条", Musashi:"北条 太田", Owari:"織田 前田 浅野 池田 加藤 佐久間 豊臣 羽柴 生駒 丹羽 蜂須賀 堀尾 柴田 平手 佐々 河尻 塙 林 山内 福島 滝川 中村",
+  Satsuma:"島津 伊集院 新納 東郷", Oosumi:"島津 肝付 種子島", Kai:"武田 山県 馬場 高坂 土屋 穴山 小山田 板垣 飯富 甘利 秋山 内藤 山本 原", Echizen:"朝倉 前波 真柄 赤座",
+  Yamashiro:"足利 細川 茶屋 角倉", Izumo:"尼子 山中 宇山 亀井", Echigo:"上杉 長尾 直江 本庄 色部 柿崎 鬼小島 新発田 宇佐美 大熊 樋口 山浦", Aki:"毛利 吉川 小早川 安国寺 宍戸 児玉 熊谷 福原 桂",
+  Bungo:"大友 吉弘 一万田 田原 角隈", Mino:"斎藤 明智 氏家 稲葉 堀 森 竹中 土岐 遠山 古田 仙石", NShinano:"真田 村上 仁科 高梨", SShinano:"小笠原 木曾 木曽 諏訪", Kaga:"前田", Noto:"前田 畠山 長",
+  AwaS:"三好", Settsu:"三好 本願寺 荒木 中川 高山", Mikawa:"大久保 本多 松平 徳川 水野 酒井 榊原 鳥居 奥平 菅沼 戸田 石川 吉良 渡辺", Hitachi:"佐竹 多賀谷 真壁 小田 塚原", SMutsu:"伊達 芦名 蘆名 相馬 片倉 二本松",
+  Tosa:"長宗我部 一条 香宗我部", NOumi:"浅井 京極 石田 朽木 磯野 阿閉 海北 藤堂 脇坂 片桐 宮部 田中", SOumi:"蒲生 六角 進藤", Hizen:"有馬 龍造寺 鍋島 大村 松浦 寺沢 江上", Suruga:"今川 朝比奈 葛山 太原",
+  Bizen:"宇喜多 浦上 花房 戸川 明石", AwaK:"里見 正木", Chikuzen:"立花 秋月 高橋 神谷", Shimousa:"結城", Tango:"細川 一色", Suou:"大内 陶", Ise:"北畠 九鬼", Harima:"黒田 別所", Higo:"相良 小西",
+  Etchuu:"神保", Sanuki:"十河", Yamato:"筒井 松永 柳生 島", NMutsu:"南部 津軽 九戸 松前", Mutsu:"大崎 葛西 留守", Dewa:"最上 鮭延 小野寺 戸沢 秋田", Tajima:"山名", Inaba:"山名", Tamba:"波多野",
+  Hyuuga:"伊東", Iyo:"河野 村上 来島", Kii:"雑賀 鈴木", Toutoumi:"井伊", Shimotsuke:"宇都宮 那須 佐野 小山", Hida:"姉小路 金森", Kouzuke:"長野 上泉 新田", Chikugo:"蒲池 田尻", Iwami:"吉見 益田 坂崎",
+  Bitchuu:"清水 三村", Mimasaka:"宮本", Kawachi:"楠木 畠山", Izumi:"天王寺屋 今井 千", Iga:"服部" };
+  const o = {}; for (const p in t) for (const n of t[p].split(" ")) (o[n] = o[n] || []).push(p); return o; })();
+
+// 史実の大名（1560年ごろ）。データに名前がない国は入れていない
+const HIST_DAIMYO = { Owari:"織田 信長", Mino:"斎藤 義龍", Mikawa:"徳川 家康", Suruga:"今川 義元", Toutoumi:"朝比奈 泰朝", Kai:"武田 信玄", Sagami:"北条 氏康", Izu:"北条 氏政",
+  Musashi:"太田 資正", Kouzuke:"長野 業正", Shimotsuke:"宇都宮 国綱", Hitachi:"佐竹 義昭", Shimousa:"結城 氏朝", AwaK:"里見 義堯", Kazusa:"里見 義弘", SMutsu:"伊達 晴宗", Mutsu:"大崎 義隆",
+  NMutsu:"南部 晴政", Dewa:"最上 義守", Echigo:"長尾 景虎", NShinano:"村上 義清", SShinano:"小笠原 長時", Hida:"姉小路 頼綱", Etchuu:"神保 長職", Noto:"畠山 義綱", Echizen:"朝倉 義景",
+  Wakasa:"武田 義統", NOumi:"浅井 長政", SOumi:"六角 義賢", Ise:"北畠 具教", Yamato:"松永 久秀", Yamashiro:"足利 義輝", Settsu:"三好 長慶", Kawachi:"三好 長逸", Izumi:"十河 一存",
+  AwaS:"三好 政康", Sanuki:"十河 存保", Tamba:"波多野 秀治", Tango:"一色 義道", Tajima:"山名 祐豊", Inaba:"山名 豊国", Harima:"別所 長治", Bizen:"浦上 宗景", Mimasaka:"宇喜多 直家",
+  Aki:"毛利 元就", Bingo:"小早川 隆景", Suou:"毛利 隆元", Iwami:"吉見 正頼", Izumo:"尼子 晴久", Iyo:"河野 通直", Tosa:"長宗我部 元親", Buzen:"城井 鎮房", Chikuzen:"秋月 種実",
+  Chikugo:"蒲池 鑑盛", Bungo:"大友 義鎮", Hizen:"龍造寺 隆信", Higo:"相良 長毎", Hyuuga:"伊東 義祐", Satsuma:"島津 貴久", Oosumi:"肝付 兼続" };
+
+// 史実の家臣（史実の大名の家につける。6人まで）
+const HIST_VASSALS = {
+  Owari:"明智 光秀,羽柴 秀吉,柴田 勝家,丹羽 長秀,前田 利家,滝川 一益", Mino:"稲葉 一鉄,氏家 ト全,安藤 守就,竹中 半兵衛,斎藤 龍興,斎藤 利三",
+  Mikawa:"酒井 忠次,本多 忠勝,榊原 康政,井伊 直政,鳥居 元忠,石川 数正", Suruga:"今川 氏真,太原 雪斎,葛山 氏元",
+  Kai:"山県 昌景,板垣 信方,秋山 信友,馬場 信春,高坂 昌信,内藤 昌豊", Sagami:"北条 綱成,北条 氏照,北条 氏邦,大道寺 政繁,松田 憲秀,北条 幻庵", Izu:"北条 氏規,風魔 小太郎",
+  Echigo:"直江 景綱,柿崎 景家,宇佐美 定行,本庄 繁長,鬼小島 弥太郎,長尾 政景", Aki:"吉川 元春,宍戸 隆家,児玉 就方,熊谷 信直,福原 長尭,桂 元澄", Suou:"毛利 輝元",
+  Izumo:"尼子 国久,尼子 誠久,山中 鹿之助,宇山 久兼,亀井 茲矩,尼子 義久", Satsuma:"島津 義久,島津 義弘,島津 家久,伊集院 忠倉,新納 忠元,東郷 重位",
+  Bungo:"立花 道雪,高橋 紹運,吉弘 鑑理,一万田 鑑実,田原 紹忍,角隈 石宗", Hizen:"鍋島 直茂,龍造寺 信周,江上 家種", Tosa:"長宗我部 信親,香宗我部 親泰,谷 忠澄",
+  Echizen:"朝倉 宗滴,朝倉 景鏡,朝倉 景健,前波 吉継,真柄 直隆,朝倉 景連", NOumi:"浅井 久政,磯野 員昌,阿閉 貞征,海北 綱親", SOumi:"進藤 正次,蒲生 備中",
+  Settsu:"三好 義継,岩成 友通,三好 政勝", Yamashiro:"細川 藤孝,細川 晴元,和田 惟政", SMutsu:"伊達 輝宗,片倉 景綱,留守 政景", Dewa:"最上 義光,鮭延 秀綱",
+  Hitachi:"佐竹 義重,佐竹 義久,真壁 久幹,多賀谷 政経", AwaK:"正木 時忠,里見 義康", Ise:"九鬼 嘉隆", Iyo:"来島 通康", Mimasaka:"宇喜多 忠家,花房 職之,戸川 秀安,明石 全登", Yamato:"柳生 宗厳" };
+
 // ---------- 設定（あとで変えられる） ----------
 const DEFAULTS = {
   seed: 0,                 // 0 なら毎回ちがう
@@ -19,6 +54,17 @@ const DEFAULTS = {
   startFort: 5,            // はじめに本国にある城
   startVassals: 1,         // はじめの家臣の数
   freeVassal: true,        // はじめの家臣は給料なし
+  histDaimyo: false,       // 史実の大名：各国に、その国の大名（HIST_DAIMYO）を必ず置く（データにいない国は札で決める）
+  histVassals: false,      // 史実の家臣：史実の大名の家に、その家臣（HIST_VASSALS、6人まで）をつける。あなたは1人ずつことわれる
+  histFree: false,         // 史実の家臣の給料は0（無給）
+  hDaimyo: null,           // あなたの大名にする武将（DATA.gens の番号）。null なら札を引いて選ぶ
+  hLocal: 0,               // 武将を引くとき、支配している国に関係する武将が出る割合（0〜1。0 なら使わない）
+  localAll: false,         // hLocal をほかの家にも使う
+  hLoyalAll: false,        // あなたの家臣は、あとから雇った者もふくめ、けっして裏切らない（謀反・調略・寝返りなし）
+  hFreeAll: false,         // あなたの家臣の給料はいつも0（無給）
+  hStartFunds: null,       // あなたの家だけの、はじめの軍資金（null ならほかの家と同じ）
+  hStartFort: null,        // あなたの家だけの、はじめの城（null ならほかの家と同じ）
+  hStartSoldiers: null,    // あなたの家だけの、はじめの兵（null ならほかの家と同じ、"wealth"＝石高）
   startSoldiers: "wealth", // はじめの兵（"wealth"＝本国の石高と同じ数）          // シナリオ21：はじめの軍資金
   fortCost: 10,            // シナリオ21：城5 = 10
   vassalCost: 10,          // シナリオ21：家臣1人 = 10
@@ -34,6 +80,9 @@ const DEFAULTS = {
   goodCardTimes: 1,        // 困らないカード40枚（豊作は除く）を何倍にするか（カードごとの枚数は deck で上書きできる）
   deckSets: 14,            // カードを何セット入れるか（0 なら前のやり方：3倍・一向一揆は1倍・豊作は1回・飢饉は10年あける）
   napFee: false,          // AIから不戦の約束を申し込まれたら、毎年のお金（はじめは10）を求められる。AIは「10×あなたの勢力÷相手の勢力」まで払う（新しく始めたゲームは true）
+  ally2: false,           // 同盟の作り直し（友好度・不満度・援軍・お金の融通・合理的な裏切り。新しく始めたゲームは true）
+  hPick2: false,          // あなたのはじめの家臣：4人引いて2人選ぶ（AI は1人引くだけ）
+  surr10: false,          // 降伏を勧められるのは、勢力が10倍以上ある時だけ（新しく始めたゲームは true。前は2倍）
   hSurr: false,           // あなたから、勢力が半分以下のとなりの家に降伏を勧められる（新しく始めたゲームは true）
   death13: false,         // 13-4-8・13-5：追い打ちは兵の多少にかかわらずできる。城にこもるときも追い打ちの損害で戦死の判定をする（新しく始めたゲームは true）
   parts: false,           // 戦に加わる（その年に戦ったことになる）のは、大将1人と軍師だけ（新しく始めたゲームは true）
@@ -202,6 +251,7 @@ const BETRAYAL = {"33-2":[5,10,15,20,25,30],"33-3":[5,10,10,15,15,20]};
 function cardKind(c){ const n=parseInt(c); if(TAX_CARDS.includes(c))return "tax"; if(n<=19)return "event"; if(n<=29)return "secret"; if(n>=42)return "secret"; return "combat"; }
 
 const ALLY_TYPES = {mil:"共同攻撃の同盟", eco:"経済同盟", hum:"屈辱的同盟", nap:"不戦の約束"};
+const ALLY_TYPES_2 = {mil:"共同攻撃の同盟", eco:"経済同盟", hum:"屈辱的同盟", nap:"不戦同盟"};
 
 function deepMerge(a,b){ const o=JSON.parse(JSON.stringify(a)); if(!b)return o; for(const k in b){ if(b[k]&&typeof b[k]==="object"&&!Array.isArray(b[k])&&o[k]&&typeof o[k]==="object") o[k]=deepMerge(o[k],b[k]); else o[k]=b[k]; } return o; }
 
@@ -210,6 +260,7 @@ function Game(userSettings) {
   const S = deepMerge(DEFAULTS, userSettings);
   if (!S.seed) S.seed = (Date.now() ^ Math.floor(Math.random()*1e9)) >>> 0;
   let rs = S.seed >>> 0 || 1;
+  const AT = S.ally2 ? ALLY_TYPES_2 : ALLY_TYPES;
   function rnd(){ rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return rs / 4294967296; }
   const d6 = () => 1 + Math.floor(rnd()*6);
   const pick = a => a[Math.floor(rnd()*a.length)];
@@ -294,6 +345,15 @@ function Game(userSettings) {
     }
     return null;
   }
+  // 支配している国（はじめは本国）に関係する武将を、hLocal の割合で先に引く
+  function drawFor(pid){
+    if (!(S.hLocal > 0) || pid === null || pid === undefined || !(isH(pid) || S.localAll)) return drawChit();
+    const pl = G.players[pid]; const mine = new Set(PIDS.filter(p => G.prov[p].owner === pid)); if (pl && pl.home) mine.add(pl.home);
+    const cand = [...new Set(G.cup)].filter(c => { const t = DATA.gens[c]; const ps = t.real ? CLAN_PROV[t.ja.split(" ")[0]] : null; return ps && ps.some(p => mine.has(p)); });
+    if (!cand.length || rnd() >= S.hLocal) return drawChit();
+    const c = cand[Math.floor(rnd() * cand.length)]; G.cup.splice(G.cup.lastIndexOf(c), 1); return c;
+  }
+  const isLoyal = g => !!g.loyal || (S.hLoyalAll && isH(g.owner));
   function returnChit(idx){ G.cup.splice(Math.floor(rnd()*(G.cup.length+1)), 0, idx); }
   function makeGen(idx, owner, role){
     const t = DATA.gens[idx];
@@ -374,7 +434,7 @@ function Game(userSettings) {
     return best.c + strats.reduce((s,x)=>s+x.c,0);
   }
   function loyalty(g){ const pl = G.players[g.owner]; return (g.sp === "junkei" ? (d6() <= 3 ? 3 : -3) : g.l) + g.lmod + g.raise + (g.christian && pl.christian ? 2 : 0); }
-  function salary(g){ if (g.shogun && g.id !== G.shogun) return 0; return g.role === "vassal" ? (g.free ? 0 : g.s) + g.raise : 0; }
+  function salary(g){ if (g.shogun && g.id !== G.shogun) return 0; if (S.hFreeAll && g.role === "vassal" && isH(g.owner)) return 0; return g.role === "vassal" ? (g.free ? 0 : g.s) + g.raise : 0; }
   // 兵を率いられない武将（将軍・五右衛門・利休・商人・教如）。内政は角倉了以だけ、服従工作は教如もできる
   const canLead = g => !g.nolead;
   const canDomestic = g => !g.nolead || g.domestic;
@@ -469,12 +529,13 @@ function Game(userSettings) {
   function totalPower(pid){ let t = 0; for (const p of PIDS) t += cvAt(p, pid) + fortAt(p, pid); for (const g of gensOf(pid)) t += g.c; return t; }
   function* surrenderPhase(order, humanOnly){
     for (const tid of (humanOnly ? [] : order)) {
-      const tp = G.players[tid]; if (!tp.alive || zocList(tid).length) continue;
-      const near = new Set(); for (const p of PIDS) if (hasPower(p, tid)) { near.add(p); PROV[p].adj.forEach(a => near.add(a)); }
+      const tp = G.players[tid]; if (!tp.alive || (!S.ally2 && zocList(tid).length)) continue;
+      const near = new Set(); for (const p of PIDS) if (hasPower(p, tid) || (S.ally2 && inZoc(p, tid))) { near.add(p); PROV[p].adj.forEach(a => near.add(a)); }
       const mine = totalPower(tid), tg = gensOf(tid);
       const addSal = tg.reduce((s, g) => s + g.s, 0), addSol = soldiersOf(tid);
+      const strong = q => S.ally2 ? (totalPower(q) >= mine * 10 || (fr(tid, q) >= SURR_FR && totalPower(q) >= mine * 2)) : totalPower(q) >= mine * (S.surr10 ? 10 : 2);
       const cands = order.filter(q => q !== tid && G.players[q].alive && !allied(q, tid) && [...near].some(p => hasPower(p, q) || G.prov[p].owner === q)
-        && totalPower(q) >= mine * 2 && G.players[q].gens.length + tg.length <= S.maxGens
+        && strong(q) && G.players[q].gens.length + tg.length <= S.maxGens
         && G.players[q].funds >= reserveNeed(q) + addSal + addSol
         && salTotal(q) + addSal <= salCap(q));
       if (!cands.length) continue;
@@ -488,10 +549,10 @@ function Game(userSettings) {
     const h = S.human;
     while (S.hSurr && HU() && G.players[h] && G.players[h].alive) {
       const me = totalPower(h), nh = new Set(neighborsOf(h));
-      const cs = order.filter(t => t !== h && G.players[t].alive && nh.has(t) && !allied(t, h) && totalPower(t) * 2 <= me && G.players[h].gens.length + gensOf(t).length <= S.maxGens);
+      const cs = order.filter(t => t !== h && G.players[t].alive && nh.has(t) && !allied(t, h) && (S.ally2 ? (totalPower(t) * 10 <= me || (fr(t, h) >= SURR_FR && totalPower(t) * 2 <= me)) : totalPower(t) * (S.surr10 ? 10 : 2) <= me) && G.players[h].gens.length + gensOf(t).length <= S.maxGens);
       if (!cs.length) break;
       const lab = t => { const tg = gensOf(t); return `${pn(t)}（勢力${totalPower(t)}・国${zocList(t).length}・武将${tg.length}人・兵${soldiersOf(t)}・給料が${tg.reduce((s, g) => s + g.s, 0)}ふえる）`; };
-      const i = yield* pickOne("降伏を勧める", `勢力があなた（${me}）の半分以下の、となりの家に降伏を勧められます。受け入れれば、武将・兵・城があなたの家に加わります。受け入れる確率は${Math.round(S.surrenderAccept * 100)}%です。`, cs.map(lab), "勧めない");
+      const i = yield* pickOne("降伏を勧める", `${S.ally2 ? "勢力があなた（" + me + "）の10分の1以下か、あなたと仲のよい" : "勢力があなた（" + me + "）の" + (S.surr10 ? "10分の1" : "半分") + "以下の、"}となりの家に降伏を勧められます。受け入れれば、武将・兵・城があなたの家に加わります。受け入れる確率は${Math.round(S.surrenderAccept * 100)}%です。`, cs.map(lab), "勧めない");
       if (i < 0) break;
       const t = cs[i], r = rnd();
       hj(true, `降伏の勧めの判定：${pn(t)} → ${r < S.surrenderAccept ? "受け入れた" : "断った"}（受け入れる確率${Math.round(S.surrenderAccept * 100)}%）`);
@@ -546,6 +607,7 @@ function Game(userSettings) {
       }
     }
     const wasDaimyo = g.role === "daimyo";
+    if (wasDaimyo && S.ally2) frHalf(g.owner);
     removeGen(g, why);
     log(`${pl.name}の${wasDaimyo ? "大名" : "家臣"}${gname(g)}が${why}`, wasDaimyo ? "death" : "minor");
     if (wasDaimyo) { if (isH(pl.id) && pl.alive) G.humanHeir = true; else newDaimyo(pl.id, null); }
@@ -559,7 +621,7 @@ function Game(userSettings) {
     const lab = c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}）`; };
     const cands = [];
     for (let i = 0; i < 5; i++) {
-      const c = drawChit(); if (c === null) break;
+      const c = drawFor(pid); if (c === null) break;
       if (DATA.gens[c].nodaimyo) { returnChit(c); continue; }
       cands.push(c);
       if (cands.length >= 5) break;
@@ -595,7 +657,7 @@ function Game(userSettings) {
     const cands = [];
     if (!heir) {
       // 跡継ぎ：袋から最大5枚。よい札（能力の合計7以上）が出たらやめる。3枚まで
-      for (let i = 0; i < 5; i++) { const c = drawChit(); if (c === null) break; if (DATA.gens[c].nodaimyo) { returnChit(c); continue; } cands.push(c); if (chitScore(c) >= 7 || cands.length >= 3) break; }
+      for (let i = 0; i < 5; i++) { const c = drawFor(pid); if (c === null) break; if (DATA.gens[c].nodaimyo) { returnChit(c); continue; } cands.push(c); if (chitScore(c) >= 7 || cands.length >= 3) break; }
       if (!cands.length) { eliminate(pid, "跡継ぎがいない"); return; }
       cands.sort((a, b) => chitScore(b) - chitScore(a));
     }
@@ -619,7 +681,7 @@ function Game(userSettings) {
   function treacheryValue(g){ return prestige(g.owner) + loyalty(g); }
   function failsCheck(g, why){
     const inv = hIn(g.owner);
-    if (g.loyal) { hj(inv, `謀反の判定${why ? "（" + why + "）" : ""}：${gname(g)}ははじめの家臣なので、けっして謀反しない`); return false; }
+    if (isLoyal(g)) { hj(inv, `謀反の判定${why ? "（" + why + "）" : ""}：${gname(g)}は${g.loyal ? "はじめの家臣" : "裏切らない家臣"}なので、けっして謀反しない`); return false; }
     if (g.sp === "jouki") { hj(inv, `謀反の判定${why ? "（" + why + "）" : ""}：${gname(g)}は謀反しない（特別な武将）`); return false; }
     const v = treacheryValue(g);
     if (v >= 6) { hj(inv, `謀反の判定${why ? "（" + why + "）" : ""}：${gname(g)}（値${v}）→ 6以上なので謀反しない`); return false; }
@@ -635,7 +697,7 @@ function Game(userSettings) {
   function commitTreachery(pid, traitors, byPlayer){
     const pl = G.players[pid];
     // はじめの家臣（あなたの4人）は、どんなときも裏切らない
-    traitors = traitors.filter(g => { if (!g.loyal) return true; hj(hIn(pid), `${gname(g)}ははじめの家臣なので、裏切らない`); return false; });
+    traitors = traitors.filter(g => { if (!isLoyal(g)) return true; hj(hIn(pid), `${gname(g)}は${g.loyal ? "はじめの家臣" : "裏切らない家臣"}なので、裏切らない`); return false; });
     if (!traitors.length) return;
     for (const g of traitors) { g.traitor = true; g.wasTraitor = true; }
     // 処刑の判定（同じ国に謀反していない味方の武将がいれば）
@@ -774,10 +836,13 @@ function Game(userSettings) {
       COLORS[i] = `hsl(${Math.round(c.h)},${c.s}%,${c.l}%)`;
     });
   }
+  const hasH = v => v !== null && v !== undefined && v !== "";
+  const startFortOf = pid => isH(pid) && hasH(S.hStartFort) ? +S.hStartFort : S.startFort;
+  const startBuy = (pid, hw) => { const v = isH(pid) && hasH(S.hStartSoldiers) ? S.hStartSoldiers : S.startSoldiers; return v === "wealth" ? hw : +v || 0; };
   function* setupG(){
     G.year = 0;
     LANDP.forEach((p, i) => {
-      const pl = { id: i, home: p, name: PROV[p].ja + "勢", color: COLORS[i], funds: S.startFunds, alive: true, gens: [], penalty: 0, hand: [], taxCards: [], christian: false, bankruptcies: 0, outYear: null, punish: 0, style: rnd() < 0.5 ? "A" : "B" };
+      const pl = { id: i, home: p, name: PROV[p].ja + "勢", color: COLORS[i], funds: isH(i) && S.hStartFunds !== null && S.hStartFunds !== undefined ? S.hStartFunds : S.startFunds, alive: true, gens: [], penalty: 0, hand: [], taxCards: [], christian: false, bankruptcies: 0, outYear: null, punish: 0, style: rnd() < 0.5 ? "A" : "B" };
       G.players.push(pl);
     });
     // 2. 順番を決める
@@ -788,12 +853,55 @@ function Game(userSettings) {
     const odaChit = n => DATA.gens.findIndex(t => t.ja === n), ODA = odaChit("織田 信長"), AKECHI = odaChit("明智 光秀"), HASHIBA = odaChit("羽柴 秀吉"), TOYOTOMI = odaChit("豊臣 秀吉");
     // 織田信長で始める時は、ほかの織田の武将（信忠・信雄など）も袋から抜き、よその家に出さない
     if (S.oda) G.cup = G.cup.filter(c => c !== ODA && c !== TOYOTOMI && !DATA.gens[c].ja.startsWith("織田 "));
+    // あなたの大名を好きな武将にする：その札（と同じ人の別の札）を先に袋から抜く
+    let hDm = null;
+    const samePerson = (i, k) => { const t = DATA.gens[k], u = DATA.gens[i]; return i === k || u.ja === t.ja || (t.succ !== undefined && (i === t.succ || u.succ === t.succ)) || u.succ === k; };
+    if (S.hDaimyo !== null && S.hDaimyo !== undefined && DATA.gens[S.hDaimyo] && !(S.oda && S.human !== null && G.players[S.human] && G.players[S.human].home === "Owari")) {
+      hDm = +S.hDaimyo;
+      G.cup = G.cup.filter(c => !samePerson(c, hDm));
+    }
+    // 史実の大名：その国の大名を決めておき、札を袋から抜く（あなたが選んだ武将と、織田で始める尾張はのぞく）
+    const histOf = {};
+    if (S.histDaimyo) for (const pl of G.players) {
+      if (S.oda && pl.home === "Owari") continue;
+      if (isH(pl.id) && hDm !== null) continue;
+      const k = DATA.gens.findIndex(t => t.ja === HIST_DAIMYO[pl.home]);
+      if (k < 0 || !G.cup.includes(k)) continue;
+      histOf[pl.id] = k; G.cup = G.cup.filter(c => !samePerson(c, k));
+    }
+    // 史実の家臣：先に袋から抜いておく（ほかの家が引かないように）
+    const histV = {};
+    if (S.histVassals) for (const pl of G.players) {
+      if (histOf[pl.id] === undefined && !(S.oda && pl.home === "Owari")) continue;
+      const names = (HIST_VASSALS[pl.home] || "").split(",").filter(Boolean).slice(0, 6);
+      const ks = names.map(n => DATA.gens.findIndex(t => t.ja === n)).filter(k => k >= 0 && G.cup.includes(k));
+      if (!ks.length) continue;
+      histV[pl.id] = ks; for (const k of ks) G.cup = G.cup.filter(c => !samePerson(c, k));
+    }
+    // 史実の家臣を雇う。あなたは1人ずつ選べる（ことわった武将は袋に戻す）。AI は給料が国力の半分までに収まる分だけ。1人でも雇えば、ふつうのはじめの家臣は引かない
+    function* hireHistV(pl){
+      const ks = histV[pl.id]; if (!ks) return false;
+      let take;
+      if (isH(pl.id)) {
+        const a = yield { type: "histv", free: S.histFree ? 1 : 0, rows: ks.map(c => { const t = DATA.gens[c]; return { c, name: t.ja.replace(" ", ""), cv: t.c, d: t.d, p: t.p, l: t.l, s: S.histFree ? 0 : t.s }; }) };
+        take = (Array.isArray(a) ? a : ks).filter(c => ks.includes(c));
+      } else {
+        take = []; let sal = 0;
+        for (const c of ks) { const t = DATA.gens[c]; const pay = S.histFree ? 0 : Math.max(0, t.s); if (sal + pay <= PROV[pl.home].w * S.ai.salaryShare) { take.push(c); sal += pay; } }
+      }
+      take = take.slice(0, Math.max(0, S.maxGens - pl.gens.length));
+      for (const c of ks) if (!take.includes(c)) { returnChit(c); if (isH(pl.id)) drawLog(pl, DATA.gens[c], "ことわった（史実の家臣）"); }
+      for (const c of take) { const v = makeGen(c, pl.id, "vassal"); v.free = !!S.histFree; pl.gens.push(v.id); v.loc = pl.home; if (isH(pl.id)) drawLog(pl, DATA.gens[c], `家臣にした（史実の家臣${S.histFree ? "・給料0" : ""}）`); }
+      return take.length > 0;
+    }
     // 3. 大名を決める（順番に、札を2枚引いて1枚えらぶ）
     const lab = c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}）`; };
     for (const pid of so) {
       const pl = G.players[pid];
       if (S.oda && pl.home === "Owari") { const dm = makeGen(ODA, pl.id, "daimyo"); pl.gens.push(dm.id); dm.loc = pl.home; setName(pl.id); continue; }
-      const draws = []; for (let i = 0; i < S.daimyoDraw; i++) { const c = drawChit(); if (c !== null) draws.push(c); }
+      if (histOf[pid] !== undefined) { const dm = makeGen(histOf[pid], pl.id, "daimyo"); pl.gens.push(dm.id); dm.loc = pl.home; setName(pl.id); if (isH(pid)) log(`${pl.name}は${gname(dm)}を大名にした（史実の大名）`, "hire"); continue; }
+      if (isH(pid) && hDm !== null) { const dm = makeGen(hDm, pl.id, "daimyo"); pl.gens.push(dm.id); dm.loc = pl.home; setName(pl.id); log(`${pl.name}は${gname(dm)}を大名にした`, "hire"); continue; }
+      const draws = []; for (let i = 0; i < S.daimyoDraw; i++) { const c = drawFor(pid); if (c !== null) draws.push(c); }
       let k = 0;
       if (isH(pid)) k = yield* pickOne("大名を決める", `あなたは${so.indexOf(pid) + 1}番目です。袋から${draws.length}枚引きました。大名にする武将を選んでください（選ばなかった札は袋に戻します）。`, draws.map(lab));
       else { draws.sort((a, b) => chitScore(b) - chitScore(a)); k = 0; }
@@ -803,6 +911,10 @@ function Game(userSettings) {
     }
     // あなたのはじめの家臣：袋からランダムに4人引き、そこから2人を選ぶ（選ばなかった札は袋に戻す）
     function* humanVassals(pl){
+      if (S.ally2 && !S.start4 && !S.hPick2) {
+        for (let i = 0; i < S.startVassals; i++) { const c = drawFor(pl.id); if (c !== null) { const v = makeGen(c, pl.id, "vassal"); v.free = S.freeVassal; pl.gens.push(v.id); v.loc = pl.home; drawLog(pl, DATA.gens[c], "家臣にした（はじめの家臣）"); } }
+        return;
+      }
       if (S.start4) {
         const lab = c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}・忠誠${t.l}・給料${t.s}）`; };
         let draws, chosen = [];
@@ -810,7 +922,7 @@ function Game(userSettings) {
           const kind = t => t.sp === "kyouno" || t.sp === "kennyo" ? "本願寺" : t.sp === "amakusa" ? "天草" : t.sp === "merchant" ? "商人" : (t.sword && t.sp !== "shogun") ? "剣豪" : "";
           const pool = [...new Set(G.cup)].filter(c => kind(DATA.gens[c]));
           const aside = []; const rand = [];
-          for (let k = 0; rand.length < 4 && k < 200; k++) { const c = drawChit(); if (c === null) break; if (kind(DATA.gens[c])) aside.push(c); else rand.push(c); }
+          for (let k = 0; rand.length < 4 && k < 200; k++) { const c = drawFor(pl.id); if (c === null) break; if (kind(DATA.gens[c])) aside.push(c); else rand.push(c); }
           aside.forEach(returnChit);
           const row = c => { const t = DATA.gens[c]; return { c, name: t.ja.replace(" ", ""), kind: kind(t), cv: t.c, d: t.d, p: t.p, l: t.l, s: t.s }; };
           const nR = Math.min(2, rand.length), nS = Math.min(4 - nR, pool.length);
@@ -836,7 +948,7 @@ function Game(userSettings) {
         }
         const need = 4 - chosen.length;
         while (true) {
-          draws = []; for (let i = 0; i < need; i++) { const c = drawChit(); if (c !== null) draws.push(c); }
+          draws = []; for (let i = 0; i < need; i++) { const c = drawFor(pl.id); if (c !== null) draws.push(c); }
           if (!need) break;
           const all = chosen.concat(draws);
           const a = yield { type: "pick", title: "はじめの家臣", text: `${chosen.length ? "別枠で選んだ" + chosen.length + "人と、" : ""}袋から引いた${draws.length}人、あわせて${all.length}人をそのまま家臣にします。給料は0（商人は札のとおり）で、けっして裏切りません。袋から引いた${draws.length}人が気に入らなければ引き直せます（今の札は袋に戻します）。`, opts: ["この" + all.length + "人を家臣にする"], none: "引き直す", card: null,
@@ -847,7 +959,7 @@ function Game(userSettings) {
         for (const c of chosen.concat(draws)) { const v = makeGen(c, pl.id, "vassal"); v.free = DATA.gens[c].sp !== "merchant"; v.loyal = true; pl.gens.push(v.id); v.loc = pl.home; drawLog(pl, DATA.gens[c], "家臣にした（はじめの家臣・給料0・裏切らない）"); }
         return;
       }
-      const draws = []; for (let i = 0; i < 4; i++) { const c = drawChit(); if (c !== null) draws.push(c); }
+      const draws = []; for (let i = 0; i < 4; i++) { const c = drawFor(pl.id); if (c !== null) draws.push(c); }
       for (let n = 0; n < 2 && draws.length; n++) {
         const k = yield* pickOne("はじめの家臣", `袋から4人引きました。家臣にする武将を2人選んでください（${n + 1}人目）。選ばなかった札は袋に戻します。`, draws.map(c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}・忠誠${t.l}・給料${t.s}）`; }), n > 0 ? "これで終わり" : "");
         if (k < 0) break;
@@ -860,19 +972,21 @@ function Game(userSettings) {
       const pl = G.players[pid];
       if (S.oda && pl.home === "Owari") {
         const hw = PROV[pl.home].w;
-        if (S.startFort > 0) addFort(pl.home, pl.id, S.startFort);
+        if (startFortOf(pid) > 0) addFort(pl.home, pl.id, startFortOf(pid));
         // 明智光秀と羽柴秀吉は使わない。家臣はほかの家と同じく袋から引く
-        if (isH(pid)) yield* humanVassals(pl);
-        else for (let i = 0; i < S.startVassals; i++) { const c = drawChit(); if (c !== null) { const v = makeGen(c, pl.id, "vassal"); v.free = S.freeVassal; pl.gens.push(v.id); v.loc = pl.home; } }
-        const buy = S.startSoldiers === "wealth" ? hw : S.startSoldiers; if (buy > 0) U(pl.home, pl.id).cv += buy;
+        if (yield* hireHistV(pl)) {}
+        else if (isH(pid)) yield* humanVassals(pl);
+        else for (let i = 0; i < S.startVassals; i++) { const c = drawFor(pl.id); if (c !== null) { const v = makeGen(c, pl.id, "vassal"); v.free = S.freeVassal; pl.gens.push(v.id); v.loc = pl.home; } }
+        const buy = startBuy(pid, hw); if (buy > 0) U(pl.home, pl.id).cv += buy;
         continue;
       }
       const hw = PROV[pl.home].w;
-      if (S.startFort > 0) addFort(pl.home, pl.id, S.startFort);
-      if (isH(pid)) yield* humanVassals(pl);
-      else for (let i = 0; i < S.startVassals; i++) { const c = drawChit(); if (c !== null) { const g = makeGen(c, pl.id, "vassal"); g.free = S.freeVassal; pl.gens.push(g.id); g.loc = pl.home; } }
-      const buy = S.startSoldiers === "wealth" ? hw : S.startSoldiers; if (buy > 0) U(pl.home, pl.id).cv += buy;
-      if (isH(pid)) log(`${pl.name}は${PROV[pl.home].ja}に城${S.startFort}・兵${buy}を置いた`);
+      if (startFortOf(pid) > 0) addFort(pl.home, pl.id, startFortOf(pid));
+      if (yield* hireHistV(pl)) {}
+      else if (isH(pid)) yield* humanVassals(pl);
+      else for (let i = 0; i < S.startVassals; i++) { const c = drawFor(pl.id); if (c !== null) { const g = makeGen(c, pl.id, "vassal"); g.free = S.freeVassal; pl.gens.push(g.id); g.loc = pl.home; } }
+      const buy = startBuy(pid, hw); if (buy > 0) U(pl.home, pl.id).cv += buy;
+      if (isH(pid)) log(`${pl.name}は${PROV[pl.home].ja}に城${startFortOf(pid)}・兵${buy}を置いた`);
     }
     // 6. 中小勢力の判定（城を置いた国）
     for (const pid of so) neutralCheck(G.players[pid].home, 0, "N", pid, false, "ゲームのはじめ：本国の中立勢力を決める");
@@ -944,7 +1058,8 @@ function Game(userSettings) {
     G.alliances = G.alliances.filter(x => x !== al);
     const other = al.a === breaker ? al.b : al.a;
     if (breaker !== null && S.alliance.breakPenalty) { const dm = daimyo(breaker); if (dm) dm.pmod -= 1; }
-    log(breaker !== null ? `${pn(breaker)}が${pn(other)}との${ALLY_TYPES[al.type]}を破った${S.alliance.breakPenalty ? "（威信-1）" : ""}${why ? "：" + why : ""}` : `${pn(al.a)}と${pn(al.b)}の${ALLY_TYPES[al.type]}は${why}`, "ally");
+    if (breaker !== null && S.ally2) { frAdd(other, breaker, -10); for (const pl of G.players) if (pl.alive && pl.id !== breaker && pl.id !== other) frAdd(pl.id, breaker, -2); G.players[breaker].brokeY = G.year; }
+    log(breaker !== null ? `${pn(breaker)}が${pn(other)}との${AT[al.type]}を破った${S.alliance.breakPenalty ? "（威信-1）" : ""}${why ? "：" + why : ""}` : `${pn(al.a)}と${pn(al.b)}の${AT[al.type]}は${why}`, "ally");
   }
   // 2人が同盟を結ぼうとするとき、両方の隣にいる第三者がお金で止める
   function* blocked(a, b){
@@ -970,10 +1085,10 @@ function Game(userSettings) {
   const order0 = () => G.order || G.players.map(p => p.id);
   function makeAlliance(a, b, type, payer, why){
     const A = S.alliance;
-    const term = A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1));
+    const term = S.ally2 ? 9999 : A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1));
     const al = { id: G.nextAid++, a, b, type, from: G.year, until: G.year + term - 1, payer: type === "hum" ? payer : null };
     G.alliances.push(al);
-    log(`${pn(a)}と${pn(b)}が${ALLY_TYPES[type]}を結んだ（${term}年${type === "hum" ? "、" + pn(payer) + "が毎年貢ぐ" : ""}）${why ? "：" + why : ""}`, "ally");
+    log(`${pn(a)}と${pn(b)}が${AT[type]}を結んだ（${S.ally2 ? "" : term + "年"}${type === "hum" ? (S.ally2 ? "" : "、") + pn(payer) + "が毎年貢ぐ" : ""}）${why ? "：" + why : ""}`.replace("（）", ""), "ally");
     return al;
   }
   // 人の外交：くじの順番が来たら、同盟を破る・申し込む
@@ -981,7 +1096,7 @@ function Game(userSettings) {
   function diploInfo(){
     const h = S.human, mine = G.alliances.filter(x => x.a === h || x.b === h);
     const ns = neighborsOf(h).filter(q => !allied(h, q) && G.players[q].alive);
-    return { mine, ns, req: { type: "diplo", allies: mine.map(x => `${pn(x.a === h ? x.b : x.a)}との${ALLY_TYPES[x.type]}（${x.until}年目まで）`), breakPenalty: S.alliance.breakPenalty ? 1 : 0, canBreak: G.battling ? 0 : 1,
+    return { mine, ns, req: { type: "diplo", allies: mine.map(x => `${pn(x.a === h ? x.b : x.a)}との${AT[x.type]}（${x.until}年目まで）`), breakPenalty: S.alliance.breakPenalty ? 1 : 0, canBreak: G.battling ? 0 : 1,
       targets: ns.map(q => `${pn(q)}（勢力${totalPower(q)}・威信${prestige(q)}）`), mine: totalPower(h) } };
   }
   function doDiplo(info, a){
@@ -992,14 +1107,14 @@ function Game(userSettings) {
       const type = a.type === "nap" ? "nap" : "mil";
       const wp = wealthOf(h), wq = wealthOf(q);
       const acc = A.acceptBase + A.prestigeWeight * prestige(h) + (wq * 2 <= wp ? A.weakWeight : 0) + (wp > wq ? 0.05 : -0.05);
-      if (rnd() >= acc) log(`${pn(h)}が${pn(q)}に${ALLY_TYPES[type]}を申し込んだが、断られた`, "ally");
+      if (rnd() >= acc) log(`${pn(h)}が${pn(q)}に${AT[type]}を申し込んだが、断られた`, "ally");
       else if (!(type === "mil" && drive(blocked(h, q)))) makeAlliance(h, q, type, null, "");
     }
   }
   function* humanDiplo(A){
-    const info = diploInfo();
+    const info = S.ally2 ? diploInfo2() : diploInfo();
     const a = (yield info.req) || {};
-    doDiplo(info, a);
+    if (S.ally2) doDiplo2(info, a); else doDiplo(info, a);
   }
   // 将軍追放の宣言（順番決めの段階）
   function* shogunPhase(order){
@@ -1020,13 +1135,14 @@ function Game(userSettings) {
   }
   function* diplomacy(order){
     const A = S.alliance; if (!A.on) return;
+    if (S.ally2) { yield* diplomacy2(order); return; }
     // 期限・要求・なんとなく破る
     for (const al of G.alliances.slice()) {
       if (!G.players[al.a].alive || !G.players[al.b].alive) { G.alliances = G.alliances.filter(x => x !== al); continue; }
       if (G.year > al.until) {
         const hs = isH(al.a) ? al.b : isH(al.b) ? al.a : null;
-        if (hs !== null ? (yield* yn("同盟の期限", `${pn(hs)}との${ALLY_TYPES[al.type]}が期限になりました。続けますか（相手も応じれば続きます）。`, "続けたい", "やめる")) && rnd() < A.renewChance : rnd() < A.renewChance) { al.until = G.year + A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1)) - 1; log(`${pn(al.a)}と${pn(al.b)}は${ALLY_TYPES[al.type]}を${al.until - G.year + 1}年続けることにした`, "ally"); }
-        else { G.alliances = G.alliances.filter(x => x !== al); log(`${pn(al.a)}と${pn(al.b)}の${ALLY_TYPES[al.type]}は期限で終わった`, "ally"); continue; }
+        if (hs !== null ? (yield* yn("同盟の期限", `${pn(hs)}との${AT[al.type]}が期限になりました。続けますか（相手も応じれば続きます）。`, "続けたい", "やめる")) && rnd() < A.renewChance : rnd() < A.renewChance) { al.until = G.year + A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1)) - 1; log(`${pn(al.a)}と${pn(al.b)}は${AT[al.type]}を${al.until - G.year + 1}年続けることにした`, "ally"); }
+        else { G.alliances = G.alliances.filter(x => x !== al); log(`${pn(al.a)}と${pn(al.b)}の${AT[al.type]}は期限で終わった`, "ally"); continue; }
       }
       for (const who of [al.a, al.b]) {
         if (isH(who)) continue;
@@ -1080,7 +1196,7 @@ function Game(userSettings) {
           }
           makeAlliance(pid, q, type, null, ""); continue;
         }
-        if (!(yield* yn("同盟の申し込み", `${pn(pid)}（勢力${totalPower(pid)}・威信${prestige(pid)}）が${ALLY_TYPES[type]}を申し込んできました。受けますか。`, "受ける", "断る"))) { log(`${pn(q)}は${pn(pid)}の申し込みを断った`, "ally"); continue; }
+        if (!(yield* yn("同盟の申し込み", `${pn(pid)}（勢力${totalPower(pid)}・威信${prestige(pid)}）が${AT[type]}を申し込んできました。受けますか。`, "受ける", "断る"))) { log(`${pn(q)}は${pn(pid)}の申し込みを断った`, "ally"); continue; }
         if (type === "mil" && (yield* blocked(pid, q))) continue;
         makeAlliance(pid, q, type, null, ""); continue;
       }
@@ -1139,6 +1255,279 @@ function Game(userSettings) {
       help += cvAt(t, q); for (const x of PROV[t].adj) if (inZoc(x, q) || hasPower(x, q)) help += freeCv(x, q);
     }
     return { joint, help };
+  }
+
+  // ================= 同盟 2（S.ally2） =================
+  // 友好度（見えない）：G.fr["a>b"] = a から b への友好度。はじめは 0、0 は敵。0 より下にはならない
+  // 上がり方・下がり方は、相手 b の大名の威信＋忠誠で変わる（高いと上がりやすく下がりにくい。低いと逆）
+  const FRK = (a, b) => a + ">" + b;
+  function fr(a, b){ return (G.fr && G.fr[FRK(a, b)]) || 0; }
+  function frRate(b){ const dm = daimyo(b); return prestige(b) + (dm ? dm.l : 0); }
+  function frAdd(a, b, n){
+    if (!S.ally2 || a === b || a === null || b === null || a === undefined || b === undefined || !G.players[a] || !G.players[b] || !n) return;
+    G.fr = G.fr || {};
+    const k = frRate(b);
+    const m = n > 0 ? Math.max(0.3, Math.min(2, 1 + 0.1 * k)) : Math.max(0.3, Math.min(2, 1 - 0.1 * k));
+    G.fr[FRK(a, b)] = Math.max(0, Math.round((fr(a, b) + n * m) * 10) / 10);
+  }
+  function frOnce(a, b, n, tag){ G.frY = G.frY || {}; const k = tag + ":" + a + ">" + b; if (G.frY[k] === G.year) return; G.frY[k] = G.year; frAdd(a, b, n); }
+  function frAll(b, n){ for (const pl of G.players) if (pl.alive && pl.id !== b) frAdd(pl.id, b, n); }
+  function frHalf(pid){ if (!G.fr) return; for (const k in G.fr) { const [a, b] = k.split(">").map(Number); if (a === pid || b === pid) G.fr[k] = Math.round(G.fr[k] / 2 * 10) / 10; } }
+  // 不満度（見えない）：同盟ごと、AI の家ごと。望みがかなわないと上がり、6 で同盟を抜ける
+  const DIS_MAX = 6;
+  const SURR_FR = 15;   // 降伏：この友好度以上なら、勢力が 2 倍以上の相手にも降伏することがある
+  function disOf(a, al){ return (al.dis && al.dis[a]) || 0; }
+  function disAdd(a, al, n){ if (isH(a)) return; al.dis = al.dis || {}; al.dis[a] = Math.max(0, disOf(a, al) + n); }
+  // 性格（見えない）：律儀は得でも同盟を破らない。打算は得なら破る
+  function faith(pid){ const pl = G.players[pid]; if (!pl.faith) pl.faith = rnd() < 0.5 ? "律儀" : "打算"; return pl.faith; }
+  function alOf(a, b){ return G.alliances.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a)); }
+  function napAllies(pid){ return G.alliances.filter(x => x.type === "nap" && (x.a === pid || x.b === pid)).map(x => x.a === pid ? x.b : x.a).filter(q => G.players[q].alive); }
+  // 一つの国として数える力：自分と不戦同盟の国
+  function bloc(pid){ return totalPower(pid) + napAllies(pid).reduce((t, q) => t + totalPower(q), 0); }
+  // いちばん大きな脅威：陸でとなりの、同盟していない、自分たちより強い家
+  function biggestThreat(pid, nb){
+    const me = bloc(pid);
+    return [...((nb && nb[pid]) || neighborsOf(pid))].filter(x => G.players[x].alive && !allied(x, pid) && totalPower(x) > me).sort((a, b) => totalPower(b) - totalPower(a))[0];
+  }
+  // 共同で攻める先：両方の力が届く国（land）。不戦同盟は中小勢力の国も
+  function jointCands(al){
+    const near = p => PROV[p].adj.some(x => inZoc(x, al.a) || hasPower(x, al.a)) && PROV[p].adj.some(x => inZoc(x, al.b) || hasPower(x, al.b));
+    return PIDS.filter(p => {
+      if (PROV[p].w === 0 && !G.prov[p].gold) return false;
+      const o = G.prov[p].owner;
+      if (al.type === "mil") return o === al.target && near(p);
+      if (o === null) return G.prov[p].neutrals.length > 0 && near(p) && !inZoc(p, al.a) && !inZoc(p, al.b);
+      return o !== al.a && o !== al.b && !allied(o, al.a) && !allied(o, al.b) && G.players[o].alive && near(p);
+    }).sort((x, y) => PROV[y].w - PROV[x].w);
+  }
+  function* diplomacy2(order){
+    const A = S.alliance;
+    G.fr = G.fr || {};
+    // 1 後始末・屈辱的同盟の貢ぎ物・不戦の約束のお金
+    for (const al of G.alliances.slice()) {
+      if (!G.players[al.a].alive || !G.players[al.b].alive) { G.alliances = G.alliances.filter(x => x !== al); continue; }
+      if (al.type === "hum") {
+        const weak = al.payer, strong = weak === al.a ? al.b : al.a;
+        const amt = Math.max(1, Math.ceil(wealthOf(weak) * A.tributeRate));
+        if (G.players[weak].funds >= amt) { G.players[weak].funds -= amt; G.players[strong].funds += amt; }
+        else { breakAlliance(al, null, `${pn(weak)}が貢ぎ物（${amt}）を払えず終わった`); continue; }
+      }
+      if (al.fee) {
+        const fp = al.fee.payer, frr = fp === al.a ? al.b : al.a;
+        if (G.players[fp].funds >= al.fee.amt) { G.players[fp].funds -= al.fee.amt; G.players[frr].funds += al.fee.amt; log(`${pn(fp)}が不戦の約束のお金${al.fee.amt}を${pn(frr)}に払った`, "ally"); }
+        else { breakAlliance(al, null, `${pn(fp)}が不戦の約束のお金（${al.fee.amt}）を払えず終わった`); continue; }
+      }
+    }
+    const alive = order.filter(q => G.players[q].alive);
+    const nb = {}; for (const q of alive) nb[q] = new Set(neighborsOf(q));
+    // 2 毎年の友好度
+    // 同じ強い国に脅かされている 2 人：おたがいに +1
+    for (const x of alive) {
+      const ring = [...nb[x]].filter(q => G.players[q].alive && !allied(q, x) && totalPower(q) < totalPower(x));
+      for (let i = 0; i < ring.length; i++) for (let j = i + 1; j < ring.length; j++) { frOnce(ring[i], ring[j], 1, "thr"); frOnce(ring[j], ring[i], 1, "thr"); }
+    }
+    // 評判：同盟を律儀に守っている家には、となりの国の友好度が +1。この 3 年に裏切った家には −1
+    for (const q of alive) {
+      const pl = G.players[q];
+      const broke = pl.brokeY !== undefined && pl.brokeY >= G.year - 3;
+      if (broke) { for (const x of nb[q]) frAdd(x, q, -1); }
+      else if (G.alliances.some(a => a.a === q || a.b === q)) for (const x of nb[q]) if (!allied(x, q)) frAdd(x, q, 1);
+    }
+    // 3 不満度：利益の差。差が 4 以上ひらくと、少ない方の不満が上がる。6 で瓦解
+    for (const al of G.alliances.slice()) {
+      if (al.type !== "nap" && al.type !== "mil") continue;
+      // この 1 年の石高のふえ方をくらべる。相手が 4 以上多くふえたら不満 +1、自分も同じかそれ以上ふえたら −1
+      al.wy = al.wy || { [al.a]: wealthOf(al.a), [al.b]: wealthOf(al.b) };
+      const ga = wealthOf(al.a) - al.wy[al.a], gb = wealthOf(al.b) - al.wy[al.b];
+      al.wy = { [al.a]: wealthOf(al.a), [al.b]: wealthOf(al.b) };
+      if (gb - ga >= 4) disAdd(al.a, al, 1); else if (ga >= gb && ga > 0) disAdd(al.a, al, -1);
+      if (ga - gb >= 4) disAdd(al.b, al, 1); else if (gb >= ga && gb > 0) disAdd(al.b, al, -1);
+      for (const who of [al.a, al.b]) if (disOf(who, al) >= DIS_MAX) {
+        const other = who === al.a ? al.b : al.a;
+        breakAlliance(al, null, `${pn(who)}の不満がつのり、${pn(other)}との同盟は瓦解した`); frAdd(who, other, -3); break;
+      }
+    }
+    // 4 お金の融通（不戦同盟）：払うお金が足りない家が、同盟国に求める
+    for (const al of G.alliances.slice()) {
+      if (al.type !== "nap" || !G.alliances.includes(al)) continue;
+      for (const asker of [al.a, al.b]) {
+        if (isH(asker)) continue;
+        const giver = asker === al.a ? al.b : al.a;
+        const amt = mustPay(asker) - G.players[asker].funds;
+        if (amt <= 0) continue;
+        let ok;
+        if (isH(giver) && G.players[giver].funds < amt) { log(`${pn(asker)}は同盟の${pn(giver)}に軍資金${amt}を求めたが、${pn(giver)}には足りなかった`, "ally"); continue; }
+        if (isH(giver)) ok = (yield* yn("同盟国からの頼み", `同盟の${pn(asker)}が、払うお金が足りないので軍資金${amt}を求めています。渡しますか（あなたの軍資金${G.players[giver].funds}）。`, "渡す", "渡さない"));
+        else ok = G.players[giver].funds - amt >= reserveNeed(giver);
+        if (ok) { G.players[giver].funds -= amt; G.players[asker].funds += amt; frAdd(asker, giver, amt); disAdd(asker, al, -1); log(`${pn(giver)}が同盟の${pn(asker)}に軍資金${amt}を渡した`, "ally"); }
+        else { disAdd(asker, al, 2); log(`${pn(asker)}は同盟の${pn(giver)}に軍資金${amt}を求めたが、断られた`, "ally"); }
+      }
+    }
+    // 5 新しい同盟
+    for (const pid of order) {
+      if (!G.players[pid].alive) continue;
+      if (isH(pid)) { yield* humanDiplo(A); continue; }
+      const X = biggestThreat(pid, nb);
+      if (X === undefined) continue;
+      const pl = G.players[pid];
+      // となりの国と組んで、強い国と対等になれるか（不戦同盟＝となり、共同攻撃の同盟＝強い国の向こう側）
+      const need = totalPower(X);
+      const cands = alive.filter(q => q !== pid && q !== X && !allied(q, pid) && !allied(q, X) && (isH(q) || (fr(pid, q) > 0 && fr(q, pid) > 0))
+        && nb[q].has(X) && totalPower(X) > bloc(q) && (nb[pid].has(q) || nb[q].has(X)))
+        .sort((a, b) => fr(pid, b) - fr(pid, a));
+      const picked = []; let sum = bloc(pid);
+      for (const q of cands) { if (sum >= need) break; picked.push(q); sum += bloc(q); }
+      const canTeam = sum >= need && picked.length > 0;
+      // まず強い国に不戦の約束をもちかける（3 年に 1 度）
+      pl.askedNap = pl.askedNap || {};
+      if (!alOf(pid, X) && !(pl.askedNap[X] >= G.year - 2)) {
+        pl.askedNap[X] = G.year;
+        if (isH(X)) {
+          const ok = yield* yn("同盟の申し込み", `${pn(pid)}（勢力${totalPower(pid)}・威信${prestige(pid)}）が不戦同盟を申し込んできました。受けますか。`, "受ける", "断る");
+          if (ok) { const al = makeAlliance(pid, X, "nap", null, ""); al.w0 = { [pid]: wealthOf(pid), [X]: wealthOf(X) }; frAdd(pid, X, 3); continue; }
+          frAdd(pid, X, -3); log(`${pn(X)}は${pn(pid)}の申し込みを断った`, "ally");
+        } else if (fr(X, pid) > 0 && totalPower(X) < 3 * totalPower(pid) && nb[X].has(pid)) {
+          const al = makeAlliance(pid, X, "nap", null, `${pn(pid)}が${pn(X)}の力を恐れて`); al.w0 = { [pid]: wealthOf(pid), [X]: wealthOf(X) }; frAdd(pid, X, 3); continue;
+        } else if (totalPower(X) >= 3 * totalPower(pid)) {
+          // 屈辱的な同盟（毎年の貢ぎ物）を求められた：友好度 −5。組める相手がいれば断る
+          frAdd(pid, X, -5);
+          if (!canTeam) { makeAlliance(X, pid, "hum", pid, `${pn(X)}が${pn(pid)}に貢ぎ物を求めた`); continue; }
+          log(`${pn(X)}は${pn(pid)}に貢ぎ物を求めたが、${pn(pid)}は断った`, "ally");
+        } else { frAdd(pid, X, -3); log(`${pn(X)}は${pn(pid)}の不戦同盟の申し込みを断った`, "ally"); }
+      }
+      if (!canTeam) continue;
+      for (const q of picked) {
+        const type = nb[pid].has(q) ? "nap" : "mil";
+        if (isH(q) && !(yield* yn("同盟の申し込み", `${pn(pid)}（勢力${totalPower(pid)}）が、${pn(X)}（勢力${totalPower(X)}）に対する${type === "nap" ? "不戦同盟（一つの国として動く）" : "共同攻撃の同盟"}を申し込んできました。受けますか。`, "受ける", "断る"))) { frAdd(pid, q, -3); log(`${pn(q)}は${pn(pid)}の申し込みを断った`, "ally"); continue; }
+        const al = makeAlliance(pid, q, type, null, `${pn(X)}に対して`); al.target = X; al.w0 = { [pid]: wealthOf(pid), [q]: wealthOf(q) };
+        frAdd(pid, q, 3);
+      }
+    }
+    // 6 共同で攻める先：それぞれの言い分（ねらう国）を出し、かなわなかった方の不満が上がる
+    for (const al of G.alliances) {
+      al.jt = null;
+      if (al.type !== "mil" && al.type !== "nap") continue;
+      const cands = jointCands(al);
+      if (!cands.length) { al.jtLast = null; continue; }
+      const want = {};
+      for (const who of [al.a, al.b]) {
+        if (isH(who)) { const i = yield* pickOne("共同攻撃", `同盟の${pn(who === al.a ? al.b : al.a)}といっしょに攻める国を選んでください。`, cands.map(p => `${PROV[p].ja}（${G.prov[p].owner === null ? "中小勢力" : pn(G.prov[p].owner)}・石高${PROV[p].w}）`), "決めない"); want[who] = i >= 0 ? cands[i] : null; }
+        else {
+          // AI の言い分：自分の国にとなり合う国のうち、石高のいちばん大きい国
+          const mine = cands.filter(p => PROV[p].adj.some(x => inZoc(x, who)));
+          want[who] = (mine.length ? mine : cands)[0];
+        }
+      }
+      let pick0;
+      if (want[al.a] === want[al.b]) pick0 = want[al.a];
+      else if (want[al.a] === null || want[al.a] === undefined) pick0 = want[al.b];
+      else if (want[al.b] === null || want[al.b] === undefined) pick0 = want[al.a];
+      else {
+        // 不満の大きい方の言い分を通す（同じなら勢力の小さい方）
+        const fa = disOf(al.a, al), fb = disOf(al.b, al);
+        const winA = fa !== fb ? fa > fb : totalPower(al.a) <= totalPower(al.b);
+        pick0 = winA ? want[al.a] : want[al.b];
+        disAdd(winA ? al.b : al.a, al, 1); disAdd(winA ? al.a : al.b, al, -1);
+      }
+      if (!pick0) continue;
+      al.jt = pick0;
+      if (al.jtLast === pick0) continue;
+      al.jtLast = pick0;
+      log(`${pn(al.a)}と${pn(al.b)}は${PROV[al.jt].ja}（${G.prov[al.jt].owner === null ? "中小勢力" : pn(G.prov[al.jt].owner)}）をいっしょに攻めると決めた`, "ally");
+    }
+  }
+  // 人の外交（同盟 2）：同盟を破る・申し込む・貢物・お金を求める
+  function diploInfo2(){
+    const h = S.human, mine = G.alliances.filter(x => x.a === h || x.b === h);
+    const nbh = neighborsOf(h).filter(q => G.players[q].alive);
+    const ns = nbh.filter(q => !allied(h, q));
+    const asks = napAllies(h);
+    return { mine, ns, nbh, asks, req: { type: "diplo", ally2: 1, allies: mine.map(x => `${pn(x.a === h ? x.b : x.a)}との${AT[x.type]}`), breakPenalty: S.alliance.breakPenalty ? 1 : 0, canBreak: G.battling ? 0 : 1,
+      targets: ns.map(q => `${pn(q)}（勢力${totalPower(q)}・威信${prestige(q)}）`), gifts: nbh.map(q => `${pn(q)}（勢力${totalPower(q)}）`), asks: asks.map(q => `${pn(q)}（軍資金${G.players[q].funds}）`), funds: G.players[h].funds, mine: totalPower(h) } };
+  }
+  function doDiplo2(info, a){
+    const h = S.human, { mine, ns, nbh, asks } = info;
+    if (!G.battling) for (const i of (a.brk || [])) { const al = mine[i]; if (al && G.alliances.includes(al)) breakAlliance(al, h, ""); }
+    // 貢物：友好度を上げるだけ
+    if (a.gift && a.gift.to >= 0) { const q = nbh[a.gift.to], amt = Math.max(0, Math.min(G.players[h].funds, Math.floor(+a.gift.amt || 0)));
+      if (q !== undefined && amt > 0) { G.players[h].funds -= amt; G.players[q].funds += amt; frAdd(q, h, amt); log(`${pn(h)}が${pn(q)}に貢物（軍資金${amt}）を贈った`, "ally"); } }
+    // お金を求める（不戦同盟の国へ）：相手に余裕があれば渡す
+    if (a.ask && a.ask.to >= 0) { const q = asks[a.ask.to], amt = Math.max(0, Math.floor(+a.ask.amt || 0));
+      if (q !== undefined && amt > 0) { const al = alOf(h, q);
+        if (G.players[q].funds - amt >= reserveNeed(q)) { G.players[q].funds -= amt; G.players[h].funds += amt; log(`${pn(q)}が同盟の${pn(h)}に軍資金${amt}を渡した`, "ally"); }
+        else { log(`${pn(h)}は同盟の${pn(q)}に軍資金${amt}を求めたが、断られた`, "ally"); if (al) frAdd(h, q, -1); } } }
+    const q = ns[a.to];
+    if (q === undefined || !(a.to >= 0)) return;
+    const type = a.type === "nap" ? "nap" : "mil";
+    const nq = new Set(neighborsOf(q)), nh = new Set(neighborsOf(h));
+    // 相手（AI）が受ける条件：友好度が 0 より上で、得があること
+    //   不戦同盟：となり合っていて、2 人の力を足すと、相手のとなりの強い国と対等になれる
+    //   共同攻撃の同盟：2 人ともとなりにいる、相手より強い国がある（それを目標にする）
+    let ok = fr(q, h) > 0, X;
+    if (ok && type === "nap") { X = biggestThreat(q, null); ok = nh.has(q) && X !== undefined && X !== h && bloc(q) + bloc(h) >= totalPower(X); }
+    if (ok && type === "mil") { X = [...nq].filter(x => x !== h && nh.has(x) && G.players[x].alive && !allied(x, q) && !allied(x, h) && totalPower(x) > bloc(q)).sort((a2, b2) => totalPower(b2) - totalPower(a2))[0]; ok = X !== undefined; }
+    if (!ok) { log(`${pn(h)}が${pn(q)}に${AT[type]}を申し込んだが、断られた`, "ally"); return; }
+    const al = makeAlliance(h, q, type, null, X !== undefined ? `${pn(X)}に対して` : ""); al.target = X; al.w0 = { [h]: wealthOf(h), [q]: wealthOf(q) };
+    frAdd(q, h, 3);
+  }
+  // 援軍（不戦同盟）：同盟国の国が攻められたら、となりの自分の国から兵を送る。義務ではない
+  //   余裕（守りに残す兵を除いた兵）があって出せば +2、無理をして出せば +4、余裕があるのに出さないと −6、余裕がなくて出さないと −1
+  function* reinforce2(){
+    if (!S.ally2) return;
+    for (const p of PIDS) {
+      if (sidesIn(p).length < 2) continue;
+      const o = G.prov[p].owner;
+      if (o !== null && G.players[o].alive) yield* reinforceAt(p, o);
+    }
+  }
+  function* reinforceAt(p, d){
+    if (!S.ally2) return;
+    {
+      {
+        const u = G.prov[p].units[d]; if ((u && (u.entered === G.seg || u.reinf)) || !inZoc(p, d)) return;
+        const foes = playersIn(p).filter(q => q !== d && !allied(q, d) && freeCv(p, q) > 0); if (!foes.length) return;
+        const atk = foes.reduce((t, q) => t + freeCv(p, q), 0);
+        for (const y of napAllies(d)) {
+          if (foes.includes(y) || (G.prov[p].units[y] && G.prov[p].units[y].reinf)) continue;
+          const have = playersIn(p).filter(q => q === d || allied(q, d)).reduce((t, q) => t + freeCv(p, q), 0) + fortAt(p, d);
+          const need = Math.ceil(atk * 1.5) - have; if (need <= 0) break;   // 攻める兵の 1.5 倍に届くまで
+          const froms = PROV[p].adj.filter(a => inZoc(a, y) && freeCv(a, y) > 0 && enemyFreeIn(a, y).length === 0);
+          if (!froms.length) continue;   // 陸を動いて来られる国だけ
+          const from = froms.sort((a, b) => freeCv(b, y) - freeCv(a, y))[0];
+          const free = freeCv(from, y), keep = Math.max(0, Math.ceil(threat(from, y) * 0.6) - fortAt(from, y)), spare = Math.max(0, free - keep);
+          let n = 0;
+          if (isH(y)) {
+            const opts = [...new Set([Math.min(need, free), Math.min(need, spare)].filter(x => x > 0))].sort((a, b) => b - a);
+            if (opts.length) { const i = yield* pickOne("援軍", `同盟の${pn(d)}の${PROV[p].ja}が攻められています（攻める兵${atk}、守る兵と城${have}）。${PROV[from].ja}（兵${free}、守りに残したい兵${keep}）から援軍を送りますか。`, opts.map(x => `兵${x}を送る${x > spare ? "（無理をして）" : ""}`), "送らない"); n = i >= 0 ? opts[i] : 0; }
+          } else if (spare >= 3) n = Math.min(spare, need);
+          else if (faith(y) === "律儀" && free >= 3) n = Math.min(Math.floor(free / 2), need);
+          const al = alOf(d, y);
+          if (n <= 0) { frAdd(d, y, spare >= 3 ? -6 : -1); if (al && spare >= 3) disAdd(d, al, 2); log(`${pn(y)}は、攻められた同盟の${pn(d)}（${PROV[p].ja}）に援軍を出さなかった`, "ally"); continue; }
+          const g = gensAt(y, from).filter(x => !x.holed && x.role !== "daimyo" && canLead(x)).sort((a, b) => b.c - a.c)[0];
+          moveUnits(y, from, p, n, g ? [g] : []);
+          G.prov[p].units[y].reinf = { from };
+          frAdd(d, y, n > spare ? 4 : 2);
+          log(`${pn(y)}が同盟の${pn(d)}を助けに、${PROV[from].ja}から${PROV[p].ja}へ援軍${n}を送った${g ? "（" + gname(g) + "）" : ""}`, "ally");
+        }
+      }
+    }
+  }
+  // 戦いのあと、生き残った援軍は自分の国へ戻る
+  function reinforceHome(){
+    if (!S.ally2) return;
+    for (const p of PIDS) for (const q of playersIn(p)) {
+      const u = G.prov[p].units[q]; if (!u || !u.reinf) continue;
+      const from = u.reinf.from; delete u.reinf;
+      const n = u.cv - u.holed;
+      if (n <= 0 || !inZoc(from, q) || enemyFreeIn(from, q).length) continue;
+      moveUnits(q, p, from, n, gensAt(q, p).filter(g => !g.holed));
+    }
+  }
+  // 合理的な裏切り：律儀な家は破らない。打算の家は、相手がいなくても強い国と対等でいられるなら破る
+  function betray2(pid, q){
+    if (faith(pid) === "律儀") return false;
+    const without = bloc(pid) - (napAllies(pid).includes(q) ? totalPower(q) : 0);
+    return !neighborsOf(pid).some(x => x !== q && G.players[x].alive && !allied(x, pid) && totalPower(x) > without);
   }
 
   // ----- 運命カード -----
@@ -1329,6 +1718,7 @@ function Game(userSettings) {
       if (i < 0) return; q = ns[i]; pl.funds -= 10;
     } else { pl.funds -= 10; q = ns.sort((a, b) => wealthOf(b) - wealthOf(a))[0]; }
     const t = daimyo(q); if (!t) return;
+    frAdd(q, pid, -3);
     if (yield* useAdmonish(q, "刺客")) return;
     const rk = d6(); hj(hIn(pid, q), `刺客の判定：${pn(pid)}の刺客が${pn(q)}の大名${gname(t)}に　サイコロ${rk}（2以下で討つ） → ${rk <= 2 ? "討った" : "失敗"}`);
     if (rk <= 2) { log(`${pl.name}の刺客が${pn(q)}の大名${gname(t)}を討った`, "card"); killGeneral(t, "刺客に討たれた"); }
@@ -1347,8 +1737,9 @@ function Game(userSettings) {
       if (i < 0) return; t = targets[i];
       promise = (yield* yn("加増の約束", `${gname(t)}に加増（給料+1）を約束すれば、成功しやすくなります（忠誠−1として判定）。約束しますか。`, "約束する", "しない")) ? 1 : 0;
     }
+    frAdd(t.owner, pid, -3);
     const need = loyalty(t) - promise;
-    if (t.loyal) { hj(hIn(pid, t.owner), `調略の判定：${pn(pid)}が${pn(t.owner)}の${gname(t)}に → ${gname(t)}ははじめの家臣なので、必ず失敗`); return; }
+    if (isLoyal(t)) { hj(hIn(pid, t.owner), `調略の判定：${pn(pid)}が${pn(t.owner)}の${gname(t)}に → ${gname(t)}は${t.loyal ? "はじめの家臣" : "裏切らない家臣"}なので、必ず失敗`); return; }
     const rs = d6(); hj(hIn(pid, t.owner), `調略の判定：${pn(pid)}が${pn(t.owner)}の${gname(t)}（忠誠${loyalty(t)}${promise ? "−加増の約束1" : ""}）に　サイコロ${rs}（${need}より大きければ成功） → ${rs > need ? "成功" : "失敗"}`);
     if (rs > need) {
       const q = t.owner; const others = gensAt(q, t.loc).filter(x => x !== t);
@@ -1366,6 +1757,7 @@ function Game(userSettings) {
     const cands = [...area].filter(p => G.prov[p].owner !== null && !allied(G.prov[p].owner, pid));
     if (!cands.length) return;
     const p = isH(pid) ? cands[yield* pickOne("隣国の騒乱", "騒乱を起こす国を選んでください。", cands.map(x => `${PROV[x].ja}（${pn(G.prov[x].owner)}・石高${PROV[x].w}）`))] : cands.sort((a, b) => PROV[b].w - PROV[a].w)[0];
+    if (G.prov[p].owner !== null) frAdd(G.prov[p].owner, pid, -3);
     const made = neutralCheck(p, 0, "N", pid, true, `${pn(pid)}の「隣国の騒乱」が${PROV[p].ja}に当たったため`);
     const rc = made.length ? d6() : 0; if (rc) hj(isH(pid), `騒乱の判定：サイコロ${rc}（大名の威信${prestige(pid)}以下で城5を得る） → ${rc <= prestige(pid) ? "城5を得た" : "得られない"}`);
     if (made.length && rc <= prestige(pid)) { made[0].cv -= 5; if (made[0].cv <= 0) G.prov[p].neutrals = G.prov[p].neutrals.filter(n => n !== made[0]); addFort(p, pid, 5); log(`${pn(pid)}は${PROV[p].ja}の騒乱から城5を手に入れた`, "card"); }
@@ -1411,14 +1803,14 @@ function Game(userSettings) {
         if (best) {
           pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c);
           if (best.n) { best.n.cv -= 5; if (best.n.cv <= 0) G.prov[best.p].neutrals.splice(G.prov[best.p].neutrals.indexOf(best.n), 1); log(`${pl.name}は${PROV[best.p].ja}の中立勢力を調略し城5を得た`, "card"); }
-          else { G.prov[best.p].forts[best.q] -= 5; if (G.prov[best.p].forts[best.q] <= 0) { delete G.prov[best.p].forts[best.q]; } log(`${pl.name}は${PROV[best.p].ja}で${pn(best.q)}の城を調略し城5を得た`, "card"); }
+          else { frAdd(best.q, pid, -3); G.prov[best.p].forts[best.q] -= 5; if (G.prov[best.p].forts[best.q] <= 0) { delete G.prov[best.p].forts[best.q]; } log(`${pl.name}は${PROV[best.p].ja}で${pn(best.q)}の城を調略し城5を得た`, "card"); }
           addFort(best.p, pid, 5);
         }
       }
       if (c === "20") { const ps = zocList(pid).filter(p => G.prov[p].neutrals.some(n => n.type === "I")); if (ps.length && (!isH(pid) || (yield* yn("一向宗との和睦", `${ps.map(p => PROV[p].ja).join("・")}の一向一揆と和睦できます。使いますか（今使わなければ、手札に残ります）。`, "使う", "今は使わない")))) { pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c); for (const p of ps) G.prov[p].neutrals = G.prov[p].neutrals.filter(n => n.type !== "I"); log(`${pl.name}は一向宗と和睦し、${ps.map(p => PROV[p].ja).join("・")}の一向一揆が消えた`, "card"); } }
       if (c === "45" && isH(pid)) { if (!pl.heir || !G.gens[pl.heir]) { const vs = gensOf(pid).filter(g => g.role === "vassal" && !g.nodaimyo); if (vs.length) { const i = yield* pickOne("世継ぎ", "世継ぎに決める家臣を選んでください（今使わなければ、手札に残ります）。", vs.map(g => `${gname(g)}（${g.c}/${g.d}/${g.p}）`), "今は使わない"); if (i >= 0) { pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c); pl.heir = vs[i].id; log(`${pl.name}は${gname(vs[i])}を世継ぎに決めた`, "card"); } } } }
       else if (c === "45") { if (!pl.heir || !G.gens[pl.heir]) { const vs = gensOf(pid).filter(g => g.role === "vassal" && !g.nodaimyo).sort((a, b) => (b.c + b.d + b.p) - (a.c + a.d + a.p)); if (vs.length) { pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c); pl.heir = vs[0].id; log(`${pl.name}は${gname(vs[0])}を世継ぎに決めた`, "card"); } } else { pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c); } }
-      if (c === "29") { const ns = G.players.filter(x => x.alive && x.id !== pid && x.hand.length).map(x => x.id); let hi = 0; if (ns.length && isH(pid)) hi = yield* pickOne("密偵", "密偵を送る相手を選んでください（戦のカードなら捨てさせます）。今使わなければ、手札に残ります。", ns.map(x => `${pn(x)}（手札${G.players[x].hand.length}枚）`), "今は使わない"); if (ns.length && hi >= 0) { const q = isH(pid) ? ns[hi] : pick(ns); pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c);
+      if (c === "29") { const ns = G.players.filter(x => x.alive && x.id !== pid && x.hand.length).map(x => x.id); let hi = 0; if (ns.length && isH(pid)) hi = yield* pickOne("密偵", "密偵を送る相手を選んでください（戦のカードなら捨てさせます）。今使わなければ、手札に残ります。", ns.map(x => `${pn(x)}（手札${G.players[x].hand.length}枚）`), "今は使わない"); if (ns.length && hi >= 0) { const q = isH(pid) ? ns[hi] : pick(ns); frAdd(q, pid, -3); pl.hand.splice(pl.hand.indexOf(c), 1); G.discard.push(c);
         if (hasCard(q, "42") && (!isH(q) || (yield* yn("偽の知らせ", `${pl.name}が密偵を送ってきました。「偽の知らせ」で打ち消しますか。`, "打ち消す", "使わない"))) && useCard(q, "42")) { if (hasCard(pid, "42") && (!isH(pid) || (yield* yn("偽の知らせ", `${pn(q)}が「偽の知らせ」で密偵を打ち消そうとしています。「偽の知らせ」で打ち消し返しますか。`, "打ち消し返す", "使わない"))) && useCard(pid, "42")) log(`${pn(q)}の「偽の知らせ」は${pl.name}の「偽の知らせ」で打ち消された`, "card"); else { log(`${pn(q)}が「偽の知らせ」で${pl.name}の密偵を打ち消した`, "card"); continue; } }
         const h = G.players[q].hand; if (!h.length) continue; const i = Math.floor(rnd() * h.length); const cb = cardKind(h[i]) === "combat"; hj(isH(pid) || isH(q), `${pl.name}の密偵が${pn(q)}の手札を1枚見た：「${CARD_NAME[h[i]]}」（${CARD_DESC[h[i]] || ""}）${cb ? " → 戦のカードなので捨てさせた" : " → 戦のカードではないので、手札に残る"}`); if (cb) { G.discard.push(h.splice(i, 1)[0]); log(`${pl.name}の密偵が${pn(q)}の戦のカードを捨てさせた`, "card"); } yield* showNow(); } }
     }
@@ -1855,6 +2247,7 @@ function Game(userSettings) {
         let ok = true;
         for (const q of allyHit) {
           const al = G.alliances.find(x => (x.a === pid && x.b === q) || (x.a === q && x.b === pid)); if (!al) continue;
+          if (S.ally2) { if (betray2(pid, q)) breakAlliance(al, pid, `${PROV[best.t].ja}へ攻め入るため`); else ok = false; continue; }
           const pr = Math.max(0, S.alliance.breakBase - S.alliance.breakPerPrestige * prestige(pid));
           if (rnd() < pr) breakAlliance(al, pid, `${PROV[best.t].ja}へ攻め入るため`); else ok = false;
         }
@@ -1959,6 +2352,8 @@ function Game(userSettings) {
     if (uf.cv <= 0 && !uf.holed) { delete G.prov[from].units[pid]; }
   }
   function* enterProvince(pid, p, from, cv){
+    // 同盟 2：国の持ち主の同盟国が援軍を出すか（守る側が決める前）
+    if (S.ally2) { const o = G.prov[p].owner; if (o !== null && o !== pid && !allied(o, pid) && G.players[o].alive) yield* reinforceAt(p, o); }
     // 守る側の決断
     for (const q of playersIn(p).concat(Object.values(G.gens).filter(g => g.loc === p && !g.holed).map(g => g.owner))) {
       if (q === pid || allied(q, pid) || !G.players[q].alive) continue;
@@ -1971,7 +2366,7 @@ function Game(userSettings) {
     const gs = gensAt(q, p).filter(g => !g.holed);
     if (u && u.decided === G.seg && free > 0) return; // 決めたことは続ける
     const fort = fortAt(p, q);
-    const retreatTo = PROV[p].adj.filter(a => a !== from && (inZoc(a, q) || inAllyZoc(a, q)) && enemyFreeIn(a, q).length === 0);
+    const retreatTo = PROV[p].adj.filter(a => a !== from && (inZoc(a, q) || (!S.ally2 && inAllyZoc(a, q))) && enemyFreeIn(a, q).length === 0);
     if (isH(q) && (free > 0 || gs.length)) {
       const room = Math.max(0, fort - (u ? u.holed : 0));
       const a = (yield { type: "defend", pj: PROV[p].ja, atk: pn(atk), atkCv, free, fort, room: gs.length ? room : 0,
@@ -2000,8 +2395,9 @@ function Game(userSettings) {
     if (free > 0) {
       const foe = playersIn(p).filter(r => r !== q && !allied(r, q)).reduce((t, r) => t + freeCv(p, r), 0);
       const room = fort > 0 && gs.length ? Math.max(0, fort - u.holed) : 0;
+      const friends = S.ally2 ? playersIn(p).filter(r => r !== q && allied(r, q)).reduce((t, r) => t + freeCv(p, r), 0) : 0;
       let fight;
-      if (free > foe) fight = true;
+      if (free + friends > foe) fight = true;
       else if (free <= room) fight = false;
       else if (room <= 0) fight = true;
       else fight = (free - room) / free > 0.5;
@@ -2030,6 +2426,8 @@ function Game(userSettings) {
     try { yield* battleSteps(order); } finally { G.battling = false; }
   }
   function* battleSteps(order){
+    // 援軍（同盟 2）
+    yield* reinforce2();
     // 野戦
     for (const p of PIDS) { yield* fieldBattles(p); yield* showNow(); }
     for (const pl of G.players) if (pl.alive && !daimyo(pl.id) && !isH(pl.id)) newDaimyo(pl.id, null);
@@ -2040,6 +2438,7 @@ function Game(userSettings) {
     for (const p of PIDS) { yield* encirclements(p); yield* showNow(); }
     for (const pl of G.players) if (pl.alive && !daimyo(pl.id) && !isH(pl.id)) newDaimyo(pl.id, null);
     yield* heirCheck();
+    reinforceHome();
     for (const g of Object.values(G.gens)) if (!lonelyOk(g)) killGeneral(g, "敵地でひとり取り残され討たれた");
   }
   function sidesIn(p){
@@ -2144,7 +2543,7 @@ function Game(userSettings) {
   function* fleeGeneralsG(p, gens){
     for (const g of gens) {
       if (!G.gens[g.id]) continue;
-      const to = PROV[p].adj.filter(a => (inZoc(a, g.owner) || inAllyZoc(a, g.owner)) && enemyFreeIn(a, g.owner).length === 0);
+      const to = PROV[p].adj.filter(a => (inZoc(a, g.owner) || (!S.ally2 && inAllyZoc(a, g.owner))) && enemyFreeIn(a, g.owner).length === 0);
       if (!to.length) { killGeneral(g, `${PROV[p].ja}から逃げられず討たれた`); continue; }
       const dest = isH(g.owner) ? to[yield* pickOne("武将が逃げる", `${PROV[p].ja}の兵がいなくなりました。${gname(g)}が逃げる国を選んでください。`, to.map(t => PROV[t].ja))] : pick(to);
       g.loc = dest; g.holed = false; tb(g);
@@ -2153,7 +2552,7 @@ function Game(userSettings) {
   function fleeGenerals(p, gens, from){
     for (const g of gens) {
       if (!G.gens[g.id]) continue;
-      const to = PROV[p].adj.filter(a => (inZoc(a, g.owner) || inAllyZoc(a, g.owner)) && enemyFreeIn(a, g.owner).length === 0);
+      const to = PROV[p].adj.filter(a => (inZoc(a, g.owner) || (!S.ally2 && inAllyZoc(a, g.owner))) && enemyFreeIn(a, g.owner).length === 0);
       if (to.length) { g.loc = pick(to); g.holed = false; tb(g); } else killGeneral(g, `${PROV[p].ja}から逃げられず討たれた`);
     }
   }
@@ -2162,6 +2561,10 @@ function Game(userSettings) {
     const startA = sideCv(p, A), startD = sideCv(p, D);
     const fightersA = sideGens(p, A).filter(g => false), fightersD = [];
     war(p, A[0], "battle");
+    if (S.ally2) {
+      for (const a of A) for (const d of D) frOnce(d, a, -5, "atk");
+      for (const side of [A, D]) for (const x of side) for (const y of side) if (x !== y) frOnce(x, y, 2, "co");
+    }
     const joukiD = sideGens(p, D).filter(g => g.sp === "jouki");
     for (const g of battleParts(sideGens(p, A)).concat(battleParts(sideGens(p, D)))) g.fought = true;
     // 戦のカード
@@ -2219,7 +2622,7 @@ function Game(userSettings) {
       // 守る側から決める
       const askR = (side, other, my, foe) => { const q = side.find(isH), u = G.prov[p].units[q]; const free = u ? u.cv - u.holed : 0; const fort = fortAt(p, q);
         const from = other.map(r => G.prov[p].units[r] && G.prov[p].units[r].from).filter(Boolean);
-        const to = PROV[p].adj.filter(a => !from.includes(a) && (inZoc(a, q) || inAllyZoc(a, q)) && enemyFreeIn(a, q).length === 0);
+        const to = PROV[p].adj.filter(a => !from.includes(a) && (inZoc(a, q) || (!S.ally2 && inAllyZoc(a, q))) && enemyFreeIn(a, q).length === 0);
         return { type: "round", pj: PROV[p].ja, round, my, foe, free, fort, room: Math.max(0, fort - (u ? u.holed : 0)), gens: gensAt(q, p).filter(g => !g.holed).map(g => ({ gid: g.id, name: gname(g) })), dests: to.map(t => ({ t, tj: PROV[t].ja })) }; };
       { const hA = D.some(isH) ? (yield askR(D, A, cvD, cvA)) : null;
         if (D.some(isH) ? !!hA : D.some(r => { const ur = G.prov[p].units[r], f = fortAt(p, r); if (!ur || ur.cv - ur.holed <= 0) return false; return f > 0 ? (cvD < startD && ur.cv - ur.holed <= f - ur.holed) : cvD < cvA; })) { if (yield* withdraw(p, D, A, true, hA)) { result = "D退却"; break; } } }
@@ -2244,7 +2647,7 @@ function Game(userSettings) {
       const gs = gensAt(q, p).filter(g => !g.holed);
       const fort = fortAt(p, q);
       const from = other.map(r => G.prov[p].units[r] && G.prov[p].units[r].from).filter(Boolean);
-      const to = PROV[p].adj.filter(a => !from.includes(a) && (inZoc(a, q) || inAllyZoc(a, q)) && enemyFreeIn(a, q).length === 0);
+      const to = PROV[p].adj.filter(a => !from.includes(a) && (inZoc(a, q) || (!S.ally2 && inAllyZoc(a, q))) && enemyFreeIn(a, q).length === 0);
       if (isH(q) && hA) {
         const room = Math.max(0, fort - u.holed);
         let hole = Math.max(0, Math.min(free, room, Math.floor(hA.hole) || 0));
@@ -2617,7 +3020,7 @@ function Game(userSettings) {
       // a. 武将の登用：年に1枚。給料を払いつづけられるときだけ
       const income = pl.lastIncome || 0;
       if (pl.gens.length < S.maxGens || G.cup.length && DATA.gens[G.cup[G.cup.length - 1]].shogun) {
-        const c = drawChit();
+        const c = drawFor(pid);
         if (c !== null) {
           const t = DATA.gens[c];
           // 給料の合計は国力（石高）の半分まで。兵より武将を先に
@@ -2691,11 +3094,11 @@ function Game(userSettings) {
     const where = () => zocList(pid).concat(PIDS.filter(p => fortAt(p, pid) > 0 && !inZoc(p, pid) && !Object.values(G.prov[p].enc).some(e => e.by !== pid))).filter(p => enemyFreeIn(p, pid).length === 0);
     // a. 武将の登用：1枚引いて、雇うか決める
     if (pl.gens.length < S.maxGens || G.cup.length && DATA.gens[G.cup[G.cup.length - 1]].shogun) {
-      const c = drawChit();
+      const c = drawFor(pid);
       if (c !== null) {
         const t = DATA.gens[c], ws = where();
         const a = ws.length ? yield { type: "hire", funds: pl.funds, chit: { name: t.ja.replace(" ", ""), c: t.c, d: t.d, p: t.p, l: t.l, s: t.s, sp: t.sp || "", real: t.real ? 1 : 0 }, where: ws.map(p => ({ p, pj: PROV[p].ja })) } : null;
-        if (a && a.hire && pl.funds >= Math.max(0, t.s)) {
+        if (a && a.hire && pl.funds >= (S.hFreeAll ? 0 : Math.max(0, t.s))) {
           const g = makeGen(c, pid, "vassal"); pl.gens.push(g.id); pl.funds -= Math.max(0, salary(g)); g.since = G.year;
           g.loc = ws.includes(a.at) ? a.at : ws[0]; fresh.add(g.id);
           drawLog(pl, t, `家臣に迎えた（${PROV[g.loc].ja}）`);
@@ -2869,8 +3272,8 @@ function Game(userSettings) {
     G, S, playYear,
     firstQ(){ return FIRSTQ; },
     startYear(){ IT = playYearG(); return step(undefined); },
-    diploReq(){ return diploInfo().req; },
-    diploNow(a){ if (G.players[S.human] && G.players[S.human].alive) doDiplo(diploInfo(), a || {}); },
+    diploReq(){ return (S.ally2 ? diploInfo2() : diploInfo()).req; },
+    diploNow(a){ if (G.players[S.human] && G.players[S.human].alive) { if (S.ally2) doDiplo2(diploInfo2(), a || {}); else doDiplo(diploInfo(), a || {}); } },
     // あなたの大名がキリスト教の国にいれば、いつでもキリシタン大名になれる（カード3）
     canConvert(){ const pl = G.players[S.human], dm = pl && pl.alive && daimyo(S.human); return !!(S.xian && dm && !pl.christian && G.prov[dm.loc] && G.prov[dm.loc].christian); },
     convertNow(){ if (this.canConvert()) convertDaimyo(S.human); },

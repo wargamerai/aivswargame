@@ -84,6 +84,14 @@
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); max-width:720px; width:90vw; }
   dialog textarea { width:100%; height:55vh; font-family:Menlo,monospace; font-size:12px; }
   .ov { position:absolute; z-index:5; box-shadow:0 6px 24px #0004; }
+  #turnBox.war-assault { border-color:#c0392b; background:#fff1ee; }
+  #turnBox.war-siege { border-color:#1f5fbf; background:#eef4ff; }
+  .warTag { font-size:20px; font-weight:bold; color:#fff; padding:6px 10px; border-radius:6px; margin-bottom:6px; }
+  .warTag.war-assault { background:#c0392b; } .warTag.war-siege { background:#1f5fbf; }
+  button.war-assault { background:#c0392b; color:#fff; border-color:#c0392b; }
+  button.war-siege { background:#1f5fbf; color:#fff; border-color:#1f5fbf; }
+  button.noBtn { background:#e8e4da; color:#333; border:2px dashed #888; font-weight:bold; }
+  .noGap { height:18px; border-bottom:1px solid #ccc; margin-bottom:10px; }
   #turnBox { border:3px solid var(--accent); display:none; flex:1 1 0; min-width:0; overflow:auto; background:#fffaf0; padding:8px 14px; }
   #turnBox.min .tbBody { display:none; }
   #turnBox .tbHead { display:flex; align-items:center; gap:8px; }
@@ -161,8 +169,8 @@
 <header>
   <h1>戦国大名 観戦</h1>
   <button class="main" id="newBtn">新しく始める</button>
-  <label style="font-size:13px">受け持つ家 <select id="humanSel"></select></label>
-  <label style="font-size:13px"><input type="checkbox" id="odaChk"> 織田信長で始める</label>
+  <label style="font-size:13px" hidden>受け持つ家 <select id="humanSel"></select></label>
+  <label style="font-size:13px" hidden><input type="checkbox" id="odaChk"> 織田信長で始める</label>
   <span id="progress"></span>
   <button id="playBtn">▶ 再生</button>
   <button id="prevBtn">◀</button>
@@ -220,6 +228,28 @@
   <h2 id="chronTitle">統一の年表</h2>
   <div id="chronBody" style="font-size:13px;line-height:1.7"></div>
 </div>
+<dialog id="startDlg">
+  <h3 style="margin-top:0">はじめの条件</h3>
+  <p style="font-size:13px;margin:0 0 6px">ふつうは、ほかの大名家と同じ条件で始めます。有利にしたい時は、段階を選ぶか、項目ごとに印を付けてください。</p>
+  <div class="row">段階 <select id="stLevel">
+    <option value="0">0 ほかの家と同じ（家臣1人を袋から）</option>
+    <option value="1">1 家臣を選べる（4人引いて2人、給料0）</option>
+    <option value="2">2 家臣4人（給料0・裏切らない・引き直せる）</option>
+    <option value="3">3 家臣4人＋特別な武将を選べる（今までの始め方）</option>
+  </select></div>
+  <div style="font-size:13px;margin:6px 0 0 4px">
+    <label class="row"><input type="checkbox" id="stPick2"> はじめの家臣を、4人引いて2人選ぶ（給料0）</label>
+    <label class="row"><input type="checkbox" id="stStart4"> はじめの家臣4人をそのまま雇う（給料0・けっして裏切らない・引き直せる）</label>
+    <label class="row"><input type="checkbox" id="stPick4"> 4人のうち、本願寺・天草・商人・剣豪を別枠で選べる</label>
+    <label class="row"><input type="checkbox" id="stStart22"> 袋からランダムに4人並べて2人選び、特別な武将から2人選ぶ</label>
+    <label class="row"><input type="checkbox" id="stTax"> 国ごとに「税を取らない」を選べる</label>
+    <div class="row">武将の上限（全員） <input type="number" id="stMax" min="6" max="30" style="width:4em"> 人（ルールは6）</div>
+    <div class="row">はじめに配るカード（全員） <input type="number" id="stCards" min="0" max="3" style="width:4em"> 枚</div>
+  </div>
+  <div style="margin-top:8px;display:flex;gap:8px;justify-content:flex-end">
+    <button class="main" id="stOk">始める</button>
+  </div>
+</dialog>
 <dialog id="setDlg">
   <h3 style="margin-top:0">設定（次に「新しく始める」ときに使います）</h3>
   <p style="font-size:12px;margin:0 0 6px">数字を書きかえて「決める」。seed を同じにすると同じ歴史になります。</p>
@@ -228,8 +258,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261225o"></script>
-<script src="engine.js?v=20261225o"></script>
+<script src="data.js?v=20261227a"></script>
+<script src="engine.js?v=20261227a"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -330,6 +360,18 @@
     drawGraph();
     drawProvList(h, P);
     $("rankNote").textContent = `　残り ${rows.length}家（滅亡・降伏 ${outs.length}家）`;
+    // 同盟の線：2つの家の国のうち、いちばん近い国どうしを結ぶ
+    for (const [a, b, type] of (h.allies || [])) {
+      const pa = [], pb = [];
+      for (const id in h.prov) { const v = h.prov[id]; if (!PROV[id] || !PROV[id].lab) continue; if (v.o === a) pa.push(PROV[id].lab); else if (v.o === b) pb.push(PROV[id].lab); }
+      if (!pa.length || !pb.length) continue;
+      let best = null;
+      for (const x of pa) for (const y of pb) { const d = Math.hypot(x[0] - y[0], x[1] - y[1]); if (!best || d < best.d) best = { d, x, y }; }
+      const dash = type === "mil" ? "40 22" : type === "hum" ? "6 18" : "";
+      const ln = (stroke, w) => mk("line", { x1: best.x[0], y1: best.x[1], x2: best.y[0], y2: best.y[1], stroke, "stroke-width": w, "stroke-linecap": "round", "stroke-dasharray": dash, opacity: 0.9 }, marks);
+      ln("#fff", 26); ln(type === "hum" ? "#7a4b00" : type === "mil" ? "#c0392b" : "#1f5fbf", 14);
+      for (const pt of [best.x, best.y]) mk("circle", { cx: pt[0], cy: pt[1], r: 16, fill: "#fff", stroke: type === "hum" ? "#7a4b00" : type === "mil" ? "#c0392b" : "#1f5fbf", "stroke-width": 6 }, marks);
+    }
     // 攻め込んだときの矢印（攻めた側の色）
     for (const w of (h.wars || [])) {
       if (!PROV[w.p] || !w.from || !PROV[w.from]) continue;
@@ -635,6 +677,7 @@
   }
   function flashYear(t){ const f = $("yearFlash"); f.innerHTML = `<div>${esc(t)}</div>`; f.style.display = "flex"; setTimeout(() => { f.style.display = "none"; }, 1650); }
   function showQ(){
+    $("turnBox").classList.remove("war-assault", "war-siege");
     const q0 = LIVE.side || LIVE.q;
     const lines = q0 && (q0.type === "judge" ? q0.lines : q0.judge);
     // 初期配置（0年目）のサイコロは見せない
@@ -711,6 +754,16 @@
       };
       cbs.forEach(x => x.onchange = upd); upd();
       $("qOk").onclick = () => liveAnswer({ r: cbs.filter(x => x.checked && x.dataset.g === "r").map(x => +x.dataset.c), s: cbs.filter(x => x.checked && x.dataset.g === "s").map(x => +x.dataset.c) }); return;
+    }
+    if (q.type === "histv") {
+      $("turnTitle").textContent = "史実の家臣";
+      h = `この家の史実の家臣です。雇う武将に印を付けてください。外した武将はことわり、袋に戻します。${q.free ? "給料は0です。" : "給料は札のとおりです。"}1人も雇わなければ、ふつうのはじめの家臣を引きます。`
+        + `<table class="qt" style="font-size:.9em;margin-top:4px"><tr><th>武将</th><th>戦闘</th><th>内政</th><th>威信</th><th>忠誠</th><th>給料</th><th>雇う</th></tr>`
+        + q.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.cv}</td><td>${r.d}</td><td>${r.p}</td><td>${r.l}</td><td>${r.s}</td><td><input type="checkbox" data-c="${r.c}" checked></td></tr>`).join("") + `</table>`
+        + `<div class="btns"><button class="main" id="qOk">決める</button></div>`;
+      Q.innerHTML = h;
+      const cbs = [...Q.querySelectorAll("input[data-c]")];
+      $("qOk").onclick = () => liveAnswer(cbs.filter(x => x.checked).map(x => +x.dataset.c)); return;
     }
     if (q.type === "sp4") {
       $("turnTitle").textContent = "はじめの家臣（別枠）";
@@ -814,18 +867,27 @@
     }
     if (q.type === "pick") {
       $("turnTitle").textContent = q.title;
+      // 強襲と包囲は、画面の色を分ける（強襲＝赤、包囲＝青）
+      const war = q.title === "強襲" ? "assault" : q.title === "包囲" ? "siege" : "";
+      $("turnBox").classList.toggle("war-assault", war === "assault"); $("turnBox").classList.toggle("war-siege", war === "siege");
       const qt = q.card && /^(カードを引いた|事件のカード|年貢のカード)$/.test(q.title) ? ({ event: "すぐに実行します。結果は年代記に出ます。", tax: "年貢の段階で開きます。", secret: "手札に入れます。", combat: "手札に入れます。" })[q.card.kind] : q.text;
-      Q.innerHTML = `${esc(qt).replace(/\n/g, "<br>")}${q.tab ? `<table class="qt" style="font-size:.9em;margin-top:4px"><tr>${q.tab.head.map(x => `<th>${esc(x)}</th>`).join("")}</tr>${q.tab.rows.map(r => `<tr>${r.map(x => `<td>${esc(String(x))}</td>`).join("")}</tr>`).join("")}</table>` : ""}<div class="btns" style="flex-direction:column;align-items:stretch">` + q.opts.map((o, i) => `<button data-i="${i}" ${i === 0 ? 'class="main"' : ""}>${esc(o)}</button>`).join("") + (q.none ? `<button data-i="-1">${esc(q.none)}</button>` : "") + `</div>`;
-      Q.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => liveAnswer(+b.dataset.i)); return;
+      Q.innerHTML = (war ? `<div class="warTag war-${war}">${war === "assault" ? "⚔ 強襲（城を攻め落とす）" : "⛺ 包囲（城をかこむ）"}</div>` : "") + `${esc(qt).replace(/\n/g, "<br>")}${q.tab ? `<table class="qt" style="font-size:.9em;margin-top:4px"><tr>${q.tab.head.map(x => `<th>${esc(x)}</th>`).join("")}</tr>${q.tab.rows.map(r => `<tr>${r.map(x => `<td>${esc(String(x))}</td>`).join("")}</tr>`).join("")}</table>` : ""}<div class="btns" style="flex-direction:column;align-items:stretch">` + (q.none ? `<button data-i="-1" class="noBtn">${esc(q.none)}</button><div class="noGap"></div>` : "") + q.opts.map((o, i) => `<button data-i="${i}" ${war ? `class="war-${war}"` : i === 0 ? 'class="main"' : ""}>${esc(o)}</button>`).join("") + `</div>`;
+      // 前の画面で押したままのクリックが、次の画面のボタンに当たらないよう、出てすぐ（0.6秒）は押せない
+      const shownAt = Date.now();
+      Q.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { if (Date.now() - shownAt < 600) return; liveAnswer(+b.dataset.i); }); return;
     }
     if (q.type === "diplo") {
       $("turnTitle").textContent = "外交";
       h = (q.allies.length ? (q.canBreak ? `<div>破る同盟に印を付けてください${q.breakPenalty ? "（破ると威信−1）" : ""}：</div>` + q.allies.map((a, i) => `<label class="row"><input type="checkbox" data-b="${i}"> ${esc(a)}</label>`).join("") : `<div>今の同盟：${q.allies.map(esc).join("、")}（戦いの段階の途中なので、破れません）</div>`) : "<div>今、同盟はありません。</div>")
         + (q.anytime ? `<input type="hidden" id="qTo" value="-1"><input type="hidden" id="qTy" value="mil">` : `<div class="row">同盟を申し込む相手 <select id="qTo"><option value="-1">申し込まない</option>${q.targets.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select></div>`
-        + `<div class="row">種類 <select id="qTy"><option value="mil">共同攻撃の同盟</option><option value="nap">不戦の約束</option></select></div>`)
-        + `<div class="hint">あなたの勢力${q.mine}。受けるかどうかは相手が決めます。</div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
+        + (q.ally2 ? `<div class="row">種類 <select id="qTy"><option value="nap">不戦同盟（となり合う国。一つの国として動く：援軍・お金の融通）</option><option value="mil">共同攻撃の同盟（目標の国に2人ともとなり合う時。いっしょに攻めるだけ）</option></select></div>`
+          : `<div class="row">種類 <select id="qTy"><option value="mil">共同攻撃の同盟</option><option value="nap">不戦の約束</option></select></div>`))
+        + (q.ally2 ? `<div class="row">貢物を贈る <select id="qGt"><option value="-1">贈らない</option>${q.gifts.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select> 軍資金 <input type="number" id="qGa" min="0" max="${q.funds}" value="0" style="width:4em"></div>`
+          + (q.asks.length ? `<div class="row">同盟国にお金を求める <select id="qAk"><option value="-1">求めない</option>${q.asks.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select> 軍資金 <input type="number" id="qAa" min="0" value="0" style="width:4em"></div>` : "") : "")
+        + `<div class="hint">あなたの勢力${q.mine}${q.ally2 ? "・軍資金" + q.funds : ""}。受けるかどうかは相手が決めます。</div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
-      const dv = () => ({ brk: [...Q.querySelectorAll("input[data-b]")].filter(x => x.checked).map(x => +x.dataset.b), to: +$("qTo").value, type: $("qTy").value });
+      const dv = () => ({ brk: [...Q.querySelectorAll("input[data-b]")].filter(x => x.checked).map(x => +x.dataset.b), to: +$("qTo").value, type: $("qTy").value,
+        gift: $("qGt") ? { to: +$("qGt").value, amt: +$("qGa").value || 0 } : undefined, ask: $("qAk") ? { to: +$("qAk").value, amt: +$("qAa").value || 0 } : undefined });
       if (q.anytime) { $("qOk").onclick = () => { const a = dv(); LIVE.answers.push({ __d: a }); LIVE.game.diploNow(a); LIVE.side = null; liveShow(); showQ(); };
         Q.querySelector(".btns").insertAdjacentHTML("beforeend", `<button id="qBack">やめて戻る</button>`); $("qBack").onclick = () => { LIVE.side = null; showQ(); }; return; }
       $("qOk").onclick = () => liveAnswer(dv()); return;
@@ -924,16 +986,38 @@
     $("progress").textContent = `${PROV[LANDP[s.human]].ja}勢を受け持っています（seed ${s.seed}）`;
     liveNext();
   }
-  $("newBtn").onclick = () => {
+  // はじめの条件：段階を選ぶと、下の印がそろう
+  const ST_LEVELS = [{ stPick2: 0, stStart4: 0, stPick4: 0, stStart22: 0 }, { stPick2: 1, stStart4: 0, stPick4: 0, stStart22: 0 }, { stPick2: 0, stStart4: 1, stPick4: 0, stStart22: 0 }, { stPick2: 0, stStart4: 1, stPick4: 1, stStart22: 1 }];
+  $("stLevel").onchange = () => { const L = ST_LEVELS[+$("stLevel").value]; for (const k in L) $(k).checked = !!L[k]; };
+  function startLive(){
+    const s = JSON.parse(JSON.stringify(settings));
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.xian = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.surr10 = true; s.growthSum = true; s.ally2 = true;
+    s.hPick2 = $("stPick2").checked; s.start4 = $("stStart4").checked || $("stPick4").checked || $("stStart22").checked; s.pick4 = $("stPick4").checked; s.start22 = $("stStart22").checked; s.taxSkip = $("stTax").checked;
+    s.maxGens = Math.max(6, Math.min(30, Math.floor(+$("stMax").value) || FL.DEFAULTS.maxGens));
+    s.startCards = Math.max(0, Math.min(3, Math.floor(+$("stCards").value) || 0));
+    localStorage.setItem("fl-start", JSON.stringify({ level: $("stLevel").value, pick2: s.hPick2, start4: $("stStart4").checked, pick4: s.pick4, start22: s.start22, tax: s.taxSkip, max: s.maxGens, cards: s.startCards }));
+    $("startDlg").close();
+    liveStart(s, null);
+  }
+  $("stOk").onclick = startLive;
+  // 「新しく始める」は、はじめの設定の画面へ
+  $("newBtn").onclick = () => { stop(); location.href = "start.html"; };
+  function oldNew(){
     stop();
     if (settings.human !== null && settings.human !== undefined) {
-      const s = JSON.parse(JSON.stringify(settings));
-      if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.start22 = true; s.growthSum = true;
-      liveStart(s, null); return;
+      let o = null; try { o = JSON.parse(localStorage.getItem("fl-start") || "null"); } catch (e) {}
+      o = o || { level: "0", pick2: false, start4: false, pick4: false, start22: false, tax: false, max: FL.DEFAULTS.maxGens, cards: 0 };
+      $("stLevel").value = o.level; $("stPick2").checked = !!o.pick2; $("stStart4").checked = !!o.start4; $("stPick4").checked = !!o.pick4; $("stStart22").checked = !!o.start22; $("stTax").checked = !!o.tax;
+      $("stMax").value = o.max; $("stCards").value = o.cards;
+      $("startDlg").showModal(); return;
     }
-    LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
     const s = JSON.parse(JSON.stringify(settings));
-    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.start22 = true; s.growthSum = true;
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9); s.sameName = true; s.taxSkip = true; s.xian = true; s.start4 = true; s.parts = true; s.death13 = true; s.napFee = true; s.hSurr = true; s.pick4 = true; s.start22 = true; s.surr10 = true; s.growthSum = true; s.ally2 = true;
+    watchRun(s);
+  }
+  // AI どうしの戦いを最後まで進めて、見られるようにする
+  function watchRun(s){
+    LIVE = null; $("turnBox").style.display = "none"; $("houseBar").style.display = "none";
     const game = FL.Game(s);
     $("newBtn").disabled = true;
     const step = () => {
@@ -978,7 +1062,8 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `sengoku-${RUN.meta.seed}.json`; a.click();
   };
   $("loadBtn").onclick = () => $("loadFile").click();
-  $("loadFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { stop(); const d = JSON.parse(t); if (d.live) { liveStart(d.settings, d.answers); return; } LIVE = null; $("turnBox").style.display = "none"; setRun(d); $("progress").textContent = `読み込みました（seed ${RUN.meta.seed}）`; }); e.target.value = ""; };
+  function loadText(t){ stop(); const d = JSON.parse(t); if (d.live) { liveStart(d.settings, d.answers); return; } LIVE = null; $("turnBox").style.display = "none"; setRun(d); $("progress").textContent = `読み込みました（seed ${RUN.meta.seed}）`; }
+  $("loadFile").onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(loadText); e.target.value = ""; };
 
   // ---- 動画（地図だけ、低画質の WebM）----
   $("videoBtn").onclick = async () => {
@@ -1027,8 +1112,20 @@
   };
 
   $("tbMin").onclick = () => { const b = $("turnBox"); b.classList.toggle("min"); $("tbMin").textContent = b.classList.contains("min") ? "ひらく" : "たたむ"; };
-  window.FLUI = { live: () => LIVE, liveStart };
-  $("newBtn").click();
+  window.FLUI = { live: () => LIVE, liveStart, liveShow, showQ };
+  // はじめの設定の画面から来た時だけ始める。そうでなければ、はじめの設定の画面へ
+  (function boot(){
+    let go = null, ld = null;
+    try { go = JSON.parse(sessionStorage.getItem("fl-go") || "null"); ld = sessionStorage.getItem("fl-load"); } catch (e) {}
+    sessionStorage.removeItem("fl-go"); sessionStorage.removeItem("fl-load");
+    if (ld) { try { loadText(ld); } catch (e) { alert("読み込めませんでした：" + e.message); location.replace("start.html"); } return; }
+    if (!go) { location.replace("start.html"); return; }
+    const s = deepMerge(JSON.parse(JSON.stringify(settings)), go);
+    if (!s.seed || s.seed === FL.DEFAULTS.seed) s.seed = Math.floor(Math.random() * 1e9);
+    settings.human = s.human; settings.oda = s.oda;
+    if (s.human === null || s.human === undefined) { s.human = null; watchRun(s); return; }
+    stop(); liveStart(s, null);
+  })();
 })();
 </script>
 </body>
