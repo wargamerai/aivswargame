@@ -1788,7 +1788,7 @@ function Game(userSettings) {
     if (c === "6-1") return treacheryChecks(pid, gensOf(pid).filter(g => g.role === "vassal"), null, `${pn(pid)}が「謀反」のカードを引いたため`);
     if (c === "6-2" || c === "6-3") {
       const vs = gensOf(pid).filter(g => g.role === "vassal"); if (!vs.length) return;
-      const key = c === "6-2" ? salary : loyalty; const m = Math.min(...vs.map(key)); const t = pick(vs.filter(g => key(g) === m));
+      const key = c === "6-2" ? salary : loyalty; const m = Math.min(...vs.map(key)); const t = pick(vs.filter(g => key(g) === m)) || vs.find(g => g.sp === "junkei");   // 筒井順慶の忠誠はサイコロで変わるので、選べないときは筒井
       return commitTreachery(pid, [t], null);
     }
     if (c === "7") {
