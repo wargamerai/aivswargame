@@ -1997,7 +1997,7 @@ function Game(userSettings) {
     const pl = G.players[pid]; if (pl.funds <= 0 && !lendersOf(pid).length) return;
     const base = new Set(); for (const p of PIDS) if (inZoc(p, pid) || hasPower(p, pid)) base.add(p);
     const area = new Set(base); for (const p of base) PROV[p].adj.forEach(a => area.add(a));
-    const ps = [...area].filter(p => { const v = G.prov[p]; if (PROV[p].w === 0 && !v.gold) return false; return !(v.owner !== null && v.owner !== pid && allied(v.owner, pid)); });
+    const ps = [...area];   // 人は同盟国の国にも石高0の国にも調略できる（同盟国なら友好度-1）
     if (!ps.length) return;
     const own = { C: "完全支配", P: "部分支配" };
     let a;
@@ -2012,6 +2012,8 @@ function Game(userSettings) {
       const n = Math.min(Math.max(0, Math.floor(+a[i] || 0)), pl.funds); if (n <= 0) return;
       G.prov[p].scheme[pid] = (G.prov[p].scheme[pid] || 0) + n; pl.funds -= n;
       if (!G.prov[p].checked) firstTime.add(p);
+      const ow = G.prov[p].owner;
+      if (ow !== null && ow !== pid && allied(ow, pid)) { frAdd(ow, pid, -1); log(`${pn(pid)}が同盟の${pn(ow)}の${PROV[p].ja}に調略をしかけた（友好度-1）`, "ally"); }
     });
   }
 
