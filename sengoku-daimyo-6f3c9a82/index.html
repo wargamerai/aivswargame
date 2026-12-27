@@ -264,8 +264,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261227c"></script>
-<script src="engine.js?v=20261227c"></script>
+<script src="data.js?v=20261227d"></script>
+<script src="engine.js?v=20261227d"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -900,7 +900,7 @@
         + `<div class="row">武将 <select id="qHg">${q.opts.map((o, i) => `<option value="${i}"${c && c.i === i ? " selected" : ""}>${esc(o.name)}の${esc(o.gname)}（戦闘${o.c}・${esc(o.fj)}から・兵${o.free}）</option>`).join("")}</select></div>`
         + `<div class="row">兵 <input type="number" id="qHc" min="1" style="width:4em"></div><div class="hint" id="qHs"></div>`
         + `<div class="btns"><button class="main" id="qYes">${c ? "この条件で頼む" : "頼む"}</button><button id="qNo">頼まない</button></div>`;
-      const sum = () => { const o = q.opts[+$("qHg").value], n = Math.max(1, Math.min(o.free, +$("qHc").value || 0)); $("qHs").textContent = `払うお金 ${Math.ceil(n / 10) * o.per + n * q.cost}（移動${Math.ceil(n / 10) * o.per}・兵${n * q.cost}）`; };
+      const sum = () => { const o = q.opts[+$("qHg").value], n = Math.max(1, Math.min(o.free, +$("qHc").value || 0)), k = c && c.kim && +$("qHg").value === c.i ? c.kim : 0; $("qHs").textContent = `払うお金 ${Math.ceil(n / 10) * o.per + n * q.cost + k}（移動${Math.ceil(n / 10) * o.per}・兵${n * q.cost}${k ? `・お気持ち${k}` : ""}）`; };
       $("qHg").onchange = () => { $("qHc").value = q.opts[+$("qHg").value].free; sum(); };
       $("qHc").value = c ? c.cv : q.opts[0].free; $("qHc").oninput = sum; sum();
       $("qYes").onclick = () => liveAnswer({ i: +$("qHg").value, cv: +$("qHc").value || 0 });
