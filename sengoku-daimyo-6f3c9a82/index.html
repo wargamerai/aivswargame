@@ -403,9 +403,9 @@
       const col = P[w.a] ? P[w.a].color : "#c00";
       const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
       const ex = x2 - ux * 30, ey = y2 - uy * 30;           // 矢の先
-      const bx = ex - ux * 70, by = ey - uy * 70;           // 矢じりの根元
+      const hl = Math.min(140, Math.max(70, (L - 30) * 0.55)), bx = ex - ux * hl, by = ey - uy * hl;   // 矢じりの根元（縦に長い矢じり。近い国どうしでは短く）
       mk("line", { x1, y1, x2: bx, y2: by, stroke: col, "stroke-width": 22, "stroke-linecap": "round", "class": "warArrow" }, marks);
-      mk("polygon", { points: `${ex},${ey} ${bx - uy * 45},${by + ux * 45} ${bx + uy * 45},${by - ux * 45}`, fill: col, stroke: "#fff", "stroke-width": 5 }, marks);
+      mk("polygon", { points: `${ex},${ey} ${bx - uy * 38},${by + ux * 38} ${bx + uy * 38},${by - ux * 38}`, fill: col, stroke: "#fff", "stroke-width": 5 }, marks);
     }
     // 年代記
     const show = {}; document.querySelectorAll("#filters input").forEach(c => show[c.dataset.k] = c.checked);
