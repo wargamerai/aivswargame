@@ -61,7 +61,10 @@
   .warMark { }
   #mapWrap { background:#dcebf5; border:1px solid var(--line); border-radius:6px; overflow:hidden; position:relative; }
   #map { height:100%; }
-  #map > svg { width:100%; height:100%; display:block; }
+  #map > svg { width:100%; height:100%; display:block; transform-origin:0 0; }
+  #zoomBar { position:absolute; right:8px; top:8px; display:flex; gap:4px; z-index:5; }
+  #zoomBar button { font-size:16px; min-width:2em; }
+  #topBar, #orderBar, #myProvBox, #chronPanel, header { zoom:var(--tz, 1); }
   #side { display:flex; flex-direction:column; gap:8px; min-height:0; }
   .box { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:8px; min-height:0; }
   .box h2 { font-size:14px; margin:0 0 6px; }
@@ -79,7 +82,8 @@
   .judge {font-size:.92em; line-height:1.6; max-height:300px; overflow:auto; background:#fff8ec; border:1px solid #e0c9a0; padding:6px 8px; margin-bottom:6px}
   #chron .hire { color:#1d5c8a; font-weight:bold; }
   #filters label { margin-right:8px; font-size:12px; white-space:nowrap; }
-  #info { position:absolute; left:8px; bottom:8px; background:#fffaf0ee; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:13px; max-width:340px; display:none; }
+  #info { position:absolute; left:8px; bottom:8px; background:#fffaf0ee; border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:13px; max-width:90%; display:none; }
+  #info table.igs { border-collapse:collapse; margin-left:1em; } #info table.igs td { white-space:nowrap; padding:0 6px 0 0; }
   #progress { font-size:13px; color:#6b5f4d; }
   dialog { border:1px solid var(--line); border-radius:8px; background:var(--panel); max-width:720px; width:90vw; }
   dialog textarea { width:100%; height:55vh; font-family:Menlo,monospace; font-size:12px; }
@@ -114,8 +118,9 @@
   .gcard .gv span { display:inline-block; min-width:30px; text-align:center; border-radius:4px; color:#fff; font-size:12px; font-weight:bold; margin-right:2px; padding:0 3px; }
   .gv .c { background:#b3261e; } .gv .d { background:#2e7d32; } .gv .p { background:#b8860b; }
   .gcard .gl { font-size:11px; color:#7b7262; }
-  #mapRow { display:grid; grid-template-columns: 1fr 360px; gap:8px; height:calc((100vw - 390px) * 0.52); min-height:420px; }
-  #chronPanel { display:flex; flex-direction:column; min-height:0; }
+  #mapRow { display:flex; flex-direction:column; gap:8px; }
+  #mapRow #mapWrap { height:calc((100vw - 30px) * 0.52); min-height:420px; }
+  #chronPanel { display:flex; flex-direction:column; min-height:0; height:360px; }
   .fcard { float:left; width:150px; min-height:210px; margin:2px 14px 6px 0; border-radius:14px; border:5px solid #fff; box-shadow:0 6px 20px #0006; color:#fff; padding:12px; display:flex; flex-direction:column; align-items:center; animation:flip .6s ease-out; }
   .fcard .fk { font-size:13px; background:#fff3; border-radius:10px; padding:1px 10px; }
   .fcard .fn { font-size:22px; font-weight:bold; margin:14px 0; text-align:center; line-height:1.3; text-shadow:0 2px 4px #0008; flex:1; }
@@ -183,6 +188,7 @@
   <button id="loadBtn">読み込み</button>
   <input type="file" id="loadFile" accept=".json" hidden>
   <label style="font-size:13px">サイコロ <select id="diceMode"><option value="careful">丁寧（1回ずつ）</option><option value="brief">簡潔（結果だけ）</option></select></label>
+  <span style="font-size:13px">文字 <button id="tzOut">小</button><button id="tzIn">大</button></span>
   <button id="setBtn">設定</button>
   <button id="videoBtn">動画</button>
 </header>
@@ -195,7 +201,7 @@
   </div>
   <div class="box" id="myProvBox" style="display:none"><h2>あなたの国</h2><div id="myProv"></div></div>
   <div id="mapRow">
-  <div id="mapWrap"><div id="map"></div><div id="info"></div><div id="banner"></div><div id="yearFlash"></div></div>
+  <div id="mapWrap"><div id="zoomBar"><button id="zIn" title="地図を大きく">＋</button><button id="zOut" title="地図を小さく">－</button><button id="zReset" title="地図を元の大きさに">元</button></div><div id="map"></div><div id="info"></div><div id="banner"></div><div id="yearFlash"></div></div>
   <div class="box" id="chronPanel">
       <h2>年代記</h2>
       <div id="filters">
@@ -258,8 +264,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261227a"></script>
-<script src="engine.js?v=20261227a"></script>
+<script src="data.js?v=20261227b"></script>
+<script src="engine.js?v=20261227b"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -282,6 +288,25 @@
   const svg = $("map").querySelector("svg");
   svg.removeAttribute("width"); svg.removeAttribute("height");
   svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
+  // 地図のズーム：＋－ボタン、マウスのホイール、ドラッグで動かす
+  { let z = 1, tx = 0, ty = 0;
+    const W = $("mapWrap");
+    const put = () => { if (z <= 1) { z = 1; tx = 0; ty = 0; } const w = W.clientWidth, h = W.clientHeight; tx = Math.min(0, Math.max(w - w * z, tx)); ty = Math.min(0, Math.max(h - h * z, ty)); svg.style.transform = `translate(${tx}px,${ty}px) scale(${z})`; };
+    const zoomAt = (f, cx, cy) => { const nz = Math.min(6, Math.max(1, z * f)); tx = cx - (cx - tx) * nz / z; ty = cy - (cy - ty) * nz / z; z = nz; put(); };
+    $("zIn").onclick = () => zoomAt(1.4, W.clientWidth / 2, W.clientHeight / 2);
+    $("zOut").onclick = () => zoomAt(1 / 1.4, W.clientWidth / 2, W.clientHeight / 2);
+    $("zReset").onclick = () => { z = 1; put(); };
+    W.addEventListener("wheel", e => { if (!e.ctrlKey && !e.altKey && z === 1 && e.deltaY > 0) return; e.preventDefault(); const r = W.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    let drag = null;
+    W.addEventListener("mousedown", e => { if (z > 1 && e.button === 0 && !e.target.closest("#zoomBar")) drag = { x: e.clientX, y: e.clientY, tx, ty, moved: false }; });
+    window.addEventListener("mousemove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; tx = drag.tx + dx; ty = drag.ty + dy; put(); });
+    window.addEventListener("mouseup", () => { if (drag && drag.moved) { const stop = ev => { ev.stopPropagation(); ev.preventDefault(); }; window.addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 50); } drag = null; });
+    window.addEventListener("resize", put);
+  }
+  // 文字のズーム（地図のほかの画面）。大きさは覚えておく
+  { let tz = +(localStorage.getItem("sengoku-tz") || 1) || 1;
+    const setTz = v => { tz = Math.min(1.8, Math.max(0.7, Math.round(v * 10) / 10)); document.documentElement.style.setProperty("--tz", tz); localStorage.setItem("sengoku-tz", tz); };
+    setTz(tz); $("tzIn").onclick = () => setTz(tz + 0.1); $("tzOut").onclick = () => setTz(tz - 0.1); }
   const NS = "http://www.w3.org/2000/svg";
   const over = document.createElementNS(NS, "g"); svg.appendChild(over);
   const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent || over).appendChild(e); return e; };
@@ -494,8 +519,8 @@
     if (v.f && v.f.length) s += "城：" + v.f.map(f => (f[0] === null ? "中立" : P[f[0]].name) + f[1]).join("、") + "<br>";
     if (v.s && v.s.length) s += "兵：" + v.s.map(f => P[f[0]].name + f[1] + (f[2] ? "（うち城にこもる" + f[2] + "）" : "")).join("、") + "<br>";
     if (v.n && v.n.length) s += "中立勢力：" + v.n.map(n => ({ N:"小勢力", P:"土一揆", R:"国一揆", I:"一向一揆" })[n[0]] + n[1]).join("、") + "<br>";
-    if (v.gs && v.gs.length) s += "武将：<br>" + v.gs.map(g => "　" + (g[2] ? "👑" : "") + esc(g[1]) + "（" + (P[g[0]] ? esc(P[g[0]].name) : "") + "）"
-      + (g[3] !== undefined ? "　戦" + g[3] + "・政" + g[4] + "・威" + g[5] + (g[2] ? "" : "・忠誠" + g[6] + "・給料" + g[7]) + (g[8] ? "・城にこもる" : "") + (g[9] ? "・将軍" : "") + (g[10] ? "・キリシタン" : "") : "")).join("<br>") + "<br>";
+    if (v.gs && v.gs.length) s += "武将：" + `<table class="igs">` + v.gs.map(g => `<tr><td>${g[2] ? "👑" : ""}${esc(g[1])}</td><td>${P[g[0]] ? esc(P[g[0]].name) : ""}</td>`
+      + (g[3] !== undefined ? `<td>戦${g[3]}</td><td>政${g[4]}</td><td>威${g[5]}</td><td>${[g[8] ? "城にこもる" : "", g[9] ? "将軍" : "", g[10] ? "キリシタン" : ""].filter(Boolean).join("・")}</td>` : "") + "</tr>").join("") + "</table>";
     if (v.u) s += "不穏<br>";
     $("info").innerHTML = s; $("info").style.display = "block";
   });
@@ -705,7 +730,7 @@
     $("turnSt").innerHTML = "";
     const Q = $("turnQ"); let h = "";
 
-    if (!LIVE.side && G.year > 0 && v.allies.length && q.type !== "start" && q.type !== "diplo") $("turnSt").insertAdjacentHTML("beforeend", `<div class="btns"><button id="qDip">同盟を破る（いつでもできる）</button></div>`);
+    if (!LIVE.side && G.year > 0 && v.allies.length && q.type !== "start" && q.type !== "diplo") $("houseBar").insertAdjacentHTML("beforeend", `<div style="margin-top:14px"><button id="qDip">同盟を破る（いつでもできる）</button></div>`);
     if (!LIVE.side && q.type !== "start" && LIVE.game.canConvert && LIVE.game.canConvert()) $("turnSt").insertAdjacentHTML("beforeend", `<div class="btns"><button id="qXian">キリシタン大名になる（大名がキリスト教の国にいるので、いつでもできる。威信−2）</button></div>`);
     if ($("qXian")) $("qXian").onclick = () => { LIVE.answers.push({ __c: 1 }); LIVE.game.convertNow(); liveShow(); showQ(); };
     if ($("qDip")) $("qDip").onclick = () => { LIVE.side = Object.assign(LIVE.game.diploReq(), { anytime: 1, targets: [] }); showQ(); };
@@ -860,6 +885,28 @@
       Q.querySelectorAll("input[data-p]").forEach(x => x.oninput = sum); sum();
       $("qOk").onclick = () => liveAnswer(q.stage === 1 ? { auto: $("qAuto").checked } : { buys: [...Q.querySelectorAll("input[data-p]")].filter(x => +x.value > 0).map(x => ({ p: x.dataset.p, n: +x.value })) }); return;
     }
+    if (q.type === "allyOffer") {
+      $("turnTitle").textContent = q.title;
+      const c = q.counter || { dowry: 0, yearly: 0, joint: "yes" };
+      Q.innerHTML = `${esc(q.text)}<div>受けるときの条件を、${esc(q.from)}に求めることができます（0 なら求めない）。</div>`
+        + `<div class="row">持参金 <input type="number" id="qDw" min="0" value="${c.dowry}" style="width:4em">　毎年の貢物 <input type="number" id="qYr" min="0" value="${c.yearly}" style="width:4em">　合同攻撃 <select id="qJt"><option value="yes"${c.joint === "yes" ? " selected" : ""}>あり</option><option value="no"${c.joint === "no" ? " selected" : ""}>なし</option></select></div>`
+        + `<div class="btns"><button class="main" id="qYes">この条件で受ける</button><button id="qNo">断る</button></div>`;
+      $("qYes").onclick = () => liveAnswer({ ok: 1, dowry: +$("qDw").value || 0, yearly: +$("qYr").value || 0, joint: $("qJt").value });
+      $("qNo").onclick = () => liveAnswer({ ok: 0 }); return;
+    }
+    if (q.type === "help") {
+      $("turnTitle").textContent = q.counter ? "相手の返事" : "同盟国に兵を頼む";
+      const c = q.counter;
+      Q.innerHTML = (c ? `<div><b>${esc(c.say)}</b></div>` : "") + `${esc(q.tj)}へ、同盟国にも兵を出してもらえます。払うのは、移動の費用＋兵を買うお金（兵1につき${q.cost}）＋お気持ち。軍資金${q.funds}。`
+        + `<div class="row">武将 <select id="qHg">${q.opts.map((o, i) => `<option value="${i}"${c && c.i === i ? " selected" : ""}>${esc(o.name)}の${esc(o.gname)}（戦闘${o.c}・${esc(o.fj)}から・兵${o.free}）</option>`).join("")}</select></div>`
+        + `<div class="row">兵 <input type="number" id="qHc" min="1" style="width:4em">　お気持ち <input type="number" id="qHk" min="0" value="${c ? c.kim : 0}" style="width:4em"></div><div class="hint" id="qHs"></div>`
+        + `<div class="btns"><button class="main" id="qYes">${c ? "この条件で頼む" : "頼む"}</button><button id="qNo">頼まない</button></div>`;
+      const sum = () => { const o = q.opts[+$("qHg").value], n = Math.max(1, Math.min(o.free, +$("qHc").value || 0)), k = +$("qHk").value || 0; $("qHs").textContent = `払うお金 ${Math.ceil(n / 10) * o.per + n * q.cost + k}（移動${Math.ceil(n / 10) * o.per}・兵${n * q.cost}・お気持ち${k}）`; };
+      $("qHg").onchange = () => { $("qHc").value = q.opts[+$("qHg").value].free; sum(); };
+      $("qHc").value = c ? c.cv : q.opts[0].free; $("qHc").oninput = sum; $("qHk").oninput = sum; sum();
+      $("qYes").onclick = () => liveAnswer({ i: +$("qHg").value, cv: +$("qHc").value || 0, kim: +$("qHk").value || 0 });
+      $("qNo").onclick = () => liveAnswer(null); return;
+    }
     if (q.type === "yn") {
       $("turnTitle").textContent = q.title;
       Q.innerHTML = `${esc(q.text)}<div class="btns"><button class="main" id="qYes">${esc(q.yes)}</button><button id="qNo">${esc(q.no)}</button></div>`;
@@ -896,8 +943,10 @@
       $("turnTitle").textContent = "謀略（調略のお金）";
       h = `軍資金${q.funds}・給料${q.salary}。国にお金を乗せると、その国での力になります（支配や服従工作に効きます）。<br><span class="hint">自分の力／相手の力。まだ調べていない国は、はじめに中立勢力が出るか調べます。</span>`
         + q.opts.map((o, i) => `<div class="row">${esc(o.pj)}（石高${o.w}・${esc(o.owner)}・力 ${o.mine}／${o.opp}${o.checked ? "" : "・未調査"}） <input type="number" min="0" value="0" data-i="${i}"></div>`).join("")
+        + (q.lenders && q.lenders.length ? `<div class="row">同盟国から借りる（来年返す） <select id="qLn">${q.lenders.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select> 軍資金 <input type="number" id="qLa" min="0" value="0" style="width:4em"> <button id="qLoan">借りたいと頼む</button></div>` : "")
         + `<div class="hint" id="qSum"></div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
+      if ($("qLoan")) $("qLoan").onclick = () => liveAnswer({ loan: { to: +$("qLn").value, amt: +$("qLa").value || 0 } });
       const ins = [...Q.querySelectorAll("input[data-i]")];
       const sum = () => { const n = ins.reduce((t, x) => t + (+x.value || 0), 0); $("qSum").textContent = `使うお金 ${n}（残り${q.funds - n}）`; };
       ins.forEach(x => x.oninput = sum); sum();
