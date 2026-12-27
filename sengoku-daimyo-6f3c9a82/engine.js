@@ -114,6 +114,7 @@ const DEFAULTS = {
     prestigeWeight: 0.06,  // もちかけた側の威信1あたり
     weakWeight: 0.25,      // うけた側が弱い（相手の石高の半分以下）とき
     termMin: 1, termMax: 5,// 期限（年）
+    term2Min: 2, term2Max: 4, // 同盟 2 の期限（3 年を基本に、くじで 2〜4 年。ユーザー 2026-12-27）
     renewChance: 0.5,      // 期限が来たとき続ける確率
     demandChance: 0,       // 同盟相手にお金を求める確率（いまは使わない）
     tributeRate: 0.20,     // 屈辱的同盟で弱い側が毎年はらう割合（年貢に対して）
@@ -1093,12 +1094,13 @@ function Game(userSettings) {
     return false;
   }
   const order0 = () => G.order || G.players.map(p => p.id);
+  function term2(){ const A = S.alliance, lo = A.term2Min || 2, hi = A.term2Max || 4; return lo + Math.floor(rnd() * (hi - lo + 1)); }
   function makeAlliance(a, b, type, payer, why){
     const A = S.alliance;
-    const term = S.ally2 ? 9999 : A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1));
+    const term = S.ally2 ? term2() : A.termMin + Math.floor(rnd() * (A.termMax - A.termMin + 1));
     const al = { id: G.nextAid++, a, b, type, from: G.year, until: G.year + term - 1, payer: type === "hum" ? payer : null };
     G.alliances.push(al);
-    log(`${pn(a)}と${pn(b)}が${AT[type]}を結んだ（${S.ally2 ? "" : term + "年"}${type === "hum" ? (S.ally2 ? "" : "、") + pn(payer) + "が毎年貢ぐ" : ""}）${why ? "：" + why : ""}`.replace("（）", ""), "ally");
+    log(`${pn(a)}と${pn(b)}が${AT[type]}を結んだ（${term + "年"}${type === "hum" ? (S.ally2 ? "" : "、") + pn(payer) + "が毎年貢ぐ" : ""}）${why ? "：" + why : ""}`.replace("（）", ""), "ally");
     return al;
   }
   // 人の外交：くじの順番が来たら、同盟を破る・申し込む
@@ -1313,6 +1315,7 @@ function Game(userSettings) {
   function* diplomacy2(order){
     const A = S.alliance;
     G.fr = G.fr || {};
+    yield* expire2();
     // 1 後始末・屈辱的同盟の貢ぎ物・不戦の約束のお金
     for (const al of G.alliances.slice()) {
       if (!G.players[al.a].alive || !G.players[al.b].alive) { G.alliances = G.alliances.filter(x => x !== al); continue; }
@@ -1464,6 +1467,37 @@ function Game(userSettings) {
       log(`${pn(al.a)}と${pn(al.b)}は${PROV[al.jt].ja}（${G.prov[al.jt].owner === null ? "中小勢力" : pn(G.prov[al.jt].owner)}）をいっしょに攻めると決めた`, "ally");
     }
   }
+  // 同盟の期限（同盟 2）：期限が来たら、それぞれが続けるか決める。
+  //   AI：今の相手より友好度の高い、組んでいないとなりの家がいれば、続けずにそちらと組もうとする。いなければ続ける
+  //   人：続けるかどうかを聞く。2 人とも続けたい時だけ、期限を新しく（くじで 2〜4 年）
+  function* expire2(){
+    for (const al of G.alliances) if (al.until > G.year + 50) al.until = G.year + term2() - 1; // 期限のなかった前の同盟にも期限をつける
+    for (const al of G.alliances.slice()) {
+      if (!G.alliances.includes(al) || G.year <= al.until) continue;
+      if (!G.players[al.a].alive || !G.players[al.b].alive) continue;
+      const better = {}, want = {};
+      for (const x of [al.a, al.b]) {
+        const o = x === al.a ? al.b : al.a;
+        if (isH(x)) { want[x] = yield* yn("同盟の期限", `${pn(o)}との${AT[al.type]}が期限になりました。続けますか（相手も続けたい時だけ続きます）。`, "続けたい", "やめる"); continue; }
+        const y = neighborsOf(x).filter(q => q !== o && G.players[q].alive && !allied(q, x) && fr(x, q) > fr(x, o)).sort((p, q) => fr(x, q) - fr(x, p))[0];
+        if (y !== undefined) better[x] = y;
+        want[x] = y === undefined;
+      }
+      if (want[al.a] && want[al.b]) { const t = term2(); al.until = G.year + t - 1; log(`${pn(al.a)}と${pn(al.b)}は${AT[al.type]}を${t}年続けることにした`, "ally"); continue; }
+      G.alliances = G.alliances.filter(x => x !== al);
+      log(`${pn(al.a)}と${pn(al.b)}の${AT[al.type]}は期限で終わった`, "ally");
+      // 乗り換え：友好度の高い家と不戦同盟を組もうとする
+      for (const x of [al.a, al.b]) {
+        const y = better[x];
+        if (y === undefined || allied(x, y) || !G.players[x].alive || !G.players[y].alive) continue;
+        let ok;
+        if (isH(y)) ok = yield* yn("同盟の申し込み", `${pn(x)}（勢力${totalPower(x)}）が、${pn(al.a === x ? al.b : al.a)}との同盟の期限が切れたので、あなたと不戦同盟を結びたいと言ってきました。`, "結ぶ", "断る");
+        else ok = fr(y, x) > 0;
+        if (!ok) { log(`${pn(y)}は${pn(x)}の申し込みを断った`, "ally"); continue; }
+        const nal = makeAlliance(x, y, "nap", null, `${pn(al.a === x ? al.b : al.a)}との同盟の期限が切れて乗り換えた`); nal.w0 = { [x]: wealthOf(x), [y]: wealthOf(y) }; frAdd(x, y, 3);
+      }
+    }
+  }
   // AI から人への同盟の申し込み：人は条件（持参金・毎年の貢物・合同攻撃の有無）を求められる。AI は受ける・値切る・丁重に断る
   function* offerHuman(pid, h, text){
     const pl = G.players[pid];
@@ -1586,8 +1620,9 @@ function Game(userSettings) {
     const nbh = neighborsOf(h).filter(q => G.players[q].alive);
     const ns = nbh.filter(q => !allied(h, q));
     const asks = napAllies(h);
-    return { mine, ns, nbh, asks, req: { type: "diplo", ally2: 1, allies: mine.map(x => `${pn(x.a === h ? x.b : x.a)}との${AT[x.type]}`), breakPenalty: S.alliance.breakPenalty ? 1 : 0, canBreak: G.battling ? 0 : 1,
-      targets: ns.map(q => `${pn(q)}（勢力${totalPower(q)}・威信${prestige(q)}）`), gifts: nbh.map(q => `${pn(q)}（勢力${totalPower(q)}）`), asks: asks.map(q => `${pn(q)}（軍資金${G.players[q].funds}）`), funds: G.players[h].funds, mine: totalPower(h) } };
+    const otherAl = q => G.alliances.filter(x => (x.a === q || x.b === q) && x.a !== h && x.b !== h).map(x => pn(x.a === q ? x.b : x.a));
+    return { mine, ns, nbh, asks, req: { type: "diplo", ally2: 1, allies: mine.map(x => `${pn(x.a === h ? x.b : x.a)}との${AT[x.type]}（${x.until}年目まで）`), steal: 1, breakPenalty: S.alliance.breakPenalty ? 1 : 0, canBreak: G.battling ? 0 : 1,
+      targets: ns.map(q => `${pn(q)}（勢力${totalPower(q)}・威信${prestige(q)}${otherAl(q).length ? "・" + otherAl(q).join("、") + "と同盟中" : ""}）`), gifts: nbh.map(q => `${pn(q)}（勢力${totalPower(q)}）`), asks: asks.map(q => `${pn(q)}（軍資金${G.players[q].funds}）`), funds: G.players[h].funds, mine: totalPower(h) } };
   }
   function doDiplo2(info, a){
     const h = S.human, { mine, ns, nbh, asks } = info;
@@ -1607,6 +1642,20 @@ function Game(userSettings) {
     // 相手（AI）が受ける条件：友好度が 0 より上で、得があること
     //   不戦同盟：となり合っていて、2 人の力を足すと、相手のとなりの強い国と対等になれる
     //   共同攻撃の同盟：2 人ともとなりにいる、相手より強い国がある（それを目標にする）
+    // 今の同盟を切らせて、こちらと組ませる：あなたへの友好度が、今の同盟相手みんなへの友好度より高ければ（律儀な家は切らない）
+    const cur = G.alliances.filter(x => (x.a === q || x.b === q) && x.a !== h && x.b !== h);
+    if (a.steal && cur.length) {
+      const zs = cur.map(x => x.a === q ? x.b : x.a);
+      const yes = fr(q, h) > 0 && faith(q) !== "律儀" && zs.every(z => fr(q, h) > fr(q, z));
+      if (!yes) { log(`${pn(h)}は${pn(q)}に${zs.map(pn).join("、")}との同盟を切って組むよう求めたが、断られた`, "ally"); return; }
+      for (const x of cur) breakAlliance(x, q, `${pn(h)}と組むため`);
+      let X2, ty = type;
+      if (ty === "mil") { X2 = [...nq].filter(x => x !== h && nh.has(x) && G.players[x].alive && !allied(x, q) && !allied(x, h)).sort((a2, b2) => totalPower(b2) - totalPower(a2))[0]; if (X2 === undefined) ty = "nap"; }
+      if (ty === "nap" && !nh.has(q)) { log(`${pn(q)}は${zs.map(pn).join("、")}との同盟を切ったが、となり合っていないので不戦同盟は結べなかった`, "ally"); return; }
+      const al2 = makeAlliance(h, q, ty, null, X2 !== undefined ? `${pn(X2)}に対して` : `${zs.map(pn).join("、")}との同盟を切って`); if (X2 !== undefined) al2.target = X2; al2.w0 = { [h]: wealthOf(h), [q]: wealthOf(q) };
+      frAdd(q, h, 3);
+      return;
+    }
     let ok = fr(q, h) > 0, X;
     if (ok && type === "nap") { X = biggestThreat(q, null); ok = nh.has(q) && X !== undefined && X !== h && bloc(q) + bloc(h) >= totalPower(X); }
     if (ok && type === "mil") { X = [...nq].filter(x => x !== h && nh.has(x) && G.players[x].alive && !allied(x, q) && !allied(x, h) && totalPower(x) > bloc(q)).sort((a2, b2) => totalPower(b2) - totalPower(a2))[0]; ok = X !== undefined; }

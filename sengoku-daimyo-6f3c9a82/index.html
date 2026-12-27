@@ -266,7 +266,7 @@
   </div>
 </dialog>
 <script src="data.js?v=20261227i"></script>
-<script src="engine.js?v=20261227i"></script>
+<script src="engine.js?v=20261227j"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -936,12 +936,13 @@
       h = (q.allies.length ? (q.canBreak ? `<div>破る同盟に印を付けてください${q.breakPenalty ? "（破ると威信−1）" : ""}：</div>` + q.allies.map((a, i) => `<label class="row"><input type="checkbox" data-b="${i}"> ${esc(a)}</label>`).join("") : `<div>今の同盟：${q.allies.map(esc).join("、")}（戦いの段階の途中なので、破れません）</div>`) : "<div>今、同盟はありません。</div>")
         + (q.anytime ? `<input type="hidden" id="qTo" value="-1"><input type="hidden" id="qTy" value="mil">` : `<div class="row">同盟を申し込む相手 <select id="qTo"><option value="-1">申し込まない</option>${q.targets.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select></div>`
         + (q.ally2 ? `<div class="row">種類 <select id="qTy"><option value="nap">不戦同盟（となり合う国。一つの国として動く：援軍・お金の融通）</option><option value="mil">共同攻撃の同盟（目標の国に2人ともとなり合う時。いっしょに攻めるだけ）</option></select></div>`
-          : `<div class="row">種類 <select id="qTy"><option value="mil">共同攻撃の同盟</option><option value="nap">不戦の約束</option></select></div>`))
+          : `<div class="row">種類 <select id="qTy"><option value="mil">共同攻撃の同盟</option><option value="nap">不戦の約束</option></select></div>`)
+        + (q.steal ? `<label class="row"><input type="checkbox" id="qSt"> 相手がほかの家と同盟中なら、その同盟を切ってこちらと組むよう求める（あなたへの友好度が今の同盟相手より高く、律儀な家でなければ応じます）</label>` : ""))
         + (q.ally2 ? `<div class="row">貢物を贈る <select id="qGt"><option value="-1">贈らない</option>${q.gifts.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select> 軍資金 <input type="number" id="qGa" min="0" max="${q.funds}" value="0" style="width:4em"></div>`
           + (q.asks.length ? `<div class="row">同盟国にお金を求める <select id="qAk"><option value="-1">求めない</option>${q.asks.map((t, i) => `<option value="${i}">${esc(t)}</option>`).join("")}</select> 軍資金 <input type="number" id="qAa" min="0" value="0" style="width:4em"></div>` : "") : "")
         + `<div class="hint">あなたの勢力${q.mine}${q.ally2 ? "・軍資金" + q.funds : ""}。受けるかどうかは相手が決めます。</div><div class="btns"><button class="main" id="qOk">決める</button></div>`;
       Q.innerHTML = h;
-      const dv = () => ({ brk: [...Q.querySelectorAll("input[data-b]")].filter(x => x.checked).map(x => +x.dataset.b), to: +$("qTo").value, type: $("qTy").value,
+      const dv = () => ({ brk: [...Q.querySelectorAll("input[data-b]")].filter(x => x.checked).map(x => +x.dataset.b), to: +$("qTo").value, type: $("qTy").value, steal: $("qSt") ? $("qSt").checked : false,
         gift: $("qGt") ? { to: +$("qGt").value, amt: +$("qGa").value || 0 } : undefined, ask: $("qAk") ? { to: +$("qAk").value, amt: +$("qAa").value || 0 } : undefined });
       if (q.anytime) { $("qOk").onclick = () => { const a = dv(); LIVE.answers.push({ __d: a }); LIVE.game.diploNow(a); LIVE.side = null; liveShow(); showQ(); };
         Q.querySelector(".btns").insertAdjacentHTML("beforeend", `<button id="qBack">やめて戻る</button>`); $("qBack").onclick = () => { LIVE.side = null; showQ(); }; return; }
