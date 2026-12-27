@@ -896,14 +896,14 @@
     if (q.type === "help") {
       $("turnTitle").textContent = q.counter ? "相手の返事" : "同盟国に兵を頼む";
       const c = q.counter;
-      Q.innerHTML = (c ? `<div><b>${esc(c.say)}</b></div>` : "") + `${esc(q.tj)}へ、同盟国にも兵を出してもらえます。払うのは、移動の費用＋兵を買うお金（兵1につき${q.cost}）＋お気持ち。軍資金${q.funds}。`
+      Q.innerHTML = (c ? `<div><b>${esc(c.say)}</b></div>` : "") + `${esc(q.tj)}へ、同盟国にも兵を出してもらえます。払うのは、移動の費用＋兵を買うお金（兵1につき${q.cost}）。軍資金${q.funds}。`
         + `<div class="row">武将 <select id="qHg">${q.opts.map((o, i) => `<option value="${i}"${c && c.i === i ? " selected" : ""}>${esc(o.name)}の${esc(o.gname)}（戦闘${o.c}・${esc(o.fj)}から・兵${o.free}）</option>`).join("")}</select></div>`
-        + `<div class="row">兵 <input type="number" id="qHc" min="1" style="width:4em">　お気持ち <input type="number" id="qHk" min="0" value="${c ? c.kim : 0}" style="width:4em"></div><div class="hint" id="qHs"></div>`
+        + `<div class="row">兵 <input type="number" id="qHc" min="1" style="width:4em"></div><div class="hint" id="qHs"></div>`
         + `<div class="btns"><button class="main" id="qYes">${c ? "この条件で頼む" : "頼む"}</button><button id="qNo">頼まない</button></div>`;
-      const sum = () => { const o = q.opts[+$("qHg").value], n = Math.max(1, Math.min(o.free, +$("qHc").value || 0)), k = +$("qHk").value || 0; $("qHs").textContent = `払うお金 ${Math.ceil(n / 10) * o.per + n * q.cost + k}（移動${Math.ceil(n / 10) * o.per}・兵${n * q.cost}・お気持ち${k}）`; };
+      const sum = () => { const o = q.opts[+$("qHg").value], n = Math.max(1, Math.min(o.free, +$("qHc").value || 0)); $("qHs").textContent = `払うお金 ${Math.ceil(n / 10) * o.per + n * q.cost}（移動${Math.ceil(n / 10) * o.per}・兵${n * q.cost}）`; };
       $("qHg").onchange = () => { $("qHc").value = q.opts[+$("qHg").value].free; sum(); };
-      $("qHc").value = c ? c.cv : q.opts[0].free; $("qHc").oninput = sum; $("qHk").oninput = sum; sum();
-      $("qYes").onclick = () => liveAnswer({ i: +$("qHg").value, cv: +$("qHc").value || 0, kim: +$("qHk").value || 0 });
+      $("qHc").value = c ? c.cv : q.opts[0].free; $("qHc").oninput = sum; sum();
+      $("qYes").onclick = () => liveAnswer({ i: +$("qHg").value, cv: +$("qHc").value || 0 });
       $("qNo").onclick = () => liveAnswer(null); return;
     }
     if (q.type === "yn") {

@@ -1497,7 +1497,7 @@ function Game(userSettings) {
     (G.loans || (G.loans = [])).push({ lender: q, borrower: h, amt: give, y: G.year });
     log(`${pn(h)}が同盟の${pn(q)}から軍資金${give}を借りた（来年返す）`, "ally");
   }
-  // 進軍のとき、同盟国に兵と武将を頼む。払うのは、移動の費用＋兵を買うお金＋お気持ち
+  // 進軍のとき、同盟国に兵と武将を頼む。払うのは、移動の費用＋兵を買うお金
   function helpOpts(h, t){
     const out = [];
     for (const al of G.alliances) {
@@ -1520,23 +1520,21 @@ function Game(userSettings) {
     const opts = helpOpts(h, t); if (!opts.length) return;
     const show = () => opts.map(o => { const g = G.gens[o.gid]; return { name: pn(o.q), gname: gname(g), c: g.c, fj: PROV[o.from].ja, free: o.free, per: o.per }; });
     let a = yield { type: "help", tj: PROV[t].ja, funds: G.players[h].funds, cost: S.soldierCost, opts: show() };
-    let o, cv, kim;
+    let o, cv;
     for (let n = 0; n <= 3; n++) {
       if (!a || !(a.i >= 0) || !opts[a.i]) return;
       o = opts[a.i]; const g = G.gens[o.gid], q = o.q;
-      cv = Math.max(1, Math.min(o.free, Math.floor(+a.cv || 0))); kim = Math.max(0, Math.floor(+a.kim || 0));
+      cv = Math.max(1, Math.min(o.free, Math.floor(+a.cv || 0)));
       const keep = Math.max(0, Math.ceil(threat(o.from, q) * 0.6) - fortAt(o.from, q)), spare = Math.max(0, o.free - keep);
-      const K = Math.max(0, 10 - Math.floor(fr(q, h))) + (g.c >= 5 ? 5 : 0);
       if (fr(q, h) <= 0 || spare < 1 || n === 3) { hj(true, `${pn(q)}は「まことに申し訳ないが、今は兵をお出しできません」と、丁重に断った`); log(`${pn(h)}は同盟の${pn(q)}に兵を頼んだが、断られた`, "ally"); yield* showNow(); return; }
-      if (cv <= spare && kim >= K) break;
-      const cv2 = Math.min(cv, spare), k2 = Math.max(kim, K);
-      const say = [cv2 < cv ? `兵は${cv2}しか出せません` : "", k2 > kim ? `お気持ちをあと${k2 - kim}いただきたい` : ""].filter(Boolean).join("。");
-      a = yield { type: "help", tj: PROV[t].ja, funds: G.players[h].funds, cost: S.soldierCost, opts: show(), counter: { i: a.i, cv: cv2, kim: k2, say: `${pn(q)}の返事：「${say}」` } };
+      if (cv <= spare) break;
+      const cv2 = spare, say = `兵は${cv2}しか出せません`;
+      a = yield { type: "help", tj: PROV[t].ja, funds: G.players[h].funds, cost: S.soldierCost, opts: show(), counter: { i: a.i, cv: cv2, say: `${pn(q)}の返事：「${say}」` } };
     }
-    const q = o.q, g = G.gens[o.gid], pay = groups(cv) * o.per + cv * S.soldierCost + kim;
+    const q = o.q, g = G.gens[o.gid], pay = groups(cv) * o.per + cv * S.soldierCost;
     if (G.players[h].funds < pay) { hj(true, `軍資金が足りないので、${pn(q)}に兵を頼めなかった（${pay}要る）`); yield* showNow(); return; }
     G.players[h].funds -= pay; G.players[q].funds += pay;
-    log(`${pn(h)}が同盟の${pn(q)}に、${gname(g)}と兵${cv}を${PROV[t].ja}へ出してもらう約束をし、軍資金${pay}（移動${groups(cv) * o.per}・兵${cv * S.soldierCost}・お気持ち${kim}）を払った`, "ally");
+    log(`${pn(h)}が同盟の${pn(q)}に、${gname(g)}と兵${cv}を${PROV[t].ja}へ出してもらう約束をし、軍資金${pay}（移動${groups(cv) * o.per}・兵${cv * S.soldierCost}）を払った`, "ally");
     // 約束を守るか：律儀な家は守る。打算の家は、相手がいなくても困らなければ裏切る（本国を攻める／行った先で寝返る／お金だけ受け取る）
     const al = alOf(h, q), dm = daimyo(q);
     let plan = "keep", home = null;
