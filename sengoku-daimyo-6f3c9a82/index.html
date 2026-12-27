@@ -249,6 +249,7 @@
     <label class="row"><input type="checkbox" id="stPick4"> 4人のうち、本願寺・天草・商人・剣豪を別枠で選べる</label>
     <label class="row"><input type="checkbox" id="stStart22"> 袋からランダムに4人並べて2人選び、特別な武将から2人選ぶ</label>
     <label class="row"><input type="checkbox" id="stTax"> 国ごとに「税を取らない」を選べる</label>
+    <label class="row"><input type="checkbox" id="stNoDip"> 外交なし（同盟・貢物・借金・兵を頼むことを、だれもしない）</label>
     <div class="row">武将の上限（全員） <input type="number" id="stMax" min="6" max="30" style="width:4em"> 人（ルールは6）</div>
     <div class="row">はじめに配るカード（全員） <input type="number" id="stCards" min="0" max="3" style="width:4em"> 枚</div>
   </div>
@@ -264,8 +265,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261227h"></script>
-<script src="engine.js?v=20261227h"></script>
+<script src="data.js?v=20261227i"></script>
+<script src="engine.js?v=20261227i"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -1051,7 +1052,8 @@
     s.hPick2 = $("stPick2").checked; s.start4 = $("stStart4").checked || $("stPick4").checked || $("stStart22").checked; s.pick4 = $("stPick4").checked; s.start22 = $("stStart22").checked; s.taxSkip = $("stTax").checked;
     s.maxGens = Math.max(6, Math.min(30, Math.floor(+$("stMax").value) || FL.DEFAULTS.maxGens));
     s.startCards = Math.max(0, Math.min(3, Math.floor(+$("stCards").value) || 0));
-    localStorage.setItem("fl-start", JSON.stringify({ level: $("stLevel").value, pick2: s.hPick2, start4: $("stStart4").checked, pick4: s.pick4, start22: s.start22, tax: s.taxSkip, max: s.maxGens, cards: s.startCards }));
+    if ($("stNoDip").checked) s.alliance = Object.assign({}, s.alliance || {}, { on: false });
+    localStorage.setItem("fl-start", JSON.stringify({ level: $("stLevel").value, pick2: s.hPick2, start4: $("stStart4").checked, pick4: s.pick4, start22: s.start22, tax: s.taxSkip, max: s.maxGens, cards: s.startCards, nodip: $("stNoDip").checked }));
     $("startDlg").close();
     liveStart(s, null);
   }
@@ -1063,7 +1065,7 @@
     if (settings.human !== null && settings.human !== undefined) {
       let o = null; try { o = JSON.parse(localStorage.getItem("fl-start") || "null"); } catch (e) {}
       o = o || { level: "0", pick2: false, start4: false, pick4: false, start22: false, tax: false, max: FL.DEFAULTS.maxGens, cards: 0 };
-      $("stLevel").value = o.level; $("stPick2").checked = !!o.pick2; $("stStart4").checked = !!o.start4; $("stPick4").checked = !!o.pick4; $("stStart22").checked = !!o.start22; $("stTax").checked = !!o.tax;
+      $("stLevel").value = o.level; $("stPick2").checked = !!o.pick2; $("stStart4").checked = !!o.start4; $("stPick4").checked = !!o.pick4; $("stStart22").checked = !!o.start22; $("stTax").checked = !!o.tax; $("stNoDip").checked = !!o.nodip;
       $("stMax").value = o.max; $("stCards").value = o.cards;
       $("startDlg").showModal(); return;
     }
