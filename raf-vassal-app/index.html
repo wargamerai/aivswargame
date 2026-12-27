@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAF VASSAL Assistant - Installation and Use</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", "Helvetica Neue", Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.8; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  code, .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"><a href="ja.html">日本語</a></p>
+<h1>RAF VASSAL Assistant — Installation and Use</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>At your own risk: You install and use this at your own risk. The author takes no responsibility for any problem or damage caused by the app, the extension or the patch. Keep a backup of your original module before patching.</b></p>
+
+<p>An assistant for playing the solitaire Battle of Britain game "RAF" (West End Games) in VASSAL. You command RAF Fighter Command. The page runs the German side by the rules (drawing the cards, rolling on the tables, selecting and deploying the Gruppen, resolving combat and bombing) and moves the pieces and cards in VASSAL. Keep it open beside VASSAL.</p>
+<p style="margin:16px 0;"><a href="RAF-VASSAL-App-0.1.zip" download data-umami-event="raf-app-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">Download RAF-VASSAL-App-0.1.zip</a></p>
+
+<h2>Scenarios</h2>
+<ul>
+<li>The Hardest Days (August 11–17)</li>
+<li>The Thin Blue Line (from August 27)</li>
+<li>The Battle of Britain (campaign, from August 11) - password</li>
+</ul>
+<p>The Hardest Days and The Thin Blue Line are free to play. The campaign needs a password: press its button and type the password in the box. Once it is accepted, Chrome on the same computer remembers it.</p>
+
+<h2>What's included</h2>
+<ul>
+<li><span class="f">RAF-VASSAL-App.html</span> - the assistant page (open it in Chrome; press "English" at the top for English)</li>
+<li>The <span class="f">extension</span> folder - the Chrome extension "VASSAL AI ブリッジ" (VASSAL AI Bridge, shared with the other VASSAL AI apps)</li>
+<li><span class="f">RAF-App-Patch.html</span> - a page that adds the connector to your own copy of the module</li>
+<li>These instruction pages (Japanese and English)</li>
+</ul>
+
+<h2>Requirements</h2>
+<ul>
+<li>A Windows or Mac computer</li>
+<li>Google Chrome</li>
+<li>VASSAL (get it from <a href="https://vassalengine.org/">vassalengine.org</a>)</li>
+<li>The VASSAL module "RAF", <span class="f">RAF.vmod</span> (get it from the VASSAL module library)</li>
+</ul>
+
+<h2>Installation (first time only)</h2>
+<ol>
+<li>Unzip the file and put the contents in any folder.</li>
+<li><b>Add the extension to Chrome</b>
+  <ol>
+  <li>Type <span class="f">chrome://extensions</span> in Chrome's address bar.</li>
+  <li>Turn on "Developer mode" at the top right.</li>
+  <li>Click "Load unpacked" at the top left and choose the <span class="f">extension</span> folder.</li>
+  <li>Click "Details" and turn on "Allow access to file URLs".</li>
+  <li>If you already installed it for another VASSAL AI game, keep using that one (two copies send every command twice).</li>
+  </ol>
+</li>
+<li><b>Patch the module</b>: open <span class="f">RAF-App-Patch.html</span> in Chrome and drop <span class="f">RAF.vmod</span> into the box. <span class="f">RAF_App-MrT.vmod</span>, with the connector added, is downloaded. The original module is left unchanged.</li>
+</ol>
+
+<h2>Starting</h2>
+<ol>
+<li>In VASSAL, open <span class="f">RAF_App-MrT.vmod</span> and start a new game.</li>
+<li>Open <span class="f">RAF-VASSAL-App.html</span> in Chrome. When the dot in the top bar turns green, you are connected.</li>
+<li>Press the button of the scenario. The page sets aside the unused cards and shuffles the three decks. (Tick "Optional rule: Night Raids" first if you want to use it.)</li>
+</ol>
+
+<h2>Each day</h2>
+<ol>
+<li><b>Daily Upkeep</b>: replacements, an optional British reinforcement, repair, weather, patrols and the German effort, in that order.</li>
+<li><b>Patrols</b>: choose them in the page's table, or move squadrons onto the patrol circles in VASSAL and press "Read VASSAL".</li>
+<li><b>Raids</b>: the page draws the Target card, finds the raid size and rolls detection. Tick the squadrons to commit at the moment your intelligence allows.</li>
+<li><b>Raid resolution</b>: every British choice (which squadrons leave the Hunt Box, which intercept, which Gruppen to attack, which squadrons take airfield damage) appears as a list. The page rolls all the dice, moves the pieces and keeps the victory points.</li>
+<li><b>End of Day</b>: landing, rest, victory points and the next date.</li>
+</ol>
+<p>Every die roll is shown in the page, in its log and in the VASSAL chat. When a raid is resolved, the VASSAL map scrolls to the Combat Display.</p>
+
+<h2>The screen</h2>
+<ul>
+<li><b>Left</b>: what to do now, at the top in a gold frame. Below it, a summary of what happened in the steps the page ran without stopping (targets with no raid are left out).</li>
+<li><b>Top right, "Raid summary"</b>: date, hour and weather, the Target card, raid size, warning and intelligence, a forecast of the Germans (Gruppen, fighters and bombers, counted from the Force cards left), the squadrons intercepting, the German formation, the event, and a map of the target.</li>
+<li><b>Right</b>: date, weather, German effort, victory points and more, and the log.</li>
+</ul>
+<p>When there is nothing to do in a step (no squadron to commit, no dogfight, no bombing), the page still stops there and says so.</p>
+<p>Tick "Show each step" at the start to stop at every card, detection roll, deployment and event as well.</p>
+
+<h2>Save and Load</h2>
+<p>"Save" and "Load" at the top let you save a game in progress to a file and resume it later. On the same computer, Chrome also offers "Continue" when you open the page again.</p>
+<p class="note">When you resume, also open the VASSAL game from the same moment.</p>
+</body>
+</html>

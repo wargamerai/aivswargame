@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAF VASSAL 判定アプリ　インストールと使い方</title>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", "Helvetica Neue", Arial, sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; line-height: 1.8; color: #222; background: #fff; font-size: 17px; }
+  h1 { font-size: 26px; border-bottom: 3px solid #1f4e79; padding-bottom: 6px; }
+  h2 { font-size: 20px; margin-top: 32px; color: #1f4e79; }
+  code, .f { background: #f2f2f2; padding: 1px 6px; border-radius: 4px; }
+  li { margin: 4px 0; }
+  .note { background: #fff8e1; border-left: 4px solid #f1c40f; padding: 8px 14px; }
+  .lang { float: right; font-size: 15px; }
+</style>
+</head>
+<body>
+<p class="lang"><a href="index.html">English</a></p>
+<h1>RAF VASSAL 判定アプリ　インストールと使い方</h1>
+
+<p style="border:2px solid #b3261e;border-radius:8px;padding:.6rem .9rem;background:#fde4e1;color:#5a1410;"><b>自己責任：インストールもお使いになるのも、ご自分の責任でお願いします（自己責任）。このアプリ・拡張機能・パッチで何か不具合や損害が起きても、作者は責任を負いません。パッチを当てる前に、元のモジュールの控えを取っておいてください。</b></p>
+
+<p>1人用のバトル・オブ・ブリテンのゲーム「RAF」（West End Games 版）を VASSAL で遊ぶ時のアプリです。あなたは英軍の戦闘機軍団です。ドイツ軍の側（カードを引く・表を振る・ドイツ機を選んで並べる・戦闘と爆撃の結果）は、アプリがルールどおりに行い、VASSAL のコマとカードを動かします。VASSAL の横に並べて使ってください。</p>
+<p style="margin:16px 0;"><a href="RAF-VASSAL-App-0.1.zip" download data-umami-event="raf-app-download" style="display:inline-block;padding:10px 18px;background:#1d4f91;color:#fff;border-radius:8px;text-decoration:none;font-weight:700;">RAF-VASSAL-App-0.1.zip をダウンロード</a></p>
+
+<h2>想定</h2>
+<ul>
+<li>The Hardest Days（8月11日〜17日）</li>
+<li>The Thin Blue Line（8月27日から）</li>
+<li>The Battle of Britain（キャンペーン、8月11日から）… パスワード</li>
+</ul>
+<p>The Hardest Days と The Thin Blue Line は、そのまま遊べます。キャンペーンはパスワードが要ります。キャンペーンのボタンを押して、出てくる欄にパスワードを入れてください。一度合えば、同じパソコンの Chrome では覚えています。</p>
+
+<h2>入っているもの</h2>
+<ul>
+<li><span class="f">RAF-VASSAL-App.html</span> … アプリの画面（Chrome で開きます。上の「English」で英語になります）</li>
+<li><span class="f">extension</span> フォルダ … Chrome の拡張機能「VASSAL AI ブリッジ」（ほかの VASSAL AI と共通です）</li>
+<li><span class="f">RAF-App-Patch.html</span> … お手持ちのモジュールに、アプリとつなぐ窓口を足すページ</li>
+<li>この説明のページ（日本語・英語）</li>
+</ul>
+
+<h2>いるもの</h2>
+<ul>
+<li>Windows か Mac のパソコン</li>
+<li>Google Chrome</li>
+<li>VASSAL（<a href="https://vassalengine.org/">vassalengine.org</a> から入れてください）</li>
+<li>VASSAL の RAF のモジュール <span class="f">RAF.vmod</span>（VASSAL のモジュールの一覧から入手してください）</li>
+</ul>
+
+<h2>インストール（最初の1回だけ）</h2>
+<ol>
+<li>zip を開いて、中身を好きなフォルダに置きます。</li>
+<li><b>拡張機能を Chrome に入れる</b>
+  <ol>
+  <li>Chrome のアドレス欄に <span class="f">chrome://extensions</span> と入れます。</li>
+  <li>右上の「デベロッパー モード」を入れます。</li>
+  <li>左上の「パッケージ化されていない拡張機能を読み込む」を押し、<span class="f">extension</span> フォルダを選びます。</li>
+  <li>「詳細」を押し、「ファイルの URL へのアクセスを許可する」を入れます。</li>
+  <li>ほかの VASSAL AI のゲームで入れてある時は、そのままで使えます（二つ入れると、命令が二回送られます）。</li>
+  </ol>
+</li>
+<li><b>モジュールにパッチを当てる</b>：<span class="f">RAF-App-Patch.html</span> を Chrome で開き、枠に <span class="f">RAF.vmod</span> を落とします。窓口を足した <span class="f">RAF_App-MrT.vmod</span> がダウンロードされます。元のモジュールはそのまま残ります。</li>
+</ol>
+
+<h2>始め方</h2>
+<ol>
+<li>VASSAL で <span class="f">RAF_App-MrT.vmod</span> を開き、新しいゲームを始めます。</li>
+<li><span class="f">RAF-VASSAL-App.html</span> を Chrome で開きます。上の帯の印が緑になれば、つながっています。</li>
+<li>想定のボタンを押します。アプリが使わないカードを脇に置き、三つの山を切ります（選択ルールの夜間空襲を使う時は、先にチェックを入れます）。</li>
+</ol>
+
+<h2>一日の進め方</h2>
+<ol>
+<li><b>毎日の準備</b>：補充、英軍の増援（入れるかどうかを選びます）、修理、天気、哨戒、ドイツ軍の攻勢の順に、アプリが進めます。</li>
+<li><b>哨戒</b>：アプリの表で選びます。VASSAL で飛行隊を哨戒の円へ動かしてから「VASSAL の置き方を読む」を押してもかまいません。</li>
+<li><b>空襲</b>：アプリが目標カードを引き、空襲の大きさを決め、探知を振ります。情報の正確さに合わせた時に、迎撃に出す飛行隊にチェックを入れます。</li>
+<li><b>空襲の解決</b>：あなたが決めること（対峙ボックスから爆撃機の箱へ移す飛行隊、迎撃する飛行隊、攻撃するドイツ機、飛行場の損害を受ける飛行隊など）は、アプリに一覧が出ます。サイコロはアプリが振り、コマを動かし、勝利得点を進めます。</li>
+<li><b>一日の終わり</b>：着陸、休養、勝利得点、日付を進めます。</li>
+</ol>
+<p>サイコロの目と結果は、画面とその記録、VASSAL のチャットに出ます。空襲の解決になると、VASSAL の地図が戦闘表示へ動きます。</p>
+
+<h2>画面の見方</h2>
+<ul>
+<li><b>左</b>：今やることを、金色の枠で一番上に出します。止まらずに進めた所の出来事は、その下にまとめて出します（空襲がなかった目標は出しません）。</li>
+<li><b>右上「空襲のまとめ」</b>：日付・時刻・天気、目標のカード、空襲の大きさ、警報と情報の正確さ、ドイツ機の予想（残りの兵力カードから数えた、部隊の数・戦闘機・爆撃機）、迎撃に出した飛行隊、ドイツの編成、出来事、目標の場所の地図。</li>
+<li><b>右</b>：日付・天気・攻勢・勝利得点などの一覧と、記録。</li>
+</ul>
+<p>迎撃に出す飛行隊がない時や、空中戦・爆撃がない時も、その手順で止まって「〜はありません」と出します。</p>
+<p>始める時に「途中の判定を一つずつ見る」にチェックを入れると、カード・探知・ドイツ機を並べる・出来事も、一つずつ止まって見せます。</p>
+
+<h2>保存と読み込み</h2>
+<p>上の「保存」と「読み込み」で、途中のゲームをファイルに残し、あとで続けられます。同じパソコンの Chrome なら、開き直した時に「続きから」も出ます。</p>
+<p class="note">再開する時は、VASSAL でも同じ時点のゲームを開いておいてください。</p>
+</body>
+</html>
