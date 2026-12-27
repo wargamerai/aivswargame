@@ -266,7 +266,7 @@
   </div>
 </dialog>
 <script src="data.js?v=20261227i"></script>
-<script src="engine.js?v=20261227k"></script>
+<script src="engine.js?v=20261227l"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -337,7 +337,7 @@
     marks.innerHTML = "";
     for (const id in PROV) {
       const el = pathOf[id]; if (!el) continue;
-      const v = h.prov[id]; let fill = "#fff";
+      const v = h.prov[id]; let fill = v ? "#fff" : "#cfcfcf";   // 使わない地域の国（キャンペーン）は灰色
       if (v && v.o !== null && v.o !== undefined) fill = v.c === "C" ? P[v.o].color : lighten(P[v.o].color, 0.3);
       el.style.fill = fill;
       const mine = LIVE && v && v.o === LIVE.s.human;
@@ -1041,7 +1041,7 @@
       if (a && a.__c) { g.convertNow(); continue; }
       LIVE.q = g.answer(a);
     }
-    $("progress").textContent = `${PROV[LANDP[s.human]].ja}勢を受け持っています（seed ${s.seed}）`;
+    $("progress").textContent = s.camp && s.camp.on ? `キャンペーン${s.camp.no ? "（シナリオ" + s.camp.no + "）" : ""}：1番目の家を受け持っています（seed ${s.seed}）` : `${PROV[LANDP[s.human]].ja}勢を受け持っています（seed ${s.seed}）`;
     liveNext();
   }
   // はじめの条件：段階を選ぶと、下の印がそろう

@@ -134,12 +134,22 @@
     <div class="row">打ち切りの年 <input type="number" id="maxYears" min="10" max="999"> 年目</div>
   </section>
 
+  <section class="wide">
+    <h2>キャンペーン（ルールブックのシナリオ11〜13・自由配置）</h2>
+    <div class="row"><select id="camp"><option value="">使わない（今までどおり、66か国に1家ずつ）</option><option value="11">シナリオ11（6家・第2〜9地方と紀伊、讃岐・伊予を除く・石高120）</option><option value="12">シナリオ12（7家・第2〜10地方、日向・薩摩・大隅を除く・石高130）</option><option value="13">シナリオ13（8家・日本全部・石高150）</option><option value="x">自分で決める</option></select></div>
+    <div id="campBox" style="display:none">
+      <div class="row">家の数（あなたをふくむ） <input type="number" id="campN" min="2" max="20" value="6" style="width:4em"> 勝利の石高 <input type="number" id="campW" min="20" max="400" value="120" style="width:5em"></div>
+      <div id="campRg" style="font-size:13px"></div>
+      <div class="hint" style="margin-left:0">武将は6枚まで1枚ずつ引いて、引いた数の半分以上（3人まで）を雇い、その中から大名を選ぶ。城5を6つ、使う地域のどこにでも順番に1つずつ置く（重ねてよい）。兵10・軍資金30。運命カードは3年目から1人1枚。山城を持てば勝利の石高に+20。<br>キャンペーンでは、上の「受け持つ家」は、家を選べば「あなたが1つ目の家を受け持つ」、なしなら観戦。大名の選び方・はじめの家臣・はじめの兵・持ち金・城の印は使いません。</div>
+    </div>
+  </section>
+
   <section class="wide" style="text-align:center">
     <button class="main" id="goBtn2">この条件で始める</button>
   </section>
 </main>
 <script src="data.js?v=20261227a"></script>
-<script src="engine.js?v=20261227a"></script>
+<script src="engine.js?v=20261227l"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -214,8 +224,27 @@
       hStartSoldiers: o.hSol === "" ? "wealth" : num(o.hSol, 0, 999, 0), hStartFunds: num(o.hFunds, 0, 9999, D.startFunds), hStartFort: num(o.hFort, 0, 100, D.startFort),
       maxGens: num(o.maxGens, 6, 30, D.maxGens), startCards: num(o.startCards, 0, 3, 0), maxYears: num(o.maxYears, 10, 999, D.maxYears) };
     if (pick && !s.oda) s.hDaimyo = o.dm;
+    if ($("camp").value) {   // キャンペーン（オプション）
+      const rg = [...document.querySelectorAll("#campRg input[data-r]")].filter(x => x.checked).map(x => +x.dataset.r);
+      s.camp = { on: true, no: $("camp").value === "x" ? 0 : +$("camp").value, n: num($("campN").value, 2, 20, 6), win: num($("campW").value, 20, 400, 120), regions: rg, except: CAMP_EX.filter(p => rg.includes(PROV[p].r)) };
+      s.human = human === null ? null : 0; s.oda = false; s.hDaimyo = null; s.histDaimyo = false; s.histVassals = false; s.hPick2 = false; s.start4 = false; s.pick4 = false; s.start22 = false;
+    }
     sessionStorage.setItem("fl-go", JSON.stringify(s));
     location.href = "index.html";
+  }
+  // キャンペーン：シナリオを選ぶと、家の数・地域・勝利の石高がそろう（あとから変えられる）
+  let CAMP_EX = [];
+  {
+    const byR = {}; for (const id in PROV) (byR[PROV[id].r] = byR[PROV[id].r] || []).push(PROV[id].ja);
+    const rs = Object.keys(byR).map(Number).sort((a, b) => a - b);
+    $("campRg").innerHTML = "使う地域：" + rs.map(r => `<label style="display:inline-block;margin-right:10px"><input type="checkbox" data-r="${r}" checked> 第${r}地方（${byR[r].join("・")}）</label>`).join("");
+    const PRESET = { 11: { n: 6, w: 120, r: [2, 3, 4, 5, 6, 7, 8, 9, 10], ex: ["Sanuki", "Iyo"].concat(Object.keys(PROV).filter(p => PROV[p].r === 10 && p !== "Kii")) }, 12: { n: 7, w: 130, r: [2, 3, 4, 5, 6, 7, 8, 9, 10], ex: ["Hyuuga", "Satsuma", "Oosumi"] }, 13: { n: 8, w: 150, r: rs, ex: [] } };
+    $("camp").onchange = () => {
+      const v = $("camp").value; $("campBox").style.display = v ? "" : "none";
+      const P = PRESET[v]; if (!P) { CAMP_EX = []; return; }
+      CAMP_EX = P.ex; $("campN").value = P.n; $("campW").value = P.w;
+      document.querySelectorAll("#campRg input[data-r]").forEach(x => x.checked = P.r.includes(+x.dataset.r));
+    };
   }
   $("goBtn").onclick = go; $("goBtn2").onclick = go;
   $("loadBtn").onclick = () => $("loadFile").click();

@@ -269,7 +269,12 @@ function Game(userSettings) {
   const r5up = v => Math.ceil(v/5)*5;
   const groups = cv => Math.ceil(cv/10);
 
-  const PROV = DATA.prov, SEAS = DATA.seas;
+  // キャンペーン（オプション）：使う地域の国だけで遊ぶ（となりの国・海も、使う国だけ）
+  const CAMP = S.camp && S.camp.on ? Object.assign({ n: 6, forts: 6, soldiers: 10, funds: 30, win: 120, regions: [], except: [] }, S.camp) : null;
+  if (CAMP) { S.cardStartYear = 3; S.cardsPerYear = 0; S.startCards = 0; S.freeVassal = false; }
+  const USEP = CAMP ? (() => { const rs = new Set(CAMP.regions.map(Number)), ex = new Set(CAMP.except); const u = new Set(Object.keys(DATA.prov).filter(p => rs.has(DATA.prov[p].r) && !ex.has(p))); if (u.has("Echigo") && DATA.prov.Sado) u.add("Sado"); return u; })() : null;
+  const SEAS = USEP ? Object.fromEntries(Object.entries(DATA.seas).map(([k, s]) => [k, Object.assign({}, s, { prov: s.prov.filter(a => USEP.has(a)) })])) : DATA.seas;
+  const PROV = USEP ? Object.fromEntries(Object.keys(DATA.prov).filter(p => USEP.has(p)).map(p => [p, Object.assign({}, DATA.prov[p], { adj: DATA.prov[p].adj.filter(a => USEP.has(a)), sea: (DATA.prov[p].sea || []).filter(s => SEAS[s] && SEAS[s].prov.length >= 2) })])) : DATA.prov;
   const PIDS = Object.keys(PROV);
   const LANDP = PIDS.filter(p => PROV[p].w > 0);
 
@@ -478,7 +483,7 @@ function Game(userSettings) {
   function neutralPower(p){ return G.prov[p].neutrals.filter(n => !n.iso).reduce((s, n) => s + n.cv, 0); }
   function playersWithPower(p, withScheme){ const s = new Set(); for (const pl of G.players) if (pl.alive && (hasPower(p, pl.id) || (withScheme && G.prov[p].scheme[pl.id]))) s.add(pl.id); return [...s]; }
   function incomeOf(p){ const v = G.prov[p]; if (v.owner === null) return 0; let w = v.ctl === "C" ? PROV[p].w : Math.floor(PROV[p].w/2); if (v.gold) w += PROV[p].gold; if (v.euro) w += 10; if (S.chinaTrade && p === "Chikuzen") w += 10; return w; }
-  function zocList(pid){ return LANDP.concat(["Sado"]).filter(p => G.prov[p].owner === pid); }
+  function zocList(pid){ return LANDP.concat(["Sado"]).filter(p => G.prov[p] && G.prov[p].owner === pid); }
   function wealthOf(pid){ return PIDS.reduce((s, p) => s + (G.prov[p].owner === pid ? (G.prov[p].ctl === "C" ? PROV[p].w : Math.floor(PROV[p].w/2)) : 0), 0); }
   function soldiersOf(pid){ return PIDS.reduce((s, p) => s + cvAt(p, pid), 0); }
   function greatestAdjacent(p, exclude){
@@ -728,7 +733,7 @@ function Game(userSettings) {
       if (g.sp === "magoichi") { remaining.splice(remaining.indexOf(g), 1); log(`${pl.name}の雇い兵${gname(g)}が離れ、紀伊に帰った`, "treach"); removeGen(g, "紀伊に帰った"); returnChit(g.idx); continue; }
       if (g.shogun) {
         remaining.splice(remaining.indexOf(g), 1);
-        const at = (G.prov.Yamashiro.owner === null || G.prov.Yamashiro.owner === pid) ? "Yamashiro" : PIDS.slice().sort((a, b) => incomeOf(b) - incomeOf(a))[0];
+        const at = (G.prov.Yamashiro && (G.prov.Yamashiro.owner === null || G.prov.Yamashiro.owner === pid)) ? "Yamashiro" : PIDS.slice().sort((a, b) => incomeOf(b) - incomeOf(a))[0];
         removeGen(g, "謀反して独立した"); pushNeutral(at, { cv: 5, type: "N", iso: false });
         log(`${pl.name}のもとの${gname(g)}が謀反し、${PROV[at].ja}で独立した`, "treach"); continue;
       }
@@ -851,6 +856,7 @@ function Game(userSettings) {
   const startFortOf = pid => isH(pid) && hasH(S.hStartFort) ? +S.hStartFort : S.startFort;
   const startBuy = (pid, hw) => { const v = isH(pid) && hasH(S.hStartSoldiers) ? S.hStartSoldiers : S.startSoldiers; return v === "wealth" ? hw : +v || 0; };
   function* setupG(){
+    if (CAMP) { yield* campSetup(); return; }
     G.year = 0;
     LANDP.forEach((p, i) => {
       const pl = { id: i, home: p, name: PROV[p].ja + "勢", color: COLORS[i], funds: isH(i) && S.hStartFunds !== null && S.hStartFunds !== undefined ? S.hStartFunds : S.startFunds, alive: true, gens: [], penalty: 0, hand: [], taxCards: [], christian: false, bankruptcies: 0, outYear: null, punish: 0, style: rnd() < 0.5 ? "A" : "B" };
@@ -1016,6 +1022,111 @@ function Game(userSettings) {
     // はじめのカード：順番どおりに1枚ずつ配る
     for (const pid of so) for (let i = 0; i < S.startCards; i++) yield* dealCard(pid);
     log(`66か国に1人ずつ大名を置いてはじまった（シナリオ21：軍資金${S.startFunds}）`, "year");
+    snapshot();
+    if (S.human !== null && S.human !== undefined) yield { type: "start" };
+  }
+
+  // ================= キャンペーン（ルールブックのシナリオ 11〜13：元のルール・自由配置。オプション） =================
+  //  武将は 6 枚まで 1 枚ずつ引き、引いた数の半分以上（3 人まで）を雇い、その中から大名を選ぶ
+  //  城 5 を 6 つ、順番に 1 つずつ置く（使う地域のどこでも。同じ国に重ねてよい）。兵 10・軍資金 30
+  //  運命カードは 3 年目から 1 人 1 枚。山城を持つ家は勝利の石高に +20
+  //  AI の城：ふつうは、だれもいない石高の高い国にまとめて置く。ときどき（4 回に 1 回）、中立勢力の出にくい石高の低い国を選び、となり合う国にまたがって置く
+  function* campSetup(){
+    const C = CAMP;
+    G.year = 0;
+    for (let i = 0; i < C.n; i++) G.players.push({ id: i, home: null, name: `${i + 1}番目の家`, color: COLORS[i % COLORS.length], funds: C.funds, alive: true, gens: [], penalty: 0, hand: [], taxCards: [], christian: false, bankruptcies: 0, outYear: null, punish: 0, style: rnd() < 0.5 ? "A" : "B" });
+    const so = shuffle(G.players.map(p => p.id));
+    G.order = so;
+    log(`はじめの順番：${so.map((p, i) => `${i + 1}.${G.players[p].name}`).join(" ")}`, "order");
+    const lab = c => { const t = DATA.gens[c]; return `${t.ja.replace(" ", "")}（戦闘${t.c}・内政${t.d}・威信${t.p}・忠誠${t.l}・給料${t.s}）`; };
+    // 武将
+    for (const pid of so) {
+      const pl = G.players[pid];
+      let draws = [];
+      if (isH(pid)) {
+        while (draws.length < 6) {
+          const c = drawFor(pid); if (c === null) break; draws.push(c);
+          if (draws.length >= 6) break;
+          if (!(yield* yn("武将を引く", `あなたは${so.indexOf(pid) + 1}番目です。引いた武将：${draws.map(lab).join("、")}。もう1枚引きますか（6枚まで。引いた数の半分以上を雇います）。`, "もう1枚引く", "ここでやめる"))) break;
+        }
+      } else for (let i = 0; i < 6; i++) { const c = drawFor(pid); if (c !== null) draws.push(c); }
+      const need = Math.ceil(draws.length / 2), most = Math.min(3, draws.length);
+      let take = [];
+      if (isH(pid)) {
+        const left = draws.slice();
+        while (take.length < most && left.length) {
+          const k = yield* pickOne("武将を雇う", `雇う武将を選んでください（${take.length + 1}人目。${need}人以上、${most}人まで）。雇わなかった札は袋に戻します。`, left.map(lab), take.length >= need ? "これで終わり" : "");
+          if (k < 0) break;
+          take.push(left.splice(k, 1)[0]);
+        }
+        const d = take.length > 1 ? yield* pickOne("大名を決める", "雇った武将の中から、大名にする武将を選んでください。", take.map(lab)) : 0;
+        take.unshift(take.splice(Math.max(0, d), 1)[0]);
+      } else { take = draws.slice().sort((a, b) => chitScore(b) - chitScore(a)).slice(0, most); }
+      draws.filter(c => !take.includes(c)).forEach(returnChit);
+      take.forEach((c, i) => { const g = makeGen(c, pl.id, i === 0 ? "daimyo" : "vassal"); if (i) g.free = false; pl.gens.push(g.id); });
+      if (isH(pid)) for (const c of take) drawLog(pl, DATA.gens[c], c === take[0] ? "大名にした" : "家臣にした");
+    }
+    // 城：順番に 1 つずつ、6 回
+    const land = PIDS.slice();
+    const others = (p, pid) => Object.keys(G.prov[p].forts).some(q => +q !== pid && G.prov[p].forts[q] > 0);
+    const plan = {};
+    for (let k = 0; k < C.forts; k++) for (const pid of so) {
+      let p;
+      if (isH(pid)) {
+        const opts = land.slice().sort((a, b) => PROV[b].w - PROV[a].w);
+        const i = yield* pickOne("城を置く", `城5を置く国を選んでください（${k + 1}つ目／${C.forts}つ。使う地域のどこでも。同じ国に重ねて置けます）。`, opts.map(x => `${PROV[x].ja}（石高${PROV[x].w}${Object.keys(G.prov[x].forts).length ? "・城：" + Object.entries(G.prov[x].forts).map(([q, cv]) => (+q === pid ? "あなた" : G.players[q].name) + cv).join("・") : ""}）`));
+        p = opts[Math.max(0, i)];
+      } else {
+        const free = land.filter(x => !others(x, pid));
+        if (!plan[pid]) {
+          const spread = rnd() < 0.25;
+          const pool = free.filter(x => PROV[x].w > 0).sort((a, b) => PROV[b].w - PROV[a].w);
+          const first = spread ? pool[Math.floor(pool.length * 2 / 3 + rnd() * pool.length / 3)] || pool[pool.length - 1] : pool[0];
+          plan[pid] = { spread, list: [first] };
+        }
+        const pl0 = plan[pid];
+        if (!pl0.spread) p = others(pl0.list[0], pid) ? free.sort((a, b) => PROV[b].w - PROV[a].w)[0] : pl0.list[0];
+        else {
+          const adj = pl0.list.flatMap(x => PROV[x].adj).filter(x => free.includes(x) && !pl0.list.includes(x));
+          p = k === 0 ? pl0.list[0] : (adj.length ? adj.sort((a, b) => PROV[a].w - PROV[b].w)[0] : pl0.list[k % pl0.list.length]);
+          if (!pl0.list.includes(p)) pl0.list.push(p);
+        }
+        if (!p) p = free[0] || land[0];
+      }
+      addFort(p, pid, 5);
+      log(`${G.players[pid].name}が${PROV[p].ja}に城5を置いた`, "minor");
+    }
+    // 本国＝城のいちばん大きい国。名前をつける
+    for (const pl of G.players) { const fp = land.filter(p => fortAt(p, pl.id) > 0).sort((a, b) => fortAt(b, pl.id) - fortAt(a, pl.id)); pl.home = fp[0]; }
+    for (const pl of G.players) setName(pl.id);
+    // 武将と兵：城のある国へ
+    for (const pid of so) {
+      const pl = G.players[pid], fp = land.filter(p => fortAt(p, pid) > 0);
+      const lb = p => `${PROV[p].ja}（城${fortAt(p, pid)}）`;
+      for (const g of gensOf(pid)) {
+        let p = pl.home;
+        if (isH(pid) && fp.length > 1) p = fp[Math.max(0, yield* pickOne("武将を置く", `${gname(g)}を置く国を選んでください。`, fp.map(lb)))];
+        g.loc = p;
+      }
+      for (let n = 0; n < C.soldiers; n += 5) {
+        let p = pl.home;
+        if (isH(pid) && fp.length > 1) p = fp[Math.max(0, yield* pickOne("兵を置く", `兵${Math.min(5, C.soldiers - n)}を置く国を選んでください（兵${C.soldiers}を5ずつ）。`, fp.map(lb)))];
+        U(p, pid).cv += Math.min(5, C.soldiers - n);
+      }
+    }
+    // 中立勢力の判定：だれかが城を置いた国すべて
+    for (const p of land) { const q = Object.keys(G.prov[p].forts).map(Number).find(x => G.prov[p].forts[x] > 0); if (q !== undefined) neutralCheck(p, 0, "N", q, false, "ゲームのはじめ：城を置いた国の中立勢力を決める"); }
+    for (const p of PIDS) {
+      const v = G.prov[p]; const pls = playersWithPower(p, true); if (!pls.length) continue;
+      const pw = {}; for (const q of pls) pw[q] = power(p, q, true);
+      const neu = neutralPower(p);
+      for (const q of pls.slice().sort((a, b) => pw[b] - pw[a])) {
+        const o = neu + pls.filter(r => r !== q).reduce((t, r) => t + pw[r], 0);
+        if (pw[q] > o) { v.owner = q; v.ctl = pw[q] >= 5 * o && pw[q] >= 2 * PROV[p].w ? "C" : "P"; break; }
+      }
+    }
+    G.deck = []; const counts = deckCounts(); for (const c in counts) for (let i = 0; i < counts[c]; i++) G.deck.push(c); shuffle(G.deck);
+    log(`キャンペーン${C.no ? "（シナリオ" + C.no + "）" : ""}：${C.n}家で始まった。石高${C.win}をこえた家の勝ち（山城を持てば+20）`, "year");
     snapshot();
     if (S.human !== null && S.human !== undefined) yield { type: "start" };
   }
@@ -1830,7 +1941,7 @@ function Game(userSettings) {
     const bad = ["4", "6-1", "6-2", "6-3", "7", "19-1", "19-2", "17", "5"];
     if (bad.includes(c) && (yield* useAdmonish(pid, CARD_NAME[c]))) return;
     if (c === "1-1" || c === "1-2") return yield* ikko(pid, c);
-    if (c === "2") { const re = d6(); const p = EURO_TABLE[re - 1]; hj(isH(pid), `南蛮船の来る国の判定：サイコロ${re} → ${PROV[p].ja}`); G.prov[p].euro = true; log(`南蛮船が${PROV[p].ja}に来て交易がはじまった`, "event"); return; }
+    if (c === "2") { const re = d6(); const p = EURO_TABLE[re - 1]; if (!G.prov[p]) { hj(isH(pid), `南蛮船の来る国の判定：サイコロ${re} → 使わない地域の国なので、来ない`); return; } hj(isH(pid), `南蛮船の来る国の判定：サイコロ${re} → ${PROV[p].ja}`); G.prov[p].euro = true; log(`南蛮船が${PROV[p].ja}に来て交易がはじまった`, "event"); return; }
     if (c === "3") return christianity(pid);
     if (c === "4") { const dm = daimyo(pid); if (dm) killGeneral(dm, "病で死んだ", false); return; }
     if (c === "5") { const vs = gensOf(pid).filter(g => g.role === "vassal"); if (vs.length) killGeneral(pick(vs), "死んだ", false); return; }
@@ -1862,7 +1973,7 @@ function Game(userSettings) {
     if (c === "19-1" || c === "19-2") { const lost = Math.ceil(pl.funds / 2); pl.funds -= lost; log(`${pl.name}は浪費で軍資金${lost}を失った`, "money"); return; }
   }
   function* ikko(pid, c){
-    const r = d6(); const first = IKKO_TABLE[c][r - 1] === "H" ? ["Ise", "Settsu"] : [IKKO_TABLE[c][r - 1]];
+    const r = d6(); const first = (IKKO_TABLE[c][r - 1] === "H" ? ["Ise", "Settsu"] : [IKKO_TABLE[c][r - 1]]).filter(p => G.prov[p]); if (!first.length) { hj(isH(pid), `一向一揆の起きる国の判定：サイコロ${r} → 使わない地域の国なので、起きない`); return; }
     hj(isH(pid), `一向一揆の起きる国の判定（${pn(pid)}が引いた「一向一揆」のため）：サイコロ${r} → ${first.map(p => PROV[p].ja).join("・")}`);
     const hit = new Set(first), checked = new Set(first);
     // 広がりのサイコロはまとめて振り、結果を1行で知らせる
@@ -1956,7 +2067,7 @@ function Game(userSettings) {
     if (made.length && rc <= prestige(pid)) { made[0].cv -= 5; if (made[0].cv <= 0) G.prov[p].neutrals = G.prov[p].neutrals.filter(n => n !== made[0]); addFort(p, pid, 5); log(`${pn(pid)}は${PROV[p].ja}の騒乱から城5を手に入れた`, "card"); }
   }
   function growth(pid, c){
-    const list = c === "15-1" ? zocList(pid) : GROWTH_PROV[c];
+    const list = (c === "15-1" ? zocList(pid) : GROWTH_PROV[c]).filter(p => G.prov[p]);
     if (S.growthSum) {
       const rs = [], go = []; let inv = hIn(pid);
       for (const p of list) {
@@ -2146,6 +2257,12 @@ function Game(userSettings) {
     // 統一の判定
     const owners = new Set(LANDP.map(p => G.prov[p].owner));
     if (owners.size === 1 && [...owners][0] !== null) { const w = [...owners][0]; G.over = true; G.winner = w; G.chron = buildChron(w); log(`${pn(w)}が全国を統一した！（大名 ${gname(daimyo(w) || { ja: "?" })}）`, "win"); snapshot(); }
+    // キャンペーン：勢力範囲の段階で、石高（山城を持てば +20）が勝利の石高をこえた家の勝ち
+    if (CAMP && !G.over) {
+      const sc = pl => wealthOf(pl.id) + (G.prov.Yamashiro && G.prov.Yamashiro.owner === pl.id ? 20 : 0);
+      const w = G.players.filter(pl => pl.alive && sc(pl) > CAMP.win).sort((a, b) => sc(b) - sc(a))[0];
+      if (w) { G.over = true; G.winner = w.id; G.chron = buildChron(w.id); log(`${pn(w.id)}の石高が${sc(w)}になり、${CAMP.win}をこえた。${pn(w.id)}の勝ち！（大名 ${gname(daimyo(w.id) || { ja: "?" })}）`, "win"); snapshot(); }
+    }
     const alive = G.players.filter(p => p.alive);
     if (alive.length === 1 && !G.over && !S.unifyAll) { G.over = true; G.winner = alive[0].id; snapshot(); }
   }
@@ -2235,7 +2352,7 @@ function Game(userSettings) {
         income += t;
       }
       // 金山と交易（支配していれば必ず）
-      if (S.sadoToEchigo && G.prov.Echigo.owner === pid && G.prov.Sado.gold && G.prov.Sado.owner !== pid) income += PROV.Sado.gold;
+      if (S.sadoToEchigo && G.prov.Echigo && G.prov.Sado && G.prov.Echigo.owner === pid && G.prov.Sado.gold && G.prov.Sado.owner !== pid) income += PROV.Sado.gold;
       for (const p of zoc) { const v = G.prov[p]; if (v.gold) income += PROV[p].gold; if (v.euro) income += 10; if (S.chinaTrade && p === "Chikuzen" && !v.chinaBattle) income += 10; }
       pl.funds += income; pl.lastIncome = income;
       // 石川五右衛門：ほかの大名1人から軍資金3を盗む。盗まれた側は処刑の判定ができる
