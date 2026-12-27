@@ -296,7 +296,6 @@
     $("zIn").onclick = () => zoomAt(1.4, W.clientWidth / 2, W.clientHeight / 2);
     $("zOut").onclick = () => zoomAt(1 / 1.4, W.clientWidth / 2, W.clientHeight / 2);
     $("zReset").onclick = () => { z = 1; put(); };
-    W.addEventListener("wheel", e => { if (!e.ctrlKey && !e.altKey && z === 1 && e.deltaY > 0) return; e.preventDefault(); const r = W.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     let drag = null;
     W.addEventListener("mousedown", e => { if (z > 1 && e.button === 0 && !e.target.closest("#zoomBar")) drag = { x: e.clientX, y: e.clientY, tx, ty, moved: false }; });
     window.addEventListener("mousemove", e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; tx = drag.tx + dx; ty = drag.ty + dy; put(); });
