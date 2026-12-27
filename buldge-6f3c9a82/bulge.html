@@ -99,7 +99,7 @@ html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; fo
 <div id="startScreen">
   <h1>バルジの戦い</h1>
   <h2>Panzers in the Snow</h2>
-  <div style="color:#888;font-size:0.85em;margin:-22px 0 18px;">v1.4</div>
+  <div style="color:#888;font-size:0.85em;margin:-22px 0 18px;">v1.5</div>
   <button class="mode-btn" disabled style="opacity:0.4; cursor:not-allowed;">
     ドイツ軍でプレイ
     <div class="desc">連合軍はAIが操作</div>
@@ -116,7 +116,13 @@ html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; fo
     AI観戦
     <div class="desc">両方AIが自動進行</div>
   </button>
+  <button class="mode-btn" onclick="loadGameClick()">
+    ロード
+    <div class="desc">セーブファイルから再開</div>
+  </button>
+  <div style="margin-top:10px;font-size:0.95em;">AI：<select id="aiKind" style="font-size:1em;"><option value="valor" selected>MIT版（訓練で強くしたAI）</option><option value="old">前のAI</option></select></div>
 </div>
+<input type="file" id="saveFileInput" accept=".json,application/json" hidden>
 
 <!-- トップバー -->
 <div id="topbar">
@@ -137,6 +143,8 @@ html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; fo
   </div>
   <div>
     <button onclick="toggleHistory()">履歴</button>
+    <button onclick="saveGame()">セーブ</button>
+    <button onclick="loadGameClick()">ロード</button>
     <button onclick="endPhase()">フェーズ終了</button>
   </div>
 </div>
@@ -179,6 +187,7 @@ html, body { height:100%; overflow:hidden; background:#1a1a2e; color:#e0e0e0; fo
 <script src="mapdata.js"></script>
 <script src="bulge_units.js?v=1.3"></script>
 <script src="bulge_mcts.js?v=1.4"></script>
+<script src="bulge_valor.js?v=1.5"></script>
 <script>
 'use strict';
 
@@ -2424,7 +2433,7 @@ function aiTick() {
     if (G.turn >= 3 && G.britishDeployedTurn === 0 && !G._britishSkippedThisTurn) {
       if (isAISide('allied')) {
         // AI連合: ターン5でデフォルト投入（VP1で済む）
-        if (G.turn >= 5) {
+        if (G.turn >= (valorOn('allied') ? valorBritTurn() : 5)) {
           aiRunning = true;
           setTimeout(() => {
             addLog('turn', `[AI] 英軍投入決定 (T${G.turn})`);
@@ -2546,6 +2555,7 @@ function aiDoRecovery() {
 
 // AI移動: 1ユニット移動→攻撃or切替
 function aiDoMovement() {
+  if (valorOn(G.activeSide)) { valorMove(); return; }
   dbg('aiDoMovement', {side:G.activeSide});
   const side = G.activeSide;
 
@@ -2855,6 +2865,7 @@ function aiPickMoveTarget(unit, reachable) {
 
 // AI攻撃: 有利な戦闘を実行
 function aiDoAttack() {
+  if (valorOn(G.activeSide)) { valorDoAttack(); return; }
   dbg('aiDoAttack', {side:G.activeSide});
   const side = G.activeSide;
   const enemySide = side === 'german' ? 'allied' : 'german';
@@ -2980,6 +2991,7 @@ function aiDoAttack() {
 
 // AI退却: 最初の有効な退却先を選択
 function aiDoRetreat() {
+  { const r0 = G.combat.retreatingUnits[0] && G.units.find(u => u.id === G.combat.retreatingUnits[0]); if (valorOn(r0 ? r0.side : G.activeSide)) { valorRetreat(); return; } }
   dbg('aiDoRetreat', {retreating:G.combat.retreatingUnits});
   const ru = G.combat.retreatingUnits[0];
   if (!ru) {
@@ -3065,6 +3077,7 @@ function aiDoRetreat() {
 
 // AI戦闘後前進: 常に前進
 function aiDoAdvance() {
+  if (valorOn(G.activeSide)) { valorAdvance(); return; }
   dbg('aiDoAdvance', {eligible:G.combat.advanceEligible, defHex:G.combat.defHex});
   if (G.combat.advanceEligible.length === 0) {
     finishCombat();
@@ -3110,8 +3123,97 @@ function aiDoAdvance() {
 }
 
 // ========== ゲーム開始 ==========
+// ========== セーブ／ロード ==========
+const SAVE_APP_ID = 'bulge-panzers-in-the-snow';
+function _saveEncode() {
+  const unitSet = new Set(G.units);
+  const resRef = new Map();
+  for (const side of ['german', 'allied']) for (const r of (G.reserves[side] || [])) resRef.set(r, [side, r.id]);
+  const enc = (v, inline) => {
+    if (v === null || typeof v !== 'object') return v;
+    if (v instanceof Map) return { $map: [...v].map(([k, x]) => [k, enc(x)]) };
+    if (v instanceof Set) return { $set: [...v].map(x => enc(x)) };
+    if (Array.isArray(v)) return v.map(x => enc(x));
+    if (!inline && unitSet.has(v)) return { $u: v.id };
+    if (!inline && resRef.has(v)) return { $r: resRef.get(v) };
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = enc(v[k]);
+    return o;
+  };
+  const out = {};
+  for (const k of Object.keys(G)) {
+    if (k === 'units') out.units = G.units.map(u => enc(u, true));
+    else if (k === 'reserves') out.reserves = { german: (G.reserves.german || []).map(r => enc(r, true)), allied: (G.reserves.allied || []).map(r => enc(r, true)) };
+    else out[k] = enc(G[k]);
+  }
+  return out;
+}
+function _saveDecode(data) {
+  const units = data.units, reserves = data.reserves || { german: [], allied: [] };
+  const dec = v => {
+    if (v === null || typeof v !== 'object') return v;
+    if (Array.isArray(v)) return v.map(dec);
+    if (v.$map) return new Map(v.$map.map(([k, x]) => [k, dec(x)]));
+    if (v.$set) return new Set(v.$set.map(dec));
+    if ('$u' in v) return units.find(u => u.id === v.$u) || null;
+    if (v.$r) return (reserves[v.$r[0]] || []).find(r => r.id === v.$r[1]) || null;
+    const o = {};
+    for (const k of Object.keys(v)) o[k] = dec(v[k]);
+    return o;
+  };
+  const out = {};
+  for (const k of Object.keys(data)) out[k] = k === 'units' ? units : k === 'reserves' ? reserves : dec(data[k]);
+  if (!out.reserves) out.reserves = reserves;
+  return out;
+}
+function saveGame() {
+  if (!G.units.length) { alert('ゲームを開始してからセーブしてください。'); return; }
+  const d = new Date();
+  const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+  const blob = new Blob([JSON.stringify({ app: SAVE_APP_ID, version: 1, savedAt: d.toISOString(), state: _saveEncode() })], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `バルジの戦い_ターン${G.turn}_${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function loadGameClick() {
+  document.getElementById('saveFileInput').click();
+}
+document.getElementById('saveFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+    if (!data || data.app !== SAVE_APP_ID || !data.state || !Array.isArray(data.state.units) || !data.state.units.length) throw new Error('bad');
+  } catch (err) {
+    alert('このファイルは「バルジの戦い」のセーブデータではありません。');
+    return;
+  }
+  if (G.units.length && !confirm('進行中のゲームを破棄して、セーブデータを読み込みますか？')) return;
+  if (aiTimerId) { clearTimeout(aiTimerId); aiTimerId = null; }
+  aiRunning = false;
+  aiPaused = false;
+  const st = _saveDecode(data.state);
+  for (const k of Object.keys(G)) delete G[k];
+  Object.assign(G, st);
+  document.getElementById('startScreen').style.display = 'none';
+  const logEl = document.getElementById('logPanel');
+  logEl.innerHTML = '';
+  for (const en of (G.log || [])) { const div = document.createElement('div'); div.className = 'log-' + en.type; div.textContent = en.msg; logEl.appendChild(div); }
+  addLog('turn', `── セーブデータを読み込みました（ターン${G.turn}） ──`);
+  updateUI();
+  draw();
+  scheduleAI(800);
+});
+
 function startGame(mode) {
   G.mode = mode;
+  G.valor = document.getElementById('aiKind').value === 'valor';
   document.getElementById('startScreen').style.display = 'none';
 
   // ユニット初期化
@@ -3126,7 +3228,7 @@ function startGame(mode) {
   }
 
   addLog('turn', `═══ ターン1 ═══`);
-  addLog('turn', `モード: ${mode === 'watch' ? 'AI観戦' : mode === 'hotseat' ? '2人対戦' : mode + 'プレイ'}`);
+  addLog('turn', `モード: ${mode === 'watch' ? 'AI観戦' : mode === 'hotseat' ? '2人対戦' : mode + 'プレイ'}${mode !== 'hotseat' ? '・AI：' + (G.valor ? 'MIT版' : '前のAI') : ''}`);
 
   G.phase = 'reinforce';
   updateUI();
