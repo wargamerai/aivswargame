@@ -2431,10 +2431,13 @@ function Game(userSettings) {
     const pl = G.players[pid];
     for (let n = 0; n < 40; n++) {
       const opts = marchOptions(pid);
+      // 自分は出陣しなくても、自分の国の中立勢力・一揆を強襲してもらうよう同盟国に頼める
+      const hp = S.ally2 ? PIDS.filter(p => G.prov[p].owner === pid && G.prov[p].neutrals.length && helpOpts(pid, p).length) : [];
       // 出陣できる兵がもう無い：だまって番を終えず、はっきり知らせてから次の家の番にする
-      if (!opts.length) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: [n === 0 ? "あなたの番：出陣できる兵がいないので、今回は出陣しません。" : "あなたの番：ほかに出陣できる兵がもういないので、あなたの出陣はここで終わりです。"].concat(["このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"]) }; return; }
-      const a = yield { type: "march", round: k0 + 1, funds: pl.funds, opts, forced: hasCard(pid, "43") && pl.forced !== G.year };
+      if (!opts.length && !hp.length) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: [n === 0 ? "あなたの番：出陣できる兵がいないので、今回は出陣しません。" : "あなたの番：ほかに出陣できる兵がもういないので、あなたの出陣はここで終わりです。"].concat(["このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"]) }; return; }
+      const a = yield { type: "march", round: k0 + 1, funds: pl.funds, opts, forced: hasCard(pid, "43") && pl.forced !== G.year, helpProv: hp.map(p => ({ p, pj: PROV[p].ja, ns: neutralPower(p) })) };
       if (!a) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: ["あなたの番：出陣を終えました。", "このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"] }; return; }
+      if (a.help) { if (hp.includes(a.help)) yield* askHelp(pid, a.help, pend); continue; }
       const o = opts.find(x => x.from === a.from); if (!o) continue;
       const d = o.dests.find(x => x.t === a.to); if (!d) continue;
       const g = G.gens[a.gid]; if (!g || !o.leaders.some(x => x.gid === g.id)) continue;
