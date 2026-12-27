@@ -264,8 +264,8 @@
     <button id="setReset">元にもどす</button><button id="setCancel">やめる</button><button class="main" id="setOk">決める</button>
   </div>
 </dialog>
-<script src="data.js?v=20261227f"></script>
-<script src="engine.js?v=20261227f"></script>
+<script src="data.js?v=20261227g"></script>
+<script src="engine.js?v=20261227g"></script>
 <script>
 (function(){
   const $ = id => document.getElementById(id);
@@ -824,18 +824,12 @@
     }
     if (q.type === "march") {
       $("turnTitle").textContent = `あなたの番：出陣（${q.round}回目）`;
-      const hasM = q.opts.length > 0;
-      const helpRow = q.helpProv && q.helpProv.length ? `<div class="row">同盟国に出陣を頼む（自分の国の中立勢力・一揆を強襲してもらう） <select id="qHp">${q.helpProv.map(x => `<option value="${x.p}">${esc(x.pj)}（中立勢力${x.ns}）</option>`).join("")}</select> <button id="qHelp">頼む</button></div>` : "";
-      if (!hasM) { Q.innerHTML = `軍資金${q.funds}。出陣できる兵はいません。` + helpRow + `<div class="btns"><button id="qDone">出陣を終える</button></div>`;
-        $("qHelp").onclick = () => liveAnswer({ help: $("qHp").value }); $("qDone").onclick = () => liveAnswer(null); return; }
       h = `軍資金${q.funds}。出す国・行き先・兵・率いる武将を選んで「出陣」。出し終えたら「出陣を終える」。<br><span class="hint">費用は兵10ごとに、自分の国の中なら1、外で止まるなら5、海を渡ると上乗せ。外にとどまる兵は、さらに10ごとに3かかります。</span>`
         + `<div class="row">出す国 <select id="qFrom">${q.opts.map((o, i) => `<option value="${i}">${esc(o.fj)}（兵${o.avail}）</option>`).join("")}</select></div>`
         + `<div class="row">行き先 <select id="qTo"></select></div><div class="row">兵 <input type="number" id="qCv" min="1"> 率いる武将 <select id="qLead"></select></div>`
         + `<div class="row" id="qTag"></div><div id="qDrop"></div><div class="hint" id="qCost"></div>`
-        + helpRow
         + `<div class="btns"><button class="main" id="qGo">出陣</button><button id="qDone">出陣を終える</button></div>`;
       Q.innerHTML = h;
-      if ($("qHelp")) $("qHelp").onclick = () => liveAnswer({ help: $("qHp").value });
       const cur = () => { const o = q.opts[+$("qFrom").value]; return { o, d: o.dests.find(x => x.t === $("qTo").value), g: o.leaders.find(x => x.gid === +$("qLead").value) }; };
       const cost = () => {
         const { o, d, g } = cur(); if (!d || !g) return;
@@ -898,6 +892,14 @@
         + `<div class="btns"><button class="main" id="qYes">この条件で受ける</button><button id="qNo">断る</button></div>`;
       $("qYes").onclick = () => liveAnswer({ ok: 1, dowry: +$("qDw").value || 0, yearly: +$("qYr").value || 0, joint: $("qJt").value });
       $("qNo").onclick = () => liveAnswer({ ok: 0 }); return;
+    }
+    if (q.type === "helpPre") {
+      $("turnTitle").textContent = "出陣の前：同盟国に出陣を頼む";
+      Q.innerHTML = `軍資金${q.funds}。出陣の前に、同盟国に兵を出してもらう話を決めます。同盟国の兵は、その家の出陣の番に動きます。`
+        + (q.promised && q.promised.length ? `<div class="hint">約束ずみ：${q.promised.map(esc).join("、")}</div>` : "")
+        + `<div class="row">行き先 <select id="qPt">${q.targets.map(x => `<option value="${x.t}">${esc(x.tj)}（${esc(x.note)}）</option>`).join("")}</select></div>`
+        + `<div class="btns"><button class="main" id="qYes">頼む</button><button id="qNo">頼まない（出陣へ）</button></div>`;
+      $("qYes").onclick = () => liveAnswer({ t: $("qPt").value }); $("qNo").onclick = () => liveAnswer(null); return;
     }
     if (q.type === "help") {
       $("turnTitle").textContent = q.counter ? "相手の返事" : "同盟国に兵を頼む";

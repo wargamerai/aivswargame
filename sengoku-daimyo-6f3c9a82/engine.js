@@ -1507,7 +1507,7 @@ function Game(userSettings) {
         if (from === t) continue;
         const u = G.prov[from].units[q], free = u ? u.cv - u.holed : 0;
         if (free <= 0 || enemyFreeIn(from, q).length) continue;
-        const gs = gensAt(q, from).filter(g => !g.noMove && !g.holed && !g.marched && canLead(g) && g.role !== "daimyo");
+        const gs = gensAt(q, from).filter(g => !g.noMove && !g.holed && !g.marched && canLead(g) && g.role !== "daimyo" && !(G.helpPend || []).some(x => x.gid === g.id));
         if (!gs.length) continue;
         const r = routes(from, q, 3)[t]; if (!r) continue;
         const outside = !(inZoc(t, q) || inAllyZoc(t, q));
@@ -1515,6 +1515,20 @@ function Game(userSettings) {
       }
     }
     return out;
+  }
+  // 出陣の前：同盟国に出陣を頼む。行き先は、自分が出陣できる先と、中立勢力・一揆の残る自分の国
+  function* humanHelpPre(h, pend){
+    for (let n = 0; n < 20; n++) {
+      const ts = new Map();
+      for (const o of marchOptions(h)) for (const d of o.dests) if (!d.ally && !ts.has(d.t)) ts.set(d.t, `守り${d.def}${d.owner !== null && d.owner !== undefined ? "・" + pn(d.owner) : ""}${d.outside ? "" : "・自分の国"}`);
+      for (const p of PIDS) if (G.prov[p].owner === h && G.prov[p].neutrals.length && !ts.has(p)) ts.set(p, `自分の国・中立勢力${neutralPower(p)}`);
+      const list = [...ts.keys()].filter(t => helpOpts(h, t).length);
+      if (!list.length) return;
+      const a = yield { type: "helpPre", funds: G.players[h].funds, targets: list.map(t => ({ t, tj: PROV[t].ja, note: ts.get(t) })),
+        promised: G.helpPend.filter(x => x.h === h).map(x => `${pn(x.q)}の${gname(G.gens[x.gid])}・兵${x.cv}→${PROV[x.t].ja}`) };
+      if (!a || !list.includes(a.t)) return;
+      yield* askHelp(h, a.t, pend);
+    }
   }
   function* askHelp(h, t, pend){
     const opts = helpOpts(h, t); if (!opts.length) return;
@@ -1538,7 +1552,17 @@ function Game(userSettings) {
     const q = o.q, g = G.gens[o.gid], pay = groups(cv) * o.per + cv * S.soldierCost + kim;
     if (G.players[h].funds < pay) { hj(true, `軍資金が足りないので、${pn(q)}に兵を頼めなかった（${pay}要る）`); yield* showNow(); return; }
     G.players[h].funds -= pay; G.players[q].funds += pay;
-    log(`${pn(h)}が同盟の${pn(q)}に、${gname(g)}と兵${cv}を${PROV[t].ja}へ出してもらう約束をし、軍資金${pay}（移動${groups(cv) * o.per}・兵${cv * S.soldierCost}${kim ? `・お気持ち${kim}` : ""}）を払った`, "ally");
+    log(`${pn(h)}が同盟の${pn(q)}に、${gname(g)}と兵${cv}を${PROV[t].ja}へ出してもらう約束をし、軍資金${pay}（移動${groups(cv) * o.per}・兵${cv * S.soldierCost}${kim ? `・お気持ち${kim}` : ""}）を払った（${pn(q)}の出陣の番に出る）`, "ally");
+    (G.helpPend = G.helpPend || []).push({ h, q, t, from: o.from, gid: g.id, cv, pay });   // 兵は同盟国の番に出る
+    yield* showNow();
+  }
+  // 頼まれた兵を、同盟国の出陣の番に出す
+  function* runHelp(x, pend){
+    const { h, q, t } = x, g = G.gens[x.gid];
+    const u = G.prov[x.from].units[q], free = u ? u.cv - u.holed : 0;
+    const r = G.players[q].alive && g && g.loc === x.from && !g.marched && !g.holed && free > 0 && !enemyFreeIn(x.from, q).length ? routes(x.from, q, 3)[t] : null;
+    if (!r) { const back = Math.min(G.players[q].funds, x.pay); G.players[q].funds -= back; G.players[h].funds += back; log(`${pn(q)}は約束の兵を出せなくなり、軍資金${back}を${pn(h)}に返した`, "ally"); return; }
+    const cv = Math.min(x.cv, free); let o = { from: x.from, path: r.path };
     // 約束を守るか：律儀な家は守る。打算の家は、相手がいなくても困らなければ裏切る（本国を攻める／行った先で寝返る／お金だけ受け取る）
     const al = alOf(h, q), dm = daimyo(q);
     let plan = "keep", home = null;
@@ -2258,8 +2282,12 @@ function Game(userSettings) {
     G.seg++; const k0 = G.seg % 2 === 1 ? 0 : 1;
     const pend = new Set();
     G.stage = "出陣"; G.actor = null;
+    G.helpPend = [];
+    // 出陣の前に、同盟国に出陣を頼む話を決める（兵は同盟国の出陣の番に動く）
+    if (S.ally2 && G.players[S.human] && G.players[S.human].alive) yield* humanHelpPre(S.human, pend);
     for (const pid of order) { G.actor = pid; yield* showNow();
       const pl = G.players[pid]; if (!pl.alive) continue;
+      { const mine = G.helpPend.filter(x => x.q === pid); G.helpPend = G.helpPend.filter(x => x.q !== pid); for (const x of mine) yield* runHelp(x, pend); }
       if (pid === S.human) { yield* humanMarch(pid, k0, pend); continue; }
       // 国の外にいる兵：とどまる費用を払うと給料が払えなくなるなら、となりの自分の国へ引き上げる
       for (const p of PIDS) {
@@ -2431,13 +2459,10 @@ function Game(userSettings) {
     const pl = G.players[pid];
     for (let n = 0; n < 40; n++) {
       const opts = marchOptions(pid);
-      // 自分は出陣しなくても、自分の国の中立勢力・一揆を強襲してもらうよう同盟国に頼める
-      const hp = S.ally2 ? PIDS.filter(p => G.prov[p].owner === pid && G.prov[p].neutrals.length && helpOpts(pid, p).length) : [];
       // 出陣できる兵がもう無い：だまって番を終えず、はっきり知らせてから次の家の番にする
-      if (!opts.length && !hp.length) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: [n === 0 ? "あなたの番：出陣できる兵がいないので、今回は出陣しません。" : "あなたの番：ほかに出陣できる兵がもういないので、あなたの出陣はここで終わりです。"].concat(["このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"]) }; return; }
-      const a = yield { type: "march", round: k0 + 1, funds: pl.funds, opts, forced: hasCard(pid, "43") && pl.forced !== G.year, helpProv: hp.map(p => ({ p, pj: PROV[p].ja, ns: neutralPower(p) })) };
+      if (!opts.length) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: [n === 0 ? "あなたの番：出陣できる兵がいないので、今回は出陣しません。" : "あなたの番：ほかに出陣できる兵がもういないので、あなたの出陣はここで終わりです。"].concat(["このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"]) }; return; }
+      const a = yield { type: "march", round: k0 + 1, funds: pl.funds, opts, forced: hasCard(pid, "43") && pl.forced !== G.year };
       if (!a) { yield* showNow(); yield { type: "judge", now: 1, turnEnd: 1, lines: ["あなたの番：出陣を終えました。", "このあと、ほかの家が今年の順番どおり1家ずつ出陣します（攻めてくることがあります）。"] }; return; }
-      if (a.help) { if (hp.includes(a.help)) yield* askHelp(pid, a.help, pend); continue; }
       const o = opts.find(x => x.from === a.from); if (!o) continue;
       const d = o.dests.find(x => x.t === a.to); if (!d) continue;
       const g = G.gens[a.gid]; if (!g || !o.leaders.some(x => x.gid === g.id)) continue;
@@ -2460,7 +2485,6 @@ function Game(userSettings) {
       log(`${pl.name}の${gname(g)}${tag.length ? "（" + tag.map(gname).join("・") + "もいっしょ）" : ""}が兵${cv0}をひきいて${PROV[a.from].ja}から${PROV[a.to].ja}へ向かった（費用${cost}）`);
       if (dropN > 0) { let left = dropN; for (const x of drops) { const n = Math.min(x.n, left); if (n <= 0) break; G.prov[a.from].units[pid].cv -= n; const t = U(x.p, pid); t.cv += n; t.noMarch = G.seg; left -= n; log(`途中の${PROV[x.p].ja}に兵${n}を残した`); } }
       yield* doMarch(pid, a.from, d.path, cv, [g].concat(tag), cost, pend);
-      if (S.ally2 && G.gens[g.id] && g.loc === a.to) yield* askHelp(pid, a.to, pend);
       { const at = g.loc, fc = Math.max(0, 10 - g.d);
         if (G.gens[g.id] && hasCard(pid, "44") && !inZoc(at, pid) && !fortAt(at, pid) && pl.funds >= fc && (yield* yn("一夜城", `${PROV[at].ja}に「一夜城」ですぐ城（5）を建てられます（費用${fc}・軍資金${pl.funds}）。使いますか。`, "使う", "使わない"))) { useCard(pid, "44"); pl.funds -= fc; addFort(at, pid, 5); (G.overnight || (G.overnight = {}))[at + "|" + pid] = G.year; log(`${pl.name}が「一夜城」で${PROV[at].ja}にすぐ城を建てた`, "card"); } }
     }
