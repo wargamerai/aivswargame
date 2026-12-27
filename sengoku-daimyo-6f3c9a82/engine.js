@@ -53,7 +53,7 @@ const DEFAULTS = {
   startFunds: 30,          // はじめの軍資金（城・家臣・兵とは別に持つ）
   startFort: 5,            // はじめに本国にある城
   startVassals: 1,         // はじめの家臣の数
-  freeVassal: true,        // はじめの家臣は給料なし
+  freeVassal: false,       // はじめの家臣は給料なし（ルールにないので、つかわない。2026-12-27）
   histDaimyo: false,       // 史実の大名：各国に、その国の大名（HIST_DAIMYO）を必ず置く（データにいない国は札で決める）
   histVassals: false,      // 史実の家臣：史実の大名の家に、その家臣（HIST_VASSALS、6人まで）をつける。あなたは1人ずつことわれる
   histFree: false,         // 史実の家臣の給料は0（無給）
