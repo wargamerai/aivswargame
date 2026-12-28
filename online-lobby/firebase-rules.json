@@ -33,6 +33,70 @@
           ".write": "auth != null && auth.uid == $uid && newData.exists()",
           ".validate": "newData.val() == now && (!data.exists() || data.val() <= now - 60000)"
         }
+      },
+      "bugs": {
+        ".read": "query.orderByChild == 'at' && query.limitToLast != null && query.limitToLast <= 50",
+        ".indexOn": [
+          "at"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['text', 'at', 'uid']) && newData.parent().parent().child('last/' + auth.uid).val() == now",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "uid": {
+            ".validate": "newData.val() == auth.uid"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "notes": {
+        ".read": "query.orderByChild == 'at' && query.limitToLast != null && query.limitToLast <= 50",
+        ".indexOn": [
+          "at"
+        ],
+        "$id": {
+          ".write": "auth != null && root.child('bbsV1/admins/' + auth.uid).val() == true",
+          ".validate": "!newData.exists() || newData.hasChildren(['text', 'at'])",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4000"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "admins": {
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid"
+        }
+      },
+      "adminReq": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['pw', 'at'])",
+          "pw": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "at": {
+            ".validate": "newData.val() == now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     },
     "diceV1": {

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>一言を書く（Mr.T 用）</title>
+<style>
+body{font:15px/1.7 system-ui,"Hiragino Sans",sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#222;background:#f7f5ee}
+h1{font-size:20px;margin:0 0 12px}
+textarea{width:100%;min-height:140px;font:inherit;padding:8px;box-sizing:border-box;border:1px solid #aaa;border-radius:6px}
+input{font:inherit;padding:6px 8px;border:1px solid #aaa;border-radius:6px}
+button{font:inherit;padding:7px 18px;border-radius:6px;border:1px solid #1d4f91;background:#1d4f91;color:#fff;cursor:pointer}
+button.del{background:#fff;color:#a33;border-color:#a33;padding:2px 10px;font-size:13px}
+button:disabled{opacity:.5}
+#st{min-height:1.4em;color:#555;margin:6px 0}
+.item{border-top:1px solid #ccc;padding:8px 0}
+.item .d{font-size:12px;color:#777;display:flex;gap:10px;align-items:center}
+.item .t{white-space:pre-wrap;overflow-wrap:anywhere}
+.box{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px 14px;margin:0 0 16px}
+</style>
+</head>
+<body>
+<h1>📝 Today's note に書く</h1>
+<div id="reg" class="box" hidden>
+  <p>このブラウザは、まだ登録されていません。合言葉を入れて「登録する」を押してください。マックが 5 分以内に登録します。</p>
+  <input id="pw" type="password" placeholder="合言葉" autocomplete="current-password"> <button id="regBtn">登録する</button>
+</div>
+<div id="write" class="box" hidden>
+  <textarea id="text" maxlength="4000" placeholder="英語トップの「Today's note」に出す文"></textarea>
+  <p><button id="send">書き込む</button></p>
+</div>
+<div id="st"></div>
+<h2 style="font-size:16px">書いたもの（新しいものが上）</h2>
+<div id="list"></div>
+<p style="font-size:13px"><a href="../en/home-6f3c9a82.html" target="_blank" rel="noopener">英語トップで見る</a></p>
+<script type="module">
+const sdk = 'https://www.gstatic.com/firebasejs/13.4.0/';
+const config = {
+  apiKey: 'AIzaSyC6M8Qv1Nn67jitbwRkdoAVPEI4l8rwsWY',
+  appId: '1:363287683309:web:c6da5f72bc862ea9e36ce4',
+  authDomain: 'wargamerai-online-lobby.firebaseapp.com',
+  projectId: 'wargamerai-online-lobby',
+  databaseURL: 'https://wargamerai-online-lobby-default-rtdb.asia-southeast1.firebasedatabase.app',
+};
+const $ = (id) => document.getElementById(id);
+const st = (t) => { $('st').textContent = t; };
+const [{ initializeApp }, A, D] = await Promise.all(['app', 'auth', 'database'].map((n) => import(sdk + 'firebase-' + n + '.js')));
+const app = initializeApp(config, 'note');
+const db = D.getDatabase(app), auth = A.getAuth(app);
+await auth.authStateReady();
+const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
+// 登録されているか
+D.onValue(D.ref(db, 'bbsV1/admins/' + user.uid), (snap) => {
+  const ok = snap.val() === true;
+  $('reg').hidden = ok; $('write').hidden = !ok;
+  if (ok) st('');
+}, () => { $('reg').hidden = false; });
+$('regBtn').onclick = async () => {
+  const pw = $('pw').value.trim(); if (!pw) return;
+  $('regBtn').disabled = true;
+  try {
+    await D.set(D.ref(db, 'bbsV1/adminReq/' + user.uid), { pw, at: D.serverTimestamp() });
+    st('申し込みました。5 分以内に、書く欄が出ます（このページは開いたままで大丈夫です）。');
+  } catch (e) { st('申し込めませんでした：' + (e.message || e)); }
+  finally { $('regBtn').disabled = false; }
+};
+$('send').onclick = async () => {
+  const text = $('text').value.trim(); if (!text) return;
+  $('send').disabled = true; st('書き込んでいます…');
+  try {
+    await D.set(D.push(D.ref(db, 'bbsV1/notes')), { text, at: D.serverTimestamp() });
+    $('text').value = ''; st('書き込みました。英語トップに出ています。');
+  } catch (e) { st('書き込めませんでした：' + (e.message || e)); }
+  finally { $('send').disabled = false; }
+};
+// 一覧（消す）
+D.onValue(D.query(D.ref(db, 'bbsV1/notes'), D.orderByChild('at'), D.limitToLast(50)), (snap) => {
+  const rows = []; snap.forEach((c) => { rows.push([c.key, c.val()]); });
+  const box = $('list'); box.textContent = '';
+  for (const [k, r] of rows.reverse()) {
+    const it = document.createElement('div'); it.className = 'item';
+    const d = document.createElement('div'); d.className = 'd';
+    const ds = document.createElement('span'); ds.textContent = new Date(r.at).toLocaleString('ja-JP');
+    const del = document.createElement('button'); del.className = 'del'; del.textContent = '消す';
+    del.onclick = async () => { if (!confirm('この一言を消しますか。')) return; try { await D.remove(D.ref(db, 'bbsV1/notes/' + k)); } catch (e) { st('消せませんでした（このブラウザは登録されていますか）'); } };
+    d.append(ds, del);
+    const t = document.createElement('div'); t.className = 't'; t.textContent = r.text;
+    it.append(d, t); box.appendChild(it);
+  }
+});
+</script>
+</body>
+</html>

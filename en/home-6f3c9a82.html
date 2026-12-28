@@ -90,6 +90,13 @@
         .bbs li { border-top: 1px solid #c9ccb0; padding: 6px 0; }
         .bbs .bbs-meta { font-size: 0.8em; color: var(--text-muted); }
         .bbs .bbs-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
+        .bbs li.bbs-reply { margin-left: 18px; border-top-style: dashed; }
+        .bbs li.bbs-reply .bbs-meta { color: #1d4f91; font-weight: 600; }
+        .bbs .bbs-risk { font-size: 0.82em; color: #6b5410; background: #fff8e1; border: 1px solid #e0cf98; border-radius: 3px; padding: 4px 8px; margin: 0 0 8px; }
+        .note-list { max-height: 260px; overflow-y: auto; }
+        .note-list .note-item + .note-item { border-top: 1px dashed #c9ccb0; margin-top: 6px; padding-top: 6px; }
+        .note-list .note-date { font-size: 0.8em; color: var(--text-muted); }
+        .note-list .note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
         .site-note {
             color: var(--text-muted);
@@ -254,6 +261,7 @@
         }
     </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+<script defer src="/aivswargame/disclaimer.js"></script>
 </head>
 <body>
 
@@ -292,7 +300,8 @@
         </svg>
         <div style="flex:1;min-width:220px;">
             <div style="font-weight:bold;font-size:1.1em;margin-bottom:4px;">📝 Today's note</div>
-            <div>My next game will be Avalon Hill's SUBMARINE. This time I plan to make two versions. One is a VASSAL AI: it works the VASSAL module and runs a whole side. The other is a first-person game where you are a U-boat captain and handle just your one boat; the AI runs everything else.</div>
+            <!-- Mr.T の書き込み（Firebase bbsV1/notes。書けるのは登録したブラウザだけ。2026-12-28） -->
+            <div id="note-list" class="note-list"><div class="note-text">My next game will be Avalon Hill's SUBMARINE. This time I plan to make two versions. One is a VASSAL AI: it works the VASSAL module and runs a whole side. The other is a first-person game where you are a U-boat captain and handle just your one boat; the AI runs everything else.</div></div>
         </div>
     </div>
     <div class="btn-group" style="margin:0 0 24px;">
@@ -621,9 +630,24 @@
     </div>
 
     <!-- 掲示板：不具合・要望（Firebase Realtime Database の bbsV1。ルールは online-lobby/firebase-rules.json） -->
-    <section class="bbs" id="bbs" aria-label="Bug reports and requests">
-        <h2>Bug reports, requests &amp; advice for the Imperium AI</h2>
-        <p class="bbs-lead">Found a bug or have a request? Leave a short note here. Posts are public.</p>
+    <section class="bbs" id="bugs" aria-label="Bug reports">
+        <h2>🐞 Bug reports</h2>
+        <p class="bbs-lead">Something not working? Tell us which game or tool, what you did and what happened. Mr.T's AI helper reads this board regularly, looks into each report and answers here. Posts are public.</p>
+        <p class="bbs-risk">Everything on this site is used at your own risk. I take no responsibility for any trouble, loss or damage, including viruses or other malware.</p>
+        <form id="bug-form">
+            <textarea id="bug-text" maxlength="1000" placeholder="Which game or tool, what you did, and what happened (any error message, browser, Windows or Mac)" required></textarea>
+            <div class="bbs-row">
+                <input id="bug-name" maxlength="30" placeholder="Name (optional)">
+                <button type="submit" id="bug-send">Post</button>
+            </div>
+            <div class="bbs-status" id="bug-status"></div>
+        </form>
+        <ul id="bug-list"></ul>
+    </section>
+
+    <section class="bbs" id="bbs" aria-label="Messages to Mr.T">
+        <h2>To Mr.T — requests &amp; advice for the Imperium AI</h2>
+        <p class="bbs-lead">Requests, ideas or advice? Leave a short note for Mr.T here. For bugs, please use the Bug reports board above. Posts are public.</p>
         <form id="bbs-form">
             <textarea id="bbs-text" maxlength="1000" placeholder="Which game, what happened, or what you would like" required></textarea>
             <div class="bbs-row">
@@ -649,48 +673,71 @@
             const [{ initializeApp }, A, D] = await Promise.all(['app', 'auth', 'database'].map(n => import(sdk + 'firebase-' + n + '.js')));
             const app = initializeApp(config, 'bbs');
             const db = D.getDatabase(app), auth = A.getAuth(app);
-            const posts = D.query(D.ref(db, 'bbsV1/posts'), D.orderByChild('at'), D.limitToLast(50));
-            D.onValue(posts, snap => {
-                const list = $('bbs-list'); list.textContent = '';
+            const fmt = at => new Date(at).toLocaleString();
+            // Mr.T の一言（新しいものが上）
+            D.onValue(D.query(D.ref(db, 'bbsV1/notes'), D.orderByChild('at'), D.limitToLast(50)), snap => {
                 const rows = []; snap.forEach(c => { rows.push(c.val()); });
-                if (!rows.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
+                if (!rows.length) return;
+                const box = $('note-list'); box.textContent = '';
                 for (const r of rows.reverse()) {
-                    const li = document.createElement('li');
-                    const meta = document.createElement('div'); meta.className = 'bbs-meta';
-                    meta.textContent = (r.name || 'Anonymous') + ' — ' + new Date(r.at).toLocaleString();
-                    const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
-                    li.append(meta, text); list.appendChild(li);
+                    const item = document.createElement('div'); item.className = 'note-item';
+                    const d = document.createElement('div'); d.className = 'note-date'; d.textContent = fmt(r.at);
+                    const t = document.createElement('div'); t.className = 'note-text'; t.textContent = r.text;
+                    item.append(d, t); box.appendChild(item);
                 }
-            }, () => status('Could not load posts.'));
-            try { $('bbs-name').value = localStorage.getItem('bbsName') || ''; } catch {}
-            const BBS_MAIL = 'https://formsubmit.co/ajax/gbgty203@yahoo.co.jp'; // 書き込みをメールで知らせる（FormSubmit。最初の1回だけ確認のメールのボタンを押す）
-            $('bbs-form').addEventListener('submit', async e => {
-                e.preventDefault();
-                const text = $('bbs-text').value.trim(), name = $('bbs-name').value.trim().slice(0, 30);
-                if (!text) return;
-                $('bbs-send').disabled = true; status('Posting…');
-                try {
-                    const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
-                    const id = D.push(D.ref(db, 'bbsV1/posts')).key;
-                    await D.update(D.ref(db, 'bbsV1'), {
-                        ['posts/' + id]: { name, text: text.slice(0, 1000), at: D.serverTimestamp(), uid: user.uid },
-                        ['last/' + user.uid]: D.serverTimestamp(),
-                    });
-                    // 書き込みをメールでも知らせる
-                    fetch(BBS_MAIL, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ _subject: 'Board post: ' + (name || '(no name)'), name: name || '(no name)', message: text.slice(0, 1000), _template: 'box', _captcha: 'false' }) }).catch(() => {});
-                    $('bbs-text').value = ''; status('Thank you! Your post is up.');
-                    try { localStorage.setItem('bbsName', name); } catch {}
-                } catch (err) {
-                    status('Could not post. Please wait a minute and try again.');
-                } finally { $('bbs-send').disabled = false; }
-            });
+            }, () => {});
+            // 掲示板（path: bbsV1 の下の名前、p: ページの id の頭）
+            function board(path, p, mail) {
+                const st = t => { $(p + '-status').textContent = t; };
+                D.onValue(D.query(D.ref(db, 'bbsV1/' + path), D.orderByChild('at'), D.limitToLast(50)), snap => {
+                    const list = $(p + '-list'); list.textContent = '';
+                    const all = []; snap.forEach(c => { all.push(Object.assign({ id: c.key }, c.val())); });
+                    const top = all.filter(r => !r.re), rep = all.filter(r => r.re);
+                    if (!top.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
+                    const row = (r, cls) => {
+                        const li = document.createElement('li'); if (cls) li.className = cls;
+                        const meta = document.createElement('div'); meta.className = 'bbs-meta';
+                        meta.textContent = (r.name || 'Anonymous') + ' — ' + fmt(r.at);
+                        const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
+                        li.append(meta, text); list.appendChild(li);
+                    };
+                    for (const r of top.reverse()) {
+                        row(r);
+                        for (const x of rep.filter(x => x.re === r.id).sort((a, b) => a.at - b.at)) row(x, 'bbs-reply');
+                    }
+                }, () => st('Could not load posts.'));
+                try { $(p + '-name').value = localStorage.getItem('bbsName') || ''; } catch {}
+                $(p + '-form').addEventListener('submit', async e => {
+                    e.preventDefault();
+                    const text = $(p + '-text').value.trim(), name = $(p + '-name').value.trim().slice(0, 30);
+                    if (!text) return;
+                    $(p + '-send').disabled = true; st('Posting…');
+                    try {
+                        const user = auth.currentUser || (await A.signInAnonymously(auth)).user;
+                        const id = D.push(D.ref(db, 'bbsV1/' + path)).key;
+                        await D.update(D.ref(db, 'bbsV1'), {
+                            [path + '/' + id]: { name, text: text.slice(0, 1000), at: D.serverTimestamp(), uid: user.uid },
+                            ['last/' + user.uid]: D.serverTimestamp(),
+                        });
+                        $(p + '-text').value = ''; st(path === 'bugs' ? 'Thank you! Your report is up. The AI helper will look into it and answer here.' : 'Thank you! Your post is up.');
+                        try { localStorage.setItem('bbsName', name); } catch {}
+                    } catch (err) {
+                        st('Could not post. Please wait a minute and try again.');
+                    } finally { $(p + '-send').disabled = false; }
+                });
+            }
+            board('bugs', 'bug');
+            board('posts', 'bbs');
         } catch (err) { status('The board is not available right now.'); }
     </script>
 
     <div class="news" style="margin-top:20px;">
         <h2>News &amp; Updates</h2>
-        <h3 id="updates-20261228">December 28 — Midway VASSAL AI patch page fixed</h3>
+        <h3 id="updates-20261228">December 28 — Two boards, Today's note, at your own risk, and a Midway fix</h3>
         <ul>
+            <li><strong>Bug reports board — new</strong>. Bugs now have their own board. Mr.T's AI helper reads it regularly, looks into each report and answers there. Requests, ideas and advice go on the "To Mr.T" board below it.</li>
+            <li><strong>Today's note</strong> now keeps all of Mr.T's notes, newest first, with the date.</li>
+            <li><strong>At your own risk</strong>. Pages with downloads now say clearly that everything on this site is used at your own risk, and that I take no responsibility for any trouble, loss or damage, including viruses or other malware. Each download now asks you to agree first.</li>
             <li><strong>Midway VASSAL AI v0.2: patch page fixed</strong>. The patch page in the download (Midway-AI-Patch.html) stopped with an error, so dropping Midway_2_3.vmod into it did nothing. It now makes and downloads the patched module again. Please download the zip again. Thanks to Chief_Chemist on BGG for the report.</li>
         </ul>
         <h3 id="updates-20261227">December 27 — RAF VASSAL Assistant and SS Bulge</h3>
