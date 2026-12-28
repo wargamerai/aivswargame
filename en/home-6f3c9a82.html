@@ -92,6 +92,8 @@
         .bbs .bbs-text { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; }
         .bbs li.bbs-reply { margin-left: 18px; border-top-style: dashed; }
         .bbs li.bbs-reply .bbs-meta { color: #1d4f91; font-weight: 600; }
+        .bbs li.bbs-mrt { background: #fff6d6; border-left: 4px solid #d9a400; padding-left: 8px; }
+        .bbs li.bbs-mrt .bbs-meta { color: #7a5600; font-weight: 700; }
         .bbs .bbs-risk { font-size: 0.82em; color: #6b5410; background: #fff8e1; border: 1px solid #e0cf98; border-radius: 3px; padding: 4px 8px; margin: 0 0 8px; }
         .note-list { max-height: 260px; overflow-y: auto; }
         .note-list .note-item + .note-item { border-top: 1px dashed #c9ccb0; margin-top: 6px; padding-top: 6px; }
@@ -298,10 +300,19 @@
             <path d="M26 70c-4 8 2 16 12 18" fill="none" stroke="#4a4a52" stroke-width="12" stroke-linecap="round"/>
             <circle cx="40" cy="88" r="7" fill="#8c7b70"/>
         </svg>
-        <div style="flex:1;min-width:220px;">
+        <div class="bbs" id="bbs" style="flex:1;min-width:220px;background:none;border:0;padding:0;margin:0;">
             <div style="font-weight:bold;font-size:1.1em;margin-bottom:4px;">📝 Today's note</div>
-            <!-- Mr.T の書き込み（Firebase bbsV1/notes。書けるのは登録したブラウザだけ。2026-12-28） -->
-            <div id="note-list" class="note-list"><div class="note-text">My next game will be Avalon Hill's SUBMARINE. This time I plan to make two versions. One is a VASSAL AI: it works the VASSAL module and runs a whole side. The other is a first-person game where you are a U-boat captain and handle just your one boat; the AI runs everything else.</div></div>
+            <!-- Mr.T あての掲示板（Firebase bbsV1/posts）と Mr.T の書き込み（bbsV1/notes）を一緒に並べる。2026-12-28 -->
+            <p class="bbs-lead">Notes from Mr.T, and your messages to him: requests, ideas or advice. For bugs, please use the <a href="#bugs">Bug reports</a> board. Posts are public.</p>
+            <form id="bbs-form">
+                <textarea id="bbs-text" maxlength="1000" placeholder="Write to Mr.T" required></textarea>
+                <div class="bbs-row">
+                    <input id="bbs-name" maxlength="30" placeholder="Name (optional)">
+                    <button type="submit" id="bbs-send">Post</button>
+                </div>
+                <div class="bbs-status" id="bbs-status"></div>
+            </form>
+            <ul id="bbs-list"></ul>
         </div>
     </div>
     <div class="btn-group" style="margin:0 0 24px;">
@@ -560,8 +571,6 @@
         <!-- 1812年戦争 VASSAL AI対戦の動画（2026-12-19） -->
         <video class="teaser-video" src="../ライドオンナゼール/マイムービー%206.mp4" controls autoplay loop muted playsinline preload="auto" aria-label="War of 1812 VASSAL AI video"></video>
         <p class="site-note" style="margin:8px 0 12px;">I'm currently developing an AI that operates VASSAL. If it works, then in theory any game could have an AI added and be played solo. You can set up the AI yourself, and you can make it stronger yourself.</p>
-        <!-- RAF VASSAL アプリの動画（2026-12-28 下へ移した） -->
-        <video class="teaser-video" src="raf-vassal.mp4" controls autoplay loop muted playsinline preload="auto" style="margin-top:12px;" aria-label="RAF VASSAL Assistant video"></video>
     </div>
     <section class="peasant-intro" aria-label="Pe@sant">
         <a href="https://peasant-homepage.web.app/?lang=en" data-umami-event="peasant-banner-click">
@@ -633,7 +642,6 @@
     <section class="bbs" id="bugs" aria-label="Bug reports">
         <h2>🐞 Bug reports</h2>
         <p class="bbs-lead">Something not working? Tell us which game or tool, what you did and what happened. Mr.T's AI helper reads this board regularly, looks into each report and answers here. Posts are public.</p>
-        <p class="bbs-risk">Everything on this site is used at your own risk. I take no responsibility for any trouble, loss or damage, including viruses or other malware.</p>
         <form id="bug-form">
             <textarea id="bug-text" maxlength="1000" placeholder="Which game or tool, what you did, and what happened (any error message, browser, Windows or Mac)" required></textarea>
             <div class="bbs-row">
@@ -645,19 +653,6 @@
         <ul id="bug-list"></ul>
     </section>
 
-    <section class="bbs" id="bbs" aria-label="Messages to Mr.T">
-        <h2>To Mr.T — requests &amp; advice for the Imperium AI</h2>
-        <p class="bbs-lead">Requests, ideas or advice? Leave a short note for Mr.T here. For bugs, please use the Bug reports board above. Posts are public.</p>
-        <form id="bbs-form">
-            <textarea id="bbs-text" maxlength="1000" placeholder="Which game, what happened, or what you would like" required></textarea>
-            <div class="bbs-row">
-                <input id="bbs-name" maxlength="30" placeholder="Name (optional)">
-                <button type="submit" id="bbs-send">Post</button>
-            </div>
-            <div class="bbs-status" id="bbs-status"></div>
-        </form>
-        <ul id="bbs-list"></ul>
-    </section>
     <script type="module">
         const sdk = 'https://www.gstatic.com/firebasejs/13.4.0/';
         const config = {
@@ -674,28 +669,24 @@
             const app = initializeApp(config, 'bbs');
             const db = D.getDatabase(app), auth = A.getAuth(app);
             const fmt = at => new Date(at).toLocaleString();
-            // Mr.T の一言（新しいものが上）
+            // Mr.T の書き込み（bbsV1/notes）は、Mr.T あての掲示板に一緒に並べる
+            let notes = [];
+            const redraw = {};
             D.onValue(D.query(D.ref(db, 'bbsV1/notes'), D.orderByChild('at'), D.limitToLast(50)), snap => {
-                const rows = []; snap.forEach(c => { rows.push(c.val()); });
-                if (!rows.length) return;
-                const box = $('note-list'); box.textContent = '';
-                for (const r of rows.reverse()) {
-                    const item = document.createElement('div'); item.className = 'note-item';
-                    const d = document.createElement('div'); d.className = 'note-date'; d.textContent = fmt(r.at);
-                    const t = document.createElement('div'); t.className = 'note-text'; t.textContent = r.text;
-                    item.append(d, t); box.appendChild(item);
-                }
+                notes = []; snap.forEach(c => { notes.push(Object.assign({ id: 'n' + c.key, name: 'Mr.T', mrt: true }, c.val())); });
+                if (redraw.bbs) redraw.bbs();
             }, () => {});
             // 掲示板（path: bbsV1 の下の名前、p: ページの id の頭）
             function board(path, p, mail) {
                 const st = t => { $(p + '-status').textContent = t; };
-                D.onValue(D.query(D.ref(db, 'bbsV1/' + path), D.orderByChild('at'), D.limitToLast(50)), snap => {
+                let got = [];
+                const draw = () => {
                     const list = $(p + '-list'); list.textContent = '';
-                    const all = []; snap.forEach(c => { all.push(Object.assign({ id: c.key }, c.val())); });
+                    const all = got.concat(p === 'bbs' ? notes : []).sort((a, b) => a.at - b.at);
                     const top = all.filter(r => !r.re), rep = all.filter(r => r.re);
                     if (!top.length) { const li = document.createElement('li'); li.className = 'bbs-meta'; li.textContent = 'No posts yet.'; list.appendChild(li); }
                     const row = (r, cls) => {
-                        const li = document.createElement('li'); if (cls) li.className = cls;
+                        const li = document.createElement('li'); if (cls || r.mrt) li.className = [cls, r.mrt ? 'bbs-mrt' : ''].filter(Boolean).join(' ');
                         const meta = document.createElement('div'); meta.className = 'bbs-meta';
                         meta.textContent = (r.name || 'Anonymous') + ' — ' + fmt(r.at);
                         const text = document.createElement('div'); text.className = 'bbs-text'; text.textContent = r.text;
@@ -705,6 +696,11 @@
                         row(r);
                         for (const x of rep.filter(x => x.re === r.id).sort((a, b) => a.at - b.at)) row(x, 'bbs-reply');
                     }
+                };
+                redraw[p] = draw;
+                D.onValue(D.query(D.ref(db, 'bbsV1/' + path), D.orderByChild('at'), D.limitToLast(50)), snap => {
+                    got = []; snap.forEach(c => { got.push(Object.assign({ id: c.key }, c.val())); });
+                    draw();
                 }, () => st('Could not load posts.'));
                 try { $(p + '-name').value = localStorage.getItem('bbsName') || ''; } catch {}
                 $(p + '-form').addEventListener('submit', async e => {
@@ -735,8 +731,8 @@
         <h2>News &amp; Updates</h2>
         <h3 id="updates-20261228">December 28 — Two boards, Today's note, at your own risk, and a Midway fix</h3>
         <ul>
-            <li><strong>Bug reports board — new</strong>. Bugs now have their own board. Mr.T's AI helper reads it regularly, looks into each report and answers there. Requests, ideas and advice go on the "To Mr.T" board below it.</li>
-            <li><strong>Today's note</strong> now keeps all of Mr.T's notes, newest first, with the date.</li>
+            <li><strong>Bug reports board — new</strong>. Bugs now have their own board. Mr.T's AI helper reads it regularly, looks into each report and answers there. Requests, ideas and advice go in Today's note at the top.</li>
+            <li><strong>Today's note is now a board</strong>. Write to Mr.T right there; his notes and your messages are listed together, newest first.</li>
             <li><strong>At your own risk</strong>. Pages with downloads now say clearly that everything on this site is used at your own risk, and that I take no responsibility for any trouble, loss or damage, including viruses or other malware. Each download now asks you to agree first.</li>
             <li><strong>Midway VASSAL AI v0.2: patch page fixed</strong>. The patch page in the download (Midway-AI-Patch.html) stopped with an error, so dropping Midway_2_3.vmod into it did nothing. It now makes and downloads the patched module again. Please download the zip again. Thanks to Chief_Chemist on BGG for the report.</li>
         </ul>
@@ -925,6 +921,25 @@
         </ul>
         <p style="margin-top:14px;"><a href="updates-november-2026.html">Earlier updates (November 2026) are here →</a></p>
     </div>
+
+    <!-- 動画（2026-12-28 下へまとめた。見える所に来たら再生する） -->
+    <section class="video-shelf" aria-label="Videos" style="margin:28px 0 0;">
+        <h2>Videos</h2>
+        <video class="teaser-video" data-autoplay src="videos/raf-vassal.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="RAF VASSAL Assistant video"></video>
+        <video class="teaser-video" data-autoplay src="videos/submarine-vassal.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="SUBMARINE VASSAL AI video"></video>
+        <video class="teaser-video" data-autoplay src="videos/sengoku-watch.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="Sengoku Daimyo AI watch video"></video>
+        <video class="teaser-video" data-autoplay src="videos/guadalcanal-vassal.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="Guadalcanal VASSAL AI video"></video>
+        <video class="teaser-video" data-autoplay src="videos/baseball.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="Baseball video"></video>
+        <video class="teaser-video" data-autoplay src="videos/solomon-night-vassal.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="Solomon night battle VASSAL AI video"></video>
+        <video class="teaser-video" data-autoplay src="videos/st-nazaire.mp4" controls loop muted playsinline preload="none" style="margin:0 0 12px;" aria-label="Raid on St Nazaire video"></video>
+        <img class="teaser-video" src="videos/convoy-battle.jpg" alt="Convoy battle: U-boats attacking the convoy, escorts and aircraft" loading="lazy" style="margin:0 0 12px;">
+    </section>
+    <script>
+        (() => {
+            const io = new IntersectionObserver(es => { for (const e of es) { const v = e.target; if (e.isIntersecting) { v.preload = 'auto'; v.play().catch(() => {}); } else v.pause(); } }, { threshold: 0.3 });
+            document.querySelectorAll('video[data-autoplay]').forEach(v => io.observe(v));
+        })();
+    </script>
 
 </div>
 

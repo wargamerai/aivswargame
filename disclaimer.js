@@ -19,7 +19,7 @@
   };
   const t = () => T[ja() ? "ja" : "en"];
   const css = `
-.wg-disclaimer{max-width:900px;margin:28px auto 16px;padding:10px 14px;border:1px solid #b9a36a;border-radius:6px;background:#fff8e1;color:#4a3b10;font-size:13px;line-height:1.6;text-align:left;font-family:inherit}
+.wg-disclaimer{box-sizing:border-box;flex:0 0 auto;width:auto;max-width:900px;margin:28px auto 16px;padding:10px 14px;border:1px solid #b9a36a;border-radius:6px;background:#fff8e1;color:#4a3b10;font-size:13px;line-height:1.6;text-align:left;font-family:inherit}
 .wg-disclaimer b{display:block;margin-bottom:2px}
 .wg-dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:16px}
 .wg-dlg{max-width:520px;background:#fff;color:#222;border-radius:10px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.4);font:14px/1.65 system-ui,sans-serif;text-align:left}
@@ -35,7 +35,11 @@
     const d = document.createElement("div"); d.className = "wg-disclaimer";
     const b = document.createElement("b"); b.textContent = ja() ? "自己責任でお使いください" : "At your own risk";
     const s = document.createElement("span"); s.textContent = t().note;
-    d.append(b, s); document.body.appendChild(d);
+    d.append(b, s);
+    // 体が横並び（flex・grid）のページでは、横に出てしまうので、中身の入れ物の下に入れる
+    const disp = getComputedStyle(document.body).display;
+    const box = /flex|grid/.test(disp) ? document.querySelector("body > .container, body > main, body > .wrap, body > .page, main") : null;
+    (box || document.body).appendChild(d);
   }
   // 言葉を切り替えるページのため、言葉が変わったら書き直す
   new MutationObserver(() => { const d = document.querySelector(".wg-disclaimer"); if (d) { d.remove(); addNote(); } })
