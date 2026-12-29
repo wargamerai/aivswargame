@@ -66,7 +66,11 @@ window.DATA = DATA; DATA.svgC = {"1": [1597, 146], "2": [1373, 136], "3": [1220,
 <script>window.AI_RULES = {
   "説明": "AI の打ち方。数字や順番を書き換えると AI の動きが変わる。書き換えたら「作り直す.command」をダブルクリック。",
   "最初の城を置く": {
-    "選ぶ順": ["都市のあるエリア", "勝利点が高い", "自分のエリアと多くつながる"]
+    "選ぶ順": [
+      "都市のあるエリア",
+      "勝利点が高い",
+      "自分のエリアと多くつながる"
+    ]
   },
   "桃園の誓い": {
     "君主の候補": "能力の合計が高い武将",
@@ -84,7 +88,12 @@ window.DATA = DATA; DATA.svgC = {"1": [1597, 146], "2": [1373, 136], "3": [1220,
     "中立エリアの兵力の見込み": 9,
     "都市のある中立エリアの兵力の見込み": 11,
     "元のエリアに残す部隊の数": 1,
-    "攻める先を選ぶ順": ["敵の君主がいる", "勝利点が高い", "都市がある", "相手の兵力が少ない"],
+    "攻める先を選ぶ順": [
+      "敵の君主がいる",
+      "勝利点が高い",
+      "都市がある",
+      "相手の兵力が少ない"
+    ],
     "敵と接していない軍は前へ出す": true
   },
   "一騎打ち": {
@@ -95,11 +104,36 @@ window.DATA = DATA; DATA.svgC = {"1": [1597, 146], "2": [1373, 136], "3": [1220,
   "合戦": {
     "退却する_こちらの兵力が相手の何倍より少ない": 0.4
   },
-  "捕らえた武将": { "服従を試す": true },
-  "人材登用": { "城を裏返して登用する最大の数": 1 },
+  "捕らえた武将": {
+    "服従を試す": true
+  },
+  "人材登用": {
+    "城を裏返して登用する最大の数": 1
+  },
   "カード": {
     "戦闘のカードを使う_相手の兵力がこちらの何倍以上": 0.8,
     "献帝を迎える": true
+  },
+  "先読み": {
+    "説明": "AI は、行軍・一騎打ち・合戦・戦闘のカードを決める時、ゲームのルールの処理そのもの（武将の武勇・統率・知略、一騎打ち、城の-3、自分の手持ちカード、追撃、敗北チェック、捕縛と服従、赤兎馬・銘剣、中立軍の兵力表、南蛮・北夷）を場の写しの上で何回も回し、その結果を数えて決める。相手の手持ちカードは見えないので数えない。下の『先読みの中』の決まりは、先読みの中で相手や自分が打つ時の簡単な決め方として、今までの決まりを使う。",
+    "回数": 10,
+    "まず粗く読む回数": 3,
+    "粗く読んだあとで詳しく読む攻め先の数": 6,
+    "攻める_勝つ見込みがこれ以上": 0.5,
+    "君主を連れて行く_連れて行かない時より見込みが上がる時だけ": true,
+    "値打ち": {
+      "取った勝利点1": 3,
+      "失った自分の兵力1": 1,
+      "失った自分の武将1人": 4,
+      "失った自分の君主": 40,
+      "減らした相手の兵力1": 0.5,
+      "討った相手の武将1人": 2,
+      "討った相手の君主": 20
+    },
+    "合戦_続けて勝つ見込みがこれより低ければ退く": 0.3
+  },
+  "先読みの中": {
+    "説明": "先読みの中だけで使う。上の『行軍』『一騎打ち』『合戦』『カード』がそれ。"
   }
 }
 ;
@@ -809,7 +843,7 @@ async function battleCards(ctx, k, when) {
     const uniq = [...new Set(list)].filter(nm => !(ctx.cards[k][nm]));
     if (!uniq.length) return;
     if (uniq.some(n => STRAT_START.includes(n) || STRAT_MELEE.includes(n)) && !S.gens.some(u => st(u).chi !== null)) { if (!uniq.some(n => HAND_START.includes(n))) return; }
-    const nm = await IO.ask(p, 'battleCard', { list: uniq, when, ctx: brief(ctx, k) });
+    const nm = await IO.ask(p, 'battleCard', { list: uniq, when, ctx: brief(ctx, k), live: ctx, k });
     if (!nm) return;
     const idx = P(p).cards.findIndex(x => card(x).name === nm); const kk = P(p).cards.splice(idx, 1)[0]; G.discard.push(kk);
     ctx.cards[k][nm] = true;
@@ -860,11 +894,11 @@ async function duelPhase(ctx) {
   if (!duelers(ctx.A).length || !duelers(ctx.D).length) return;
   const pA = sideP(ctx, 'A'), pD = sideP(ctx, 'D');
   // 攻め側が武将を出す
-  let ua = pA === null ? best(duelers(ctx.A)) : await IO.ask(pA, 'duelPick', { cand: duelers(ctx.A), ctx: brief(ctx, 'A'), first: true });
+  let ua = pA === null ? best(duelers(ctx.A)) : await IO.ask(pA, 'duelPick', { cand: duelers(ctx.A), ctx: brief(ctx, 'A'), first: true, live: ctx, k: 'A' });
   if (!ua) { await duelDecline(ctx, 'A'); return; }
   let ud;
   if (ctx.D.neutral) { const c = duelers(ctx.D).filter(u => Math.abs(buOf(u) - buOf(ua)) <= 2); if (!c.length) { log('中立の武将は一騎打ちに応じない'); return; } ud = best(c); }
-  else { ud = await IO.ask(pD, 'duelPick', { cand: duelers(ctx.D), ctx: brief(ctx, 'D'), vs: ua, first: true }); if (!ud) { await duelDecline(ctx, 'D'); return; } }
+  else { ud = await IO.ask(pD, 'duelPick', { cand: duelers(ctx.D), ctx: brief(ctx, 'D'), vs: ua, first: true, live: ctx, k: 'D' }); if (!ud) { await duelDecline(ctx, 'D'); return; } }
   if (ctx.A.neutral) { /* 中立が攻めてきた時は守る側が出したあと中立は最強を出す */ }
   for (let guard = 0; guard < 60; guard++) {
     // 武勇の高い方が先
@@ -875,7 +909,7 @@ async function duelPhase(ctx) {
     let turnK = first;
     for (let ex = 0; ex < 40; ex++) {
       const me = turnK === 'A' ? ua : ud, you = turnK === 'A' ? ud : ua; const mp = sideP(ctx, turnK);
-      const act = mp === null ? 'attack' : await IO.ask(mp, 'duelAct', { me: duelInfo(me, ctx[turnK]), you: duelInfo(you, ctx[other(turnK)]) });
+      const act = mp === null ? 'attack' : await IO.ask(mp, 'duelAct', { me: duelInfo(me, ctx[turnK]), you: duelInfo(you, ctx[other(turnK)]), live: ctx, k: turnK });
       if (act === 'retreat') { // 退却を宣言：負け。最大の部隊を 1 個失う
         log(`${gname(me)} は一騎打ちから退いた`); await loseBiggest(ctx, turnK); ctx.duelLoser = turnK; return; }
       const diff = buOf(me) - buOf(you); const col = diff <= -3 ? 0 : diff === -2 ? 1 : diff === -1 ? 2 : diff <= 1 ? 3 : diff === 2 ? 4 : diff === 3 ? 5 : 6;
@@ -899,7 +933,7 @@ async function duelPhase(ctx) {
     const lp = sideP(ctx, loserK), left = duelers(ctx[loserK]);
     if (!left.length) { ctx.duelLoser = loserK; if (ctx[loserK].units.length) await loseOne(ctx, loserK); return; }
     const nextU = best(left);
-    const cont = lp === null ? (Math.abs(buOf(nextU) - buOf(wu)) <= 2) : await IO.ask(lp, 'duelContinue', { next: duelInfo(nextU, ctx[loserK]), vs: duelInfo(wu, ctx[winK]) });
+    const cont = lp === null ? (Math.abs(buOf(nextU) - buOf(wu)) <= 2) : await IO.ask(lp, 'duelContinue', { next: duelInfo(nextU, ctx[loserK]), vs: duelInfo(wu, ctx[winK]), live: ctx, k: loserK });
     if (!cont) { ctx.duelLoser = loserK; await loseOne(ctx, loserK); return; }
     if (loserK === 'A') ua = nextU; else ud = nextU;
   }
@@ -938,17 +972,17 @@ async function submission(cp, u, no) { // 11-3 服従
 }
 
 // ---- 合戦（8-4〜8-6） ----
-async function meleePhase(ctx) {
+async function meleePhase(ctx, firstK) {
   if (!ctx.A.units.length || !ctx.D.units.length) { checkWipe(ctx); return; }
   // 知略の高い方が先
   const ca = chiOf(ctx.A.gens.filter(u => !u.retired)), cd = chiOf(ctx.D.gens.filter(u => !u.retired));
-  let k = (ca ?? -9) > (cd ?? -9) ? 'A' : (cd ?? -9) > (ca ?? -9) ? 'D' : (d6() >= d6() ? 'A' : 'D');
+  let k = firstK || ((ca ?? -9) > (cd ?? -9) ? 'A' : (cd ?? -9) > (ca ?? -9) ? 'D' : (d6() >= d6() ? 'A' : 'D'));
   log(`合戦：${k === 'A' ? '攻め' : '守り'}側が先に攻撃`);
   for (let round = 0; round < 200 && !ctx.over; round++) {
     const p = sideP(ctx, k);
     // 退却するか
     const can = retreatTargets(ctx, k).length > 0 && !ctx[k].neutral;
-    if (can && p !== null) { const act = await IO.ask(p, 'meleeAct', { ctx: brief(ctx, k), round }); if (act === 'retreat') { await doRetreat(ctx, k, false); break; } }
+    if (can && p !== null) { const act = await IO.ask(p, 'meleeAct', { ctx: brief(ctx, k), round, live: ctx, k }); if (act === 'retreat') { await doRetreat(ctx, k, false); break; } }
     // 攻撃の前のカード（奇襲・十面埋伏）
     if (p !== null && k === 'A') await preRollCards(ctx, k);
     if (sideP(ctx, other(k)) !== null && other(k) === 'A') await preRollCards(ctx, 'A', true);
@@ -1152,6 +1186,59 @@ R.ethnic = async function (p) { // 異民族の協力
   const i = P(p).cards.findIndex(k => card(k).name === '異民族の協力'); if (i < 0) return null; G.discard.push(P(p).cards.splice(i, 1)[0]);
   const r = d6(); const n = r <= 2 ? 5 : r <= 5 ? 10 : 15; await IO.show('dice1', { p, what: '異民族の協力', r }); const vs = drawUnits(p, n); log(`${P(p).cname}：「異民族の協力」部隊 ${vs.length} 個`, 'card');
   await placeUnits(p, vs, own, '異民族の協力'); return n; };
+
+// =================================================================
+//  先読み（AI 用）：本物のルールの処理を、場の写しの上で何回も回して結果を数える
+//  相手の手持ちカードは見えないので、写しでは持っていないことにする
+// =================================================================
+let simForced = null;
+const SIMIO = { ask: async (q, kind, info) => { const f = simForced; const key = q + ':' + kind; if (f && f.ans[q] && f.ans[q][kind] && !f.used[key]) { f.used[key] = true; return f.ans[q][kind](info); } return root.AI.decide(q, kind, info); }, show: async () => {}, log: () => {} };
+function cloneState(p, extra) { // 同じ物を指す所はそのまま同じ物を指すように写す（structuredClone）
+  const keep = { snap: G.snap, log: G.log, hist: G.hist };
+  G.snap = null; G.log = []; G.hist = [];
+  let c; try { c = structuredClone({ g: G, x: extra === undefined ? null : extra }); } finally { G.snap = keep.snap; G.log = keep.log; G.hist = keep.hist; }
+  for (const pl of c.g.players) if (pl.id !== p) pl.cards = [];
+  return c;
+}
+function sideStats(p) { // そのプレイヤーの兵力・武将の数・君主
+  let str = 0, gens = 0; for (const a of Object.values(G.areas)) if (a.army && a.army.p === p) { str += sum(a.army.units); gens += a.army.gens.filter(u => typeof u.id !== 'string').length; }
+  const pl = P(p); return { str, gens, lord: pl.alive && pl.lord ? pl.lord.name : null, areas: ownAreas(p).length, vp: vpOf(p) };
+}
+async function runSims(p, n, extra, body, forced) {
+  const sG = G, sIO = IO, sF = simForced; root.AI_SIM = (root.AI_SIM || 0) + 1; const out = [];
+  try { for (let i = 0; i < n; i++) { G = sG; const c = cloneState(p, extra); G = c.g; IO = SIMIO; simForced = forced ? { ans: forced, used: {} } : null;
+      try { out.push(await body(c.x)); } catch (e) { if (root.AI_SIMERR) root.AI_SIMERR(e); out.push(null); } } }
+  finally { G = sG; IO = sIO; simForced = sF; root.AI_SIM--; }
+  return out.filter(Boolean);
+}
+function diffStats(p, b, foes) { const a = sideStats(p); const r = { strLost: b.str - a.str, genLost: b.gens - a.gens, lordLost: b.lord !== null && a.lord !== b.lord, vpGain: a.vp - b.vp, foeStrLost: 0, foeGenLost: 0, foeLordLost: 0 };
+  for (const q in foes) { const f = foes[q]; const x = sideStats(+q); r.foeStrLost += f.str - x.str; r.foeGenLost += f.gens - x.gens; if (f.lord !== null && x.lord !== f.lord) r.foeLordLost++; } return r; }
+// 行軍を先読み：order = { from, path, units:[部隊の番号], gens:[武将の番号] }
+R.simAttack = async function (p, order, n) {
+  return runSims(p, n, null, async () => {
+    const to = order.path[order.path.length - 1]; const foeP = A(to).army && A(to).army.p !== p ? A(to).army.p : null;
+    const b = sideStats(p); const foes = {}; if (foeP !== null) foes[foeP] = sideStats(foeP);
+    const a = A(order.from); const arm = a.army; const units = order.units.map(i => arm.units[i]); const gens = order.gens.map(i => arm.gens[i]);
+    removeIdx(arm.units, order.units); for (const u of gens) arm.gens.splice(arm.gens.indexOf(u), 1); cleanArmy(a);
+    await arrive(p, to, { p, units, gens });
+    const r = diffStats(p, b, foes); r.win = A(to).owner === p; return r; });
+};
+// 戦闘の途中から先読み：stage = 'start'（戦闘の始めのカードから）'duel'（一騎打ちから）'melee'（合戦から）'meleeCard'（合戦の始めのカードから）
+R.simBattle = async function (p, live, k, stage, forced, n) {
+  return runSims(p, n, live, async (ctx) => {
+    const q = sideP(ctx, other(k)); const b = sideStats(p); const foes = {}; if (q !== null) foes[q] = sideStats(q);
+    // 攻めている軍はまだどのエリアにもいないので、その分を足しておく
+    const addA = (st_, S) => { st_.str += sum(S.units); st_.gens += S.gens.filter(u => typeof u.id !== 'string').length; };
+    if (!ctx.A.neutral) { if (ctx.A.p === p) addA(b, ctx.A); else if (foes[ctx.A.p]) addA(foes[ctx.A.p], ctx.A); }
+    if (stage === 'start') { await battleCards(ctx, k, 'start'); if (!ctx.over) await duelPhase(ctx); if (!ctx.over) { await battleCards(ctx, 'A', 'melee'); await meleePhase(ctx); } }
+    else if (stage === 'duel') { await duelPhase(ctx); if (!ctx.over) await meleePhase(ctx); }
+    else if (stage === 'meleeCard') { await battleCards(ctx, k, 'melee'); if (!ctx.over) await meleePhase(ctx); }
+    else await meleePhase(ctx, k); // 合戦の途中：今はこちらの番から
+    if (!ctx.win) checkWipe(ctx);
+    await finishBattle(ctx); // 本物と同じく後始末（エリアを取る・兵を戻す）まで回す
+    const r = diffStats(p, b, foes); r.win = ctx.win === k; return r; }, forced);
+};
+R.keyOf = keyOf;
 // 画面から使うもの
 Object.assign(R, { d6, d2, st, buOf, gname, leadOf, chiOf, ownAreas, upCities, vpOf, charisma, adjOf, reachable, moveCost, armyStr, groups, frontier, genTotal, card, keyOf, pickLoss, HEROES, COLORS9, sum, findLordUnit, canMoveGen, locate, allGens });
 root.ENGINE = R;
@@ -1199,7 +1286,7 @@ function placeUnitsPlan(p, units, cand) {
   return plan;
 }
 
-function planMove(p, cand) {
+function planMove(p, cand, onlyForward) {
   const r = RU()['行軍'], ratio = r['攻める条件_相手の兵力の何倍あれば攻める'], keep = r['元のエリアに残す部隊の数'];
   const ords = r['攻める先を選ぶ順'];
   const up = E.upCities(p).length;
@@ -1216,7 +1303,7 @@ function planMove(p, cand) {
     // 攻める先
     const targets = paths.filter(pa => { const to = pa[pa.length - 1]; return A(to).owner !== p && !(A(to).army && A(to).army.p === p); })
       .filter(pa => goStr >= ratio * est(p, pa[pa.length - 1]));
-    if (targets.length) {
+    if (targets.length && !onlyForward) {
       const pa = bestBy(targets, pa => { const to = pa[pa.length - 1]; const a = A(to); let s = 0;
         ords.forEach((k, i) => { const w = Math.pow(10, ords.length - i);
           if (k === '敵の君主がいる' && a.army && a.army.gens.some(u => typeof u.id === 'string')) s += w;
@@ -1235,6 +1322,83 @@ function planMove(p, cand) {
   }
   return null;
 }
+
+
+// =================================================================
+//  先読みで決める（ゲームのルールの処理を写しの上で回して数える）
+// =================================================================
+const INSIM = () => (root.AI_SIM || 0) > 0;
+const SR = () => RU()['先読み'];
+function ev(rs) { // 結果の平均の値打ち
+  if (!rs.length) return { v: -1e9, win: 0, lord: 0 };
+  const W = SR()['値打ち']; let v = 0, win = 0, lord = 0;
+  for (const r of rs) { v += r.vpGain * W['取った勝利点1'] - r.strLost * W['失った自分の兵力1'] - r.genLost * W['失った自分の武将1人'] - (r.lordLost ? W['失った自分の君主'] : 0)
+      + r.foeStrLost * W['減らした相手の兵力1'] + r.foeGenLost * W['討った相手の武将1人'] + r.foeLordLost * W['討った相手の君主'];
+    if (r.win) win++; if (r.lordLost) lord++; }
+  return { v: v / rs.length, win: win / rs.length, lord: lord / rs.length };
+}
+async function planMoveSim(p, cand) {
+  const r = RU()['行軍'], keep = r['元のエリアに残す部隊の数'], up = E.upCities(p).length;
+  const opts = [];
+  for (const from of cand) {
+    const arm = A(from).army; if (!arm || !arm.units.length) continue;
+    const idxAll = arm.units.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+    const nGo = Math.max(1, arm.units.length - (enemyNear(p, from) ? keep : 0));
+    const goIdx = idxAll.slice(0, nGo).map(x => x[1]);
+    if (E.moveCost(goIdx.length) > up) continue;
+    const gAll = arm.gens.map((u, i) => [u, i]).filter(([u]) => E.canMoveGen(u));
+    const withL = gAll.map(x => x[1]); const noL = gAll.filter(([u]) => typeof u.id !== 'string').map(x => x[1]);
+    const variants = [withL]; if (noL.length !== withL.length) variants.push(noL);
+    for (const pa of E.reachable(p, from)) { const to = pa[pa.length - 1]; if (A(to).owner === p || (A(to).army && A(to).army.p === p)) continue;
+      for (const gi of variants) opts.push({ from, path: pa, units: goIdx, gens: gi, lord: gi.length !== noL.length || variants.length === 1 && gAll.some(([u]) => typeof u.id === 'string') }); }
+  }
+  if (!opts.length) return null;
+  for (const o of opts) o.e = ev(await E.simAttack(p, o, SR()['まず粗く読む回数']));
+  opts.sort((a, b) => b.e.v - a.e.v);
+  const top = opts.slice(0, SR()['粗く読んだあとで詳しく読む攻め先の数']);
+  for (const o of top) o.e = ev(await E.simAttack(p, o, SR()['回数']));
+  // 君主を連れて行くのは、連れて行かない時より見込みが上がる時だけ
+  let ok = top.filter(o => o.e.win >= SR()['攻める_勝つ見込みがこれ以上'] && o.e.v > 0);
+  if (SR()['君主を連れて行く_連れて行かない時より見込みが上がる時だけ']) ok = ok.filter(o => { if (!o.lord) return true; const twin = top.find(q => q !== o && q.from === o.from && q.path.join() === o.path.join() && !q.lord); return !twin || o.e.v > twin.e.v; });
+  if (!ok.length) return null;
+  const b = ok.sort((a, b) => b.e.v - a.e.v)[0];
+  if (root.AI_PRED) root.AI_PRED.push([p, b.e.win, b.path[b.path.length - 1], E.G().turn]);
+  const arm = A(b.from).army;
+  return { from: b.from, path: b.path, units: b.units, gens: b.gens.map(i => arm.gens[i]), drops: {} };
+}
+async function pickBySim(p, x, stage, options) { // options: [[答え, forced]]
+  let best = null, bv = -Infinity;
+  for (const [ans, forced] of options) { const e = ev(await E.simBattle(p, x.live, x.k, stage, forced, SR()['回数'])); if (e.v > bv) { bv = e.v; best = ans; } }
+  return best;
+}
+const byKey = (list, key) => list.find(u => E.keyOf(u) === key) || null;
+function foeP(x) { const o = x.k === 'A' ? 'D' : 'A'; const S = x.live[o]; return S.neutral ? null : S.p; }
+const SIMH = {
+  move: async (p, x) => { const m = await planMoveSim(p, x.cand); return m || planMove(p, x.cand, true); },
+  meleeAct: async (p, x) => { // 戦い続けた時の勝つ見込みを先読みして、低ければ退く
+    const e = ev(await E.simBattle(p, x.live, x.k, 'melee', { [p]: { meleeAct: () => 'attack' } }, SR()['回数']));
+    return e.win < SR()['合戦_続けて勝つ見込みがこれより低ければ退く'] ? 'retreat' : 'attack'; },
+  duelPick: (p, x) => {
+    const cands = x.cand.slice().sort((a, b) => E.buOf(b) - E.buOf(a)).slice(0, 3); const q = foeP(x);
+    const opts = cands.map(u => { const f = { [p]: { duelPick: (i) => byKey(i.cand, E.keyOf(u)) } }; if (x.vs && q !== null) f[q] = { duelPick: (i) => byKey(i.cand, E.keyOf(x.vs)) }; return [u, f]; });
+    const fd = { [p]: { duelPick: () => null } }; if (x.vs && q !== null) fd[q] = { duelPick: (i) => byKey(i.cand, E.keyOf(x.vs)) }; opts.push([null, fd]);
+    return pickBySim(p, x, 'duel', opts);
+  },
+  duelAct: (p, x) => { // 今の二人のまま、打つか退くか
+    const S = x.live[x.k], O = x.live[x.k === 'A' ? 'D' : 'A']; const me = S.gens.find(u => E.gname(u) === x.me.name), you = O.gens.find(u => E.gname(u) === x.you.name);
+    if (!me || !you) return H.duelAct(p, x); const q = foeP(x);
+    const mk = (act) => { const f = { [p]: { duelPick: (i) => byKey(i.cand, E.keyOf(me)), duelAct: () => act } }; if (q !== null) f[q] = { duelPick: (i) => byKey(i.cand, E.keyOf(you)) }; return f; };
+    return pickBySim(p, x, 'duel', [['attack', mk('attack')], ['retreat', mk('retreat')]]);
+  },
+  duelContinue: (p, x) => {
+    const S = x.live[x.k], O = x.live[x.k === 'A' ? 'D' : 'A']; const nx = S.gens.find(u => E.gname(u) === x.next.name), vs = O.gens.find(u => E.gname(u) === x.vs.name);
+    if (!nx || !vs) return H.duelContinue(p, x); const q = foeP(x);
+    const fc = { [p]: { duelPick: (i) => byKey(i.cand, E.keyOf(nx)) } }; if (q !== null) fc[q] = { duelPick: (i) => byKey(i.cand, E.keyOf(vs)) };
+    return pickBySim(p, x, 'duel', [[true, fc], [false, { [p]: { duelPick: () => null } }]]);
+  },
+  battleCard: (p, x) => { const stage = x.when === 'start' ? 'start' : 'meleeCard';
+    return pickBySim(p, x, stage, [...x.list.map(nm => [nm, { [p]: { battleCard: () => nm } }]), [null, { [p]: { battleCard: () => null } }]]); },
+};
 
 const H = {
   placeCity: (p, x) => bestBy(x.cand, no => areaScore(p, no)),
@@ -1290,7 +1454,7 @@ const H = {
   rejoin: (p, x) => bestBy(x.cand, no => vp(no) - est(p, no) * 0.1),
 };
 root.AI_PLACE = placeUnitsPlan;
-root.AI = { decide: async (p, kind, info) => { const f = H[kind]; if (!f) throw new Error('AI: ' + kind); return f(p, info); } };
+root.AI = { decide: async (p, kind, info) => { if (!INSIM() && !(root.AI_OLD && root.AI_OLD.includes(p)) && SIMH[kind] && (kind === 'move' || (info.live && !root.AI_ONLYMOVE && (!root.AI_SIMKINDS || root.AI_SIMKINDS.includes(kind))))) return SIMH[kind](p, info); const f = H[kind]; if (!f) throw new Error('AI: ' + kind); return f(p, info); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>// 三国志演義 — 画面（ui.json の設定を使う）
