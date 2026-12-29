@@ -167,7 +167,13 @@ window.OPTIONS = {
     "全部AI観戦": false
   }
 }
-;</script>
+;
+window.DEFAULT_FILES = { 'ai.json': JSON.stringify(window.AI_RULES, null, 2), 'ui.json': JSON.stringify(window.UI_CONF, null, 2), 'options.json': JSON.stringify(window.OPTIONS, null, 2) };
+(function () { // 読み込んだ設定ファイルがあれば使う
+  const map = { 'ai.json': 'AI_RULES', 'ui.json': 'UI_CONF', 'options.json': 'OPTIONS' };
+  for (const f in map) { const t = localStorage.getItem('sangokushi-file-' + f); if (!t) continue; try { window[map[f]] = JSON.parse(t); } catch (e) { alert(f + ' の中身が正しくないので、元の設定を使います：' + e.message); } }
+})();
+</script>
 <script>// 三国志演義 AI対戦 — ルールの処理（画面とは別。node でもそのまま動く）
 (function (root) {
 'use strict';
@@ -1868,7 +1874,20 @@ function startScreen() {
   <label>遊ぶターン数 <input id="sTurns" type="number" min="1" value="10" style="width:6em"></label>
   <fieldset style="margin:10px 0;border:1px solid #c9b88f"><legend>オプション</legend>${Object.entries(window.OPTIONS['オプション']).map(([k, v]) => `<label style="margin:4px 0"><input type="checkbox" class="opt" data-k="${k}"${v ? ' checked' : ''}> ${k}</label>`).join('')}</fieldset>
   <button class="go" id="sGo">始める</button>${has ? '<button id="sCont">続きから</button>' : ''}
-  <p class="small">あなた 1 人と AI。AI の打ち方は ai.json、画面の設定は ui.json に書いてあります。</p></div>`);
+  <fieldset style="margin:12px 0;border:1px solid #c9b88f"><legend>AI・画面・オプションを自分で変える（<a href="howto.html" target="_blank">やり方の説明</a>）</legend>
+  ${['ai.json', 'ui.json', 'options.json'].map(f => `<div style="margin:4px 0"><b>${f}</b>（${{ 'ai.json': 'AI の打ち方', 'ui.json': '画面の設定', 'options.json': 'オプション' }[f]}）${localStorage.getItem('sangokushi-file-' + f) ? ' <span style="color:#a8321e">← 自分の物を使用中</span>' : ''}<br>
+    <button data-dl="${f}">今の物を保存</button><button data-ld="${f}">変えた物を読み込む</button>${localStorage.getItem('sangokushi-file-' + f) ? `<button data-rs="${f}">元に戻す</button>` : ''}</div>`).join('')}
+  <input type="file" id="fCustom" accept=".json,.txt" style="display:none"></fieldset>
+  <p class="small">あなた 1 人と AI。</p></div>`);
+  const curText = (f) => localStorage.getItem('sangokushi-file-' + f) || window.DEFAULT_FILES[f];
+  document.querySelectorAll('#start [data-dl]').forEach(bt => bt.onclick = () => { const f = bt.dataset.dl; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([curText(f)], { type: 'application/json' })); a.download = f; a.click(); });
+  let ldName = null;
+  document.querySelectorAll('#start [data-ld]').forEach(bt => bt.onclick = () => { ldName = bt.dataset.ld; $('#fCustom').value = ''; $('#fCustom').click(); });
+  $('#fCustom').onchange = async (e) => { const fl = e.target.files[0]; if (!fl || !ldName) return; let t = await fl.text();
+    t = t.replace(/^\uFEFF/, '').replace(/^\s*```(json)?\s*/i, '').replace(/```\s*$/, ''); // AI の返事の「```json」などは取り除く
+    try { JSON.parse(t); } catch (er) { alert(ldName + ' の中身が JSON として正しくありません。読み込みませんでした。\n' + er.message); return; }
+    localStorage.setItem('sangokushi-file-' + ldName, t); alert(ldName + ' を読み込みました。ページを開き直すと使われます。'); location.reload(); };
+  document.querySelectorAll('#start [data-rs]').forEach(bt => bt.onclick = () => { localStorage.removeItem('sangokushi-file-' + bt.dataset.rs); location.reload(); });
   $('#sMode').onchange = () => { $('#lSide').style.display = $('#sMode').value === 'gun' ? 'block' : 'none'; };
   $('#sGo').onclick = () => { const mode = $('#sMode').value; const turns = Math.max(1, Math.floor(+$('#sTurns').value) || 10); const side = mode === 'gun' ? +$('#sSide').value : (mode === 'haja' ? Math.floor(Math.random() * 9) : 0);
     document.querySelectorAll('#start .opt').forEach(c => { window.OPTIONS['オプション'][c.dataset.k] = c.checked; });
