@@ -1673,12 +1673,12 @@ function startScreen() {
   $('#mapbox').insertAdjacentHTML('afterbegin', `<div id="start"><h1>三国志演義　AI対戦</h1>
   <label>シナリオ <select id="sMode"><option value="gun">群雄割拠（9人）</option><option value="haja">覇者への道（9人）</option><option value="76">76人（1人1エリア、部隊5個、君主はサイコロで作る）</option></select></label>
   <label id="lSide">あなたの勢力 <select id="sSide">${E.HEROES.map(h => `<option value="${h.n - 1}">${h.n}. ${DT.areas[h.area].name}と他の${h.extra}エリア（史実：${h.hero}）</option>`).join('')}</select></label>
-  <label>遊ぶターン数 <input id="sTurns" type="number" min="1" max="30" value="10" style="width:5em"></label>
+  <label>遊ぶターン数 <input id="sTurns" type="number" min="1" value="10" style="width:6em"></label>
   <fieldset style="margin:10px 0;border:1px solid #c9b88f"><legend>オプション</legend>${Object.entries(window.OPTIONS['オプション']).map(([k, v]) => `<label style="margin:4px 0"><input type="checkbox" class="opt" data-k="${k}"${v ? ' checked' : ''}> ${k}</label>`).join('')}</fieldset>
   <button class="go" id="sGo">始める</button>${has ? '<button id="sCont">続きから</button>' : ''}
   <p class="small">あなた 1 人と AI。AI の打ち方は ai.json、画面の設定は ui.json に書いてあります。</p></div>`);
   $('#sMode').onchange = () => { $('#lSide').style.display = $('#sMode').value === 'gun' ? 'block' : 'none'; };
-  $('#sGo').onclick = () => { const mode = $('#sMode').value; const turns = Math.max(1, Math.min(30, +$('#sTurns').value || 10)); const side = mode === 'gun' ? +$('#sSide').value : (mode === 'haja' ? Math.floor(Math.random() * 9) : 0);
+  $('#sGo').onclick = () => { const mode = $('#sMode').value; const turns = Math.max(1, Math.floor(+$('#sTurns').value) || 10); const side = mode === 'gun' ? +$('#sSide').value : (mode === 'haja' ? Math.floor(Math.random() * 9) : 0);
     document.querySelectorAll('#start .opt').forEach(c => { window.OPTIONS['オプション'][c.dataset.k] = c.checked; });
     $('#start').remove(); G = E.newGame({ mode, turns }); G.opts = Object.assign({}, window.OPTIONS['オプション']); H = side; G.human = H; G.watch = OPT('全部AI観戦'); G.players[H].human = !G.watch; begin(); };
   if (has) $('#sCont').onclick = () => { const t = localStorage.getItem(SAVE_KEY + '-auto') || localStorage.getItem(SAVE_KEY); $('#start').remove(); G = JSON.parse(t); E.setG(G); H = G.human; if (G.opts) Object.assign(window.OPTIONS['オプション'], G.opts); begin(); };
