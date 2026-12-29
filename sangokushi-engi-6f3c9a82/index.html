@@ -174,7 +174,8 @@ window.DEFAULT_FILES = { 'ai.json': JSON.stringify(window.AI_RULES, null, 2), 'u
   for (const f in map) { const t = localStorage.getItem('sangokushi-file-' + f); if (!t) continue; try { window[map[f]] = JSON.parse(t); } catch (e) { alert(f + ' の中身が正しくないので、元の設定を使います：' + e.message); } }
 })();
 </script>
-<script>// 三国志演義 AI対戦 — ルールの処理（画面とは別。node でもそのまま動く）
+<script>window.GAME_VERSION = [{"版": "1.6", "日付": "2026-12-29", "中身": "名前に % のある武将の絵（文官など）がサイトで出なかったのを直す。版の番号と更新の記録を付けた"}, {"版": "1.5", "日付": "2026-12-29", "中身": "ai.json・ui.json・options.json を始める画面で保存・読み込み・元に戻すができるように。改変用のページ"}, {"版": "1.4", "日付": "2026-12-29", "中身": "AI は となりの国を1つ狙い、滅びるまで集中して攻める"}, {"版": "1.3", "日付": "2026-12-29", "中身": "AI は勝つ見込み 7 割以上で攻める"}, {"版": "1.2", "日付": "2026-12-29", "中身": "AI が武将・一騎打ち・城・カードを含めて戦闘を先読みして決める"}, {"版": "1.1", "日付": "2026-12-29", "中身": "遊ぶターン数を好きな数で入力できるように"}, {"版": "1.0", "日付": "2026-12-29", "中身": "公開（βテスト版）"}];
+// 三国志演義 AI対戦 — ルールの処理（画面とは別。node でもそのまま動く）
 (function (root) {
 'use strict';
 const D = root.DATA || (typeof require !== 'undefined' ? null : null);
@@ -1878,7 +1879,7 @@ function startScreen() {
   ${['ai.json', 'ui.json', 'options.json'].map(f => `<div style="margin:4px 0"><b>${f}</b>（${{ 'ai.json': 'AI の打ち方', 'ui.json': '画面の設定', 'options.json': 'オプション' }[f]}）${localStorage.getItem('sangokushi-file-' + f) ? ' <span style="color:#a8321e">← 自分の物を使用中</span>' : ''}<br>
     <button data-dl="${f}">今の物を保存</button><button data-ld="${f}">変えた物を読み込む</button>${localStorage.getItem('sangokushi-file-' + f) ? `<button data-rs="${f}">元に戻す</button>` : ''}</div>`).join('')}
   <input type="file" id="fCustom" accept=".json,.txt" style="display:none"></fieldset>
-  <p class="small">あなた 1 人と AI。</p></div>`);
+  <p class="small">あなた 1 人と AI。　版 ${window.GAME_VERSION ? window.GAME_VERSION[0]['版'] + '（' + window.GAME_VERSION[0]['日付'] + '）' : ''}</p></div>`);
   const curText = (f) => localStorage.getItem('sangokushi-file-' + f) || window.DEFAULT_FILES[f];
   document.querySelectorAll('#start [data-dl]').forEach(bt => bt.onclick = () => { const f = bt.dataset.dl; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([curText(f)], { type: 'application/json' })); a.download = f; a.click(); });
   let ldName = null;
