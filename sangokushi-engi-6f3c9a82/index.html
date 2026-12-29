@@ -134,6 +134,16 @@ window.DATA = DATA; DATA.svgC = {"1": [1597, 146], "2": [1373, 136], "3": [1220,
   },
   "先読みの中": {
     "説明": "先読みの中だけで使う。上の『行軍』『一騎打ち』『合戦』『カード』がそれ。"
+  },
+  "狙う国": {
+    "説明": "攻める時は、となりの国を1つ狙って、その国が滅びるまで集中して攻める。狙った国が滅びるか、となりでなくなったら、次の国を選ぶ。",
+    "使う": true,
+    "選ぶ順": [
+      "兵力の合計が少ない",
+      "エリアが少ない"
+    ],
+    "勝つ見込みが足りていれば狙う国の攻め先を先にする": true,
+    "敵と接していない軍は狙う国の方へ前に出す": true
   }
 }
 ;
@@ -1286,6 +1296,20 @@ function placeUnitsPlan(p, units, cand) {
   return plan;
 }
 
+// 狙う国：となりの国を1つ選び、滅びるまでそこを攻める
+function ownerOf(no) { const a = A(no); return a.army ? a.army.p : a.owner; }
+function neighborsOf(p) { const s = new Set(); for (const a of E.ownAreas(p)) for (const y of E.adjOf(a.no)) { const q = A(y).owner; if (q !== null && q !== p && G().players[q].alive) s.add(q); } return [...s]; }
+function focusOf(p) {
+  const F = RU()['狙う国']; if (!F || !F['使う']) return null;
+  const pl = G().players[p]; const nb = neighborsOf(p);
+  if (pl.flags.focus !== undefined && pl.flags.focus !== null && nb.includes(pl.flags.focus)) return pl.flags.focus;
+  if (!nb.length) { pl.flags.focus = null; return null; }
+  const strOf = (q) => E.ownAreas(q).reduce((s, a) => s + E.armyStr(a), 0);
+  const ord = F['選ぶ順'];
+  const f = nb.slice().sort((a, b) => { for (const k of ord) { const d = k === '兵力の合計が少ない' ? strOf(a) - strOf(b) : k === 'エリアが少ない' ? E.ownAreas(a).length - E.ownAreas(b).length : 0; if (d) return d; } return 0; })[0];
+  pl.flags.focus = f; return f;
+}
+function nearFocus(no, f) { return E.adjOf(no).some(y => A(y).owner === f); }
 function planMove(p, cand, onlyForward) {
   const r = RU()['行軍'], ratio = r['攻める条件_相手の兵力の何倍あれば攻める'], keep = r['元のエリアに残す部隊の数'];
   const ords = r['攻める先を選ぶ順'];
@@ -1315,7 +1339,8 @@ function planMove(p, cand, onlyForward) {
     }
     // 前へ出す
     if (r['敵と接していない軍は前へ出す'] && !enemyNear(p, from)) {
-      const own = paths.filter(pa => A(pa[pa.length - 1]).owner === p && enemyNear(p, pa[pa.length - 1]));
+      let own = paths.filter(pa => A(pa[pa.length - 1]).owner === p && enemyNear(p, pa[pa.length - 1]));
+      const fc = RU()['狙う国'] && RU()['狙う国']['敵と接していない軍は狙う国の方へ前に出す'] ? focusOf(p) : null; if (fc !== null) { const nf = own.filter(pa => nearFocus(pa[pa.length - 1], fc)); if (nf.length) own = nf; }
       if (own.length) { const pa = bestBy(own, pa => -pa.length + vp(pa[pa.length - 1]) * 0.1); const all = arm.units.map((_, i) => i);
         if (E.moveCost(all.length) <= up) return { from, path: pa, units: all, gens, drops: {} }; }
     }
@@ -1355,12 +1380,15 @@ async function planMoveSim(p, cand) {
   if (!opts.length) return null;
   for (const o of opts) o.e = ev(await E.simAttack(p, o, SR()['まず粗く読む回数']));
   opts.sort((a, b) => b.e.v - a.e.v);
+  const fcs = focusOf(p);
   const top = opts.slice(0, SR()['粗く読んだあとで詳しく読む攻め先の数']);
+  if (fcs !== null) for (const o of opts.filter(o => ownerOf(o.path[o.path.length - 1]) === fcs).slice(0, 3)) if (!top.includes(o)) top.push(o);
   for (const o of top) o.e = ev(await E.simAttack(p, o, SR()['回数']));
   // 君主を連れて行くのは、連れて行かない時より見込みが上がる時だけ
   let ok = top.filter(o => o.e.win >= SR()['攻める_勝つ見込みがこれ以上'] && o.e.v > 0);
   if (SR()['君主を連れて行く_連れて行かない時より見込みが上がる時だけ']) ok = ok.filter(o => { if (!o.lord) return true; const twin = top.find(q => q !== o && q.from === o.from && q.path.join() === o.path.join() && !q.lord); return !twin || o.e.v > twin.e.v; });
   if (!ok.length) return null;
+  if (fcs !== null && RU()['狙う国']['勝つ見込みが足りていれば狙う国の攻め先を先にする']) { const fo = ok.filter(o => ownerOf(o.path[o.path.length - 1]) === fcs); if (fo.length) ok = fo; }
   const b = ok.sort((a, b) => b.e.v - a.e.v)[0];
   if (root.AI_PRED) root.AI_PRED.push([p, b.e.win, b.path[b.path.length - 1], E.G().turn]);
   const arm = A(b.from).army;
