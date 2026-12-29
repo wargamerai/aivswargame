@@ -174,7 +174,7 @@ window.DEFAULT_FILES = { 'ai.json': JSON.stringify(window.AI_RULES, null, 2), 'u
   for (const f in map) { const t = localStorage.getItem('sangokushi-file-' + f); if (!t) continue; try { window[map[f]] = JSON.parse(t); } catch (e) { alert(f + ' の中身が正しくないので、元の設定を使います：' + e.message); } }
 })();
 </script>
-<script>window.GAME_VERSION = [{"版": "1.6", "日付": "2026-12-29", "中身": "名前に % のある武将の絵（文官など）がサイトで出なかったのを直す。版の番号と更新の記録を付けた"}, {"版": "1.5", "日付": "2026-12-29", "中身": "ai.json・ui.json・options.json を始める画面で保存・読み込み・元に戻すができるように。改変用のページ"}, {"版": "1.4", "日付": "2026-12-29", "中身": "AI は となりの国を1つ狙い、滅びるまで集中して攻める"}, {"版": "1.3", "日付": "2026-12-29", "中身": "AI は勝つ見込み 7 割以上で攻める"}, {"版": "1.2", "日付": "2026-12-29", "中身": "AI が武将・一騎打ち・城・カードを含めて戦闘を先読みして決める"}, {"版": "1.1", "日付": "2026-12-29", "中身": "遊ぶターン数を好きな数で入力できるように"}, {"版": "1.0", "日付": "2026-12-29", "中身": "公開（βテスト版）"}];
+<script>window.GAME_VERSION = [{"版": "1.7", "日付": "2026-12-30", "中身": "登用した武将を置く時、名前のあとに能力を出す。地図でエリアを押すと、いる武将の能力も出す。改変用の zip の日本語のファイル名が化けないように"}, {"版": "1.6", "日付": "2026-12-29", "中身": "名前に % のある武将の絵（文官など）がサイトで出なかったのを直す。版の番号と更新の記録を付けた"}, {"版": "1.5", "日付": "2026-12-29", "中身": "ai.json・ui.json・options.json を始める画面で保存・読み込み・元に戻すができるように。改変用のページ"}, {"版": "1.4", "日付": "2026-12-29", "中身": "AI は となりの国を1つ狙い、滅びるまで集中して攻める"}, {"版": "1.3", "日付": "2026-12-29", "中身": "AI は勝つ見込み 7 割以上で攻める"}, {"版": "1.2", "日付": "2026-12-29", "中身": "AI が武将・一騎打ち・城・カードを含めて戦闘を先読みして決める"}, {"版": "1.1", "日付": "2026-12-29", "中身": "遊ぶターン数を好きな数で入力できるように"}, {"版": "1.0", "日付": "2026-12-29", "中身": "公開（βテスト版）"}];
 // 三国志演義 AI対戦 — ルールの処理（画面とは別。node でもそのまま動く）
 (function (root) {
 'use strict';
@@ -1600,14 +1600,15 @@ function showArea(no) {
   const a = G.areas[no], d = DT.areas[no];
   let h = `<b>${d.no} ${d.name}</b>　勝利点 ${d.vp}${d.red ? '　都市（徴兵 2）' : ''}<br>`;
   h += a.owner === null ? '中立エリア<br>' : `支配：${P(a.owner).cname}（${P(a.owner).name}）　城 ${a.city === 'up' ? '表' : '裏'}<br>`;
-  if (a.army) { h += `部隊：${unitsHtml(a.army.units, a.army.p)}（兵力 ${E.sum(a.army.units)}）<br>`; if (a.army.gens.length) h += a.army.gens.map(u => genHtml(u)).join(''); }
-  if (a.nunits.length || a.ngens.length) h += `<br>中立：兵力 ${E.sum(a.nunits)}　武将 ${a.ngens.map(g => DT.generals[g].name).join('・')}`;
+  if (a.army) { h += `部隊：${unitsHtml(a.army.units, a.army.p)}（兵力 ${E.sum(a.army.units)}）<br>`; if (a.army.gens.length) h += a.army.gens.map(u => genHtml(u)).join('') + '<br>' + a.army.gens.map(u => `${E.gname(u)}（${statTxt(u)}）`).join('　') + '<br>'; }
+  if (a.nunits.length || a.ngens.length) h += `<br>中立：兵力 ${E.sum(a.nunits)}　武将 ${a.ngens.map(g => DT.generals[g].name + '（' + statTxt({ id: g }) + '）').join('・')}`;
   $('#ask').dataset.old = $('#ask').dataset.old || ''; askPanel(h + `<br><button onclick="UIX.back()">閉じる</button>`, true);
 }
 let panelSaved = null;
 function askPanel(h, peek) { if (peek) { if (panelSaved === null) panelSaved = $('#ask').innerHTML; } else panelSaved = null; $('#ask').innerHTML = h; }
 window.UIX = { back: () => { if (panelSaved !== null) { $('#ask').innerHTML = panelSaved; panelSaved = null; } } };
 function unitsHtml(us, p) { return us.slice().sort((a, b) => b - a).map(v => `<span class="unit" style="background:${colorOf(p)}">${v}</span>`).join(''); }
+function statTxt(u) { const s = E.st(u); return `武${s.bu ?? '＊'} 統${s.to ?? '＊'} 知${s.chi ?? '＊'} 政${s.sei ?? '＊'}`; }
 function genHtml(u, cls, extra) {
   if (typeof u.id === 'string') { const L = P(+u.id.slice(1)).lord; return `<span class="gen ${cls || ''}" ${extra || ''}><span class="lordcard">君主<br><b>${L.name}</b><br>武${L.bu ?? '＊'} 統${L.to ?? '＊'}<br>知${L.chi + (L.chiUp || 0)} 政${L.sei ?? '＊'}</span>${u.hits ? '打撃' + u.hits : ''}</span>`; }
   const g = DT.generals[u.id !== undefined ? u.id : u];
@@ -1794,7 +1795,7 @@ const ASK = {
   acceptCharisma: (x) => chooseList('魅力', `${DT.generals[x.g].name} の魅力は <b>${x.cha}</b>。この武将を君主にしますか（取りやめた武将はもう選べない。あと ${4 - x.rejected} 回まで取りやめられる）`, [['君主にする', true, 'go'], ['取りやめる', false]]),
   async returnOne(x) { openWin('桃園の誓い', `<div class="line">武将の山に戻す 1 人を選ぶ（残りの 3 人が最初の家臣）</div><div id="ls">${x.rest.map((g, i) => `<span class="gen pick" data-i="${i}"><img src="img/${encodeURIComponent(DT.generals[g].img)}">${DT.generals[g].name}</span>`).join('')}</div>`);
     return new Promise(r => $('#ls').querySelectorAll('.gen.pick').forEach(el => el.onclick = () => { closeWin(); r(x.rest[+el.dataset.i]); })); },
-  async placeGens(x) { const plan = []; for (const id of x.gens) { const nm = typeof id === 'string' ? '君主 ' + P(H).lord.name : DT.generals[id].name; const no = x.cand.length === 1 ? x.cand[0] : await areaChoice('武将を置く', `${nm} を置くエリア`, x.cand); plan.push([id, no]); } return plan; },
+  async placeGens(x) { const plan = []; for (const id of x.gens) { const nm = typeof id === 'string' ? '君主 ' + P(H).lord.name + '（' + statTxt({ id }) + '）' : DT.generals[id].name + '（' + statTxt({ id }) + '）'; const no = x.cand.length === 1 ? x.cand[0] : await areaChoice('武将を置く', `${nm} を置くエリア`, x.cand); plan.push([id, no]); } return plan; },
   rerollCharisma: (x) => chooseList('魅力', `いまの魅力 ${x.now}（いちばん良い目 ${x.best}）。振り直しますか（あと ${x.left} 回）`, [['振り直す', true], ['これにする', false, 'go']]),
   async lordName() { openWin('君主の名前', `<input id="ln" value="${P(H).cname === '1' ? '' : ''}君主" style="font-size:1.1em;padding:4px">`); await buttons([['決める', 1, 'go']]); const v = $('#ln').value.trim() || '君主'; closeWin(); return v; },
   async discard(x) { return chooseList('手持ちカード', '5 枚を超えたので 1 枚捨てる', x.cards.map(k => [E.card(k).name, k])); },
