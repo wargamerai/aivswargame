@@ -1610,7 +1610,7 @@ function unitsHtml(us, p) { return us.slice().sort((a, b) => b - a).map(v => `<s
 function genHtml(u, cls, extra) {
   if (typeof u.id === 'string') { const L = P(+u.id.slice(1)).lord; return `<span class="gen ${cls || ''}" ${extra || ''}><span class="lordcard">君主<br><b>${L.name}</b><br>武${L.bu ?? '＊'} 統${L.to ?? '＊'}<br>知${L.chi + (L.chiUp || 0)} 政${L.sei ?? '＊'}</span>${u.hits ? '打撃' + u.hits : ''}</span>`; }
   const g = DT.generals[u.id !== undefined ? u.id : u];
-  return `<span class="gen ${cls || ''}" ${extra || ''}><img src="img/${g.img}" title="${g.name}">${g.name}${u.hits ? ' 打撃' + u.hits : ''}${G && G.sword.includes('g' + g.id) ? ' 剣' : ''}${G && G.sekito === 'g' + g.id ? ' 赤兎' : ''}</span>`;
+  return `<span class="gen ${cls || ''}" ${extra || ''}><img src="img/${encodeURIComponent(g.img)}" title="${g.name}">${g.name}${u.hits ? ' 打撃' + u.hits : ''}${G && G.sword.includes('g' + g.id) ? ' 剣' : ''}${G && G.sekito === 'g' + g.id ? ' 赤兎' : ''}</span>`;
 }
 function log(t, cls) { const d = document.createElement('div'); d.textContent = t; if (cls === 'turn') d.style.fontWeight = 'bold'; $('#log').appendChild(d); $('#log').scrollTop = 1e9; }
 
@@ -1769,7 +1769,7 @@ async function moveUI(x) {
 }
 async function recruitUI(x) {
   const ups = E.upCities(H).map(a => a.no);
-  openWin('人材登用', `<div class="line">君主の魅力 <b>${x.cha}</b>。能力の合計が魅力を超えた分は、城を裏返して補う（最大 3 人）。</div><div id="rg">${x.three.map((g, i) => `<span class="gen pick" data-i="${i}"><img src="img/${DT.generals[g].img}">${DT.generals[g].name}<br>合計 ${E.genTotal(g)}</span>`).join('')}</div><div class="line" id="rc"></div><div id="rcard"></div>`);
+  openWin('人材登用', `<div class="line">君主の魅力 <b>${x.cha}</b>。能力の合計が魅力を超えた分は、城を裏返して補う（最大 3 人）。</div><div id="rg">${x.three.map((g, i) => `<span class="gen pick" data-i="${i}"><img src="img/${encodeURIComponent(DT.generals[g].img)}">${DT.generals[g].name}<br>合計 ${E.genTotal(g)}</span>`).join('')}</div><div class="line" id="rc"></div><div id="rcard"></div>`);
   let card = null;
   const upd = () => { const sel = picked('#rg .gen'); const tot = sel.reduce((s, i) => s + Math.max(0, E.genTotal(x.three[i])) * (card && card.i === i ? 0 : 1), 0); const need = Math.max(0, tot - x.cha); $('#rc').innerHTML = `選んだ合計 ${tot}　裏返す城 <b>${need}</b> 個（城（表）${ups.length} 個）`; return need; };
   bindPick('#rg .gen', true, upd); upd();
@@ -1788,10 +1788,10 @@ async function recruitUI(x) {
 const ASK = {
   placeCity: (x) => areaChoice('城を置く', x.first ? '最初のエリアを選ぶ' : `つながっている空きエリアを選ぶ（あと ${x.left}）`, x.cand),
   placeUnits: (x) => placeUnitsUI(x),
-  async lordCandidate(x) { openWin('桃園の誓い', `<div class="line">君主にする武将を選ぶ（魅力はサイコロ 2 個）${x.rejected.length ? '。取りやめた武将は選べない' : ''}</div><div id="ls">${x.five.map((g, i) => x.rejected.includes(g) ? `<span class="gen" style="opacity:.3"><img src="img/${DT.generals[g].img}">${DT.generals[g].name}</span>` : `<span class="gen pick" data-i="${i}"><img src="img/${DT.generals[g].img}">${DT.generals[g].name}</span>`).join('')}</div>`);
+  async lordCandidate(x) { openWin('桃園の誓い', `<div class="line">君主にする武将を選ぶ（魅力はサイコロ 2 個）${x.rejected.length ? '。取りやめた武将は選べない' : ''}</div><div id="ls">${x.five.map((g, i) => x.rejected.includes(g) ? `<span class="gen" style="opacity:.3"><img src="img/${encodeURIComponent(DT.generals[g].img)}">${DT.generals[g].name}</span>` : `<span class="gen pick" data-i="${i}"><img src="img/${encodeURIComponent(DT.generals[g].img)}">${DT.generals[g].name}</span>`).join('')}</div>`);
     return new Promise(r => $('#ls').querySelectorAll('.gen.pick').forEach(el => el.onclick = () => { closeWin(); r(x.five[+el.dataset.i]); })); },
   acceptCharisma: (x) => chooseList('魅力', `${DT.generals[x.g].name} の魅力は <b>${x.cha}</b>。この武将を君主にしますか（取りやめた武将はもう選べない。あと ${4 - x.rejected} 回まで取りやめられる）`, [['君主にする', true, 'go'], ['取りやめる', false]]),
-  async returnOne(x) { openWin('桃園の誓い', `<div class="line">武将の山に戻す 1 人を選ぶ（残りの 3 人が最初の家臣）</div><div id="ls">${x.rest.map((g, i) => `<span class="gen pick" data-i="${i}"><img src="img/${DT.generals[g].img}">${DT.generals[g].name}</span>`).join('')}</div>`);
+  async returnOne(x) { openWin('桃園の誓い', `<div class="line">武将の山に戻す 1 人を選ぶ（残りの 3 人が最初の家臣）</div><div id="ls">${x.rest.map((g, i) => `<span class="gen pick" data-i="${i}"><img src="img/${encodeURIComponent(DT.generals[g].img)}">${DT.generals[g].name}</span>`).join('')}</div>`);
     return new Promise(r => $('#ls').querySelectorAll('.gen.pick').forEach(el => el.onclick = () => { closeWin(); r(x.rest[+el.dataset.i]); })); },
   async placeGens(x) { const plan = []; for (const id of x.gens) { const nm = typeof id === 'string' ? '君主 ' + P(H).lord.name : DT.generals[id].name; const no = x.cand.length === 1 ? x.cand[0] : await areaChoice('武将を置く', `${nm} を置くエリア`, x.cand); plan.push([id, no]); } return plan; },
   rerollCharisma: (x) => chooseList('魅力', `いまの魅力 ${x.now}（いちばん良い目 ${x.best}）。振り直しますか（あと ${x.left} 回）`, [['振り直す', true], ['これにする', false, 'go']]),
