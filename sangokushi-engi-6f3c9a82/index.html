@@ -1874,7 +1874,7 @@ function startScreen() {
   <label>遊ぶターン数 <input id="sTurns" type="number" min="1" value="10" style="width:6em"></label>
   <fieldset style="margin:10px 0;border:1px solid #c9b88f"><legend>オプション</legend>${Object.entries(window.OPTIONS['オプション']).map(([k, v]) => `<label style="margin:4px 0"><input type="checkbox" class="opt" data-k="${k}"${v ? ' checked' : ''}> ${k}</label>`).join('')}</fieldset>
   <button class="go" id="sGo">始める</button>${has ? '<button id="sCont">続きから</button>' : ''}
-  <fieldset style="margin:12px 0;border:1px solid #c9b88f"><legend>AI・画面・オプションを自分で変える（<a href="howto.html" target="_blank">やり方の説明</a>）</legend>
+  <fieldset style="margin:12px 0;border:1px solid #c9b88f"><legend>AI・画面・オプションを自分で変える（<a href="${location.protocol === 'file:' ? '../改変用/index.html' : '../sangokushi-mod-6f3c9a82/index.html'}" target="_blank">改変用の説明とファイル</a>）</legend>
   ${['ai.json', 'ui.json', 'options.json'].map(f => `<div style="margin:4px 0"><b>${f}</b>（${{ 'ai.json': 'AI の打ち方', 'ui.json': '画面の設定', 'options.json': 'オプション' }[f]}）${localStorage.getItem('sangokushi-file-' + f) ? ' <span style="color:#a8321e">← 自分の物を使用中</span>' : ''}<br>
     <button data-dl="${f}">今の物を保存</button><button data-ld="${f}">変えた物を読み込む</button>${localStorage.getItem('sangokushi-file-' + f) ? `<button data-rs="${f}">元に戻す</button>` : ''}</div>`).join('')}
   <input type="file" id="fCustom" accept=".json,.txt" style="display:none"></fieldset>

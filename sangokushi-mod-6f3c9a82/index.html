@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>三国志演義 AI対戦：改変用（説明とファイル）</title>
+<style>
+body{font-family:"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;max-width:880px;margin:0 auto;padding:16px 20px 60px;line-height:1.8;color:#222;background:#fbf7ee}
+h1{color:#7a2a1a;font-size:1.6em;border-bottom:3px solid #7a2a1a;padding-bottom:4px}
+h2{color:#7a2a1a;margin-top:2.2em;border-left:6px solid #a8321e;padding-left:10px}
+h3{margin-top:1.5em;color:#5a1a12}
+.box{background:#fff;border:1px solid #d8c8a0;border-radius:8px;padding:10px 16px;margin:12px 0}
+.warn{background:#fff3e8;border:2px solid #d9822b;border-radius:8px;padding:10px 18px;margin:16px 0}
+code{background:#f1ead8;padding:1px 5px;border-radius:3px}
+pre{background:#2b2b2b;color:#f4f4f4;padding:12px 14px;border-radius:6px;overflow:auto;white-space:pre-wrap;font-size:.92em}
+ol li{margin:8px 0}
+table{border-collapse:collapse;margin:8px 0;width:100%}td,th{border:1px solid #d8c8a0;padding:5px 10px;text-align:left;vertical-align:top}th{background:#f1ead8}
+a.btn{display:inline-block;background:#a8321e;color:#fff;padding:7px 18px;border-radius:6px;text-decoration:none;margin:4px 6px 4px 0}
+a.btn2{display:inline-block;background:#fff3d6;color:#5a1a12;border:1px solid #8a6d3b;padding:6px 14px;border-radius:6px;text-decoration:none;margin:4px 6px 4px 0}
+img.shot{max-width:100%;border:1px solid #c9b88f;border-radius:6px;display:block;margin:10px 0}
+.toc a{color:#7a2a1a}
+</style></head><body>
+<h1>三国志演義 AI対戦<br>改変用（説明とファイル）</h1>
+<p>このページは、ゲームの AI の打ち方・画面・オプションを、自分の使っている AI（ChatGPT・Claude・Gemini など）に作り変えてもらい、ゲームに取り込むための説明とファイルの置き場です。ゲームそのものは別のページです。</p>
+<p><a class="btn" id="gameLink" href="../sangokushi-engi-6f3c9a82/index.html">ゲームを開く</a></p>
+
+<div class="box toc"><b>もくじ</b><br>
+<a href="#files">0. 配っているファイル</a><br>
+<a href="#flow">1. 全体の流れ</a><br>
+<a href="#easy">2. かんたんなやり方（設定ファイルだけ変える）</a><br>
+<a href="#ui">3. 画面（UI）を変える</a><br>
+<a href="#prog">4. くわしいやり方（プログラムごと変える）</a><br>
+<a href="#token">5. トークンと利用制限の注意</a><br>
+<a href="#trouble">6. うまくいかない時</a><br>
+<a href="#faq">7. よくある質問</a></div>
+
+<h2 id="files">0. 配っているファイル</h2>
+<p>右クリックして「リンク先を保存」でも落とせます。</p>
+<table><tr><th>ファイル</th><th>中身</th><th>大きさ</th><th></th></tr>
+<tr><td><code>ai.json</code></td><td>AI の打ち方。攻める時の勝つ見込み、狙う国の選び方、先読みの回数、一騎打ち・合戦・カード・人材登用の決まりなど</td><td>約 4 千字</td><td><a class="btn2" href="ai.json" download>落とす</a></td></tr>
+<tr><td><code>ui.json</code></td><td>画面の設定。速さ、色、城の印、地図の印の大きさ、矢印の色、文字の大きさ</td><td>約 600 字</td><td><a class="btn2" href="ui.json" download>落とす</a></td></tr>
+<tr><td><code>options.json</code></td><td>オプションの入り切り。AI同士の戦闘は結果だけ、窓を戦うエリアからよける、確認無しで進む、全部AI観戦</td><td>約 300 字</td><td><a class="btn2" href="options.json" download>落とす</a></td></tr>
+<tr><td><code>sangokushi_mod.zip</code></td><td>プログラム一式（ルール・AI・画面・データ・地図・武将の絵・作り直しの道具）。4 のやり方で使います</td><td>約 5 MB</td><td><a class="btn2" href="sangokushi_mod.zip" download>落とす</a></td></tr></table>
+<p class="small">ここで配っている <code>.json</code> は、最初の設定です。ゲームの始める画面の「今の物を保存」でも、同じ物（自分で読み込んだ物があればそれ）を保存できます。</p>
+
+<h2 id="flow">1. 全体の流れ</h2>
+<ol>
+<li><b>落とす</b>：変えたいファイルを落とす（このページか、ゲームの始める画面から）。</li>
+<li><b>頼む</b>：自分の AI にファイルを渡して、「こう変えて」と頼む。</li>
+<li><b>保存する</b>：AI が返した物を、元と同じ名前のファイルにする。</li>
+<li><b>取り込む</b>：ゲームの始める画面の「変えた物を読み込む」で選ぶ。</li>
+<li><b>遊ぶ</b>：「始める」を押す。うまくいかなければ「元に戻す」。</li>
+</ol>
+<p>ゲームの始める画面には、次の欄があります。取り込むのは、いつもここからです。</p>
+<img class="shot" src="start.png" alt="ゲームの始める画面。オプションの欄と、AI・画面・オプションを自分で変える欄">
+
+<h2 id="easy">2. かんたんなやり方（設定ファイルだけ変える）</h2>
+<p>おすすめはこちらです。ファイルが小さいので、AI に渡しても軽く済み、失敗してもゲームは壊れません。</p>
+<h3>手順</h3>
+<ol>
+<li><b>ファイルを落とす</b><br>上の表の「落とす」か、ゲームの始める画面で、変えたいファイルの「今の物を保存」を押します。パソコンの「ダウンロード」に <code>ai.json</code> などができます。</li>
+<li><b>自分の AI を開いて、ファイルを渡す</b><br>ファイルを添付します。添付ができない AI なら、ファイルをメモ帳（Mac はテキストエディット）で開き、中身を全部コピーして貼り付けます。</li>
+<li><b>どう変えたいかを頼む</b><br>下の「頼み方の例」をまねてください。次の 2 つは必ず書きます。
+ <ul><li>「JSON の形と項目の名前はそのままにして」</li><li>「全部を返して。説明の文は要らない」</li></ul></li>
+<li><b>返ってきた物を保存する</b><br>AI がファイルで返してくれたら、それを落とします。文字で返してきたら、その部分を全部コピーしてメモ帳に貼り、<b>元と同じ名前</b>（例：<code>ai.json</code>）で保存します。<br>
+ ・テキストエディットの時は、「フォーマット」→「標準テキストにする」にしてから保存します。<br>
+ ・名前の最後が <code>.json.txt</code> になったら、<code>.json</code> に直します（<code>.txt</code> のままでも読み込めます）。<br>
+ ・AI の返事に付いてくる <code>```json</code> と <code>```</code> の行は、入っていても読み込めます。</li>
+<li><b>ゲームに取り込む</b><br>ゲームを開き、始める画面の欄で、そのファイルの「変えた物を読み込む」を押して、保存したファイルを選びます。うまく読めると「読み込みました」と出てページが開き直され、ファイル名の横に赤で「← 自分の物を使用中」と出ます。</li>
+<li><b>遊ぶ</b><br>「始める」を押します。変えた設定で遊べます。</li>
+</ol>
+<div class="box">
+<b>元に戻す</b>：始める画面で、そのファイルの「元に戻す」を押します（自分の物を使っている時だけ出ます）。<br>
+<b>覚える場所</b>：読み込んだ物は、そのパソコンのそのブラウザが覚えます。サイトのゲームでも、手元に落としたゲームでも使えます。別のパソコンや別のブラウザでは、もう一度読み込みます。<br>
+<b>途中のゲーム</b>：「続きから」で始めたゲームにも、読み込んだ新しい設定が使われます。
+</div>
+
+<h3>ai.json の主な項目</h3>
+<table><tr><th>項目</th><th>効き方</th></tr>
+<tr><td>先読み ＞ 攻める_勝つ見込みがこれ以上</td><td>AI が攻める時に要る勝つ見込み（0.7 なら 7 割）。上げると慎重、下げると強気。</td></tr>
+<tr><td>先読み ＞ 回数</td><td>1 つの攻め先を何回試してから決めるか。多いほど正確で、考える時間が長くなる。</td></tr>
+<tr><td>先読み ＞ 値打ち</td><td>取った勝利点・失った兵・武将・君主などを、どれだけ重く見るか。</td></tr>
+<tr><td>先読み ＞ 合戦_続けて勝つ見込みがこれより低ければ退く</td><td>合戦の途中で退く目安。</td></tr>
+<tr><td>狙う国 ＞ 選ぶ順</td><td>となりの国のどれを狙って滅ぼしに行くか（兵力が少ない国、エリアが少ない国など）。</td></tr>
+<tr><td>人材登用 ＞ 城を裏返して登用する最大の数</td><td>魅力が足りない時に、城を何個まで裏返して武将を雇うか。</td></tr>
+<tr><td>桃園の誓い ＞ 魅力がこれ以上なら受ける</td><td>君主の魅力の目がいくつ以上なら、その武将を君主にするか。</td></tr></table>
+<p>どの項目にも「説明」の文や、名前で効き方が書いてあります。AI に「この ai.json で、何を変えるとどうなるか説明して」と聞くのも良いやり方です。</p>
+
+<h3>頼み方の例</h3>
+<pre>添付の ai.json は、ボードゲーム「三国志演義」の AI の打ち方を決めるファイルです。
+次のように変えてください。
+・もっと慎重にして、勝つ見込みが 8 割以上ある時だけ攻めるようにする
+・狙う国は、エリアが少ない国を先に選ぶ
+JSON の形と項目の名前はそのままにして、全部を返してください。説明の文は要りません。</pre>
+<pre>添付の options.json で、「確認無しで進む」を入（true）にしてください。JSON の形のまま全部を返してください。</pre>
+<pre>添付の ai.json で、AI が君主を危ない戦いに出さないように、「失った自分の君主」の値打ちを 2 倍にしてください。JSON の形のまま全部を返してください。</pre>
+
+<h2 id="ui">3. 画面（UI）を変える</h2>
+<h3>かんたんなやり方：ui.json</h3>
+<p>速さの段階と時間、はじめの速さ、勢力の色、城の印、地図の色の濃さ・部隊の印の大きさ・矢印の色、文字の大きさは、<code>ui.json</code> を変えるだけで変わります。やり方は 2 と同じです（落とす → AI に頼む → 「変えた物を読み込む」）。</p>
+<pre>添付の ui.json は、ボードゲーム「三国志演義」の画面の設定です。
+・文字の大きさを 18 にする
+・勢力の色を、見分けやすい濃い色にする
+・「ゆっくり」を 2000 ミリ秒にする
+JSON の形と項目の名前はそのままにして、全部を返してください。</pre>
+<h3>くわしいやり方：ui.js と template.html</h3>
+<p>窓の出し方、ボタンの並び、右の欄に出す中身、地図の印の形、終わりのレポートなど、画面の作りそのものを変えたい時は、プログラムを変えます（4 のやり方）。</p>
+<ul>
+<li>見た目（色・大きさ・並び）は <code>template.html</code> の中の <code>&lt;style&gt;</code> にあります。これだけなら約 5 千字で軽く済みます。</li>
+<li>動き（窓に何を出すか、ボタンを押すとどうなるか）は <code>ui.js</code> にあります（約 5 万字）。</li>
+<li>「ルールの処理（engine.js）と AI（ai.js）は変えないで。ENGINE や AI を呼ぶ所の形は変えないで」と書き添えてください。</li>
+</ul>
+<pre>添付の template.html は、ボードゲーム「三国志演義」の画面の見た目です。
+・真ん中の窓の色を黒っぽい落ち着いた色にして、文字を白にする
+・ボタンを大きくする
+&lt;style&gt; の中だけを変えて、ファイルの全部を返してください。</pre>
+<pre>添付の ui.js は、ボードゲーム「三国志演義」の画面のプログラムです。
+右の欄の「自分の国」の表に、エリアごとの兵力も出してください。
+ENGINE・AI を呼ぶ所と、ほかの動きは変えないで、ファイルの全部を返してください。</pre>
+
+<h2 id="prog">4. くわしいやり方（プログラムごと変える）</h2>
+<p>設定の数字だけでは足りない時（新しい考え方を AI に足す、画面の作りを変えるなど）のやり方です。</p>
+<ol>
+<li><b>zip を落として開く</b><br>上の表の <code>sangokushi_mod.zip</code> を落とし、ダブルクリックで開きます。フォルダの中に、次の物が入っています。
+<table><tr><th>ファイル</th><th>中身</th><th>大きさ</th></tr>
+<tr><td><code>三国志演義.html</code></td><td>全部をまとめた、遊ぶためのページ（<code>img</code> と同じフォルダで開く）</td><td>約 40 万字</td></tr>
+<tr><td><code>ai.js</code></td><td>AI の考え方（先読み、狙う国など）</td><td>約 2 万字</td></tr>
+<tr><td><code>ai.json</code>・<code>ui.json</code>・<code>options.json</code></td><td>設定（2・3 と同じ物）</td><td>小さい</td></tr>
+<tr><td><code>engine.js</code></td><td>ルールの処理。ここを変えるとルールが変わる</td><td>約 8 万字</td></tr>
+<tr><td><code>ui.js</code>・<code>template.html</code></td><td>画面</td><td>約 6 万字</td></tr>
+<tr><td><code>data.js</code>・<code>map.svg</code></td><td>武将・カード・表・地図のデータ</td><td>約 24 万字</td></tr>
+<tr><td><code>img</code></td><td>武将の絵</td><td></td></tr>
+<tr><td><code>build.py</code>・<code>作り直す.command</code></td><td>作り直しの道具</td><td></td></tr></table></li>
+<li><b>変えたいファイルだけを AI に渡す</b><br>AI の考え方なら <code>ai.js</code> と <code>ai.json</code>、見た目なら <code>template.html</code>、画面の動きなら <code>ui.js</code> です。大きいファイル（<code>engine.js</code>・<code>data.js</code>・<code>map.svg</code>・<code>三国志演義.html</code>）は渡さないでください（5 を見てください）。</li>
+<li><b>返ってきた物と入れ替える</b><br>元のファイルを別の名前（例：<code>ai_元.js</code>）にして取っておき、返ってきた物を元の名前で同じフォルダに置きます。</li>
+<li><b>作り直す</b><br>Mac：<code>作り直す.command</code> をダブルクリックします（はじめて開く時は、右クリック →「開く」）。<br>Windows：Python を入れてから、フォルダで <code>python build.py</code> を動かします。<br>「できました」と出たら、<code>三国志演義.html</code> が新しくなっています。</li>
+<li><b>遊ぶ</b><br><code>三国志演義.html</code> をダブルクリックで開きます。<code>img</code> フォルダと同じ場所に置いたまま開いてください。</li>
+</ol>
+<pre>添付の ai.js と ai.json は、ボードゲーム「三国志演義」の AI です。
+AI が、魅力の高い君主の国とは戦わないようにする考え方を足してください。
+ルールの処理（engine.js）は変えないでください。ENGINE を呼ぶ所の形はそのままにしてください。
+足した決まりの数字は ai.json に書いて、ai.js と ai.json の全部を返してください。</pre>
+
+<div class="warn" id="token">
+<h2 style="margin-top:.4em;border:none;padding:0">5. ⚠ トークンと利用制限の注意</h2>
+AI に渡すファイルが大きいほど、AI はたくさんの「トークン」（AI が読み書きする量の単位）を使います。日本語は 1 字でおよそ 1 トークン以上になります。返事を書く時にも同じくらい使います。<br><br>
+・<code>ai.json</code> などの設定ファイルは小さいので、ほとんど心配いりません。<br>
+・<code>engine.js</code>（約 8 万字）、<code>data.js</code>、<code>map.svg</code>、まとめた <code>三国志演義.html</code>（約 40 万字）は、とても大きいです。渡すと、1 回で数万〜数十万トークンを使います。<br>
+・そのため、無料の使い方でも月額の使い方でも、<b>使える量を食いつぶして、しばらく使えなくなる（利用制限がかかる）ことがあります</b>。API で使っている場合は、その分お金がかかります。<br>
+・大きすぎて、AI が途中までしか読めなかったり、返事が途中で切れたりすることもあります。<br>
+・何度もやり直すと、そのたびに同じだけ使います。<br><br>
+<b>おすすめ</b>：まず設定ファイル（2 のやり方）で試してください。プログラムを変える時も、渡すのは変えたいファイルだけにして、大きなファイルは渡さないでください。
+</div>
+
+<h2 id="trouble">6. うまくいかない時</h2>
+<div class="box">
+<b>「JSON として正しくありません」と出て読み込めない</b><br>
+AI の返事の一部だけをコピーした、余分な文が入った、などが多いです。AI に「この JSON が壊れていると言われた。正しい JSON に直して全部返して」と頼み直してください。ゲームは前の設定のまま動きます。<br><br>
+<b>読み込めたのに、動きが変わらない</b><br>
+項目の名前が変わっていると、ゲームはその項目を見つけられません。AI に「項目の名前は元のままにして」と頼み直してください。<br><br>
+<b>ゲームが止まる・おかしくなった</b><br>
+始める画面の「元に戻す」を押せば、最初の設定に戻ります。プログラムを変えた時は、取っておいた元のファイルに戻して作り直します（zip を開き直しても元の物があります）。<br><br>
+<b>作り直す.command が開かない（Mac）</b><br>
+右クリック →「開く」で開きます。それでもだめなら、「システム設定」→「プライバシーとセキュリティ」で許可します。
+</div>
+
+<h2 id="faq">7. よくある質問</h2>
+<div class="box">
+<b>Q. 変えた設定は、ほかの人のゲームにも効きますか？</b><br>A. いいえ。自分のブラウザの中だけです。ほかの人に使ってもらう時は、ファイルを渡して読み込んでもらいます。<br><br>
+<b>Q. 変えた AI どうしを戦わせて、強さを見られますか？</b><br>A. はい。始める画面のオプションで「全部AI観戦」にチェックを入れて始めると、全部の勢力を AI が打ちます。<br><br>
+<b>Q. 変えたら AI が弱くなりました。</b><br>A. 「元に戻す」で、いつでも最初の設定に戻せます。<br><br>
+<b>Q. 3 つのファイルを一度に変えてもいいですか？</b><br>A. はい。それぞれの「変えた物を読み込む」で 1 つずつ読み込みます。
+</div>
+<p><a class="btn" id="gameLink2" href="../sangokushi-engi-6f3c9a82/index.html">ゲームを開く</a></p>
+<script>
+// 手元で開いた時は、手元のゲームを開く
+if (location.protocol === 'file:') for (const id of ['gameLink', 'gameLink2']) document.getElementById(id).href = '../AI対戦/三国志演義.html';
+</script>
+</body></html>
