@@ -174,7 +174,7 @@ window.DEFAULT_FILES = { 'ai.json': JSON.stringify(window.AI_RULES, null, 2), 'u
   for (const f in map) { const t = localStorage.getItem('sangokushi-file-' + f); if (!t) continue; try { window[map[f]] = JSON.parse(t); } catch (e) { alert(f + ' の中身が正しくないので、元の設定を使います：' + e.message); } }
 })();
 </script>
-<script>window.GAME_VERSION = [{"版": "1.7", "日付": "2026-12-30", "中身": "登用した武将を置く時、名前のあとに能力を出す。地図でエリアを押すと、いる武将の能力も出す。改変用の zip の日本語のファイル名が化けないように"}, {"版": "1.6", "日付": "2026-12-29", "中身": "名前に % のある武将の絵（文官など）がサイトで出なかったのを直す。版の番号と更新の記録を付けた"}, {"版": "1.5", "日付": "2026-12-29", "中身": "ai.json・ui.json・options.json を始める画面で保存・読み込み・元に戻すができるように。改変用のページ"}, {"版": "1.4", "日付": "2026-12-29", "中身": "AI は となりの国を1つ狙い、滅びるまで集中して攻める"}, {"版": "1.3", "日付": "2026-12-29", "中身": "AI は勝つ見込み 7 割以上で攻める"}, {"版": "1.2", "日付": "2026-12-29", "中身": "AI が武将・一騎打ち・城・カードを含めて戦闘を先読みして決める"}, {"版": "1.1", "日付": "2026-12-29", "中身": "遊ぶターン数を好きな数で入力できるように"}, {"版": "1.0", "日付": "2026-12-29", "中身": "公開（βテスト版）"}];
+<script>window.GAME_VERSION = [{"版": "1.8", "日付": "2026-12-30", "中身": "選ぶのを待っている間でも、地図のエリアを押すと、そのエリアの武将と能力が出るように（地図の左上の枠に出す）"}, {"版": "1.7", "日付": "2026-12-30", "中身": "登用した武将を置く時、名前のあとに能力を出す。地図でエリアを押すと、いる武将の能力も出す。改変用の zip の日本語のファイル名が化けないように"}, {"版": "1.6", "日付": "2026-12-29", "中身": "名前に % のある武将の絵（文官など）がサイトで出なかったのを直す。版の番号と更新の記録を付けた"}, {"版": "1.5", "日付": "2026-12-29", "中身": "ai.json・ui.json・options.json を始める画面で保存・読み込み・元に戻すができるように。改変用のページ"}, {"版": "1.4", "日付": "2026-12-29", "中身": "AI は となりの国を1つ狙い、滅びるまで集中して攻める"}, {"版": "1.3", "日付": "2026-12-29", "中身": "AI は勝つ見込み 7 割以上で攻める"}, {"版": "1.2", "日付": "2026-12-29", "中身": "AI が武将・一騎打ち・城・カードを含めて戦闘を先読みして決める"}, {"版": "1.1", "日付": "2026-12-29", "中身": "遊ぶターン数を好きな数で入力できるように"}, {"版": "1.0", "日付": "2026-12-29", "中身": "公開（βテスト版）"}];
 // 三国志演義 AI対戦 — ルールの処理（画面とは別。node でもそのまま動く）
 (function (root) {
 'use strict';
@@ -1595,14 +1595,22 @@ function info() {
   const rows = G.players.filter(p => p.alive || p.id === H).map(p => ({ p, vp: E.vpOf(p.id), n: E.ownAreas(p.id).length, cha: p.lord ? E.charisma(p.id) : 0 })).sort((a, b) => b.n - a.n || (b.vp + b.cha) - (a.vp + a.cha));
   $('#ranks').innerHTML = '<table>' + rows.slice(0, G.players.length > 9 ? 15 : 9).map(r => `<tr style="${r.p.id === H && !G.watch ? 'font-weight:bold;background:#fff0c0' : ''}"><td><span class="sw" style="background:${r.p.color}"></span>${r.p.cname}</td><td>${r.p.name || ''}</td><td>${r.n}エリア</td><td>勝利点${r.vp}</td><td>魅力${r.cha}</td></tr>`).join('') + '</table>';
 }
-function showArea(no) {
-  if (!G || clickWait || winBusy) return;
+function showArea(no) { // 選ぶのを待っている間でも出す。右の欄は書き換えず、地図の上の別の枠に出す（12/30）
+  if (!G || winBusy) return;
   const a = G.areas[no], d = DT.areas[no];
   let h = `<b>${d.no} ${d.name}</b>　勝利点 ${d.vp}${d.red ? '　都市（徴兵 2）' : ''}<br>`;
   h += a.owner === null ? '中立エリア<br>' : `支配：${P(a.owner).cname}（${P(a.owner).name}）　城 ${a.city === 'up' ? '表' : '裏'}<br>`;
   if (a.army) { h += `部隊：${unitsHtml(a.army.units, a.army.p)}（兵力 ${E.sum(a.army.units)}）<br>`; if (a.army.gens.length) h += a.army.gens.map(u => genHtml(u)).join('') + '<br>' + a.army.gens.map(u => `${E.gname(u)}（${statTxt(u)}）`).join('　') + '<br>'; }
   if (a.nunits.length || a.ngens.length) h += `<br>中立：兵力 ${E.sum(a.nunits)}　武将 ${a.ngens.map(g => DT.generals[g].name + '（' + statTxt({ id: g }) + '）').join('・')}`;
-  $('#ask').dataset.old = $('#ask').dataset.old || ''; askPanel(h + `<br><button onclick="UIX.back()">閉じる</button>`, true);
+  let box = document.getElementById('areaInfo');
+  if (!box) {
+    box = document.createElement('div'); box.id = 'areaInfo';
+    box.style.cssText = 'position:fixed;left:12px;top:60px;z-index:50;max-width:520px;max-height:70vh;overflow:auto;background:#fffdf4;border:2px solid #8a6a2a;border-radius:6px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.35);font-size:14px;line-height:1.6';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = h + '<br><button id="areaInfoClose">閉じる</button>';
+  box.style.display = 'block';
+  document.getElementById('areaInfoClose').onclick = () => { box.style.display = 'none'; };
 }
 let panelSaved = null;
 function askPanel(h, peek) { if (peek) { if (panelSaved === null) panelSaved = $('#ask').innerHTML; } else panelSaved = null; $('#ask').innerHTML = h; }
