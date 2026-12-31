@@ -270,6 +270,7 @@ table.lt th { background: #1a2a3a; }
 <script src="rules.js"></script>
 <script src="ai.js"></script>
 <script src="map.js"></script>
+<script src="report-image.js"></script>
 <script>
 'use strict';
 // 太平洋の覇者 Web ゲーム。あなた＝連合軍、AI＝日本。画面の形は「海の戦い」にそろえた（12/30 ユーザー）。
@@ -1354,11 +1355,22 @@ function deployTable() {
 }
 
 // ---------- 終わりの報告 ----------
+function routeSVG(t, sJ, sA) {
+    let sv = '<defs><marker id="rJm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#ff3030"/></marker><marker id="rAm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#2a7bff"/></marker></defs>';
+    for (const m of hist) {
+      if ((t && m.t !== t) || (m.side === 'J' && !sJ) || (m.side === 'A' && !sA) || !m.path) continue;
+      const pts = [locPoint(m.from), ...m.path.map(s => locPoint('S:' + s))].filter(Boolean);
+      if (pts.length < 2) continue;
+      sv += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="' + (m.side === 'J' ? '#ff3030' : '#2a7bff') + '" stroke-width="7" stroke-opacity=".55" marker-end="url(#' + (m.side === 'J' ? 'rJm' : 'rAm') + ')"/>';
+    }
+  return sv;
+}
+
 function showReport() {
   const S = g.S;
   const w = S.winner === 'A' ? 'あなた（連合軍）の勝ち' : S.winner === 'J' ? '日本の勝ち' : '引き分け';
   let h = '<h2>終わり：' + w + '（得点 ' + (S.poc > 0 ? '日本 ' + S.poc : S.poc < 0 ? '連合軍 ' + (-S.poc) : '0') + '）</h2>' +
-    '<div class="row2"><button class="tb" id="rClose">地図に戻る</button> 動きを見るターン <select id="rTurn"><option value="0">全部</option>';
+    '<div class="row2"><button class="tb" id="rClose">地図に戻る</button> <button class="tb green" id="rSave">レポートを保存</button> <button class="tb green" id="rSaveImg">' + ReportImage.formatLabel() + '</button> 動きを見るターン <select id="rTurn"><option value="0">全部</option>';
   for (let t = 1; t <= S.lastTurn; t++) h += '<option value="' + t + '">' + t + 'ターン</option>';
   h += '</select> <label><input type="checkbox" id="rJ" checked>日本</label> <label><input type="checkbox" id="rA" checked>連合軍</label></div>' +
     '<div id="rmapwrap"><img src="images/VIP_map_orig2.gif"><svg id="rsvg" viewBox="0 0 2800 2217"></svg></div>';
@@ -1370,18 +1382,126 @@ function showReport() {
   $('report').classList.add('show');
   const drawR = () => {
     const t = +$('rTurn').value, sJ = $('rJ').checked, sA = $('rA').checked;
-    let sv = '<defs><marker id="rJm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#ff3030"/></marker><marker id="rAm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#2a7bff"/></marker></defs>';
-    for (const m of hist) {
-      if ((t && m.t !== t) || (m.side === 'J' && !sJ) || (m.side === 'A' && !sA) || !m.path) continue;
-      const pts = [locPoint(m.from), ...m.path.map(s => locPoint('S:' + s))].filter(Boolean);
-      if (pts.length < 2) continue;
-      sv += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="' + (m.side === 'J' ? '#ff3030' : '#2a7bff') + '" stroke-width="7" stroke-opacity=".55" marker-end="url(#' + (m.side === 'J' ? 'rJm' : 'rAm') + ')"/>';
-    }
-    $('rsvg').innerHTML = sv;
+    $('rsvg').innerHTML = routeSVG(t, sJ, sA);
   };
   $('rTurn').onchange = $('rJ').onchange = $('rA').onchange = drawR;
   $('rClose').onclick = () => $('report').classList.remove('show');
+  $('rSave').onclick = () => saveReportFile();
+  $('rSaveImg').onclick = e => saveReportFile(e.currentTarget);
   drawR();
+}
+
+// レポートの保存（海の戦いと同じく、1 枚の HTML か画像にして、このパソコンに保存する。2027-01-01）
+let mapURL = null;
+function reportMapURL() {
+  if (mapURL) return mapURL;
+  try {
+    const im = document.querySelector('#rmapwrap img');
+    const c = document.createElement('canvas'); c.width = 1400; c.height = Math.round(1400 * 2217 / 2800);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    mapURL = c.toDataURL('image/jpeg', 0.8);
+  } catch (e) { mapURL = ''; }
+  return mapURL;
+}
+// 海の戦いのレポートと同じ形：上に言語の切り替え、「◀前へ・T1〜T8・総括・次へ▶」でターンごとに 1 画面ずつ見る
+function reportFileHtml() {
+  const S = g.S, en = s => (window.vitpTr ? window.vitpTr(s) : s);
+  const locName = l => { const k = l.slice(2), o = l.startsWith('S:') ? SEAS[k] : l.startsWith('P:') ? PORTS[k] : null; return o ? { ja: o.ja + (l.startsWith('P:') ? '（港）' : ''), en: o.name + (l.startsWith('P:') ? ' (port)' : '') } : { ja: l, en: l }; };
+  const turns = [];
+  for (let t = 1; t <= S.lastTurn; t++) {
+    const p = S.pocHist.find(x => x.turn === t) || { J: 0, A: 0, total: S.poc };
+    const dep = deploy[t] || {};
+    turns.push({
+      turn: t, J: p.J, A: p.A, total: p.total,
+      routes: routeSVG(t, true, true),
+      battles: [...(battles[t] || [])].map(s => ({ ja: SEAS[s].ja, en: SEAS[s].name })),
+      deploy: SEA_IDS.filter(s => dep[s]).map(s => ({ sea: { ja: SEAS[s].ja, en: SEAS[s].name }, J: dep[s].J, A: dep[s].A })),
+      losses: losses.filter(x => x.t === t).map(x => ({ id: x.id, side: x.side, at: locName(x.at), why: { ja: x.why || '', en: x.why ? en(x.why) : '' } })),
+    });
+  }
+  const D = { lang: (window.vitpLang && window.vitpLang()) || 'ja', map: reportMapURL(), poc: S.poc, winner: S.winner || null, turns,
+    sunk: { A: losses.filter(x => x.side === 'A' && x.to === 'sunk').map(x => x.id), J: losses.filter(x => x.side === 'J' && x.to === 'sunk').map(x => x.id) } };
+  return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Victory in the Pacific Game Report</title><style>' +
+    ':root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--mute:#667085;--line:#d9dee7;--al:#1f5fbf;--jp:#b42318}' +
+    '@media (prefers-color-scheme: dark){:root{--bg:#14171d;--card:#1d222b;--fg:#e6e9ef;--mute:#98a2b3;--line:#2f3642;--al:#6ea8ff;--jp:#ff7a6e}}' +
+    '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,"Helvetica Neue",Arial,"Hiragino Sans",sans-serif}' +
+    '.wrap{max-width:1100px;margin:0 auto;padding:16px}.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mute);font-size:12px;margin-bottom:12px}' +
+    '.lang button,.nav button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;padding:6px 12px;font-size:14px;cursor:pointer}.lang button{padding:4px 10px;font-size:13px}.lang button.on,.nav button.on{background:var(--fg);color:var(--bg)}' +
+    '.nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}h2{font-size:16px;margin:18px 0 8px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}' +
+    'b.A,.A{color:var(--al)}b.J,.J{color:var(--jp)}.empty{color:var(--mute)}.poc{font-size:15px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}' +
+    '.rmap{width:100%;display:block;border-radius:6px;background:#123}.legend{font-size:12px;font-weight:normal;margin-left:10px}' +
+    '</style></head><body><div class="wrap"><div class="top"><h1 id="title"></h1><div class="lang" id="langs"></div></div><div class="sub" id="sub"></div><div class="nav" id="nav"></div><div id="view"></div></div><script>\n' +
+    'const D = ' + JSON.stringify(D).replace(/</g, '\\u003c') + ';\n' + REPORT_PAGE_JS + '\n<\/script></body></html>';
+}
+const REPORT_PAGE_JS = `
+const TX = {
+  en: { title:'Victory in the Pacific: Game Report', sub:'Player (Allies) vs AI (Japan). POC: + favors Japan, - favors the Allies.', prev:'◀ Prev', next:'Next ▶', summary:'Summary',
+    finalPoc:'Final POC', jWin:'Japanese victory', aWin:'Allied victory', draw:'Draw', aSunk:n => 'Allied ships sunk: ' + n + ' — ', jSunk:n => 'Japanese ships sunk: ' + n + ' — ', none:'none',
+    turn:'Turn', jp:'Japan', al:'Allies', total:'Total', pocHead:n => 'Turn ' + n + ': POC', pocTurn:'POC this turn ', move:'Movement', legend:'red: Japan, blue: Allies',
+    deploy:'Deployment (after movement, before combat)', sea:'Area', fought:'Combat in ', noCombat:'No combat', losses:'Ships sunk and units lost', noLoss:'No losses', place:'Location',
+    k:{ '基地航空隊':'Land-based air', '上陸部隊':'Amphibious', '潜水艦':'Submarine', '哨戒':'Patrol', '襲撃':'Raid' }, sep:', ' },
+  ja: { title:'太平洋の覇者：ゲームレポート', sub:'プレイヤー（連合軍）対 AI（日本）。POCは＋が日本、−が連合軍に有利。', prev:'◀ 前へ', next:'次へ ▶', summary:'総括',
+    finalPoc:'最終POC', jWin:'日本の勝ち', aWin:'連合軍の勝ち', draw:'引き分け', aSunk:n => '連合軍の撃沈 ' + n + '隻：', jSunk:n => '日本の撃沈 ' + n + '隻：', none:'なし',
+    turn:'ターン', jp:'日本', al:'連合軍', total:'累計', pocHead:n => '第' + n + 'ターン　POC', pocTurn:'このターンのPOC ', move:'移動', legend:'赤：日本、青：連合軍',
+    deploy:'配置（動きが終わって戦いの前）', sea:'海域', fought:'戦った海域：', noCombat:'戦闘なし', losses:'沈んだ艦・失った駒', noLoss:'被害なし', place:'場所',
+    k:{}, sep:'、' } };
+let lang = TX[D.lang] ? D.lang : 'en', cur = 0;
+const T = () => TX[lang], N = o => o[lang] || o.en;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const sgn = n => (n > 0 ? '+' : '') + n;
+const kind = k => T().k[k] || k;
+const res = () => D.winner === 'J' ? T().jWin : D.winner === 'A' ? T().aWin : T().draw;
+function units(list){ const by = {}; for(const x of list || []) (by[x.k] = by[x.k] || []).push(x.id); return Object.keys(by).map(k => esc(kind(k)) + ' (' + by[k].length + '): ' + by[k].map(esc).join(T().sep)).join('<br>') || '<span class="empty">—</span>'; }
+function render(){
+  document.documentElement.lang = lang;
+  document.getElementById('title').textContent = T().title;
+  document.getElementById('sub').textContent = T().sub;
+  document.querySelectorAll('#langs button').forEach(b => { b.className = b.dataset.l === lang ? 'on' : ''; });
+  const nav = document.getElementById('nav');
+  nav.innerHTML = '<button id="prev">' + T().prev + '</button>' + D.turns.map((t, i) => '<button data-i="' + i + '" class="' + (i === cur ? 'on' : '') + '">T' + t.turn + '</button>').join('') + '<button data-i="sum" class="' + (cur === 'sum' ? 'on' : '') + '">' + T().summary + '</button><button id="next">' + T().next + '</button>';
+  nav.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { cur = b.dataset.i === 'sum' ? 'sum' : +b.dataset.i; render(); });
+  document.getElementById('prev').onclick = () => { if(cur === 'sum') cur = D.turns.length - 1; else if(cur > 0) cur--; render(); };
+  document.getElementById('next').onclick = () => { if(cur === 'sum') return; cur = cur < D.turns.length - 1 ? cur + 1 : 'sum'; render(); };
+  document.getElementById('view').innerHTML = cur === 'sum' || !D.turns.length ? summary() : turnView(D.turns[cur]);
+}
+function summary(){
+  cur = 'sum';
+  return '<h2>' + T().summary + '</h2><div class="card"><div class="poc">' + T().finalPoc + ' ' + sgn(D.poc) + ' (' + res() + ')</div>'
+    + '<p>' + T().aSunk(D.sunk.A.length) + (D.sunk.A.map(esc).join(T().sep) || T().none) + '</p>'
+    + '<p>' + T().jSunk(D.sunk.J.length) + (D.sunk.J.map(esc).join(T().sep) || T().none) + '</p>'
+    + '<table><tr><th>' + T().turn + '</th><th>' + T().jp + '</th><th>' + T().al + '</th><th>' + T().total + '</th></tr>'
+    + D.turns.map(t => '<tr><td>T' + t.turn + '</td><td>' + t.J + '</td><td>' + t.A + '</td><td>' + sgn(t.total) + '</td></tr>').join('') + '</table></div>';
+}
+function turnView(t){
+  let h = '<h2>' + T().pocHead(t.turn) + '</h2><div class="card"><div class="poc">' + T().pocTurn + '<b class="J">' + T().jp + ' ' + t.J + '</b> / <b class="A">' + T().al + ' ' + t.A + '</b> &nbsp; ' + T().total + ' ' + sgn(t.total) + '</div>'
+    + '<div>' + (t.battles.length ? T().fought + t.battles.map(N).map(esc).join(T().sep) : T().noCombat) + '</div></div>';
+  h += '<h2>' + T().move + '<span class="legend">' + T().legend + '</span></h2><svg class="rmap" viewBox="0 0 2800 2217">' + (D.map ? '<image href="' + D.map + '" x="0" y="0" width="2800" height="2217"/>' : '') + t.routes + '</svg>';
+  h += '<h2>' + T().deploy + '</h2><div class="card">' + (t.deploy.length ? '<table><tr><th>' + T().sea + '</th><th>' + T().jp + '</th><th>' + T().al + '</th></tr>'
+    + t.deploy.map(d => '<tr><td>' + esc(N(d.sea)) + '</td><td class="J">' + units(d.J) + '</td><td class="A">' + units(d.A) + '</td></tr>').join('') + '</table>' : '<span class="empty">—</span>') + '</div>';
+  h += '<h2>' + T().losses + '</h2><div class="card">' + (t.losses.length ? '<table><tr><th>' + T().place + '</th><th>' + T().jp + '</th><th>' + T().al + '</th></tr>'
+    + [...new Set(t.losses.map(x => N(x.at)))].map(at => { const col = sd => t.losses.filter(x => N(x.at) === at && x.side === sd).map(x => esc(x.id) + (N(x.why) ? ' <span class="empty">(' + esc(N(x.why)) + ')</span>' : '')).join('<br>'); return '<tr><td>' + esc(at) + '</td><td class="J">' + col('J') + '</td><td class="A">' + col('A') + '</td></tr>'; }).join('') + '</table>'
+    : '<span class="empty">' + T().noLoss + '</span>') + '</div>';
+  return h;
+}
+function setLang(l){ lang = l; render(); }
+[['ja', '日本語'], ['en', 'English']].forEach(([l, n]) => { const b = document.createElement('button'); b.dataset.l = l; b.textContent = n; b.onclick = () => setLang(l); document.getElementById('langs').appendChild(b); });
+render();
+`;
+function saveReportFile(button) {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const name = 'victory_in_the_pacific_report_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + '.html';
+  const markup = reportFileHtml();
+  if (button) return ReportImage.download(markup, name, button, {
+    prepare: 'const reportSections = []; for (const turnIndex of ["sum", ...D.turns.keys()]) {' +
+      'cur = turnIndex; render(); const section = document.createElement("section");' +
+      'section.innerHTML = document.getElementById("view").innerHTML; reportSections.push(section);}' +
+      'document.getElementById("view").replaceChildren(...reportSections);' +
+      'document.getElementById("nav").remove(); document.getElementById("langs").remove();'
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([markup], { type: 'text/html' }));
+  a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 // ---------- 始める・保存・読み込み ----------

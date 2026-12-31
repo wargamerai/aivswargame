@@ -101,7 +101,7 @@ const EXACT = {
   'ハワイ諸島の連合軍は、追撃されずに退けます（18.25）。': 'Allied units in the Hawaiian Islands can retreat without being pursued (18.25).',
   '残る': 'Stay', '追わない': 'No pursuit',
   'ターン': 'Turn', '場所': 'Place', 'まだありません。': 'None yet.', '合計': 'Total', '戦った海域': 'Areas fought',
-  '地図に戻る': 'Back to map', '動きを見るターン': 'Turn to show moves', '全部': 'All',
+  '地図に戻る': 'Back to map', 'レポートを保存': 'Save report', '動きを見るターン': 'Turn to show moves', '全部': 'All',
   'ターンごとの得点と戦った海域': 'POC by turn and areas fought',
   'この決めごとは画面がまだないので、連合軍の AI の考えで進めます。': 'There is no screen for this decision yet, so the Allied AI decides it.',
   '進める': 'Continue',
