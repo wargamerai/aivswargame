@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>太平洋の覇者 — あなたは連合軍</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { font-family: "Hiragino Sans", "Yu Gothic", sans-serif; background: #0a1420; color: #eee; display: flex; flex-direction: column; font-size: 15px; }
+#topbar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #13243a; border-bottom: 2px solid #234; font-size: .9em; flex-shrink: 0; flex-wrap: wrap; }
+#topbar h1 { font-size: 1.05em; color: #88ccff; margin-right: 6px; }
+#topbar .poc { font-weight: bold; padding: 2px 8px; border-radius: 4px; background: #234; }
+.tb { background: #234; color: #fff; border: 1px solid #456; padding: 3px 9px; border-radius: 3px; cursor: pointer; font-size: .9em; }
+.tb:hover { background: #2266cc; }
+.tb.green { background: #2a5a2a; border-color: #4a8a4a; }
+select { background: #234; color: #fff; border: 1px solid #456; border-radius: 3px; font: inherit; font-size: .9em; }
+#main { flex: 1; display: flex; min-height: 0; }
+#leftPane { width: 270px; background: #13243a; border-right: 1px solid #234; overflow-y: auto; overflow-x: hidden; font-size: .85em; flex-shrink: 0; transition: width .25s; }
+#leftPane > * { min-width: 270px; }
+#leftPane.collapsed { width: 0; border-right: none; }
+#leftPaneTab { flex-shrink: 0; width: 14px; background: #13243a; border-right: 1px solid #234; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #88ccff; font-size: .7em; user-select: none; }
+#leftPaneTab:hover { background: #1a3a5a; }
+#leftPane h3 { padding: 4px 8px; border-bottom: 1px solid #234; font-size: .95em; }
+#leftPane h3.J { background: #3a1a2a; color: #ff8888; }
+#leftPane h3.A { background: #1a2a4a; color: #88bbff; }
+.ship-entry { padding: 3px 6px; border-bottom: 1px dotted #234; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.ship-entry:hover { background: #1a3a5a; }
+.ship-entry.sel { background: #2a4a7a; border-left: 4px solid #ffcc44; padding-left: 6px; }
+.ship-entry img { width: 30px; height: 30px; flex-shrink: 0; background: #fff; border-radius: 2px; }
+.ship-entry .name { font-weight: bold; font-size: .9em; }
+.ship-entry .spec { font-size: .78em; color: #aac; }
+.ship-entry .plan { font-size: .8em; color: #ffcc44; }
+.ship-entry.off { opacity: .45; }
+.ship-entry.dead { opacity: .35; text-decoration: line-through; }
+#mapArea { flex: 1; overflow: auto; background: #051020; position: relative; }
+#mapSize { position: relative; }
+#map { position: relative; width: 2800px; height: 2217px; transform-origin: 0 0; }
+#map img.board { position: absolute; left: 0; top: 0; width: 2800px; height: 2217px; }
+#ov { position: absolute; left: 0; top: 0; width: 2800px; height: 2217px; }
+#ov .sea { fill: rgba(0,0,0,0.001); }
+#ov .sea.J { fill: rgba(230,40,40,.16); }
+#ov .sea.A { fill: rgba(40,110,255,.16); }
+#ov .sea.hl { stroke: #ffe14d; stroke-width: 14; cursor: pointer; }
+#ov .sea.hl:hover, #ov .sea.pick { fill: rgba(255,225,77,.32); }
+#chips { position: absolute; left: 0; top: 0; }
+.kindHd { background: #22384e; color: #ffcc44; font-weight: bold; font-size: .9em; padding: 4px 8px; margin-top: 4px; border-radius: 3px; cursor: pointer; user-select: none; }
+.kindHd:hover { background: #2c4864; }
+.chip.plan { outline: 3px dashed #ffe14d; outline-offset: -2px; opacity: .9; }
+#mapAct { position: fixed; z-index: 950; display: none; background: #102030; border: 2px solid #ffe14d; border-radius: 6px; padding: 6px 8px; box-shadow: 0 4px 14px rgba(0,0,0,.6); white-space: nowrap; }
+#mapAct b { color: #ffe14d; margin-right: 6px; }
+#mapAct button { border: none; border-radius: 4px; padding: 5px 12px; margin-left: 4px; cursor: pointer; font-size: .95em; color: #fff; background: #2a6ad0; }
+#mapAct button.alt { background: #556; }
+#turnModal { position: fixed; left: 0; right: 0; bottom: 0; top: 40px; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; z-index: 1000; }
+#turnModal.show { display: flex; }
+#turnModal .rbox { background: #1a2a3a; border: 2px solid #ffcc44; border-radius: 8px; padding: 14px 18px; width: 640px; max-width: 94vw; max-height: 86vh; overflow-y: auto; }
+#turnModal h3 { color: #ffcc44; margin-bottom: 8px; font-size: 1.3em; }
+#turnModal h4 { color: #9fd0ff; margin: 8px 0 4px; }
+#turnModal .tnote { font-size: .9em; color: #cde; line-height: 1.6; }
+#turnModal .rbtns { margin-top: 12px; text-align: right; }
+#turnModal .rbtns button { background: #a07a20; color: #fff; border: none; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 1em; }
+#planSec h3 { cursor: pointer; } #planSec h3::after { content: '　▲ たたむ'; font-size: .8em; color: #9ab; font-weight: normal; }
+#planSec.fold h3::after { content: '　▼ 出す'; } #planSec.fold #planList { display: none; }
+.cs-status .pend { color: #ff9a3a; font-weight: bold; margin-left: 4px; }
+.retTable tr.kr td { padding: 0; }
+#dnBox { margin: 8px auto; padding: 10px 16px; max-width: 520px; background: #0a1a2a; border: 2px solid #ffcc44; border-radius: 6px; font-size: 1.1em; line-height: 1.9; text-align: center; }
+#dnBox .res { color: #ffcc44; font-weight: bold; font-size: 1.2em; }
+#dnBox button { margin-top: 6px; background: #a55; color: #fff; border: none; padding: 6px 18px; border-radius: 4px; cursor: pointer; font-size: .95em; }
+#chipTip { position: fixed; z-index: 900; display: none; pointer-events: none; background: #102030; border: 2px solid #ffcc44; border-radius: 6px; padding: 6px 8px; width: 300px; max-height: 70vh; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+#chipTip .tt { color: #ffcc44; font-weight: bold; font-size: .9em; margin-bottom: 4px; }
+body.hidePcs #chips, body.hidePcs #gArrows { display: none; }
+.chip { position: absolute; width: 80px; height: 80px; cursor: pointer; }
+.chip img { width: 76px; height: 76px; border: 3px solid #fff; border-radius: 6px; background: #fff; }
+.chip.J img { border-color: #e33; }
+.chip.A img { border-color: #37f; }
+.chip .n { position: absolute; right: -6px; bottom: -6px; background: #111; color: #fff; font-size: 26px; font-weight: bold; padding: 0 8px; border-radius: 14px; }
+.chip .m { position: absolute; left: -6px; top: -10px; background: #fff; color: #111; font-size: 20px; padding: 0 6px; border-radius: 10px; }
+.chip .dm { position: absolute; left: -6px; bottom: -6px; background: #d22; color: #fff; font-size: 22px; padding: 0 7px; border-radius: 12px; }
+.chip.sel img { outline: 8px solid #ffe14d; }
+.ctl { position: absolute; width: 46px; height: 46px; pointer-events: none; }
+#rightPane { width: 300px; background: #13243a; border-left: 1px solid #234; overflow-y: auto; font-size: .85em; flex-shrink: 0; }
+#rightPane h3 { padding: 4px 8px; background: #1a3a5a; color: #88ccff; border-bottom: 1px solid #234; font-size: .95em; }
+#stepBox { padding: 6px 8px; background: #0a1a2a; border-bottom: 1px solid #234; }
+#stepTitle { color: #ffcc44; font-weight: bold; font-size: 1.05em; }
+#hint { margin-top: 4px; padding: 5px 7px; border: 1px solid #4a6a9a; border-radius: 4px; font-size: .9em; line-height: 1.45; color: #dde; }
+#hint:empty { display: none; }
+#stepTitle { cursor: pointer; user-select: none; }
+#stepTitle::after { content: '　▲ たたむ'; color: #8aa; font-weight: normal; font-size: .8em; }
+#stepBox.fold #stepTitle::after { content: '　▼ 説明を出す'; }
+#stepBox.fold #hint { display: none; }
+.btngrid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 4px 6px; }
+.locBtn { background: #234; color: #fff; border: 1px solid #456; padding: 3px 6px; border-radius: 3px; cursor: pointer; font-size: .85em; text-align: left; }
+.locBtn:hover:not(:disabled) { background: #2266cc; }
+.locBtn.sel { background: #3377dd; border-color: #88ccff; font-weight: bold; }
+.locBtn.port { border-color: #6a8; }
+.locBtn.sea { border-color: #68a; }
+.locBtn.J { box-shadow: inset 4px 0 0 #c33; }
+.locBtn.A { box-shadow: inset 4px 0 0 #36c; }
+.locBtn:disabled { opacity: .35; cursor: default; }
+.locBtn .c { float: right; color: #ffcc44; }
+.row2 { padding: 4px 6px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.go { background: #2266cc !important; font-weight: bold; padding: 5px 12px !important; }
+.big { background: #2a6a2a !important; border-color: #5a5 !important; font-weight: bold; padding: 6px 14px !important; font-size: .95em !important; width: 100%; text-align: center; }
+.err { color: #ff8a8a; padding: 2px 8px; }
+.smallnote { font-size: .8em; color: #aac; padding: 2px 8px; }
+.retTable { width: 100%; border-collapse: collapse; }
+.retTable td { padding: 3px 4px; border-bottom: 1px solid #234; vertical-align: middle; }
+.ret-btn { background: #345; color: #fff; border: 1px solid #567; padding: 2px 6px; margin: 1px; border-radius: 3px; cursor: pointer; font-size: .85em; }
+.ret-btn.on { background: #b8860b; border-color: #ffcc44; font-weight: bold; }
+/* 戦闘画面（海の戦いと同じ形） */
+#combatModal { position: fixed; left: 0; right: 0; bottom: 0; top: 40px; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; z-index: 1000; }
+#combatModal.show { display: flex; }
+.combat-box { background: #1a2a3a; border: 2px solid #ffcc44; border-radius: 8px; padding: 14px 18px; width: 92vw; max-width: 1150px; max-height: 90vh; display: flex; flex-direction: column; }
+.combat-box h3 { color: #ffcc44; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #234; flex-shrink: 0; }
+#phaseLabel { font-size: 1.1em; color: #ffcc44; padding: 6px 10px; margin: 4px 0; background: rgba(255,204,68,.1); border-radius: 4px; min-height: 1.5em; flex-shrink: 0; }
+#aiDecisionLabel { color: #fc8; font-weight: bold; font-size: .9em; min-height: 1.2em; flex-shrink: 0; padding: 0 4px; }
+#cAsk { flex-shrink: 0; max-height: 34vh; overflow-y: auto; padding: 2px 4px; }
+#cAsk:empty { display: none; }
+.combat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; overflow-y: auto; min-height: 0; margin-top: 4px; }
+.combat-col h4 { color: #fff; font-size: .9em; padding: 4px 8px; margin-bottom: 6px; border-radius: 3px; }
+.combat-col.allies h4 { background: #2a4a7a; }
+.combat-col.axis h4 { background: #7a2a2a; }
+.cs-row { display: grid; grid-template-columns: 38px minmax(130px,auto) 1fr; grid-template-rows: auto auto; gap: 1px 8px; align-items: center; padding: 5px 6px; margin-bottom: 4px; background: #0a1a2a; border-left: 3px solid #234; font-size: .85em; transition: all .25s; }
+.cs-row .cs-img { grid-column: 1; grid-row: 1/3; }
+.cs-row img { width: 38px; height: 38px; display: block; background: #fff; border-radius: 2px; }
+.cs-row .cs-name { grid-column: 2; grid-row: 1; font-weight: bold; white-space: nowrap; }
+.cs-row .cs-status { grid-column: 2; grid-row: 2; font-size: .85em; color: #cca; white-space: nowrap; }
+.cs-row .cs-dice { grid-column: 3; grid-row: 1/3; display: flex; align-items: center; gap: 3px; flex-wrap: wrap; min-width: 0; }
+.cs-row .asg { color: #ffcc44; font-weight: bold; margin-right: 6px; }
+.cs-row.firing { background: #1a3a5a; border-left-color: #88ccff; outline: 2px solid #88ccff; }
+.cs-row.target { background: #3a1a2a; border-left-color: #ff6666; outline: 2px solid #ff6666; }
+.cs-row.sunk { opacity: .4; background: #3a0a0a; }
+.cs-row.disabled { opacity: .7; background: #3a3a1a; border-left-color: #ffcc44; }
+.cs-row.away { opacity: .45; }
+.cs-row.selectable { cursor: pointer; outline: 2px solid #ffcc44; background: #2a3a5a; }
+.cs-row.picked { outline: 3px solid #fff; background: #3a5a8a; }
+.dice { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; background: #111; border: 2px solid #c8a020; border-radius: 6px; font-size: 1.2em; font-weight: bold; color: #ff0; margin: 0 1px; }
+.dice.hit { color: #ff9a2a; border-color: #ff9a2a; box-shadow: 0 0 8px rgba(255,154,42,.5); } /* 6 = オレンジ（12/30） */
+.dice.dis { color: #ffe033; border-color: #ffe033; } /* 5 = 黄色 */
+.dice.miss { color: #fff; border-color: #ddd; } /* はずれ = 白 */
+.dice.dmg { color: #ff3b3b; border-color: #ff3b3b; box-shadow: 0 0 6px rgba(255,59,59,.5); } /* 損害の数 = 赤 */
+.dice.rolling { animation: shake .08s infinite; border-color: #f44; color: #fff; }
+@keyframes shake { 0%,100% { transform: rotate(0deg) scale(1); } 25% { transform: rotate(-10deg) scale(1.1); } 75% { transform: rotate(10deg) scale(1.1); } }
+@keyframes flashHit { 0%, 100% { background: #3a1a2a; } 50% { background: #aa3333; } }
+.cs-row.flash { animation: flashHit .4s; }
+.result-label { display: inline-block; padding: 3px 10px; border-radius: 4px; font-weight: bold; font-size: .95em; margin-left: 6px; }
+.result-label.miss { background: #333; color: #888; }
+.result-label.disabled { background: #6a5a20; color: #fd8; }
+.result-label.hit { background: #6a2020; color: #f88; }
+.result-label.sunk { background: #800; color: #fff; }
+#retModal { position: fixed; left: 0; right: 0; bottom: 0; top: 40px; background: rgba(0,0,0,.75); display: none; align-items: center; justify-content: center; z-index: 1100; }
+#retModal.show { display: flex; }
+#retModal .rbox { background: #1a2a3a; border: 2px solid #88ccff; border-radius: 8px; padding: 14px 18px; width: 820px; max-width: 96vw; max-height: 86vh; overflow-y: auto; }
+#retModal h3 { color: #9fd0ff; margin-bottom: 8px; }
+#retModal table { width: 100%; border-collapse: collapse; }
+#retModal td { padding: 4px 6px; border-bottom: 1px solid #234; vertical-align: middle; }
+#retModal .ret-result { color: #9fe09f; font-weight: bold; }
+#retModal .rbtns { margin-top: 10px; text-align: right; }
+#retModal .rbtns button { background: #2a6ad0; color: #fff; border: none; padding: 7px 18px; border-radius: 4px; cursor: pointer; font-size: 1em; }
+#cBtns { margin-top: 8px; text-align: right; flex-shrink: 0; }
+#cBtns button { background: #a55; color: #fff; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; margin-left: 8px; font-size: .95em; }
+#cBtns button.alt { background: #456; }
+/* 行動ログ・沈んだ艦・終わりの報告 */
+.panel { position: fixed; top: 46px; right: 10px; width: 640px; max-width: 95vw; bottom: 10px; background: #0f1824f6; border: 2px solid #456; border-radius: 6px; z-index: 1050; display: none; flex-direction: column; }
+.panel.show { display: flex; }
+.panel .ph { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: #1a3a5a; }
+.panel .ph b { flex: 1; color: #88ccff; }
+.panel .pb { flex: 1; overflow: auto; padding: 6px 10px; font-size: 13px; line-height: 1.55; }
+#repairModal { position: fixed; left: 0; right: 0; bottom: 0; top: 40px; background: rgba(0,0,0,.8); display: none; align-items: center; justify-content: center; z-index: 1000; }
+#repairModal.show { display: flex; }
+#repairModal .rbox { background: #1a2a3a; border: 2px solid #7fd07f; border-radius: 8px; padding: 14px 18px; width: 640px; max-width: 94vw; max-height: 86vh; overflow-y: auto; }
+#repairModal h3 { color: #9fe09f; margin-bottom: 6px; }
+#repairModal .rnote { font-size: .88em; color: #cde; line-height: 1.5; margin-bottom: 8px; }
+#repairModal .rleft { color: #ffcc44; font-weight: bold; margin: 6px 0; }
+#repairModal .rbtns { margin-top: 10px; text-align: right; }
+#repairModal .rbtns button { background: #3a7a3a; color: #fff; border: none; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 1em; }
+#cTabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; flex-shrink: 0; }
+#cTabs button { background: #0a1a2a; color: #aac; border: 1px solid #456; border-radius: 4px 4px 0 0; padding: 4px 10px; cursor: pointer; font-size: .85em; }
+#cTabs button.done { color: #dde; }
+#cTabs button.cur { background: #ffcc44; color: #000; font-weight: bold; border-color: #ffcc44; }
+#cTabs button.view { outline: 2px solid #ffcc44; }
+#cTabs button.next { color: #9ab; border-style: dashed; }
+#cPast { display: none; flex: 1; overflow-y: auto; min-height: 0; }
+#cPast .pl { margin-top: 8px; padding: 6px 8px; background: #0a1a2a; border: 1px solid #345; border-radius: 4px; font-size: .85em; line-height: 1.5; }
+#cPast .pl div.h { color: #ffcc44; font-weight: bold; margin-top: 4px; } #cPast .pl .J { color: #ff9a9a; } #cPast .pl .A { color: #9ac0ff; }
+.combat-box.past .combat-grid, .combat-box.past #cAsk, .combat-box.past #cBtns, .combat-box.past #phaseLabel, .combat-box.past #aiDecisionLabel, .combat-box.past #cErr { display: none; }
+.combat-box.past #cPast { display: block; }
+#logBody div.h { color: #ffcc44; font-weight: bold; margin-top: 6px; }
+#logBody .J { color: #ff9a9a; } #logBody .A { color: #9ac0ff; }
+.J { color: #ff9a9a; } .A { color: #9ac0ff; }
+table.lt { border-collapse: collapse; width: 100%; }
+table.lt td, table.lt th { border: 1px solid #345; padding: 3px 6px; vertical-align: top; font-size: 13px; text-align: left; }
+table.lt th { background: #1a2a3a; }
+#report { position: fixed; inset: 0; background: #0a1420f6; z-index: 1100; overflow: auto; padding: 14px; display: none; }
+#report.show { display: block; }
+#report h2 { margin: 4px 0 10px; }
+#rmapwrap { position: relative; width: 1120px; height: 887px; margin: 8px 0; }
+#rmapwrap img, #rmapwrap svg { position: absolute; left: 0; top: 0; width: 1120px; height: 887px; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="9941d848-0f49-4aac-a8b1-adaa766abfcd" data-domains="wargamerai.github.io"></script>
+</head>
+<body>
+<div id="topbar">
+  <h1>太平洋の覇者</h1>
+  <span id="stTurn"></span>
+  <span class="poc" id="stPoc"></span>
+  <span id="stStep" style="color:#ffcc44"></span>
+  <span style="flex:1"></span>
+  速さ <select id="speed"><option value="1200">ゆっくり</option><option value="600" selected>ふつう</option><option value="250">はやい</option><option value="0">すぐ</option></select>
+  ズーム <button class="tb" id="zOut">−</button><button class="tb" id="zIn">＋</button><button class="tb" id="zFit">ぴったり</button>
+  <button class="tb" id="bHide">駒を隠す</button>
+  <button class="tb" id="bWatch">観戦</button>
+  <button class="tb" id="bLog">行動ログ</button>
+  <button class="tb" id="bLoss">沈んだ艦</button>
+  <button class="tb green" id="bSave">保存</button>
+  <button class="tb green" id="bLoad">読み込み</button>
+  <button class="tb" id="bNew">新しく始める</button>
+  <input type="file" id="fLoad" accept=".json" style="display:none">
+</div>
+<div id="main">
+  <div id="leftPane"><h3 class="A">連合軍</h3><div id="listA"></div><h3 class="J">日本</h3><div id="listJ"></div></div>
+  <div id="leftPaneTab" title="駒の一覧を出す・しまう">◀</div>
+  <div id="mapArea"><div id="mapSize"><div id="map">
+    <img class="board" src="images/VIP_map_orig2.gif" alt="">
+    <svg id="ov" viewBox="0 0 2800 2217"><g id="gSeas"></g><g id="gArrows"></g></svg>
+    <div id="chips"></div>
+  </div></div></div>
+  <div id="rightPane">
+    <div id="stepBox"><div id="stepTitle"></div><div id="hint"></div></div>
+    <h3>港・海域</h3>
+    <div class="btngrid"><div id="portBtns" style="display:flex;flex-direction:column;gap:3px"></div><div id="seaBtns" style="display:flex;flex-direction:column;gap:3px"></div></div>
+    <h3 id="locTitle">艦船一覧</h3>
+    <div class="row2" id="locTools"></div>
+    <div id="shipList"></div>
+    <div id="destSec">
+      <h3 id="destTitle">移動先</h3>
+      <div id="destBtns" class="btngrid"></div>
+      <div class="row2" id="moveBtns"></div>
+    </div>
+    <div id="planSec"><h3>決めた動き</h3><div id="planList"></div></div>
+    <div id="actBox"></div>
+    <div class="err" id="askErr"></div>
+  </div>
+</div>
+
+<div id="chipTip"></div>
+<div id="mapAct"></div>
+<div id="retModal"><div class="rbox"><h3 id="retTitle">帰還</h3><div id="retBody"></div><div class="rbtns"><button id="retOk">帰還</button></div></div></div>
+<div id="turnModal"><div class="rbox" id="turnBody"></div></div>
+<div id="repairModal"><div class="rbox"><h3>修理</h3><div id="repairBody"></div></div></div>
+<div id="combatModal"><div class="combat-box">
+  <div id="cTabs"></div>
+  <h3 id="combatTitle">戦闘</h3>
+  <div id="phaseLabel">―</div>
+  <div id="aiDecisionLabel"></div>
+  <div id="cAsk"></div>
+  <div class="combat-grid">
+    <div class="combat-col allies"><h4>連合軍（あなた）</h4><div id="cListA"></div></div>
+    <div class="combat-col axis"><h4>日本</h4><div id="cListJ"></div></div>
+  </div>
+  <div id="cPast"></div>
+  <div class="err" id="cErr"></div>
+  <div id="cBtns"></div>
+</div></div>
+
+<div class="panel" id="logPanel"><div class="ph"><b>行動ログ</b><button class="tb" id="logCopy">写す</button><button class="tb" id="logClose">閉じる</button></div><div class="pb" id="logBody"></div></div>
+<div class="panel" id="lossPanel"><div class="ph"><b>沈んだ艦・失った駒（ターンごと・場所ごと）</b><button class="tb" id="lossClose">閉じる</button></div><div class="pb" id="lossBody"></div></div>
+<div id="report"></div>
+
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="map.js"></script>
+<script>
+'use strict';
+// 太平洋の覇者 Web ゲーム。あなた＝連合軍、AI＝日本。画面の形は「海の戦い」にそろえた（12/30 ユーザー）。
+// ルールの処理は ../ルール/rules.js、AI は ../ルール/ai.js をそのまま使う（写しは作らない）。
+// AI のつまみは、12の海域の順番の作りで、日本と連合軍の番を替えながら学習した値（訓練/balance_run3/champions.json、12/31 アマゾン、run2 の続き、番替わり24回）。
+// 選択ルール（19〜22）は訓練と同じく入れない。
+const V = VITP, AI = VITP_AI, MAP = VITP_MAP, IMG = VITP_IMG, IP = 'images/';
+const { SEAS, PORTS, SEA_IDS, PORT_IDS } = V;
+const HUMAN = 'A';
+let WATCH = false; // 観戦モード: 両軍を AI が打ち、窓は自動で次へ
+const WAIT_BTNS = ['twNext', 'cStart', 'cClose', 'dnNext', 'cConfirm'];
+function autoClick(id) { if (!WATCH) return; setTimeout(() => { const b = document.getElementById(id); if (WATCH && b && b.offsetParent !== null) b.click(); }, Math.max(+document.getElementById('speed').value, 150) * 2); }
+const CH = {"j_x_r1":0,"j_x_r2":1.832847291537988,"j_x_r3":1.0099766888671253,"j_x_r4":0.8977799444246842,"j_x_r5":2.0272004947573175,"j_x_r6":0.9685731859020256,"j_x_r7":0.27436537042499104,"j_x_r8":3.0115187636918637,"j_x_r9":0,"j_x_r10":0.00605215709380752,"j_x_r11":0.06458438147692946,"j_x_r12":0,"j_d1":1.676260808596418,"j_d2":3.361659520153641,"j_d3":0,"j_d4":1.5993628048870652,"j_d5":3.585705205737266,"j_d6":1.6654868056496146,"j_d7":0,"j_d8":1.3412576690901792,"j_d9":2.7663755142651523,"j_d10":3.1225227229879122,"j_d11":3.6359084067398166,"j_d12":0,"j_x_cvGroups":6,"j_x_tAir":2.7516143864459086,"j_x_tShip":3.512570138309715,"j_x_plan2":1,"a_x_r1":0,"a_x_r2":0.13360283533852738,"a_x_r3":0,"a_x_r4":0,"a_x_r5":0,"a_x_r6":0,"a_x_r7":0.23407176577101366,"a_x_r8":0,"a_x_r9":2.1554237931971034,"a_x_r10":1.2037582629455836,"a_x_r11":2.8663715383454806,"a_x_r12":4,"a_x_cvGroups":1,"a_x_tAir":3.443789625435267,"a_x_tShip":2.3251646312655136,"a_x_plan2":1};
+const INT = ['retreat','retAir','retShip','phEscorts','phStayCv','earlyEnd','defTurn','lbaInd','finalAll','saveTurn','counterTurn','forwardTurn','cruiserDeny','fireCarriers','maxRounds'];
+function sideK(p) { const o = {}; for (const k in CH) if (k.startsWith(p + '_')) { const n = k.split('_').pop(); o[k] = INT.includes(n) ? Math.round(CH[k]) : CH[k]; } return o; }
+const KJ = sideK('j'), KA = sideK('a'); // 訓練と同じ渡し方（strategy_vitp.py の side_params）
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sideJa = s => (s === 'J' ? '日本' : '連合軍');
+const areaJa = x => (SEAS[x] ? SEAS[x].ja : PORTS[x] ? PORTS[x].ja : x);
+const DICE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let g = null, hist = [], losses = [], battles = {}, busy = false, arrowsKeep = [], dlog = [];
+let deploy = {}; // ターンごとの配置（動きが全部終わって戦いの前。ユーザー 12/31）
+let ui = {};              // 今の決めごとの入力
+let view = null;          // 右の欄で見ている場所
+let cm = { open: false }; // 戦闘画面
+let ct = { turn: 0, done: [], past: {}, next: [], view: null }; // 戦闘のタグ（解決する順、12/30）
+let lastStep = '';
+
+// ---------- 駒の書き方 ----------
+function stats(u) {
+  if (u.type === 'air') return '基地航空隊 空' + u.air + ' 防' + u.armor;
+  if (u.type === 'amph') return '上陸部隊 装' + u.armor + ' 速' + u.speed;
+  if (u.type === 'sub') return '潜水艦';
+  return '砲' + u.gun + (u.gunB ? '+' : '') + ' 空' + u.air + (u.airB ? '+' : '') + ' 装' + u.armor + ' 速' + u.speed;
+}
+function locJa(u) {
+  const l = String(u.loc);
+  if (l.startsWith('S:')) return SEAS[l.slice(2)].ja + (u.type === 'ship' ? (u.mode === 'patrol' ? '（哨戒）' : '（襲撃）') : '');
+  if (l.startsWith('P:')) return PORTS[l.slice(2)].ja;
+  if (l.startsWith('W:')) return '帰還待ち（戦闘のあとで港へ）';
+  if (l === 'pool') return u.arrive + 'ターンに来る';
+  if (l.startsWith('LU:')) return '位置不確定 ' + l.slice(3);
+  if (l === 'R') return u.retTurn + 'ターンに戻る';
+  if (l === 'sunk') return '沈没';
+  if (l === 'gone') return '除いた';
+  return l;
+}
+const img = u => IP + IMG[u.id];
+function value(u) { return (V.isCarrier(u) ? 3 * u.air : 0) + (u.type === 'ship' ? u.gun + u.armor : 0) + (u.type === 'amph' ? 5 : 0) + (u.type === 'air' ? u.air : 0); }
+function dmgText(u) { return (u.dmg ? ' <span style="color:#f88">損害' + u.dmg + '</span>' : '') + (u.dis ? ' <span style="color:#fc8">行動不能</span>' : ''); }
+function entry(u, extra, cls, attrs) {
+  return '<div class="ship-entry ' + (cls || '') + '" ' + (attrs || '') + '><img src="' + img(u) + '"><div><div class="name ' + u.side + '">' + esc(u.id) + dmgText(u) + '</div>' +
+    '<div class="spec">' + stats(u) + '</div>' + (extra ? '<div class="plan">' + extra + '</div>' : '') + '</div></div>';
+}
+function power(ids, kind) {
+  let s = 0;
+  for (const id of ids) { const u = g.S.U[id]; s += kind === 'day' ? ((u.type === 'air' || V.isCarrier(u)) ? V.effAir(u) : 0) : (u.type === 'ship' ? V.effGun(u) : 0); }
+  return s;
+}
+
+// ---------- 地図 ----------
+const anchor = x => MAP[x].a;
+function locPoint(loc) {
+  if (!loc) return null;
+  if (loc.startsWith('S:') || loc.startsWith('P:')) { const a = anchor(loc.slice(2)); return [a[0] + 40, a[1] + 40]; }
+  return null;
+}
+let SC = 0.5, fitMode = true;
+function fit() {
+  if (fitMode) {
+    const w = $('mapArea').clientWidth - 4, h = $('mapArea').clientHeight - 4;
+    SC = Math.max(0.2, Math.min(w / 2800, h / 2217));
+  }
+  $('map').style.transform = 'scale(' + SC + ')';
+  $('mapSize').style.width = (2800 * SC) + 'px';
+  $('mapSize').style.height = (2217 * SC) + 'px';
+}
+window.addEventListener('resize', fit);
+$('zIn').onclick = () => { fitMode = false; SC = Math.min(1.5, SC * 1.2); fit(); };
+$('zOut').onclick = () => { fitMode = false; SC = Math.max(0.15, SC / 1.2); fit(); };
+$('zFit').onclick = () => { fitMode = true; fit(); };
+$('leftPaneTab').onclick = () => { $('leftPane').classList.toggle('collapsed'); $('leftPaneTab').textContent = $('leftPane').classList.contains('collapsed') ? '▶' : '◀'; setTimeout(fit, 300); };
+
+function groupsAt() {
+  const G = {};
+  for (const u of Object.values(g.S.U)) {
+    const loc = u.loc; if (!loc || !(loc.startsWith('S:') || loc.startsWith('P:'))) continue;
+    if (ui.retDest && ui.retDest[u.id]) { const k3 = ui.retDest[u.id] + '|' + u.side + '|port'; (G[k3] = G[k3] || []).push(u); continue; }
+    if (ui.plan && ui.plan[u.id]) { const pl = ui.plan[u.id], k2 = pl[pl.length - 1] + '|' + u.side + '|plan'; (G[k2] = G[k2] || []).push(u); continue; } // 動かすと決めた艦（12/30）
+    const x = loc.slice(2), atSea = loc.startsWith('S:');
+    const key = atSea ? x + '|' + u.side + '|' + ((u.mode === 'patrol' || u.type === 'air') ? 'patrol' : 'other') : x + '|' + u.side + '|port';
+    (G[key] = G[key] || []).push(u);
+  }
+  return G;
+}
+function renderMap() {
+  const S = g.S;
+  let sv = '';
+  for (const s of SEA_IDS) {
+    const c = S.ctrl[s] ? ' ' + S.ctrl[s] : '';
+    const hl = ui.hlSeas && ui.hlSeas.includes(s) ? ' hl' : '';
+    const pk = ui.dest === s ? ' pick' : '';
+    sv += '<polygon class="sea' + c + hl + pk + '" data-sea="' + s + '" points="' + MAP[s].poly.map(p => p.join(',')).join(' ') + '"/>';
+  }
+  $('gSeas').innerHTML = sv;
+  let h = '';
+  for (const p of PORT_IDS) {
+    const a = anchor(p), o = S.own[p];
+    if (o) h += '<img class="ctl" style="left:' + (a[0] - 52) + 'px;top:' + (a[1] - 30) + 'px" src="' + IP + (o === 'J' ? 'ControlSmallJap.gif' : 'ControlSmallAllied.gif') + '">';
+  }
+  const G = groupsAt();
+  for (const s of SEA_IDS) {
+    let i = 0;
+    for (const k of ['J|patrol', 'J|other', 'A|patrol', 'A|other', 'J|plan', 'A|plan']) {
+      const list = G[s + '|' + k]; if (!list) continue;
+      h += chip(s, list, anchor(s)[0] + i * 92, anchor(s)[1], k.split('|')[1]); i++;
+    }
+  }
+  for (const p of PORT_IDS) {
+    let i = 0;
+    for (const sd of ['J', 'A']) {
+      const list = G[p + '|' + sd + '|port']; if (!list) continue;
+      h += chip(p, list, anchor(p)[0] - 40 + i * 92, anchor(p)[1] - 40, 'port'); i++;
+    }
+  }
+  $('chips').innerHTML = h;
+  for (const el of document.querySelectorAll('.chip')) {
+    el.onclick = () => showLoc(el.dataset.x);
+    el.onmouseenter = e => chipTip(el.dataset.k, e); el.onmousemove = e => chipTipPos(e); el.onmouseleave = () => { $('chipTip').style.display = 'none'; };
+  }
+  for (const el of document.querySelectorAll('#gSeas polygon')) el.onclick = e => seaClick(el.dataset.sea, e);
+  if (!ui.dest) $('mapAct').style.display = 'none';
+  drawArrows();
+  renderTop();
+  renderLeft();
+}
+function chip(x, list, px, py, kind) {
+  list = list.slice().sort((a, b) => value(b) - value(a));
+  const u = list[0], dm = list.filter(v => v.dmg > 0 || v.dis).length;
+  return '<div class="chip ' + u.side + (kind === 'plan' ? ' plan' : '') + (view === x ? ' sel' : '') + '" data-x="' + x + '" data-k="' + x + '|' + u.side + '|' + kind + '" style="left:' + px + 'px;top:' + py + 'px">' +
+    '<img src="' + img(u) + '">' + (list.length > 1 ? '<span class="n">' + list.length + '</span>' : '') +
+    (kind === 'patrol' ? '<span class="m">哨</span>' : kind === 'other' ? '<span class="m">襲</span>' : kind === 'plan' ? '<span class="m">予</span>' : '') +
+    (dm ? '<span class="dm">' + dm + '</span>' : '') + '</div>';
+}
+function chipTip(k, e) { // マウスを重ねると山の中身（12/30）
+  const list = (groupsAt()[k] || []).slice().sort((a, b) => value(b) - value(a)); if (!list.length) return;
+  const [x, sd, kind] = k.split('|');
+  const t = (sd === 'J' ? '日本' : '連合軍') + '　' + areaJa(x) + (kind === 'patrol' ? '（哨戒）' : kind === 'other' ? '（襲撃）' : kind === 'port' ? '（港）' : kind === 'plan' ? '（動かすと決めた。まだ動いていない）' : '') + '　' + list.length + '駒';
+  $('chipTip').innerHTML = '<div class="tt">' + t + '</div>' + list.map(u => entry(u, '')).join('');
+  $('chipTip').style.display = 'block'; chipTipPos(e);
+}
+function chipTipPos(e) {
+  const b = $('chipTip'), w = 316, h = b.offsetHeight;
+  b.style.left = Math.min(e.clientX + 16, innerWidth - w - 8) + 'px';
+  b.style.top = Math.max(44, Math.min(e.clientY + 12, innerHeight - h - 8)) + 'px';
+}
+function seaClick(s, e) {
+  if (ui.hlSeas && ui.hlSeas.includes(s) && ui.onDest) { ui.onDest(s); if (e && ui.dest === s && $('mvGo')) mapAct(s, e); return; }
+  showLoc(s);
+}
+function mapAct(s, e) { // 地図で押した所に「実行」「取り消し」（12/30）
+  const b = $('mapAct');
+  b.innerHTML = '<b>→ ' + SEAS[s].ja + '</b><button id="maGo">実行</button><button class="alt" id="maNo">取り消し</button>';
+  b.style.display = 'block';
+  b.style.left = Math.min(e.clientX + 12, innerWidth - b.offsetWidth - 8) + 'px';
+  b.style.top = Math.max(44, Math.min(e.clientY + 12, innerHeight - b.offsetHeight - 8)) + 'px';
+  $('maGo').onclick = ev => { ev.stopPropagation(); b.style.display = 'none'; if ($('mvGo')) $('mvGo').click(); };
+  $('maNo').onclick = ev => { ev.stopPropagation(); b.style.display = 'none'; if (ui.onDest) ui.onDest(null); };
+}
+function drawArrows() {
+  let sv = '<defs>' + ['J:#ff3030', 'A:#2a7bff', 'P:#ffe14d'].map(t => { const [k, c] = t.split(':'); return '<marker id="ah' + k + '" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="' + c + '"/></marker>'; }).join('') + '</defs>';
+  for (const a of arrowsKeep) sv += arrowSvg(a.pts, a.side === 'J' ? '#ff3030' : '#2a7bff', a.side === 'J' ? 'ahJ' : 'ahA', false);
+  if (ui.plan) for (const id in ui.plan) {
+    const u = g.S.U[id]; sv += arrowSvg([locPoint(u.loc), ...ui.plan[id].map(s => locPoint('S:' + s))], '#ffe14d', 'ahP', true);
+  }
+  $('gArrows').innerHTML = sv;
+}
+function arrowSvg(pts, col, mk, dash) {
+  pts = pts.filter(Boolean); if (pts.length < 2) return '';
+  return '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="' + col + '" stroke-width="12" stroke-opacity=".85" ' + (dash ? 'stroke-dasharray="30 18" ' : '') + 'marker-end="url(#' + mk + ')"/>';
+}
+
+// ---------- 上の帯・左の一覧 ----------
+const STEP_JA = { patrol: '哨戒の移動', air: '基地航空隊を置く', amph: '上陸部隊の移動', raid: '襲撃の移動', sub: '潜水艦を出す', return: '港へ帰す', returning: '戻ってくる部隊の港',
+  removal: '除く艦を選ぶ', daynight: '昼か夜か', nightCarriers: '夜に撃つ空母', attack: '撃つ相手', retreat: '退くかどうか', pursue: '追撃', pursueNext: '追撃を続けるか', split: '組を分けるか',
+  airRaid: '港への空襲', land: '上陸', phRetreat: '真珠湾：退くかどうか', subAttack: '潜水艦の攻撃', area: '戦う海域の順', phRaid: '真珠湾攻撃部隊', phStay: '真珠湾に残るか', phTargets: '真珠湾の相手', kamikaze: '特攻' };
+function renderTop() {
+  const S = g.S, p = S.poc;
+  $('stTurn').textContent = S.over ? '終わり' : S.turn + ' / ' + S.lastTurn + ' ターン';
+  $('stPoc').innerHTML = '得点 ' + (p > 0 ? '<span class="J">日本 ' + p + '</span>' : p < 0 ? '<span class="A">連合軍 ' + (-p) + '</span>' : '0');
+  const q = V.pending(g);
+  const repOpen = $('repairModal') && $('repairModal').classList.contains('show');
+  $('stStep').textContent = q ? (q.side === HUMAN ? (WATCH ? '連合軍：' : 'あなたの番：') : '日本：') + (repOpen && q.type === 'patrol' ? '修理' : (STEP_JA[q.type] || q.type)) : '';
+}
+function renderLeft() {
+  const S = g.S;
+  for (const side of ['A', 'J']) {
+    const us = Object.values(S.U).filter(u => u.side === side && u.loc !== 'gone' && !(u.loc === 'pool' && u.arrive > S.lastTurn));
+    const rank = u => (u.loc === 'sunk' ? 4 : u.loc === 'pool' ? 3 : u.loc === 'R' ? 2 : String(u.loc).startsWith('LU') ? 1 : 0);
+    us.sort((a, b) => rank(a) - rank(b) || String(a.loc).localeCompare(String(b.loc)) || value(b) - value(a));
+    $('list' + side).innerHTML = us.map(u => entry(u, locJa(u), u.loc === 'sunk' ? 'dead' : (u.loc === 'pool' || u.loc === 'R' || String(u.loc).startsWith('LU')) ? 'off' : '', 'data-loc="' + esc(u.loc) + '"')).join('');
+  }
+  for (const el of document.querySelectorAll('#leftPane .ship-entry')) el.onclick = () => { const l = el.dataset.loc; if (l.startsWith('S:') || l.startsWith('P:')) showLoc(l.slice(2)); };
+}
+
+// ---------- 右の欄 ----------
+function unitsAt(x) { return Object.values(g.S.U).filter(u => u.loc === 'S:' + x || u.loc === 'P:' + x).sort((a, b) => (a.side === b.side ? value(b) - value(a) : a.side === HUMAN ? -1 : 1)); }
+function showLoc(x) {
+  view = x;
+  if (ui.onLoc) { ui.onLoc(x); return; }
+  renderRight();
+}
+function locButtons(countFn, enabledFn) {
+  let hp = '', hs = '';
+  const mine = x => WATCH || view === x || unitsAt(x).some(u => u.side === HUMAN); // 味方のいる所だけ出す（12/30）
+  for (const p of PORT_IDS) {
+    if (!mine(p)) continue;
+    const n = countFn(p), en = enabledFn ? enabledFn(p) : true;
+    hp += '<button class="locBtn port ' + (g.S.own[p] || '') + (view === p ? ' sel' : '') + '" data-x="' + p + '"' + (en ? '' : ' disabled') + '>' + areaJa(p) + (n ? '<span class="c">' + n + '</span>' : '') + '</button>';
+  }
+  for (const s of SEA_IDS) {
+    if (!mine(s)) continue;
+    const n = countFn(s), en = enabledFn ? enabledFn(s) : true;
+    hs += '<button class="locBtn sea ' + (g.S.ctrl[s] || '') + (view === s ? ' sel' : '') + '" data-x="' + s + '"' + (en ? '' : ' disabled') + '>' + areaJa(s) + (n ? '<span class="c">' + n + '</span>' : '') + '</button>';
+  }
+  $('portBtns').innerHTML = hp; $('seaBtns').innerHTML = hs;
+  for (const el of document.querySelectorAll('#portBtns .locBtn, #seaBtns .locBtn')) el.onclick = () => showLoc(el.dataset.x);
+}
+let hintFold = localStorage.getItem('vitp-hint-fold') === '1'; // 右上の説明をたたむ（12/30）
+function setStep(title, hint) { $('stepBox').classList.toggle('fold', hintFold); $('stepTitle').onclick = () => { hintFold = !hintFold; localStorage.setItem('vitp-hint-fold', hintFold ? '1' : '0'); $('stepBox').classList.toggle('fold', hintFold); }; $('stepTitle').textContent = title; $('hint').innerHTML = hint || ''; }
+let planFold = localStorage.getItem('vitp-plan-fold') === '1';
+$('planSec').classList.toggle('fold', planFold);
+$('planSec').querySelector('h3').onclick = () => { planFold = !planFold; localStorage.setItem('vitp-plan-fold', planFold ? '1' : '0'); $('planSec').classList.toggle('fold', planFold); };
+function sec(id, on) { $(id).style.display = on ? '' : 'none'; }
+function renderRight() { // ふだん（決めごとがない時・見るだけの時）
+  locButtons(x => unitsAt(x).length);
+  const list = view ? unitsAt(view) : [];
+  $('locTitle').textContent = view ? areaJa(view) + ' の駒' : '艦船一覧';
+  $('locTools').innerHTML = view ? '' : '<span class="smallnote">港・海域のボタンか、地図の駒を押すと、そこの駒が出ます。</span>';
+  $('shipList').innerHTML = list.map(u => entry(u, sideJa(u.side) + '　' + locJa(u))).join('');
+  if (!ui.keepRight) { sec('destSec', false); sec('planSec', false); }
+}
+
+// ---------- 行動ログ ----------
+function L(html, cls) { dlog.push({ t: g.S.turn, html, cls: cls || '' }); if ($('logPanel').classList.contains('show')) drawLog(); }
+function drawLog() {
+  $('logBody').innerHTML = dlog.map(l => '<div class="' + l.cls + '">' + l.html + '</div>').join('');
+  $('logBody').scrollTop = $('logBody').scrollHeight;
+}
+$('bHide').onclick = () => { const on = document.body.classList.toggle('hidePcs'); $('bHide').textContent = on ? '駒を出す' : '駒を隠す'; }; // 地図の地名を見るため（12/30）
+$('bWatch').onclick = toggleWatch; // 観戦モード（12/30）
+$('bLog').onclick = () => { $('logPanel').classList.toggle('show'); $('lossPanel').classList.remove('show'); drawLog(); };
+$('logClose').onclick = () => $('logPanel').classList.remove('show');
+$('logCopy').onclick = () => { const t = $('logBody').innerText; navigator.clipboard && navigator.clipboard.writeText(t).then(() => { $('logCopy').textContent = '写した'; setTimeout(() => { $('logCopy').textContent = '写す'; }, 1500); }); };
+const nm = id => { const u = g.S.U[id]; return u ? '<span class="' + u.side + '">' + esc(id) + '</span>' : esc(id); };
+function fmtRule(s) { // rules.js の記録を、わかる言葉にする
+  const t = s.replace(/^T\d+ /, '');
+  const m = t.match(/^(.+)→(.+) \[(.*)\]$/);
+  if (m) {
+    const rolls = m[3] ? m[3].split(',') : [];
+    const r = rolls.map(x => { const mm = x.match(/^(\d+)(?:\((\d+)\))?$/); if (!mm) return x; const v = +mm[1]; return v >= 6 ? v + '→当たり（損害' + mm[2] + '）' : v === 5 ? '5→行動不能' : String(v); });
+    return nm(m[1]) + ' が ' + nm(m[2]) + ' を撃つ　目: ' + r.join('、');
+  }
+  const codes = esc(t).replace(/\b([A-Z]{3})\b/g, (a, c) => (SEAS[c] || PORTS[c] ? areaJa(c) : a))
+    .replace(/ (J|A) (が|の)/g, (a, sd, w) => ' ' + sideJa(sd) + ' ' + w)
+    .replace(/^得点 日本(\d+) 連合(\d+) 合計(-?\d+)$/, (a, j, al, tot) => 'このターンの得点　日本 ' + j + '、連合軍 ' + al + '　（合計 ' + (tot > 0 ? '日本 ' + tot : tot < 0 ? '連合軍 ' + (-tot) : '0') + '）')
+    .replace(/昼夜の判定 日本(\d+) 連合(\d+)/, '昼か夜かのサイコロ　日本 $1、連合軍 $2')
+    .replace(/勝ち (J|A|draw)$/, (a, w) => (w === 'draw' ? '引き分け' : sideJa(w) + 'の勝ち'));
+  return codes.replace(/^([^ ]+(?: [^ 失損速]+)*?) (失う|損害|速力の判定|を除く|特攻)/, (a, n, w) => nm(n) + ' ' + w);
+}
+
+// ---------- 進め方 ----------
+const delay = () => +$('speed').value;
+function snap() { const o = {}; for (const u of Object.values(g.S.U)) o[u.id] = { loc: u.loc, dmg: u.dmg, dis: u.dis, mode: u.mode }; return o; }
+function describe(q, cmd, side) { // 決めたことを行動ログの文にする
+  const who = '<span class="' + side + '">' + sideJa(side) + '</span>';
+  const d = q.data;
+  switch (q.type) {
+    case 'daynight': return [who + ' は ' + (cmd.choice === 'day' ? '昼' : '夜') + ' を選ぶ' + (cmd.auto ? '（自動。昼に撃てる駒がない）' : '') + '（' + SEAS[d.sea].ja + '）'];
+    case 'nightCarriers': return [who + ' 夜に砲撃を使う空母: ' + (cmd.fire.length ? cmd.fire.map(nm).join('、') : 'なし')];
+    case 'retreat': return [who + ' は ' + (cmd.retreat ? '退く（' + cmd.groups.map((gr, i) => '組' + (i + 1) + ': ' + gr.map(nm).join('・')).join('／') + '）' : 'とどまる') + '（' + SEAS[d.sea].ja + '）'];
+    case 'pursue': case 'pursueNext': {
+      const a = Object.keys(cmd.assign || {});
+      return [who + ' の追撃: ' + (a.length ? a.map(id => nm(id) + '→組' + (cmd.assign[id] + 1)).join('、') : '追わない')];
+    }
+    case 'split': return [who + ' ' + (cmd.groups ? '組を分ける: ' + cmd.groups.map((gr, i) => '組' + (i + 1) + ': ' + gr.map(nm).join('・')).join('／') : '組を分けない')];
+    case 'airRaid': { const a = Object.keys(cmd.assign || {}); return [who + ' の空襲: ' + (a.length ? a.map(id => nm(id) + '→' + areaJa(cmd.assign[id])).join('、') : 'しない')]; }
+    case 'land': { const a = Object.keys(cmd.land || {}); return a.length ? [who + ' の上陸: ' + a.map(id => nm(id) + '→' + areaJa(cmd.land[id])).join('、')] : []; }
+    case 'phStay': return [who + ' は真珠湾に' + (cmd.stay ? '残って戦う' : '残らず帰る')];
+    case 'phRetreat': return [who + ' はハワイ諸島から' + (cmd.retreat ? '退く' : '退かない')];
+    case 'phRaid': return [who + ' の真珠湾攻撃部隊: ' + cmd.ids.map(nm).join('、')];
+    case 'phTargets': return [who + ' 空母の相手: ' + Object.keys(cmd.assign).map(id => nm(id) + '→' + nm(cmd.assign[id])).join('、')];
+    case 'area': return [who + ' 次に戦う海域: ' + SEAS[cmd.sea].ja];
+    case 'removal': return [who + ' は ' + nm(cmd.id) + ' を除く'];
+    case 'subAttack': return [who + ' ' + nm(d.id) + (cmd.none ? ' は撃たない' : ' が ' + nm(cmd.target) + ' を狙う')];
+    case 'air': return cmd.pass ? [who + ' は基地航空隊をもう置かない'] : [];
+    case 'sub': return cmd.none ? [who + ' は潜水艦を出さない'] : [];
+    case 'patrol': return [];
+    default: return [];
+  }
+}
+function moveText(m, q) {
+  const u = g.S.U[m.id], f = m.from, t = m.to;
+  const where = l => (l.startsWith('S:') ? SEAS[l.slice(2)].ja : l.startsWith('P:') ? PORTS[l.slice(2)].ja : l.startsWith('LU:') ? '位置不確定' + l.slice(3) : l === 'pool' ? '盤の外' : l);
+  const who = nm(m.id);
+  if (m.path) return who + ': ' + where(f) + ' → ' + m.path.map(s => SEAS[s].ja).join(' → ') + '（' + (q.type === 'patrol' ? '哨戒' : q.type === 'raid' ? '襲撃' : '上陸部隊') + '）';
+  if (t === 'sunk') return who + ' 沈没（' + where(f) + '）';
+  if (t === 'R') return who + ' を失う（' + where(f) + '、' + u.retTurn + 'ターンに戻る）';
+  if (t === 'gone') return who + ' を除く（' + where(f) + '）';
+  if (f === 'pool' || f === 'R') return who + ' が ' + where(t) + ' に来る';
+  if (f.startsWith('S:') && t.startsWith('P:')) return who + ' は ' + where(f) + ' から ' + where(t) + ' へ帰る';
+  if (t === 'pool') return who + ' は2ターンに真珠湾へ（' + where(f) + '）';
+  return who + ': ' + where(f) + ' → ' + where(t);
+}
+function deploySnap() { // 海域ごとの両軍の駒（哨戒・襲撃・基地航空隊・上陸部隊・潜水艦）
+  const o = {};
+  for (const sea of SEA_IDS) for (const side of ['J', 'A']) {
+    const us = V.atSea(g.S, sea, side); if (!us.length) continue;
+    (o[sea] = o[sea] || { J: [], A: [] })[side] = us.map(u => ({ id: u.id, k: u.type === 'air' ? '基地航空隊' : u.type === 'amph' ? '上陸部隊' : u.type === 'sub' ? '潜水艦' : u.mode === 'patrol' ? '哨戒' : '襲撃' }));
+  }
+  return o;
+}
+function doApply(q, cmd) {
+  if (!deploy[g.S.turn] && (COMBAT.includes(q.type) || q.type === 'return' || q.type === 'returning')) deploy[g.S.turn] = deploySnap();
+  const before = snap(), turn = g.S.turn, n0 = g.S.log.length, side = q.side;
+  const r = V.apply(g, cmd);
+  if (!r.ok) return { err: r.err };
+  const ev = [];
+  if (q.type !== lastStep && ['patrol', 'air', 'amph', 'raid', 'sub'].includes(q.type)) {
+    if (q.type === 'patrol' && cmd && cmd.repair && Object.keys(cmd.repair).length) {
+      ev.push({ k: 'L', html: turn + 'ターン　修理（' + sideJa(side) + '）', cls: 'h' });
+      for (const id in cmd.repair) ev.push({ k: 'L', html: nm(id) + ' を ' + cmd.repair[id] + ' 点修理' });
+    }
+    ev.push({ k: 'L', html: turn + 'ターン　' + STEP_JA[q.type] + (q.type === 'patrol' ? '（' + sideJa(side) + '）' : ''), cls: 'h' });
+  }
+  lastStep = q.type;
+  if (q.data && q.data.sea && ['daynight', 'attack'].includes(q.type)) (battles[turn] = battles[turn] || new Set()).add(q.data.sea);
+  if (q.type === 'daynight' && side === 'J') cm.wantJ = cmd.choice;
+  if (q.type === 'daynight' && side === 'A') {
+    const ln = g.S.log.slice(n0).find(l => /昼夜の判定/.test(l)), mm = ln && ln.match(/日本(\d+) 連合(\d+)/);
+    ev.push({ k: 'dn', J: cm.wantJ, A: cmd.choice, v: mm ? { J: +mm[1], A: +mm[2] } : null, ctrl: g.S.ctrl[q.data.sea] });
+  }
+  if (q.type === 'attack') ev.push({ k: 'snap', before, phase: SEAS[q.data.sea].ja + '　' + (q.data.raid ? '空襲' : q.data.kind === 'day' ? '昼の戦い（航空）' : '夜の戦い（砲撃）') + '　' + sideJa(side) + 'が撃つ' });
+  for (const s of describe(q, cmd, side)) ev.push({ k: 'dec', html: s });
+  const after = snap(), moves = [], mlines = [];
+  for (const id in after) {
+    if (after[id].loc === before[id].loc) continue;
+    const u = g.S.U[id];
+    const path = cmd && cmd.moves && cmd.moves[id] ? cmd.moves[id] : null;
+    const m = { t: turn, id, side: u.side, from: before[id].loc, to: after[id].loc, path, step: q.type };
+    hist.push(m);
+    if (['sunk', 'R', 'gone'].includes(m.to) && !['sunk', 'R', 'gone'].includes(m.from)) losses.push({ t: turn, id, side: u.side, at: m.from, to: m.to, why: '' });
+    mlines.push(moveText(m, q));
+    const pts = path ? [locPoint(m.from), ...path.map(s => locPoint('S:' + s))] : [locPoint(m.from), locPoint(m.to)];
+    if (pts.filter(Boolean).length >= 2) moves.push({ side: u.side, pts });
+  }
+  const logs = g.S.log.slice(n0);
+  if (q.type === 'attack') { const nq = V.pending(g); if (!(side === 'J' && nq && nq.type === 'attack' && nq.side === 'A' && nq.data.sea === q.data.sea)) logs.push('__confirm__'); }
+  for (const l of logs) { // 失った訳（撃沈など）を沈んだ艦の一覧へ
+    const mm = l.replace(/^T\d+ /, '').match(/^(.+) 失う（(.*)）$/);
+    if (mm) { const x = [...losses].reverse().find(v => v.id === mm[1] && !v.why); if (x) x.why = mm[2]; }
+  }
+  const mv = (moves.length || mlines.length) ? [{ k: 'moves', list: moves, lines: mlines }] : [];
+  const lg = logs.map(s => (s === '__confirm__' ? { k: 'confirm' } : { k: 'log', s }));
+  const moveFirst = ['patrol', 'raid', 'amph', 'air', 'sub'].includes(q.type);
+  return { ev: moveFirst ? ev.concat(mv, lg) : ev.concat(lg, mv) };
+}
+const COMBAT = ['daynight', 'nightCarriers', 'attack', 'retreat', 'pursue', 'pursueNext', 'split', 'subAttack', 'airRaid', 'land', 'phStay', 'phTargets', 'phRetreat', 'kamikaze'];
+function combatSeaOf(q) {
+  if (!COMBAT.includes(q.type)) return null;
+  if (q.type.startsWith('ph')) return 'HAW';
+  return (q.data && q.data.sea) || (cm.open ? cm.sea : null);
+}
+let tw = { turn: 0 }; // ターンの始まり・終わりの窓（12/30）
+function twSave() { tw = { turn: g.S.turn, snap: snap(), poc: g.S.poc, ctrl: Object.assign({}, g.S.ctrl) }; }
+function pocJa(p) { return p > 0 ? '日本 ' + p : p < 0 ? '連合軍 ' + (-p) : '0'; }
+function turnWin() {
+  const S = g.S, box = $('turnBody');
+  const showStart = () => {
+    let h = '<h3>━ ' + S.turn + 'ターン　始まり ━</h3>';
+    if (tw.snap) {
+      const arr = Object.values(S.U).filter(u => { const b = tw.snap[u.id]; return b && ['pool', 'R', ''].includes(b.loc || '') && u.loc && /^(S|P):/.test(u.loc); });
+      const gone = Object.values(S.U).filter(u => { const b = tw.snap[u.id]; return b && b.loc !== 'gone' && u.loc === 'gone'; });
+      for (const sd of ['A', 'J']) {
+        const a = arr.filter(u => u.side === sd);
+        h += '<h4>' + sideJa(sd) + 'の登場（' + a.length + '）</h4>' + (a.length ? a.sort((x, y) => value(y) - value(x)).map(u => entry(u, locJa(u))).join('') : '<div class="tnote">なし</div>');
+      }
+      if (gone.length) h += '<h4>取り除く駒</h4>' + gone.map(u => entry(u, sideJa(u.side))).join('');
+    } else h += '<div class="tnote">ゲームの始まりです。</div>';
+    h += '<div class="tnote" style="margin-top:8px">このあと、修理から始めます。</div><div class="rbtns"><button id="twNext">次へ</button></div>';
+    box.innerHTML = h; $('turnModal').classList.add('show');
+    L('━━ ' + S.turn + 'ターン　始まり ━━', 'h');
+    $('twNext').onclick = () => { $('turnModal').classList.remove('show'); twSave(); renderMap(); advance(); };
+    autoClick('twNext');
+  };
+  if (tw.turn && tw.snap) { // 前のターンの終わり
+    const t0 = tw.turn, ch = [];
+    for (const s of SEA_IDS) if ((tw.ctrl[s] || '') !== (S.ctrl[s] || '')) ch.push(SEAS[s].ja + '：' + (tw.ctrl[s] ? sideJa(tw.ctrl[s]) : 'なし') + ' → ' + (S.ctrl[s] ? sideJa(S.ctrl[s]) : 'なし'));
+    const own = sd => SEA_IDS.filter(s => S.ctrl[s] === sd).map(s => SEAS[s].ja);
+    let h = '<h3>━ ' + t0 + 'ターン　終わり ━</h3>';
+    h += '<h4>得点</h4><div class="tnote">' + pocJa(tw.poc) + ' → <b>' + pocJa(S.poc) + '</b></div>';
+    h += '<h4>支配が変わった海域</h4><div class="tnote">' + (ch.length ? ch.join('<br>') : 'なし') + '</div>';
+    h += '<h4>今の支配</h4><div class="tnote"><span class="A">連合軍</span>：' + (own('A').join('、') || 'なし') + '<br><span class="J">日本</span>：' + (own('J').join('、') || 'なし') + '</div>';
+    h += '<div class="rbtns"><button id="twNext">次へ（' + S.turn + 'ターンへ）</button></div>';
+    box.innerHTML = h; $('turnModal').classList.add('show');
+    L('━━ ' + t0 + 'ターン　終わり（得点 ' + pocJa(S.poc) + '） ━━', 'h');
+    $('twNext').onclick = showStart;
+    autoClick('twNext');
+  } else showStart();
+}
+function toggleWatch() {
+  WATCH = !WATCH;
+  $('bWatch').textContent = WATCH ? '観戦をやめる' : '観戦';
+  if (WATCH) {
+    $('repairModal').classList.remove('show'); $('retModal').classList.remove('show');
+    ui = {}; arrowsKeep = []; sec('destSec', false); sec('planSec', false); $('actBox').innerHTML = '';
+    const w = WAIT_BTNS.find(id => { const b = document.getElementById(id); return b && b.offsetParent !== null; });
+    if (w) autoClick(w); else if (!busy) advance();
+  } else { renderMap(); renderTop(); }
+}
+function advance() {
+  if (busy) return;
+  for (let guard = 0; guard < 100000; guard++) {
+    const q = V.pending(g);
+    if (!q) { if (cm.open) { waitClose(() => { closeCombat(); advance(); }); return; } ui = {}; renderMap(); setStep('ゲーム終わり', ''); renderRight(); showReport(); return; }
+    const cs = combatSeaOf(q);
+    const keep = q.type === 'return' && cm.open && Object.keys(q.data.options || {}).some(id => g.S.U[id] && g.S.U[id].loc === 'S:' + cm.sea);
+    if (cm.open && ((cs && cs !== cm.sea) || (!cs && !keep))) { waitClose(() => { closeCombat(); advance(); }); return; }
+    if (!cm.open && tw.turn !== g.S.turn) { turnWin(); return; }
+    if (cs && !cm.open) { openCombat(cs); waitStart(advance); return; }
+    if (q.side === HUMAN && !WATCH) { renderAsk(q); return; }
+    if (q.type === 'area') { tabTurn(); ct.next = q.data.seas.slice(); }
+    setStep(q.side === 'J' ? '日本が考えています…' : '連合軍（AI）が考えています…', ''); renderTop();
+    const cmd = AI.decide(g, q.side === 'J' ? KJ : KA);
+    const r = doApply(q, cmd);
+    if (r.err) { L('AI の命令がルールに合わない: ' + esc(r.err)); return; }
+    if (r.ev.length) { play(r.ev, advance); return; }
+  }
+}
+function humanApply(cmd) {
+  const q = V.pending(g);
+  const r = doApply(q, cmd);
+  if (r.err) { $('askErr').textContent = r.err; $('cErr').textContent = r.err; return; }
+  $('askErr').textContent = ''; $('cErr').textContent = '';
+  $('repairModal').classList.remove('show'); $('retModal').classList.remove('show');
+  ui = {}; arrowsKeep = [];
+  $('cAsk').innerHTML = ''; $('cBtns').innerHTML = '';
+  setStep('日本が考えています…', ''); sec('destSec', false); sec('planSec', false); $('actBox').innerHTML = '';
+  play(r.ev, advance);
+}
+async function play(evs, done) {
+  busy = true;
+  for (const e of evs) {
+    const d = delay();
+    if (e.k === 'L') L(e.html, e.cls);
+    else if (e.k === 'dec') { L(e.html); if (cm.open) setDecision(e.html); await sleep(Math.min(d, 300)); }
+    else if (e.k === 'dn') { if (cm.open) await dnShow(e); }
+    else if (e.k === 'confirm') { if (cm.open) await waitConfirm(); }
+    else if (e.k === 'snap') { if (cm.open) { cm.disp = e.before; if (!cm.pend) cm.pend = {}; $('phaseLabel').textContent = e.phase; renderCombat(); await sleep(d); } }
+    else if (e.k === 'moves') {
+      for (const s of e.lines) L(s);
+      if (!cm.open) { arrowsKeep = e.list; renderMap(); await sleep(d * 2); }
+    } else if (e.k === 'log') {
+      L(fmtRule(e.s));
+      if (cm.open) await combatLine(e.s, d); else if (d) await sleep(30);
+    }
+  }
+  busy = false;
+  cm.disp = null;
+  renderMap(); if (cm.open) renderCombat();
+  done();
+}
+
+// ---------- 戦闘画面 ----------
+function tabTurn() { if (ct.turn !== g.S.turn) ct = { turn: g.S.turn, done: [], past: {}, next: [], view: null }; }
+function tabOrder() { // 終わった海域、今の海域、これからの海域（日本の AI が選ぶ順）
+  const cur = cm.open ? cm.sea : null;
+  let nx = ct.next.filter(s => s !== cur && !ct.done.includes(s));
+  if (g.S.turn === 1) nx = ['HAW', 'IND'].filter(s => s !== cur && !ct.done.includes(s)).concat(nx.filter(s => s !== 'HAW' && s !== 'IND'));
+  return { done: ct.done.slice(), cur, next: nx };
+}
+function renderTabs() {
+  const o = tabOrder(); let h = '';
+  for (const s of o.done) h += s === o.cur ? '<button class="cur' + (ct.view === null ? ' view' : '') + '" data-t="">✓ ' + SEAS[s].ja + '（終わり）</button>'
+    : '<button class="done' + (ct.view === s ? ' view' : '') + '" data-t="' + s + '">✓ ' + SEAS[s].ja + '</button>';
+  if (o.cur && !o.done.includes(o.cur)) h += '<button class="cur' + (ct.view === null ? ' view' : '') + '" data-t="">▶ ' + SEAS[o.cur].ja + '</button>';
+  for (const s of o.next) h += '<button class="next' + (ct.view === 'N:' + s ? ' view' : '') + '" data-t="N:' + s + '">' + SEAS[s].ja + '</button>';
+  $('cTabs').innerHTML = h;
+  for (const el of document.querySelectorAll('#cTabs button[data-t]')) el.onclick = () => showTab(el.dataset.t || null);
+}
+function showTab(s) {
+  ct.view = s;
+  const box = document.querySelector('.combat-box');
+  if (!s) { box.classList.remove('past'); $('combatTitle').textContent = '戦闘 — ' + SEAS[cm.sea].ja + '（' + g.S.turn + 'ターン）'; renderTabs(); return; }
+  box.classList.add('past');
+  if (s.startsWith('N:')) { // これから戦う海域：今いる両軍の駒を見るだけ（12/30）
+    const sea = s.slice(2), us = Object.values(g.S.U).filter(u => u.loc === 'S:' + sea);
+    const col = sd => us.filter(u => u.side === sd).sort((a, b) => value(b) - value(a)).map(u => entry(u, u.mode === 'patrol' ? '哨戒' : u.mode ? '襲撃' : '')).join('') || '<div style="color:#aac;padding:6px">―</div>';
+    $('combatTitle').textContent = 'これから戦う海域 — ' + SEAS[sea].ja + '（' + g.S.turn + 'ターン）　※見るだけ。今の戦闘は ▶ のタグ';
+    $('cPast').innerHTML = '<div class="combat-grid" style="display:grid"><div class="combat-col allies"><h4>連合軍（あなた）</h4>' + col('A') + '</div><div class="combat-col axis"><h4>日本</h4>' + col('J') + '</div></div>' +
+      '<div class="pl">この海域の戦闘は、まだ始まっていません。今この海域にいる両軍の駒です。</div>';
+    renderTabs(); return;
+  }
+  const p = ct.past[s];
+  $('combatTitle').textContent = '終わった戦闘 — ' + SEAS[s].ja + '（' + g.S.turn + 'ターン）　※見るだけ。今の戦闘は ▶ のタグ';
+  $('cPast').innerHTML = '<div class="combat-grid" style="display:grid"><div class="combat-col allies"><h4>連合軍（あなた）</h4>' + p.A + '</div><div class="combat-col axis"><h4>日本</h4>' + p.J + '</div></div>' +
+    '<div class="pl"><b>この海域の戦いの記録</b>' + p.log + '</div>';
+  renderTabs();
+}
+function waitStart(fn) { // あなたが押すまで始めない
+  $('phaseLabel').textContent = '━ まだ始まっていません ━';
+  $('cBtns').innerHTML = '<button id="cStart">この海域の戦闘を始める</button>';
+  $('cStart').onclick = () => { $('cBtns').innerHTML = ''; $('phaseLabel').textContent = '―'; fn(); };
+  autoClick('cStart');
+}
+function openCombat(sea) {
+  tabTurn();
+  cm = { open: true, sea, ids: new Set(), disp: null, asg: {}, rows: {}, log0: dlog.length, pend: {} };
+  $('combatTitle').textContent = '戦闘 — ' + SEAS[sea].ja + '（' + g.S.turn + 'ターン）';
+  $('phaseLabel').textContent = '―'; $('aiDecisionLabel').textContent = ''; $('cAsk').innerHTML = ''; $('cBtns').innerHTML = ''; $('cErr').textContent = '';
+  $('combatModal').classList.add('show');
+  ct.view = null; document.querySelector('.combat-box').classList.remove('past');
+  L('戦闘　' + SEAS[sea].ja, 'h');
+  renderCombat(); renderTabs();
+}
+function closeCombat() { cm = { open: false }; $('cBtns').innerHTML = ''; $('cAsk').innerHTML = ''; $('combatModal').classList.remove('show'); renderMap(); }
+function waitClose(fn) { // あなたが押すまで次へ進まない（速さ「すぐ」でも止まる）
+  $('phaseLabel').textContent = '━ この海域の戦闘は終わり ━';
+  $('cAsk').innerHTML = '';
+  $('cBtns').innerHTML = '<button id="cClose">次へ</button>';
+  renderCombat();
+  if (!ct.done.includes(cm.sea)) ct.done.push(cm.sea);
+  ct.past[cm.sea] = { A: $('cListA').innerHTML, J: $('cListJ').innerHTML, log: dlog.slice(cm.log0).map(l => '<div class="' + l.cls + '">' + l.html + '</div>').join('') };
+  renderTabs();
+  $('cClose').onclick = () => { ct.view = null; document.querySelector('.combat-box').classList.remove('past'); fn(); };
+  autoClick('cClose');
+}
+function setDecision(html) { cm.dec = (cm.dec || []).concat(html).slice(-3); $('aiDecisionLabel').innerHTML = cm.dec.join('　／　'); }
+function combatIds() {
+  const S = g.S;
+  for (const u of Object.values(S.U)) if (u.loc === 'S:' + cm.sea && u.type !== 'sub') cm.ids.add(u.id);
+  let q = V.pending(g);
+  if (q && combatSeaOf(q) !== cm.sea && q.type !== 'return') q = null; // 次の海域の決めごとの駒は入れない（12/30）
+  if (q && q.data) for (const k of ['attackers', 'targets', 'units', 'carriers', 'pursuers', 'J', 'A', 'group']) if (Array.isArray(q.data[k])) q.data[k].forEach(id => S.U[id] && cm.ids.add(id));
+  if (q && q.data && q.data.groups) q.data.groups.forEach(gr => gr.forEach(id => cm.ids.add(id)));
+  if (q && q.data && q.data.id && S.U[q.data.id]) cm.ids.add(q.data.id);
+  return [...cm.ids].map(id => S.U[id]);
+}
+function rowStatus(u) {
+  const st = cm.disp && cm.disp[u.id] ? cm.disp[u.id] : u;
+  const a = [stats(u)];
+  if (cm.pend && cm.pend[u.id]) a.push('<span style="color:#ff5a5a;font-weight:bold;">損害' + accumOf(u.id) + '/' + defOf(u.id) + '</span>');
+  else if (st.dmg) a.push('<span style="color:#f88">損害' + st.dmg + '</span>');
+  if (st.dis) a.push('<span style="color:#fc8">行動不能</span>');
+  let cls = '';
+  if (st.loc === 'sunk' || st.loc === 'R' || st.loc === 'gone') { a.push('<b style="color:#f66">' + (u.type === 'ship' ? '沈没' : '失った') + '</b>'); cls = 'sunk'; }
+  else if (st.loc !== 'S:' + cm.sea) { a.push('（' + locJa(Object.assign({}, u, st)) + '）'); cls = 'away'; }
+  else if (st.dis) cls = 'disabled';
+  if (st.loc === 'S:' + cm.sea && u.type === 'ship') a.push(st.mode === 'patrol' ? '哨戒' : '襲撃');
+  return { html: a.join(' '), cls };
+}
+function renderCombat() {
+  if (!cm.open) return;
+  const us = combatIds().sort((a, b) => value(b) - value(a));
+  cm.rows = {};
+  let i = 0;
+  const row = u => {
+    const k = 'cr' + (i++); cm.rows[u.id] = k;
+    const st = rowStatus(u);
+    const asg = ui.atk && ui.atk.assign[u.id] ? '<span class="asg">→ ' + esc(ui.atk.assign[u.id]) + '</span>' : (ui.atk && ui.atk.skip && ui.atk.skip.has(u.id)) ? '<span class="asg">撃たない</span>' : '';
+    return '<div class="cs-row ' + st.cls + '" id="' + k + '" data-id="' + esc(u.id) + '"><div class="cs-img"><img src="' + img(u) + '"></div>' +
+      '<div class="cs-name ' + u.side + '">' + esc(u.id) + '</div><div class="cs-status">' + st.html + '</div><div class="cs-dice" id="' + k + 'd">' + asg + '</div></div>';
+  };
+  $('cListA').innerHTML = us.filter(u => u.side === 'A').map(row).join('') || '<div style="color:#aac;padding:6px">―</div>';
+  $('cListJ').innerHTML = us.filter(u => u.side === 'J').map(row).join('') || '<div style="color:#aac;padding:6px">―</div>';
+  if (ui.onRow) for (const el of document.querySelectorAll('#combatModal .cs-row')) {
+    const c = ui.rowClass ? ui.rowClass(el.dataset.id) : '';
+    if (c) el.classList.add(c);
+    el.onclick = () => ui.onRow(el.dataset.id);
+  }
+}
+const rowEl = id => (cm.rows && cm.rows[id] ? $(cm.rows[id]) : null);
+function dnShow(e) { // 昼か夜か（3行だけ）
+  const ja = c => (c === 'day' ? '昼' : '夜');
+  const mod = sd => (e[sd] === 'day' ? 1 : 0) + (e.ctrl === sd ? 1 : 0);
+  const you = WATCH ? '連合軍' : 'あなた';
+  let h = '日本 <b>' + ja(e.J) + '</b>　／　' + you + ' <b>' + ja(e.A) + '</b><br>';
+  let res;
+  if (!e.v) res = ja(e.J);
+  else {
+    const t = sd => e.v[sd];
+    h += 'サイコロ　日本 ' + t('J') + '　' + you + ' ' + t('A') + '<br>';
+    res = e.v.J === e.v.A ? '昼と夜の両方' : ja(e.v.J > e.v.A ? e.J : e.A);
+  }
+  h += '<span class="res">→ ' + res + '</span><br><button id="dnNext">次へ</button>';
+  $('phaseLabel').textContent = '昼か夜か';
+  $('cAsk').innerHTML = '<div id="dnBox">' + h + '</div>'; $('cBtns').innerHTML = '';
+  L('昼か夜か: 日本 ' + ja(e.J) + '／あなた ' + ja(e.A) + (e.v ? '　サイコロ 日本 ' + e.v.J + '・あなた ' + e.v.A : '') + ' → ' + res);
+  return new Promise(r => { $('dnNext').onclick = () => { $('cAsk').innerHTML = ''; r(); }; autoClick('dnNext'); });
+}
+function defOf(id) { const u = g.S.U[id], b = (cm.disp && cm.disp[id]) || u; return (String(b.loc).startsWith('P:') && u.type === 'ship') ? 2 * u.armor : u.armor; }
+function baseDmg(id) { const b = cm.disp && cm.disp[id]; return b ? (b.dmg || 0) : (g.S.U[id].dmg || 0); }
+function accumOf(id) { return baseDmg(id) + ((cm.pend && cm.pend[id]) || 0); }
+function sinksNow(id) { const u = g.S.U[id]; if (!u) return false; const t = accumOf(id); return u.type === 'air' ? t >= u.armor : t > defOf(id); }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function rollAnimDice(el, finalRoll, finalCls, ms) { // War at Sea と同じ
+  ms = ms === undefined ? 550 : ms;
+  if (!delay()) ms = 0;
+  el.classList.add('rolling'); el.textContent = '?';
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { el.textContent = 1 + Math.floor(Math.random() * 6); await wait(70); }
+  el.classList.remove('rolling'); el.classList.add(finalCls); el.textContent = finalRoll;
+}
+function setSt(id, html) { const el = rowEl(id); if (el) el.querySelector('.cs-status').innerHTML = html; }
+function addSt(id, html) { const el = rowEl(id); if (el) el.querySelector('.cs-status').insertAdjacentHTML('beforeend', html); }
+async function combatLine(s, d) {
+  const t = s.replace(/^T\d+ /, '');
+  const m = t.match(/^(.+)→(.+) \[(.*)\]$/);
+  const w = ms => (d ? wait(ms) : Promise.resolve());
+  if (m) {
+    const [_, a, tg, rr] = m;
+    const here = id => { const b = (cm.disp && cm.disp[id]) || g.S.U[id]; if (!b) return false; const l = String(b.loc); return l === 'S:' + cm.sea || (l.startsWith('P:') && PORTS[l.slice(2)] && PORTS[l.slice(2)].seas.includes(cm.sea)); };
+    if (!here(a) && !here(tg)) return; // よその海域の記録は出さない
+    if (!rowEl(a) || !rowEl(tg)) { cm.ids.add(a); cm.ids.add(tg); renderCombat(); }
+    if (!cm.pend) cm.pend = {};
+    cm.applying = false;
+    const shots = (rr ? rr.split(',') : []).map(x => x.match(/^(\d+)(?:\((\d+)\))?$/)).filter(Boolean).map(mm => ({ r: +mm[1], dmg: mm[2] ? +mm[2] : 0 }));
+    const box = $(cm.rows[a] + 'd');
+    if (sinksNow(tg)) { // 撃沈確定のため省略（War at Sea と同じ）
+      if (box) box.innerHTML = '<span style="color:#aac;margin-right:4px;">→' + esc(tg) + '</span><span class="result-label miss">撃沈確定のため省略</span>';
+      L(esc(a) + ' → ' + esc(tg) + ': 撃沈確定のため省略');
+      for (const x of shots) cm.pend[tg] = (cm.pend[tg] || 0) + x.dmg;
+      await w(300); return;
+    }
+    const attRow = rowEl(a), tgtRow = rowEl(tg);
+    if (attRow) { attRow.classList.add('firing'); attRow.scrollIntoView({ block: 'nearest' }); }
+    if (tgtRow) { tgtRow.classList.add('target'); tgtRow.scrollIntoView({ block: 'nearest' }); }
+    $('phaseLabel').textContent = a + ' → ' + tg;
+    let dmgTotal = 0, dis = false;
+    if (box) {
+      box.innerHTML = '<span style="color:#aac;margin-right:4px;">→' + esc(tg) + '</span>';
+      for (const x of shots) {
+        const el = document.createElement('span'); el.className = 'dice'; box.appendChild(el);
+        await rollAnimDice(el, x.r, x.r >= 6 ? 'hit' : x.r === 5 ? 'dis' : 'miss');
+        if (x.r === 5) dis = true;
+        if (x.dmg) {
+          const dd = document.createElement('span'); dd.className = 'dice'; box.appendChild(dd);
+          await rollAnimDice(dd, x.dmg, 'dmg', 450);
+          if (tgtRow) { tgtRow.classList.add('flash'); setTimeout(() => tgtRow.classList.remove('flash'), 400); }
+          dmgTotal += x.dmg; cm.pend[tg] = (cm.pend[tg] || 0) + x.dmg;
+          setSt(tg, '<span style="color:#ff5a5a;font-weight:bold;">損害' + accumOf(tg) + '/' + defOf(tg) + '</span>');
+        }
+      }
+      box.insertAdjacentHTML('beforeend', dmgTotal > 0 ? '<span class="result-label hit">命中・損害' + dmgTotal + '</span>' : dis ? '<span class="result-label disabled">行動不能</span>' : '<span class="result-label miss">外れ</span>');
+      if (dis && g.S.U[tg].type !== 'air') { const el = rowEl(tg); if (el && !el.querySelector('.cs-status .result-label.disabled')) addSt(tg, ' <span class="result-label disabled">行動不能</span>'); }
+    } else for (const x of shots) cm.pend[tg] = (cm.pend[tg] || 0) + x.dmg;
+    await w(400);
+    if (attRow) attRow.classList.remove('firing');
+    if (tgtRow) tgtRow.classList.remove('target');
+    return;
+  }
+  let mm = t.match(/^(.+) 損害(\d+)( 行動不能)?$/);
+  if (mm && cm.disp) {
+    if (!cm.applying) { cm.applying = true; $('phaseLabel').textContent = '━ 損害適用 ━'; }
+    const x = cm.disp[mm[1]]; if (x) { x.dmg = +mm[2]; if (mm[3]) x.dis = true; }
+    setSt(mm[1], '<span style="color:#ff5a5a;">損害' + mm[2] + '/' + g.S.U[mm[1]].armor + '</span>' + (mm[3] ? ' <span class="result-label disabled">行動不能</span>' : ''));
+    await w(250); return;
+  }
+  mm = t.match(/^(.+) 失う（(.*)）$/);
+  if (mm && cm.disp) {
+    if (!cm.applying) { cm.applying = true; $('phaseLabel').textContent = '━ 損害適用 ━'; }
+    const x = cm.disp[mm[1]]; if (x) x.loc = 'sunk';
+    const el = rowEl(mm[1]); if (el) el.classList.add('sunk');
+    setSt(mm[1], '<span class="result-label sunk">★' + (/撃沈/.test(mm[2]) ? '撃沈' : esc(mm[2])) + '</span>');
+    await w(500); return;
+  }
+  if (/昼夜の判定/.test(t)) return;
+  if (/を空襲|への奇襲|占領|のものに/.test(t)) { setDecision(fmtRule(s)); await w(d / 2); }
+}
+function waitConfirm() { // 戦闘確認（War at Sea と同じ）
+  $('phaseLabel').textContent = '戦闘確認ボタンを押してください';
+  $('cAsk').innerHTML = '';
+  $('cBtns').innerHTML = '<button id="cConfirm">戦闘確認</button>';
+  return new Promise(r => { $('cConfirm').onclick = () => { $('cBtns').innerHTML = ''; cm.pend = {}; cm.applying = false; r(); }; autoClick('cConfirm'); });
+}
+function updRow(id) {
+  const el = rowEl(id); if (!el) return;
+  const u = g.S.U[id], st = rowStatus(u);
+  el.querySelector('.cs-status').innerHTML = st.html;
+  el.classList.remove('sunk', 'away', 'disabled'); if (st.cls) el.classList.add(st.cls);
+}
+
+// ---------- 決めごと ----------
+function pathTo(u, sea, max) { // ai.js と同じ: 敵の支配する海域では止まる（6.3）
+  const from = V.portOf(u); if (!from) return null;
+  const start = PORTS[from].seas, q = start.map(s => [s]), seen = new Set(start);
+  while (q.length) {
+    const p = q.shift(), cur = p[p.length - 1];
+    if (cur === sea) return p;
+    if (p.length >= max || g.S.ctrl[cur] === V.enemy(u.side)) continue;
+    for (const n of SEAS[cur].adj) if (!seen.has(n)) { seen.add(n); q.push(p.concat(n)); }
+  }
+  return null;
+}
+const maxMove = (u, step) => (u.type === 'amph' ? 2 : step === 'patrol' ? 2 : (u.nat === 'J' || u.nat === 'US') ? 3 : 2); // 6.22, 6.23, 13.1
+function needRoll(u, step, len) { // 6.221〜6.224
+  if (u.type === 'amph') return false;
+  if (step === 'patrol') return len >= 2;
+  if (u.nat === 'J' || u.nat === 'US') return len >= 3;
+  return len >= 2;
+}
+const suggest = () => AI.decide(g, KA); // 細かい割り当ての初めの値（連合軍 AI の考え。変えられる）
+function renderAsk(q) {
+  ui = {}; $('askErr').textContent = ''; $('cErr').textContent = '';
+  const f = ASK[q.type];
+  if (f) f(q.data, q);
+  else simpleAsk(STEP_JA[q.type] || q.type, 'この決めごとは画面がまだないので、連合軍の AI の考えで進めます。', [['進める', () => humanApply(suggest())]]);
+  renderMap();
+  if (!cm.open) { if (!ui.keepRight) renderRight(); } else renderCombat();
+}
+function simpleAsk(title, hint, btns) { // 戦闘画面が開いていればそこへ、なければ右の欄へ
+  if (cm.open) {
+    $('phaseLabel').textContent = title;
+    $('cAsk').innerHTML = hint ? '<div style="padding:4px 2px">' + hint + '</div>' : '';
+    $('cBtns').innerHTML = '';
+    for (const [label, fn, alt] of btns) { const b = document.createElement('button'); b.textContent = label; if (alt) b.className = 'alt'; b.onclick = fn; $('cBtns').appendChild(b); }
+  } else {
+    setStep(title, hint);
+    $('actBox').innerHTML = '<div class="row2" id="actBtns"></div>';
+    for (const [label, fn] of btns) { const b = document.createElement('button'); b.textContent = label; b.className = 'locBtn big'; b.onclick = fn; $('actBtns').appendChild(b); }
+  }
+}
+const ASK = {};
+// 港の艦を種類ごとに分けて並べ、たためるようにする（12/30）
+const KINDS = [['cv', '空母'], ['bb', '戦艦'], ['ca', '巡洋艦'], ['amph', '上陸部隊'], ['etc', 'その他']];
+let kindFold = {}; try { kindFold = JSON.parse(localStorage.getItem('vitp-kind-fold') || '{}') || {}; } catch (e) { kindFold = {}; }
+function kindOf(u) { if (u.type === 'amph') return 'amph'; if (u.type !== 'ship') return 'etc'; if (u.air > 0) return 'cv'; return u.gun >= 3 ? 'bb' : 'ca'; }
+function kindGroups(list, row) {
+  let h = '';
+  for (const [k, ja] of KINDS) {
+    const us = list.filter(u => kindOf(u) === k).sort((a, b) => value(b) - value(a) || (a.id < b.id ? -1 : 1));
+    if (!us.length) continue;
+    const nSel = ui.sel ? us.filter(u => ui.sel.has(u.id)).length : 0;
+    h += '<div class="kindHd" data-k="' + k + '">' + (kindFold[k] ? '▶ ' : '▼ ') + ja + '（' + us.length + '隻' + (nSel ? '、選んだ ' + nSel : '') + '）</div>';
+    if (!kindFold[k]) h += us.map(row).join('');
+  }
+  return h;
+}
+
+// 哨戒・上陸部隊・襲撃の移動（海の戦いと同じ: 港 → 艦を選ぶ → 移動先 → 実行）
+function moveAsk(step) {
+  return d => {
+    const S = g.S;
+    ui = { keepRight: true, plan: {}, sel: new Set(), repair: {}, dest: null };
+    const units = d.units.map(id => S.U[id]);
+    const ports = [...new Set(units.map(u => V.portOf(u)))];
+    if (!view || !ports.includes(view)) view = ports[0] || null;
+    const doneName = { patrol: '哨戒の移動', amph: '上陸部隊の移動', raid: '襲撃の移動' }[step] || STEP_JA[step];
+    const free = u => !ui.plan[u.id] && !ui.repair[u.id];
+    const reach = () => { const s = new Set(); for (const id of ui.sel) { const u = S.U[id]; for (const x of SEA_IDS) if (pathTo(u, x, maxMove(u, step))) s.add(x); } return [...s]; };
+    const hint = step === 'patrol' ? '哨戒は2海域まで。2海域動くと速力の判定があり、失敗すると襲撃になります。哨戒の艦がいる海域は、ターンの終わりに支配できます。'
+      : step === 'raid' ? '米国の艦は3海域まで（3海域で速力の判定）、英国・豪蘭は2海域まで（2海域で判定）。失敗すると港へ戻ります。襲撃の艦は海域の支配になりません。'
+        : '上陸部隊は2海域まで。戦いの後、敵の基地へ上陸すると、その基地を取ります。';
+    const draw = () => {
+      if (step === 'patrol' && d.repairable.length && !ui.repDone) { repairWin(); return; }
+      setStep(STEP_JA[step], '① 港を選ぶ → ② 艦を選ぶ → ③ 移動先 → ④ 実行。全部決めたら一番下の「' + doneName + 'を終える」。<br>' + hint);
+      locButtons(x => units.filter(u => V.portOf(u) === x && free(u)).length, x => ports.includes(x));
+      const here = units.filter(u => V.portOf(u) === view && !ui.plan[u.id]); // 動かすと決めた艦は一覧から外す（「決めた動き」に出る）12/30
+      $('locTitle').textContent = view ? areaJa(view) + ' の艦船（複数選べます）' : '艦船一覧';
+      $('locTools').innerHTML = here.length ? '<button class="locBtn" id="selAll">全艦選択</button>' : '<span class="smallnote">' + (view && units.some(u => V.portOf(u) === view) ? 'この港の艦は、全部動かすと決めました。ほかの港を選ぶか、一番下のボタンで終えます。' : '動かせる艦がいる港を選びます。') + '</span>';
+      $('shipList').innerHTML = kindGroups(here, u => {
+        const pl = ui.plan[u.id];
+        const ex = pl ? '→ ' + SEAS[pl[pl.length - 1]].ja + (needRoll(u, step, pl.length) ? '（速力の判定）' : '') : ui.repair[u.id] ? '修理する（動かない）' : '';
+        return entry(u, ex, ui.sel.has(u.id) ? 'sel' : '', 'data-id="' + esc(u.id) + '"');
+      });
+      for (const el of document.querySelectorAll('#shipList .kindHd')) el.onclick = () => { kindFold[el.dataset.k] = !kindFold[el.dataset.k]; localStorage.setItem('vitp-kind-fold', JSON.stringify(kindFold)); draw(); };
+      for (const el of document.querySelectorAll('#shipList .ship-entry')) el.onclick = () => {
+        const id = el.dataset.id; if (ui.repair[id]) return;
+        ui.sel.has(id) ? ui.sel.delete(id) : ui.sel.add(id); ui.dest = null; draw(); renderMap();
+      };
+      if ($('selAll')) $('selAll').onclick = () => { for (const u of here) if (!ui.repair[u.id]) ui.sel.add(u.id); ui.dest = null; draw(); renderMap(); };
+      sec('destSec', true);
+      const rs = reach();
+      ui.hlSeas = rs;
+      $('destTitle').textContent = '移動先' + (ui.sel.size ? '（' + ui.sel.size + '隻）' : '');
+      $('destBtns').innerHTML = (ui.sel && !ui.sel.size) ? '<span class="smallnote">先に艦を選びます。</span>' : (ui.dest ? '<b style="color:#ffcc44">→ ' + SEAS[ui.dest].ja + '</b>　' : '') + '<span class="smallnote">地図の光っている海域を押して選びます。</span>';
+      $('moveBtns').innerHTML = '<button class="locBtn go" id="mvGo">実行</button><button class="locBtn" id="mvClr">解除</button>' + (ui.dest ? '<span style="color:#ffcc44">→ ' + SEAS[ui.dest].ja + '</span>' : '');
+      $('mvGo').onclick = () => {
+        if (!ui.dest || !ui.sel.size) { $('askErr').textContent = '艦と移動先を選んでから「実行」'; return; }
+        const no = [];
+        for (const id of ui.sel) { const u = S.U[id], p = pathTo(u, ui.dest, maxMove(u, step)); if (p) ui.plan[id] = p; else no.push(id); }
+        $('askErr').textContent = no.length ? SEAS[ui.dest].ja + ' へ行けない艦: ' + no.join('、') : '';
+        ui.sel = new Set(no); ui.dest = null; draw(); renderMap();
+      };
+      $('mvClr').onclick = () => { ui.sel.clear(); ui.dest = null; draw(); renderMap(); };
+      sec('planSec', true);
+      const pl = Object.keys(ui.plan);
+      $('planSec').querySelector('h3').textContent = '決めた動き（' + pl.length + '隻）';
+      $('planList').innerHTML = pl.length ? pl.map(id => entry(S.U[id], areaJa(V.portOf(S.U[id])) + ' → ' + ui.plan[id].map(s => SEAS[s].ja).join(' → ') + (needRoll(S.U[id], step, ui.plan[id].length) ? '（速力の判定）' : '') +
+        ' <button class="ret-btn" data-un="' + esc(id) + '">やめる</button>')).join('') : '<div class="smallnote">まだありません。動かさない艦は港に残ります。</div>';
+      for (const el of document.querySelectorAll('#planList button[data-un]')) el.onclick = () => { delete ui.plan[el.dataset.un]; draw(); renderMap(); };
+      let h = '';
+      h += '<div class="row2"><button class="locBtn big" id="stepDone">' + doneName + 'を終える（' + pl.length + '隻を動かす）</button></div>';
+      $('actBox').innerHTML = h;
+
+      $('stepDone').onclick = () => { // 動いていない艦があれば警告（12/30）
+        const rest = units.filter(u => free(u));
+        if (rest.length && !confirm('動いていない艦が ' + rest.length + ' 隻あります。\n' + rest.map(u => u.id + '（' + areaJa(V.portOf(u)) + '）').join('、') + '\n\nこのまま' + doneName + 'を終えますか？')) return;
+        humanApply({ moves: ui.plan, repair: ui.repair });
+      };
+    };
+    const repairWin = () => { // 修理のフェイズ：画面の真ん中の窓で決めて、次へ（5.21, 11.4）
+      setStep('修理', '画面の真ん中の窓で、修理する艦を決めます。'); renderTop();
+      sec('destSec', false); sec('planSec', false); $('actBox').innerHTML = '';
+      const left = Object.assign({}, d.repairPoints);
+      for (const id in ui.repair) left[V.portOf(S.U[id])] -= ui.repair[id];
+      let h = '<div class="rnote">損害を受けた艦を、港の修理の点で直せます（11章）。点は港ごとの1ターンの合計で、何隻かに分けて使えます。<br>修理する艦は、このターンは動けません（11.4）。決めたら「次へ」で哨戒の移動に進みます。</div>';
+      h += '<div class="rleft">残りの点：' + Object.keys(left).map(p => areaJa(p) + ' ' + left[p] + '点').join('、') + '</div>';
+      for (const id of d.repairable) {
+        const u = S.U[id], cur = ui.repair[id] || 0, mx = Math.min(u.dmg, (left[V.portOf(u)] || 0) + cur);
+        h += entry(u, areaJa(V.portOf(u)) + '　損害 ' + u.dmg + '　修理 <b>' + cur + '</b> 点 <button class="ret-btn" data-rm="' + esc(id) + '"' + (cur ? '' : ' disabled') + '>−</button><button class="ret-btn" data-rp="' + esc(id) + '"' + (cur >= mx ? ' disabled' : '') + '>＋</button>');
+      }
+      h += '<div class="rbtns"><button id="repNext">次へ（哨戒の移動）</button></div>';
+      $('repairBody').innerHTML = h;
+      $('repairModal').classList.add('show');
+      for (const el of document.querySelectorAll('#repairBody button[data-rp]')) el.onclick = () => { const id = el.dataset.rp; ui.repair[id] = (ui.repair[id] || 0) + 1; delete ui.plan[id]; ui.sel.delete(id); repairWin(); };
+      for (const el of document.querySelectorAll('#repairBody button[data-rm]')) el.onclick = () => { const id = el.dataset.rm; if (ui.repair[id] > 1) ui.repair[id]--; else delete ui.repair[id]; repairWin(); };
+      $('repNext').onclick = () => { ui.repDone = true; $('repairModal').classList.remove('show'); draw(); renderMap(); renderTop(); };
+    };
+    ui.onLoc = x => { view = x; ui.dest = null; draw(); renderMap(); };
+    ui.onDest = s => { ui.dest = s; draw(); renderMap(); };
+    ui.redraw = draw;
+    draw();
+  };
+}
+ASK.patrol = moveAsk('patrol');
+ASK.raid = moveAsk('raid');
+ASK.amph = moveAsk('amph');
+
+// 基地航空隊を一つずつ置く・潜水艦（港 → 駒 → 移動先 → 実行）
+function placeAsk(title, hint, units, seas, cmdOf, noneLabel, noneCmd) {
+  const S = g.S;
+  ui = { keepRight: true, pick: units[0] ? units[0].id : null, dest: null };
+  const draw = () => {
+    setStep(title, hint);
+    const ports = [...new Set(units.map(u => V.portOf(u)))];
+    locButtons(x => units.filter(u => V.portOf(u) === x).length, x => ports.includes(x));
+    $('locTitle').textContent = '置ける駒（一つ選ぶ）';
+    $('locTools').innerHTML = '';
+    $('shipList').innerHTML = units.map(u => entry(u, areaJa(V.portOf(u)), ui.pick === u.id ? 'sel' : '', 'data-id="' + esc(u.id) + '"')).join('');
+    for (const el of document.querySelectorAll('#shipList .ship-entry')) el.onclick = () => { ui.pick = el.dataset.id; draw(); };
+    sec('destSec', true); sec('planSec', false);
+    ui.hlSeas = seas;
+    $('destTitle').textContent = '置く海域';
+    $('destBtns').innerHTML = (ui.sel && !ui.sel.size) ? '<span class="smallnote">先に艦を選びます。</span>' : (ui.dest ? '<b style="color:#ffcc44">→ ' + SEAS[ui.dest].ja + '</b>　' : '') + '<span class="smallnote">地図の光っている海域を押して選びます。</span>';
+    $('moveBtns').innerHTML = '<button class="locBtn go" id="mvGo">実行</button>' + (ui.dest ? '<span style="color:#ffcc44">→ ' + SEAS[ui.dest].ja + '</span>' : '');
+    $('mvGo').onclick = () => { if (!ui.pick || !ui.dest) { $('askErr').textContent = '駒と海域を選んでから「実行」'; return; } humanApply(cmdOf(ui.pick, ui.dest)); };
+    $('actBox').innerHTML = '<div class="row2"><button class="locBtn big" id="stepNone">' + noneLabel + '</button></div>';
+    $('stepNone').onclick = () => humanApply(noneCmd);
+  };
+  ui.onLoc = x => { view = x; const u = units.find(v => V.portOf(v) === x); if (u) ui.pick = u.id; draw(); renderMap(); };
+  ui.onDest = s => { ui.dest = s; draw(); renderMap(); };
+  draw();
+}
+ASK.air = d => placeAsk(STEP_JA.air, '基地航空隊を一つ選び、置く海域を選んで「実行」。置けるのは味方の港・基地が面している海域だけです（12.13）。日本と一つずつ交代で置きます。',
+  d.units.map(id => g.S.U[id]), d.seas, (id, s) => ({ id, sea: s }), 'もう置かない', { pass: true });
+ASK.sub = d => placeAsk(STEP_JA.sub, d.id + ' を出す海域を選んで「実行」。どの海域にも出せます（6.6）。', [g.S.U[d.id]], d.seas, (id, s) => ({ sea: s }), '出さない', { none: true });
+
+// 表で一つずつ選ぶ（帰る港・上陸・空襲など）。海の戦いの帰る港の表と同じ形
+function tableAsk(title, hint, map, labelOf, noneLabel, makeCmd, prefill, single, group) {
+  ui = Object.assign(ui, { v: Object.assign({}, prefill || {}) });
+  const draw = () => {
+    let h = '<table class="retTable">';
+    let ids = Object.keys(map);
+    if (group) { // 種類ごとに分けて、たためる（12/30）
+      const o = [];
+      for (const [k, ja] of KINDS) {
+        const us = ids.filter(id => kindOf(g.S.U[id]) === k).sort((a, b) => value(g.S.U[b]) - value(g.S.U[a]) || (a < b ? -1 : 1));
+        if (!us.length) continue;
+        const nd = us.filter(id => ui.v[id] !== undefined).length;
+        o.push({ hd: '<tr class="kr"><td colspan="2"><div class="kindHd" data-k="r_' + k + '">' + (kindFold['r_' + k] ? '▶ ' : '▼ ') + ja + '（' + us.length + '隻、決めた ' + nd + '）</div></td></tr>' });
+        if (!kindFold['r_' + k]) for (const id of us) o.push({ id });
+      }
+      ids = o;
+    } else ids = ids.map(id => ({ id }));
+    for (const it of ids) {
+      if (it.hd) { h += it.hd; continue; }
+      const id = it.id, u = g.S.U[id];
+      h += '<tr><td style="width:44%">' + entry(u, '') + '</td><td>';
+      if (noneLabel) h += '<button class="ret-btn' + (ui.v[id] === undefined ? ' on' : '') + '" data-u="' + esc(id) + '" data-v="">' + noneLabel + '</button>';
+      for (const v of map[id]) h += '<button class="ret-btn' + (String(ui.v[id]) === String(v) ? ' on' : '') + '" data-u="' + esc(id) + '" data-v="' + esc(v) + '">' + esc(labelOf(v)) + '</button>';
+      h += '</td></tr>';
+    }
+    h += '</table>';
+    const go = () => humanApply(makeCmd(ui.v));
+    if (cm.open) { simpleAsk(title, hint, [['これで決める', go]]); $('cAsk').insertAdjacentHTML('beforeend', h); }
+    else { simpleAsk(title, hint, [['これで決める', go]]); $('actBox').insertAdjacentHTML('afterbegin', h); }
+    for (const el of document.querySelectorAll('.retTable .ret-btn')) el.onclick = () => { const id = el.dataset.u; if (single) ui.v = {}; if (el.dataset.v === '') delete ui.v[id]; else ui.v[id] = el.dataset.v; draw(); };
+    for (const el of document.querySelectorAll('.retTable .kindHd')) el.onclick = () => { kindFold[el.dataset.k] = !kindFold[el.dataset.k]; localStorage.setItem('vitp-kind-fold', JSON.stringify(kindFold)); draw(); };
+  };
+  draw();
+}
+ASK.return = ASK.returning = (d, q) => { // 帰還：画面の真ん中の窓。艦ごとに港のボタン、選ぶと「→港」と「やり直し」、全部決めたら「帰還」（War at Sea と同じ）
+  const S = g.S, ids = Object.keys(d.options);
+  ui.retDest = {};
+  const origin = id => { for (let i = hist.length - 1; i >= 0; i--) { const m = hist[i]; if (m.t !== S.turn) break; if (m.id === id && String(m.from).startsWith('P:')) return m.from.slice(2); } return null; };
+  for (const id of ids) { // 初めは出撃した港（ユーザーの指示 12/30）。そこへ帰れない時は真珠湾、それもだめなら帰れる港の一番目
+    const o = origin(id);
+    ui.retDest[id] = (o && d.options[id].includes(o)) ? o : d.options[id].includes('PEA') ? 'PEA' : d.options[id][0]; // 空欄にしない
+  }
+  const seaOfU = id => { const l = String(S.U[id].loc); return l.startsWith('S:') ? SEAS[l.slice(2)].ja : locJa(S.U[id]); };
+  const draw = () => {
+    let h = '<div style="color:#cde;margin-bottom:6px">帰れる所：近くの味方の基地と、どこからでも行ける味方の大きな港</div><table>';
+    for (const [k, ja] of KINDS) {
+      const us = ids.filter(id => kindOf(S.U[id]) === k).sort((x, y) => value(S.U[y]) - value(S.U[x]) || (x < y ? -1 : 1));
+      if (!us.length) continue;
+      const nd = us.filter(id => ui.retDest[id]).length;
+      h += '<tr><td colspan="3"><div class="kindHd" data-k="r_' + k + '">' + (kindFold['r_' + k] ? '▶ ' : '▼ ') + ja + '（' + us.length + '隻、決めた ' + nd + '）</div></td></tr>';
+      if (kindFold['r_' + k]) continue;
+      for (const id of us) {
+        const u = S.U[id];
+        h += '<tr><td>' + esc(id) + (u.dmg ? ' <span style="color:#fa8;">[損害' + u.dmg + '/' + u.armor + ']</span>' : '') + (u.dis ? ' <span style="color:#fd8;">[行動不能]</span>' : '') + '</td><td>' + seaOfU(id) + '</td><td>';
+        if (ui.retDest[id]) h += '<span class="ret-result">→ ' + areaJa(ui.retDest[id]) + '</span><button class="ret-btn" data-redo="' + esc(id) + '" style="background:#844;margin-left:8px">やり直し</button>';
+        else {
+          const near = d.options[id].filter(p => !PORTS[p].major), big = d.options[id].filter(p => PORTS[p].major);
+          if (near.length) h += '<span style="color:#9ab;font-size:.85em">近くの基地</span> ' + near.map(p => '<button class="ret-btn" data-u="' + esc(id) + '" data-v="' + p + '">' + areaJa(p) + '</button>').join('') + ' ';
+          if (big.length) h += '<span style="color:#f99;font-size:.85em">大きな港</span> ' + big.map(p => '<button class="ret-btn" data-u="' + esc(id) + '" data-v="' + p + '">' + areaJa(p) + '</button>').join('');
+        }
+        h += '</td></tr>';
+      }
+    }
+    h += '</table>';
+    $('retBody').innerHTML = h;
+    const n = ids.filter(id => !ui.retDest[id]).length;
+    $('retOk').disabled = n > 0; $('retOk').style.opacity = n ? '.4' : '1';
+    $('retOk').textContent = n ? '帰還（あと ' + n + ' 隻）' : '帰還';
+    for (const el of document.querySelectorAll('#retBody button[data-u]')) el.onclick = () => { ui.retDest[el.dataset.u] = el.dataset.v; draw(); renderMap(); };
+    for (const el of document.querySelectorAll('#retBody button[data-redo]')) el.onclick = () => { delete ui.retDest[el.dataset.redo]; draw(); renderMap(); };
+    for (const el of document.querySelectorAll('#retBody .kindHd')) el.onclick = () => { kindFold[el.dataset.k] = !kindFold[el.dataset.k]; localStorage.setItem('vitp-kind-fold', JSON.stringify(kindFold)); draw(); };
+  };
+  $('retTitle').textContent = '帰還';
+  $('retOk').onclick = () => { if (ids.some(id => !ui.retDest[id])) return; $('retModal').classList.remove('show'); humanApply({ dest: Object.assign({}, ui.retDest) }); };
+  if (cm.open) { $('phaseLabel').textContent = '帰還'; $('cAsk').innerHTML = ''; $('cBtns').innerHTML = ''; }
+  else setStep('帰還', '画面の真ん中の窓で、帰る港を選びます。');
+  draw(); renderMap();
+  $('retModal').classList.add('show');
+};
+ASK.removal = d => {
+  const s = suggest(), m = {}; for (const id of d.options) m[id] = ['除く'];
+  ui.v = { [s.id]: '除く' };
+  ui.keepRight = true; sec('destSec', false); sec('planSec', false);
+  tableAsk(STEP_JA.removal, '登場表のとおり、イギリスの艦を除きます。一つ選びます。', m, x => x, null, v => ({ id: Object.keys(v).find(k => v[k]) }), ui.v, true);
+};
+ASK.airRaid = d => {
+  const m = {}; for (const c of d.carriers) m[c] = d.ports;
+  tableAsk(STEP_JA.airRaid, SEAS[d.sea].ja + ' から、日本の港・基地を空襲できます（9章）。初めは全部「しない」です。', m, areaJa, 'しない', v => ({ assign: v }), {});
+  addCancel('空襲しない', () => humanApply({ assign: {} }));   // やめるボタン（ユーザー 12/31）
+};
+function addCancel(label, fn) {   // 窓に「やめる」ボタンを足す
+  const box = cm.open ? $('cBtns') : $('actBtns'); if (!box) return;
+  const b = document.createElement('button'); b.textContent = label; b.className = cm.open ? 'alt' : 'locBtn big'; b.onclick = fn; box.appendChild(b);
+}
+ASK.land = d => {
+  const s = suggest(), m = {}; for (const id of d.units) m[id] = d.ports;
+  tableAsk(STEP_JA.land, SEAS[d.sea].ja + '：上陸する所を選びます。敵の基地に上陸すると、その基地を取ります（13章）。', m, areaJa, '上陸しない', v => ({ land: v }), s.land);
+};
+ASK.daynight = d => {
+  const me = d.A, them = d.J;
+  if (power(me, 'day') === 0 && power(them, 'day') > 0) { // 昼は敵だけが撃てるので、いつも夜が得（12/30）
+    simpleAsk(STEP_JA.daynight, '昼に撃てる駒がないので、自動で夜を選びます。', []);
+    setTimeout(() => humanApply({ choice: 'night', auto: true }), 0); return;
+  }
+  simpleAsk(STEP_JA.daynight, '昼は航空で、夜は砲撃で撃ちます。両軍が選び、違えばサイコロで決めます（7.3）。<br>昼（航空）: あなた <b>' + power(me, 'day') + '</b> ／ 日本 <b>' + power(them, 'day') + '</b>　　夜（砲撃）: あなた <b>' + power(me, 'night') + '</b> ／ 日本 <b>' + power(them, 'night') + '</b>',
+    [['昼', () => humanApply({ choice: 'day' })], ['夜', () => humanApply({ choice: 'night' })]]);
+};
+ASK.nightCarriers = d => {
+  ui.fire = new Set();
+  ui.onRow = id => { if (!d.carriers.includes(id)) return; ui.fire.has(id) ? ui.fire.delete(id) : ui.fire.add(id); renderCombat(); };
+  ui.rowClass = id => (ui.fire.has(id) ? 'picked' : d.carriers.includes(id) ? 'selectable' : '');
+  simpleAsk(STEP_JA.nightCarriers, '夜の戦いで砲撃を使う空母を、先に言います（7.421）。使う空母の行を押します（黄色の枠が選べる空母、白い枠が使う空母）。', [['これで決める', () => humanApply({ fire: [...ui.fire] })]]);
+};
+ASK.attack = d => {
+  ui.atk = { assign: {}, skip: new Set(), pick: null, steps: [] }; // 初めは空。あなたが全部選ぶ（12/30）
+  const shotsOf = id => { const u = g.S.U[id]; return d.kind === 'day' ? V.effAir(u) : (u.type === 'sub' ? 1 : V.effGun(u)); };
+  const lab = () => { $('phaseLabel').textContent = ui.atk.pick ? ui.atk.pick + '(' + shotsOf(ui.atk.pick) + '発): 目標を選ぶ' : (left().length ? '撃つ艦を選ぶ' : '攻撃ボタンを押してください'); const ub = $('atkUndo'); if (ub) ub.style.display = ui.atk.steps.length ? '' : 'none'; };
+  const left = () => d.attackers.filter(id => !ui.atk.assign[id] && !ui.atk.skip.has(id));
+  const gate = () => { const b = $('atkGo'); if (!b) return; const n = left().length; b.disabled = n > 0; b.style.opacity = n ? '.45' : ''; b.textContent = n ? '攻撃（あと ' + n + ' 隻を決める）' : '攻撃'; };
+  ui.onRow = id => {
+    if (d.attackers.includes(id)) { ui.atk.pick = ui.atk.pick === id ? null : id; renderCombat(); gate(); lab(); return; }
+    if (ui.atk.pick && d.targets.includes(id)) { ui.atk.steps.push(ui.atk.pick); ui.atk.assign[ui.atk.pick] = id; ui.atk.skip.delete(ui.atk.pick); ui.atk.pick = left()[0] || null; renderCombat(); gate(); lab(); }
+  };
+  ui.atk.pick = left()[0] || null; // War at Sea と同じ: 撃つ駒は自動で順に選ぶ（12/30）
+  ui.rowClass = id => (ui.atk.pick === id ? 'picked' : d.attackers.includes(id) ? 'selectable' : (ui.atk.pick && d.targets.includes(id)) ? 'selectable' : '');
+  const kind = d.raid ? '空襲' : d.kind === 'day' ? '昼（航空で撃つ）' : '夜（砲撃で撃つ）';
+  simpleAsk(STEP_JA.attack + '　' + kind, '白い枠の駒が、今撃つ駒です（自動で順に選ばれます）。相手の駒を押すと決まって、次の駒に移ります。決めた相手を変える時は、その駒を押してから相手を押します。全部決めると「攻撃」が押せます。' +
+    (d.kind === 'night' ? '夜は、撃たない空母や上陸部隊を撃つ前に、撃っている艦を全部撃つ決まりがあります（7.42）。' : ''),
+    [['戻す', () => { const id = ui.atk.steps.pop(); if (!id) return; delete ui.atk.assign[id]; ui.atk.skip.delete(id); ui.atk.pick = id; renderCombat(); gate(); lab(); }, true],
+      ['撃たせない駒を外す', () => { if (ui.atk.pick && !d.must.includes(ui.atk.pick)) { ui.atk.steps.push(ui.atk.pick); delete ui.atk.assign[ui.atk.pick]; ui.atk.skip.add(ui.atk.pick); ui.atk.pick = left()[0] || null; renderCombat(); gate(); lab(); } }, true],
+      ['攻撃', () => { if (!left().length) humanApply({ assign: ui.atk.assign }); }]]);
+  const bs = $('cBtns').querySelectorAll('button'); if (bs.length) { bs[bs.length - 1].id = 'atkGo'; bs[0].id = 'atkUndo'; }
+  if (d.raid) addCancel('空襲をやめる', () => humanApply({ assign: {} }));   // 空襲は撃たずにやめられる（ユーザー 12/31）
+  renderCombat(); gate(); lab();
+};
+function groupAsk(title, hint, units, btns) {
+  ui.grp = {}; for (const id of units) ui.grp[id] = 1;
+  ui.onRow = id => { if (!(id in ui.grp)) return; ui.grp[id] = ui.grp[id] % Math.max(2, units.length) + 1; renderCombat(); markGroups(); };
+  ui.rowClass = id => (id in ui.grp ? 'selectable' : '');
+  simpleAsk(title, hint, btns);
+  setTimeout(markGroups, 0);
+}
+function markGroups() { for (const id in ui.grp) { const el = rowEl(id); if (el) el.querySelector('.cs-dice').innerHTML = '<span class="asg">組' + ui.grp[id] + '</span>'; } }
+function readGroups() { const m = {}; for (const id in ui.grp) (m[ui.grp[id]] = m[ui.grp[id]] || []).push(id); return Object.keys(m).sort((a, b) => a - b).map(k => m[k]); }
+ASK.retreat = d => {
+  const me = V.atSea(g.S, d.sea, 'A').map(u => u.id), them = V.atSea(g.S, d.sea, 'J').map(u => u.id);
+  groupAsk(STEP_JA.retreat, 'この海域にとどまるか、退くかを決めます（8章）。退く時は組ごとに追われます。組を変えるには、艦の行を押します。<br>昼 あなた ' + power(me, 'day') + '／日本 ' + power(them, 'day') + '　夜 あなた ' + power(me, 'night') + '／日本 ' + power(them, 'night'),
+    d.units, [['退く', () => humanApply({ retreat: true, groups: readGroups() }), true], ['とどまる', () => humanApply({ retreat: false })]]);
+};
+ASK.split = d => groupAsk(STEP_JA.split, '退いている組を分けられます（8.42）。組を変えるには、艦の行を押します。', d.group,
+  [['この組で分ける', () => humanApply({ groups: readGroups() }), true], ['分けない', () => humanApply({})]]);
+ASK.pursue = ASK.pursueNext = (d, q) => {
+  const s = suggest();
+  ui.pa = {}; for (const id in s.assign) ui.pa[id] = s.assign[id];
+  const can = id => d.groups.map((gr, i) => i).filter(i => V.speedOf(g.S.U[id]) >= d.groupSpeed[i]);
+  ui.onRow = id => { if (!d.pursuers.includes(id)) return; const c = [undefined, ...can(id)]; const k = c.indexOf(ui.pa[id]); ui.pa[id] = c[(k + 1) % c.length]; if (ui.pa[id] === undefined) delete ui.pa[id]; renderCombat(); mark(); };
+  ui.rowClass = id => (d.pursuers.includes(id) ? 'selectable' : '');
+  const mark = () => {
+    for (const id of d.pursuers) { const el = rowEl(id); if (el) el.querySelector('.cs-dice').innerHTML = '<span class="asg">' + (ui.pa[id] === undefined ? '追わない' : '組' + (ui.pa[id] + 1) + 'を追う') + '</span>'; }
+    d.groups.forEach((gr, i) => gr.forEach(id => { const el = rowEl(id); if (el) el.querySelector('.cs-dice').innerHTML = '<span class="asg">組' + (i + 1) + '（速さ' + d.groupSpeed[i] + '）</span>'; }));
+  };
+  simpleAsk(STEP_JA[q.type], '退く日本の組を追うかを決めます。組より速さが同じか速い艦だけ追えます（8.33）。追う艦の行を押すと「追わない → 組1 → 組2…」と変わります（初めは連合軍の AI の考え）。',
+    [['これで決める', () => humanApply({ assign: ui.pa })]]);
+  setTimeout(mark, 0);
+};
+ASK.phRetreat = () => {
+  const me = V.atSea(g.S, 'HAW', 'A').map(u => u.id), them = V.atSea(g.S, 'HAW', 'J').map(u => u.id);
+  simpleAsk(STEP_JA.phRetreat, 'ハワイ諸島の連合軍は、追撃されずに退けます（18.25）。<br>昼 あなた ' + power(me, 'day') + '／日本 ' + power(them, 'day') + '　夜 あなた ' + power(me, 'night') + '／日本 ' + power(them, 'night'),
+    [['退く', () => humanApply({ retreat: true }), true], ['残る', () => humanApply({ retreat: false })]]);
+};
+ASK.subAttack = d => {
+  ui.onRow = id => { if (d.targets.includes(id)) humanApply({ target: id }); };
+  ui.rowClass = id => (d.targets.includes(id) ? 'selectable' : '');
+  cm.ids.add(d.id);
+  simpleAsk(STEP_JA.subAttack, d.id + ' が撃つ相手の行を押します（16章）。', [['撃たない', () => humanApply({ none: true }), true]]);
+};
+
+// ---------- 沈んだ艦の一覧 ----------
+function lossTable() {
+  const byT = {};
+  for (const x of losses) ((byT[x.t] = byT[x.t] || {})[x.at] = byT[x.t][x.at] || []).push(x);
+  const where = l => (l.startsWith('S:') ? SEAS[l.slice(2)].ja : l.startsWith('P:') ? PORTS[l.slice(2)].ja + '（港）' : l);
+  let h = '<table class="lt"><tr><th>ターン</th><th>場所</th><th>連合軍</th><th>日本</th></tr>';
+  const ts = Object.keys(byT).sort((a, b) => a - b);
+  if (!ts.length) return '<div class="smallnote">まだありません。</div>';
+  for (const t of ts) {
+    const at = Object.keys(byT[t]);
+    at.forEach((a, i) => {
+      const col = side => byT[t][a].filter(x => x.side === side).map(x => '<span class="' + side + '">' + esc(x.id) + '</span>' + (x.why ? '<span class="smallnote">（' + esc(x.why) + '）</span>' : '')).join('<br>');
+      h += '<tr>' + (i === 0 ? '<td rowspan="' + at.length + '">' + t + '</td>' : '') + '<td>' + where(a) + '</td><td>' + col('A') + '</td><td>' + col('J') + '</td></tr>';
+    });
+  }
+  return h + '</table>';
+}
+$('bLoss').onclick = () => { $('lossPanel').classList.toggle('show'); $('logPanel').classList.remove('show'); $('lossBody').innerHTML = lossTable(); };
+$('lossClose').onclick = () => $('lossPanel').classList.remove('show');
+
+function deployTable() {
+  const ts = Object.keys(deploy).sort((a, b) => a - b);
+  if (!ts.length) return '<div class="smallnote">まだありません。</div>';
+  const col = list => { const by = {}; for (const x of list) (by[x.k] = by[x.k] || []).push(x.id); return Object.keys(by).map(k => k + '（' + by[k].length + '）: ' + by[k].map(esc).join('、')).join('<br>'); };
+  let h = '<table class="lt"><tr><th>ターン</th><th>海域</th><th>日本</th><th>連合軍</th></tr>';
+  for (const t of ts) {
+    const seas = SEA_IDS.filter(s => deploy[t][s]);
+    seas.forEach((s, i) => {
+      h += '<tr>' + (i === 0 ? '<td rowspan="' + seas.length + '">' + t + '</td>' : '') + '<td>' + SEAS[s].ja + '</td><td class="J">' + col(deploy[t][s].J) + '</td><td class="A">' + col(deploy[t][s].A) + '</td></tr>';
+    });
+  }
+  return h + '</table>';
+}
+
+// ---------- 終わりの報告 ----------
+function showReport() {
+  const S = g.S;
+  const w = S.winner === 'A' ? 'あなた（連合軍）の勝ち' : S.winner === 'J' ? '日本の勝ち' : '引き分け';
+  let h = '<h2>終わり：' + w + '（得点 ' + (S.poc > 0 ? '日本 ' + S.poc : S.poc < 0 ? '連合軍 ' + (-S.poc) : '0') + '）</h2>' +
+    '<div class="row2"><button class="tb" id="rClose">地図に戻る</button> 動きを見るターン <select id="rTurn"><option value="0">全部</option>';
+  for (let t = 1; t <= S.lastTurn; t++) h += '<option value="' + t + '">' + t + 'ターン</option>';
+  h += '</select> <label><input type="checkbox" id="rJ" checked>日本</label> <label><input type="checkbox" id="rA" checked>連合軍</label></div>' +
+    '<div id="rmapwrap"><img src="images/VIP_map_orig2.gif"><svg id="rsvg" viewBox="0 0 2800 2217"></svg></div>';
+  h += '<h3>ターンごとの得点と戦った海域</h3><table class="lt" style="width:auto"><tr><th>ターン</th><th>日本</th><th>連合軍</th><th>合計</th><th>戦った海域</th></tr>';
+  for (const p of S.pocHist) h += '<tr><td>' + p.turn + '</td><td>' + p.J + '</td><td>' + p.A + '</td><td>' + (p.total > 0 ? '日本 ' + p.total : p.total < 0 ? '連合軍 ' + (-p.total) : '0') + '</td><td>' + [...(battles[p.turn] || [])].map(s => SEAS[s].ja).join('、') + '</td></tr>';
+  h += '</table><h3 style="margin-top:10px">ターンごとの配置（動きが終わって戦いの前）</h3>' + deployTable();
+  h += '<h3 style="margin-top:10px">沈んだ艦・失った駒（ターンごと・場所ごと）</h3>' + lossTable();
+  $('report').innerHTML = h;
+  $('report').classList.add('show');
+  const drawR = () => {
+    const t = +$('rTurn').value, sJ = $('rJ').checked, sA = $('rA').checked;
+    let sv = '<defs><marker id="rJm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#ff3030"/></marker><marker id="rAm" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#2a7bff"/></marker></defs>';
+    for (const m of hist) {
+      if ((t && m.t !== t) || (m.side === 'J' && !sJ) || (m.side === 'A' && !sA) || !m.path) continue;
+      const pts = [locPoint(m.from), ...m.path.map(s => locPoint('S:' + s))].filter(Boolean);
+      if (pts.length < 2) continue;
+      sv += '<polyline points="' + pts.map(p => p.join(',')).join(' ') + '" fill="none" stroke="' + (m.side === 'J' ? '#ff3030' : '#2a7bff') + '" stroke-width="7" stroke-opacity=".55" marker-end="url(#' + (m.side === 'J' ? 'rJm' : 'rAm') + ')"/>';
+    }
+    $('rsvg').innerHTML = sv;
+  };
+  $('rTurn').onchange = $('rJ').onchange = $('rA').onchange = drawR;
+  $('rClose').onclick = () => $('report').classList.remove('show');
+  drawR();
+}
+
+// ---------- 始める・保存・読み込み ----------
+function start(opts, cmds) {
+  g = V.newGame(opts); hist = []; losses = []; battles = {}; deploy = {}; arrowsKeep = []; ui = {}; busy = false; dlog = []; lastStep = ''; view = null; tw = { turn: 0 }; $('turnModal').classList.remove('show');
+  if (cm.open) closeCombat();
+  $('report').classList.remove('show');
+  if (cmds) {
+    for (const c of cmds) { const q = V.pending(g); const r = doApply(q, c); if (r.err) { alert('読み込みで合わない所がありました: ' + r.err); break; } for (const e of r.ev) replayLog(e); }
+    L('（ここまで読み込みました）', 'h'); twSave();
+  }
+  fit(); renderMap(); renderRight(); advance();
+}
+function replayLog(e) { // 読み込んだ時も行動ログを作る
+  if (e.k === 'confirm' || e.k === 'dn') return;
+  if (e.k === 'L') L(e.html, e.cls);
+  else if (e.k === 'dec') L(e.html);
+  else if (e.k === 'moves') for (const s of e.lines) L(s);
+  else if (e.k === 'log') L(fmtRule(e.s));
+}
+$('bNew').onclick = () => { if (confirm('新しく始めますか？（今のゲームは保存していなければ消えます）')) start({ seed: (Date.now() & 0x7fffffff) >>> 0 }); };
+$('bSave').onclick = () => {
+  const o = Object.assign({ game: '太平洋の覇者', saved: new Date().toISOString() }, V.save(g));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: 'application/json' }));
+  a.download = '太平洋の覇者_' + g.S.turn + 'ターン.json'; a.click();
+};
+$('bLoad').onclick = () => $('fLoad').click();
+$('fLoad').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.text().then(t => { const o = JSON.parse(t); start(o.opts, o.cmds); });
+  e.target.value = '';
+};
+start({ seed: (Date.now() & 0x7fffffff) >>> 0 });
+</script>
+<script src="lang.js"></script>
+</body>
+</html>
